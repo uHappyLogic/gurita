@@ -7,13 +7,14 @@
 // variant as that list shows it, by its name, where it comes from, and, for a stored copy, the
 // variant it stands in for.
 //
-// A shipped or own variant is never changed in its file. Changing one of its lines, its harness,
-// model, or effort, leaves it untouched and listed and adds beside it, after the recipe's other
-// variants, a stored variant named `custom N` (`customVariantName`), N the lowest number from 1
-// that no variant of the recipe carries, holding the changed lines, neither picked as the default
-// nor selected; a stored variant's line is changed in place, the variant keeping its name. Renaming
-// a shipped or own variant writes a stored copy that stands in for it and keeps its place in the
-// recipe's order, and deleting it writes a record hiding it, which the reset of a deleted variant
+// Changing the harness, model, or effort of a line changes its variant in place, the variant keeping
+// its name, its place, and any pick of it as the default, and never writes a recipe file: for a
+// shipped, project, or own variant the store keeps only what was picked, laid at every read over the
+// lines its file holds then (`linePicks.ts`), and a stored variant's line is changed in the store, a
+// `custom N` an earlier version added for such a pick included, no pick adding one any more. Renaming
+// a shipped or own variant writes a stored copy that stands in for it, holding its lines as they
+// stand, the picks laid over them leaving the store, and keeps its place in the
+// recipe's order, and deleting it drops its picks and writes a record hiding it, which the reset of a deleted variant
 // (`resetVariant`) removes, the variant showing again as its file holds it. A stored variant is
 // renamed or removed in the store itself, and deleting a stored copy removes it and hides the
 // variant it stood in for, so the deleted variant stays gone until it is reset. A duplicate is a
@@ -65,6 +66,7 @@ import {
   rewriteForm,
   rewriteHarness,
 } from './lineValues';
+import { LineEdit, withPick } from './linePicks';
 import {
   Recipe,
   Variant,
@@ -112,26 +114,6 @@ export function variantTarget(variant: Variant): VariantTarget {
   };
 }
 
-/** The word a variant a line edit adds is named by, before its number: `custom 1`, `custom 2`, … */
-export const CUSTOM_VARIANT = 'custom';
-
-/**
- * The name the variant a line edit adds to `recipe` takes: `custom N`, N the lowest number from 1
- * that no variant of the recipe carries, whether listed, in its file, or in the store.
- */
-export function customVariantName(recipe: Recipe, base: readonly Recipe[], store: VariantStore): string {
-  const taken = new Set([
-    ...recipe.variants.map((each) => each.name),
-    ...(base.find((each) => each.name === recipe.name)?.variants.map((each) => each.name) ?? []),
-    ...store.variants.filter((each) => each.recipe === recipe.name).map((each) => each.name),
-  ]);
-  let number = 1;
-  while (taken.has(`${CUSTOM_VARIANT} ${number}`)) {
-    number += 1;
-  }
-  return `${CUSTOM_VARIANT} ${number}`;
-}
-
 /** The variant a stored variant was made from: its `from`, or for a stored copy the variant it stands in for. */
 export function variantSource(variant: { from?: SourceRef; copies?: ReadVariantRef }): SourceRef | undefined {
   if (variant.from !== undefined) {
@@ -156,9 +138,12 @@ export function sourceLines(base: readonly Recipe[], store: VariantStore, recipe
     const found = store.variants.find((each) => each.recipe === recipe && each.name === source.name);
     return found === undefined ? undefined : [...found.lines];
   }
-  const found = base
-    .find((each) => each.name === recipe)
-    ?.variants.find((each) => each.name === source.name && variantOrigin(each) === source.origin);
+  return fileLines(base, recipe, source);
+}
+
+/** The lines the shipped, project, or own variant `ref` of the recipe `recipe` has in its file, or undefined when no file holds it. */
+function fileLines(base: readonly Recipe[], recipe: string, ref: SourceRef): string[] | undefined {
+  const found = base.find((each) => each.name === recipe)?.variants.find((each) => each.name === ref.name && variantOrigin(each) === ref.origin);
   return found === undefined ? undefined : [...found.lines];
 }
 
@@ -504,7 +489,8 @@ export function duplicateVariant(storeFile: string, base: readonly Recipe[], rec
 
 /**
  * Renames the variant `target` to `name`: a stored variant is renamed in the store, and a shipped
- * or own one gets a stored copy of that name standing in for it. A pick of the renamed variant
+ * or own one gets a stored copy of that name standing in for it, holding its lines as they stand,
+ * the picks laid over them included and no longer kept apart. A pick of the renamed variant
  * goes with it to the new name, and so does every stored variant of the recipe made from a renamed
  * stored one. Renaming a variant to the name it has writes nothing.
  */
@@ -530,6 +516,7 @@ export function renameVariant(storeFile: string, base: readonly Recipe[], recipe
   } else {
     const copies: ReadVariantRef = { name: variant.name, origin: variantOrigin(variant) as ReadOrigin };
     store.variants.push({ recipe: recipe.name, name, lines: [...variant.lines], copies });
+    dropChange(store, recipe.name, copies);
     renamed = { ...variant, name, stored: true, copies };
   }
   if (picked) {
@@ -540,7 +527,8 @@ export function renameVariant(storeFile: string, base: readonly Recipe[], recipe
 
 /**
  * Deletes the variant `target`: a stored variant leaves the store, a stored copy also hiding the
- * variant it stood in for, and a shipped or own variant gets a record hiding it. Deleting the
+ * variant it stood in for, and a shipped or own variant gets a record hiding it, any picks laid over
+ * its lines dropped, so a reset shows it again as its file holds it. Deleting the
  * picked default drops the pick, the recipe falling back to its first listed variant.
  */
 export function deleteVariant(storeFile: string, base: readonly Recipe[], recipeName: string, target: VariantTarget): void {
@@ -553,6 +541,9 @@ export function deleteVariant(storeFile: string, base: readonly Recipe[], recipe
   const hide: ReadVariantRef | undefined = variant.stored
     ? variant.copies
     : { name: variant.name, origin: variantOrigin(variant) as ReadOrigin };
+  if (hide !== undefined) {
+    dropChange(store, recipe.name, hide);
+  }
   if (hide !== undefined && !store.hidden.some((each) => each.recipe === recipe.name && each.name === hide.name && each.origin === hide.origin)) {
     store.hidden.push({ recipe: recipe.name, name: hide.name, origin: hide.origin });
   }
@@ -563,25 +554,39 @@ export function deleteVariant(storeFile: string, base: readonly Recipe[], recipe
 }
 
 /**
- * Stores `lines`, the lines of the listed variant `variant` of `recipe` with one line changed: a
- * stored variant's lines are changed in the store, keeping its name; a shipped or own variant is
- * left as it is and a stored variant named `custom N` (`customVariantName`), made from it and
- * holding the lines, is added after the recipe's others, neither picked nor selected.
+ * Stores the pick `edit`, made on line `index` of the listed variant `variant` of `recipe`, the line
+ * reading `changed` with it: a stored variant's line is changed in the store; for a shipped,
+ * project, or own variant the pick alone is kept, among those laid over the lines its file holds
+ * (`withPick`), the file never written. Either way the variant keeps its name and its place.
  */
-function storeLines(store: VariantStore, base: readonly Recipe[], recipe: Recipe, variant: Variant, lines: string[]): void {
+function storePick(store: VariantStore, base: readonly Recipe[], recipe: Recipe, variant: Variant, index: number, changed: string, edit: LineEdit): void {
   if (variant.stored) {
-    record(store, recipe.name, variant).lines = lines;
-  } else {
-    store.variants.push({ recipe: recipe.name, name: customVariantName(recipe, base, store), lines, from: sourceRef(variant) });
+    record(store, recipe.name, variant).lines[index] = changed;
+    return;
   }
+  const origin = variantOrigin(variant) as ReadOrigin;
+  const lines = fileLines(base, recipe.name, { name: variant.name, origin });
+  if (lines === undefined) {
+    throw new VariantEditError(`The ${describe(variantTarget(variant))} of the action recipe ${recipe.name} is in no recipe file.`);
+  }
+  let change = store.changes.find((each) => each.recipe === recipe.name && each.name === variant.name && each.origin === origin);
+  if (change === undefined) {
+    change = { recipe: recipe.name, name: variant.name, origin, lines: [] };
+    store.changes.push(change);
+  }
+  change.lines = withPick(lines, change.lines, index, edit);
+}
+
+/** Drops the picks laid over the variant `ref` of the recipe `recipe`, which its file's lines then stand without. */
+function dropChange(store: VariantStore, recipe: string, ref: ReadVariantRef): void {
+  store.changes = store.changes.filter((each) => !(each.recipe === recipe && each.name === ref.name && each.origin === ref.origin));
 }
 
 /**
  * Replaces the model or the effort that line `index` of the variant `target` carries with `value`,
- * never inserting text into a line: a stored variant's line is changed in the store, and a shipped
- * or own variant is left as it is, a `custom N` holding the changed line added beside it, as
- * `storeLines` states. A line that carries no such value, or an empty value, is refused; a value the line already
- * carries writes nothing.
+ * never inserting text into a line, the variant changed in place as `storePick` states. A line that
+ * carries no such value, or an empty value, is refused; a value the line already carries writes
+ * nothing.
  */
 export function replaceLineValue(
   storeFile: string,
@@ -608,9 +613,7 @@ export function replaceLineValue(
   if (changed === line) {
     return;
   }
-  const lines = [...variant.lines];
-  lines[index] = changed;
-  storeLines(store, base, recipe, variant, lines);
+  storePick(store, base, recipe, variant, index, changed, { kind, value });
   writeVariantStore(storeFile, store);
 }
 
@@ -633,8 +636,7 @@ export function replaceLineValue(
  * Onto Claude Desktop, which takes the interactive form alone, only a variant's last line, the one
  * line of a one-line variant included (`linePlace` giving `last`), is rewritten, headless or
  * interactive, a headless one made interactive with its `-p`, model, effort, and bypass flag
- * dropped, while an earlier line of a chain is refused, so a pick on a shipped, project, or own
- * variant stores the rewritten line as a `custom N` beside it.
+ * dropped, while an earlier line of a chain is refused.
  */
 export function replaceLineHarness(
   storeFile: string,
@@ -683,9 +685,9 @@ export function replaceLineHarness(
   if (changed === line) {
     return;
   }
-  const lines = [...variant.lines];
-  lines[index] = changed;
-  storeLines(store, base, recipe, variant, lines);
+  const moved = readLine(line)?.harness !== harness;
+  const { model, effort } = readLine(changed) ?? {};
+  storePick(store, base, recipe, variant, index, changed, { kind: 'harness', harness, form, ...(moved ? { set: { model, effort } } : {}) });
   writeVariantStore(storeFile, store);
 }
 

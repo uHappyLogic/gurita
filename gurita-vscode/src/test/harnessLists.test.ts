@@ -17,7 +17,7 @@ import {
   withListValueRemoved,
 } from '../harnessSettings';
 import { parseShippedRecipes } from '../recipes';
-import { VariantStoreError, emptyVariantStore, parseVariantStore, readVariantStore } from '../variantStore';
+import { VariantStoreError, emptyVariantStore, parseVariantStore, readVariantStore, writeVariantStore } from '../variantStore';
 
 const FILE = '/home/someone/.gurita/variants.json';
 const SHIPPED_RECIPES = path.join(__dirname, '..', '..', 'shipped_recipes.md');
@@ -219,6 +219,9 @@ test('the lists merge the shipped ones with the shipped, own, and stored lines, 
   const written = readVariantStore(storeFile);
   assert.deepStrictEqual(written.harnesses, { antigravity: { addedEfforts: ['low'] }, claude: { removedModels: ['fable'] } });
   assert.strictEqual(written.variants.length, 1, 'the stored variants are kept');
+  written.changes.push({ recipe: 'Mine', name: 'default', origin: 'own', lines: [{ skill: 'finish-mission', model: 'gpt-7', on: 'codex' }] });
+  writeVariantStore(storeFile, written);
+  assert.deepStrictEqual(readHarnessLists(shipped, own, storeFile).codex.models, ['gpt-6-luna', 'gpt-5.5', 'gpt-7'], 'a value only a pick holds is listed, the value of the file beside it');
   assert.deepStrictEqual(
     fs.readFileSync(own, 'utf8'),
     '### Mine\n```\ncodex exec "/gurita:finish-mission --mission <path>" -m gpt-5.5 -c model_reasoning_effort=high;\n```\n',

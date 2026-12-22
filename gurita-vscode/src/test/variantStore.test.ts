@@ -122,6 +122,15 @@ test('a missing store file holds nothing, and a store not in its form is refused
     '{"variants": [{"recipe": "A", "name": "B", "lines": [], "copies": {"name": "C", "origin": "stored"}}]}',
     '{"variants": [{"recipe": "A", "name": "B", "lines": [], "from": {"name": "C", "origin": "elsewhere"}}]}',
     '{"variants": [{"recipe": "A", "name": "B", "lines": [], "from": {"origin": "shipped"}}]}',
+    '{"changes": {}}',
+    '{"changes": [{"recipe": "A", "name": "B", "origin": "stored", "lines": []}]}',
+    '{"changes": [{"recipe": "A", "name": "B", "origin": "shipped"}]}',
+    '{"changes": [{"recipe": "A", "name": "B", "origin": "shipped", "lines": ["x"]}]}',
+    '{"changes": [{"recipe": "A", "name": "B", "origin": "shipped", "lines": [{"model": ""}]}]}',
+    '{"changes": [{"recipe": "A", "name": "B", "origin": "shipped", "lines": [{"nth": 0}]}]}',
+    '{"changes": [{"recipe": "A", "name": "B", "origin": "shipped", "lines": [{"harness": "vim"}]}]}',
+    '{"changes": [{"recipe": "A", "name": "B", "origin": "shipped", "lines": [{"on": "vim"}]}]}',
+    '{"changes": [{"recipe": "A", "name": "B", "origin": "shipped", "lines": [{"form": "sideways"}]}]}',
     '{"hidden": [{"recipe": "A", "name": "B", "origin": "stored"}]}',
     '{"defaults": [{"recipe": "A", "name": "B", "origin": "elsewhere"}]}',
     '{"defaults": [{"recipe": "A", "origin": "shipped"}]}',
@@ -132,6 +141,24 @@ test('a missing store file holds nothing, and a store not in its form is refused
       text,
     );
   }
+});
+
+test('the picks kept for a changed variant are read and written back as read, the part left out while none stand', () => {
+  const changes = [
+    {
+      recipe: 'Chain',
+      name: 'team',
+      origin: 'project',
+      lines: [
+        { skill: 'derive-tasks', nth: 2, harness: 'codex', form: 'interactive', model: 'gpt-6-luna', effort: 'high' },
+        { model: 'sonnet', on: 'claude' },
+      ],
+    },
+  ];
+  const store = parseVariantStore(JSON.stringify({ changes }), STORE);
+  assert.deepStrictEqual(store.changes, changes);
+  assert.deepStrictEqual(JSON.parse(serializeVariantStore(store)).changes, changes);
+  assert.ok(!('changes' in JSON.parse(serializeVariantStore(emptyVariantStore()))));
 });
 
 test('the store names a project variant by the origin project in its copy, from, hide, and default records, written back as read', () => {

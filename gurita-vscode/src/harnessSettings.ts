@@ -16,8 +16,8 @@
 // no line on Claude Desktop carries a model or an effort. The extension ships a model list and an
 // effort list for each of the three (`SHIPPED_LISTS`), holding the values the shipped recipe
 // file's lines gave when they were fixed, so that no list shrinks when a line leaves that file.
-// The values the lines of the shipped recipes, the project recipes, the own recipes, and the stored
-// variants carry are still derived, in that order of first appearance, `--model` and `--effort`
+// The values the lines of the shipped recipes, the project recipes, the own recipes, the stored
+// variants, and the variants a pick changed carry are still derived, in that order of first appearance, `--model` and `--effort`
 // on a `claude` or `agy` line, and `-m` and the config override `-c model_reasoning_effort=<level>`
 // on a `codex` line, as `lineValues.ts` reads them, and merged into the shipped lists: the shipped
 // values first, in their own order, and the derived ones after, in order of first appearance, a
@@ -35,7 +35,7 @@
 
 import { CLI_HARNESSES, CliHarnessKey, DESKTOP_HARNESS, HARNESSES, Harness as CheckedHarness } from './harnessCheck';
 import { Harness as LineHarness, readLine } from './lineValues';
-import { readRecipes } from './recipes';
+import { overlayVariantStore, readRecipes } from './recipes';
 import { VariantStore, VariantStoreError, readVariantStore, writeVariantStore } from './variantStore';
 
 /** A harness as the settings view names it. */
@@ -302,11 +302,14 @@ export function withListValueRemoved(store: VariantStore, file: string, lines: I
 /**
  * Every line the lists' derived values are read from: those of the shipped recipes in `shippedFile`, of the
  * project recipes in `projectFile` and the own recipes in `ownFile`, each when given and present,
- * and of the stored variants in `store`, in that order, whatever the store hides or stands in for.
+ * and of the stored variants in `store`, in that order, whatever the store hides or stands in for,
+ * then those of the variants as listed, `store`, read from `storeFile`, laid over them, so a value
+ * only a pick holds is read too.
  */
-function sourceLines(shippedFile: string, ownFile: string | undefined, store: VariantStore, projectFile?: string): string[] {
-  const read = readRecipes(shippedFile, ownFile, undefined, projectFile).flatMap((recipe) => recipe.variants.flatMap((variant) => variant.lines));
-  return [...read, ...store.variants.flatMap((variant) => variant.lines)];
+function sourceLines(shippedFile: string, ownFile: string | undefined, store: VariantStore, storeFile: string, projectFile?: string): string[] {
+  const recipes = readRecipes(shippedFile, ownFile, undefined, projectFile);
+  const linesOf = (list: typeof recipes): string[] => list.flatMap((recipe) => recipe.variants.flatMap((variant) => variant.lines));
+  return [...linesOf(recipes), ...store.variants.flatMap((variant) => variant.lines), ...linesOf(overlayVariantStore(recipes, store, storeFile))];
 }
 
 /**
@@ -316,7 +319,7 @@ function sourceLines(shippedFile: string, ownFile: string | undefined, store: Va
  */
 export function readHarnessLists(shippedFile: string, ownFile: string | undefined, storeFile: string, projectFile?: string): HarnessLists {
   const store = readVariantStore(storeFile);
-  return harnessLists(store, storeFile, sourceLines(shippedFile, ownFile, store, projectFile));
+  return harnessLists(store, storeFile, sourceLines(shippedFile, ownFile, store, storeFile, projectFile));
 }
 
 /**
@@ -335,7 +338,7 @@ export function editHarnessList(
   projectFile?: string,
 ): void {
   const store = readVariantStore(storeFile);
-  const lines = sourceLines(shippedFile, ownFile, store, projectFile);
+  const lines = sourceLines(shippedFile, ownFile, store, storeFile, projectFile);
   const edited = edit === 'add' ? withListValueAdded(store, storeFile, lines, key, kind, value) : withListValueRemoved(store, storeFile, lines, key, kind, value);
   writeVariantStore(storeFile, edited);
 }

@@ -136,8 +136,9 @@
 // interactive on a variant's last line and headless alone on every earlier line. A model or effort
 // pick replaces the value the line carries through the store's edit (`replaceLineValue`), a
 // harness pick rewrites the line onto the picked harness and into the picked form
-// (`replaceLineHarness`), a shipped, project, or own variant left untouched and a `custom N`
-// holding the changed line added beside it, a stored variant changed in place.
+// (`replaceLineHarness`), every variant changed in place: a shipped, project, or own one through the
+// picks the store keeps and lays over the lines its file holds, no recipe file written, and a stored
+// one in the store.
 //
 // Every edit made in the window shows at once on every other surface: the window's lists are
 // posted again, and every shown mission window is posted its page again with the recipes re-read,
@@ -1424,8 +1425,7 @@ async function resetStoredVariant(context: vscode.ExtensionContext, target: vsco
 /**
  * Replaces the model or the effort that line `line` of the variant `variant` of the recipe `recipe`
  * carries with `value`, picked in the line's dropdown in the Settings window, through the store's
- * edit, a shipped or own variant left as it is and a `custom N` holding the changed line added
- * beside it, a stored variant changed in place, then
+ * edit, the variant changed in place and no recipe file written, then
  * posts the variant list, the harness lists, and the pages again. Only a line the variant list read
  * afresh gives a control of `kind` is changed, and only to a value the harness's list of `kind`
  * offers: anything else, or the value the line already carries, writes nothing. An edit the store
@@ -1510,7 +1510,7 @@ const SWITCHABLE: readonly { key: CliHarnessKey | 'claude-desktop'; cli: Switcha
  * no lists, its model the picked harness's first listed model, and its effort kept
  * where that harness's effort list offers it and otherwise the first listed, a line switched onto
  * Codex while Codex's effort list is empty written with no effort override, stored as a model or
- * effort pick is, a shipped or own variant getting a `custom N` beside it; then posts the variant
+ * effort pick is, the variant changed in place; then posts the variant
  * list, the harness lists, and the pages again. Only a line the variant list read afresh gives a
  * harness control is rewritten, and only onto an entry that control offers other than the one the
  * line stands on: a harness among its harnesses, and, on a line whose control picks a form too, a

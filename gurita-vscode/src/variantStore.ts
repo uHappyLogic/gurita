@@ -1,17 +1,25 @@
 // The per-user variant store: a JSON file of the extension's own, `~/.gurita/variants.json`, beside
 // the default own recipe file, read with `JSON.parse` and laid over the recipes the Markdown reader
 // yields wherever the extension reads recipes. The extension is its only writer and the own recipe
-// file stays read-only to it. The file is one object of six parts, each optional and a missing
+// file stays read-only to it. The file is one object of seven parts, each optional and a missing
 // one holding nothing:
 //
 //   `variants` — the stored variants, in order, each `{ "recipe", "name", "lines" }`, a recipe
 //     name, a variant name, and the variant's literal lines as an array of strings, and, for a
 //     stored copy, `"copies": { "name", "origin" }` naming the shipped, project, or own variant of
 //     the same recipe it stands in for, `origin` being `shipped`, `project`, or `own`, and, for a
-//     stored variant made from another variant, a duplicate or a `custom N` a line edit adds,
+//     stored variant made from another variant, a duplicate or a `custom N` a line edit once added,
 //     `"from": { "name", "origin" }` naming the variant of the same recipe it was made from,
 //     `origin` being `shipped`, `project`, `own`, or `stored`, the variant whose lines a reset
 //     returns it to;
+//   `changes` — the shipped, project, and own variants a line edit changed, each `{ "recipe",
+//     "name", "origin", "lines" }`, `origin` being `shipped`, `project`, or `own`, and `lines` only
+//     what was picked, one record per line picked on: the line's `"skill"`, left out for a line that
+//     runs none, and `"nth"`, its order among the lines running that skill, left out for the first,
+//     then, each only where picked, `"harness"`, the word its lines open with, `"form"`, `headless`
+//     or `interactive`, `"model"`, and `"effort"`, and, where a model or an effort was picked and no
+//     harness, `"on"`, the harness it was picked on. They are laid over the lines the variant's
+//     file holds at every read (`linePicks.ts`), the variant's text never stored;
 //   `hidden` — the records that hide a variant, each `{ "recipe", "name", "origin" }`, `origin`
 //     being `shipped`, `project`, or `own`;
 //   `defaults` — each recipe's picked default, `{ "recipe", "name", "origin" }`, `origin` being
@@ -34,6 +42,7 @@
 
 import * as fs from 'node:fs';
 import * as path from 'node:path';
+import { HARNESSES, Harness, LineForm } from './lineValues';
 
 /** The default path of the variant store, under the person's home directory beside the default own recipe file. */
 export const DEFAULT_VARIANT_STORE_FILE = '~/.gurita/variants.json';
@@ -79,6 +88,28 @@ export interface StoredVariant {
   from?: SourceRef;
 }
 
+/** What was picked on one line of a variant read from a file, each value only where picked. */
+export interface LinePick {
+  /** The skill the line runs, left out for a line of a known harness that runs none. */
+  skill?: string;
+  /** The line's order from 1 among the variant's lines running that skill, left out for the first. */
+  nth?: number;
+  harness?: Harness;
+  form?: LineForm;
+  model?: string;
+  effort?: string;
+  /** With no harness picked, the harness the model or the effort was picked on, the one they are laid on alone. */
+  on?: Harness;
+}
+
+/** One variant of a recipe file a line edit changed: the picks laid over the lines its file holds. */
+export interface ChangedVariant {
+  recipe: string;
+  name: string;
+  origin: ReadOrigin;
+  lines: LinePick[];
+}
+
 /** One record hiding a shipped, project, or own variant of a recipe. */
 export interface HiddenVariant {
   recipe: string;
@@ -96,6 +127,7 @@ export interface PickedDefault {
 /** The variant store as read. */
 export interface VariantStore {
   variants: StoredVariant[];
+  changes: ChangedVariant[];
   hidden: HiddenVariant[];
   defaults: PickedDefault[];
   /** The part set aside for harness values, kept as read, left out when the file holds none. */
@@ -116,7 +148,7 @@ export class VariantStoreError extends Error {
 
 /** The store holding nothing, as a missing file reads. */
 export function emptyVariantStore(): VariantStore {
-  return { variants: [], hidden: [], defaults: [] };
+  return { variants: [], changes: [], hidden: [], defaults: [] };
 }
 
 /** The path of the variant store, a leading `~` of the default expanded to the home directory `home`. */
@@ -152,6 +184,46 @@ function stringFields(record: unknown, key: string, index: number, fields: reado
     );
   }
   return record;
+}
+
+/** Reads one line's picks, `where` naming the record in a refusal. */
+function linePick(raw: unknown, where: string): LinePick {
+  const refuse = (cause: string): VariantStoreError => new VariantStoreError(`${where} ${cause}`);
+  if (!isRecord(raw)) {
+    throw refuse('that is not an object.');
+  }
+  const pick: LinePick = {};
+  for (const field of ['skill', 'model', 'effort'] as const) {
+    const value = raw[field];
+    if (value !== undefined) {
+      if (typeof value !== 'string' || value === '') {
+        throw refuse(`whose "${field}" is not text.`);
+      }
+      pick[field] = value;
+    }
+  }
+  if (raw.nth !== undefined) {
+    if (typeof raw.nth !== 'number' || !Number.isInteger(raw.nth) || raw.nth < 1) {
+      throw refuse('whose "nth" is not a whole number from 1.');
+    }
+    pick.nth = raw.nth;
+  }
+  for (const field of ['harness', 'on'] as const) {
+    const value = raw[field];
+    if (value !== undefined) {
+      if (!isOrigin(value, HARNESSES)) {
+        throw refuse(`whose "${field}" is not ${HARNESSES.join(', ')}.`);
+      }
+      pick[field] = value as Harness;
+    }
+  }
+  if (raw.form !== undefined) {
+    if (raw.form !== 'headless' && raw.form !== 'interactive') {
+      throw refuse('whose "form" is not headless or interactive.');
+    }
+    pick.form = raw.form;
+  }
+  return pick;
 }
 
 /** Reads a variant store file's text, `file` naming it in a refusal. */
@@ -192,6 +264,22 @@ export function parseVariantStore(text: string, file: string): VariantStore {
       stored.from = { name: from.name, origin: from.origin as VariantOrigin };
     }
     store.variants.push(stored);
+  });
+  part(parsed, 'changes', file).forEach((raw, index) => {
+    const record = stringFields(raw, 'changes', index, ['recipe', 'name'], file);
+    const where = `The variant store ${file} holds a record ${index + 1} in "changes"`;
+    if (!isOrigin(record.origin, READ_ORIGINS)) {
+      throw new VariantStoreError(`${where} whose "origin" is not shipped, project, or own.`);
+    }
+    if (!Array.isArray(record.lines)) {
+      throw new VariantStoreError(`${where} whose "lines" is not an array.`);
+    }
+    store.changes.push({
+      recipe: record.recipe as string,
+      name: record.name as string,
+      origin: record.origin as ReadOrigin,
+      lines: record.lines.map((line, at) => linePick(line, `${where} with a line ${at + 1}`)),
+    });
   });
   part(parsed, 'hidden', file).forEach((raw, index) => {
     const record = stringFields(raw, 'hidden', index, ['recipe', 'name'], file);
@@ -234,8 +322,8 @@ export function readVariantStore(file: string): VariantStore {
 }
 
 /**
- * The store's text as written: one JSON object of its parts, the harness part, the default task
- * assignment, and the runs' values only when it holds them.
+ * The store's text as written: one JSON object of its parts, the changed variants, the harness part,
+ * the default task assignment, and the runs' values only when it holds them.
  */
 export function serializeVariantStore(store: VariantStore): string {
   const written: Record<string, unknown> = {
@@ -246,6 +334,9 @@ export function serializeVariantStore(store: VariantStore): string {
       ...(each.copies === undefined ? {} : { copies: { name: each.copies.name, origin: each.copies.origin } }),
       ...(each.from === undefined ? {} : { from: { name: each.from.name, origin: each.from.origin } }),
     })),
+    ...(store.changes.length === 0
+      ? {}
+      : { changes: store.changes.map((each) => ({ recipe: each.recipe, name: each.name, origin: each.origin, lines: each.lines.map((line) => ({ ...line })) })) }),
     hidden: store.hidden.map((each) => ({ recipe: each.recipe, name: each.name, origin: each.origin })),
     defaults: store.defaults.map((each) => ({ recipe: each.recipe, name: each.name, origin: each.origin })),
   };

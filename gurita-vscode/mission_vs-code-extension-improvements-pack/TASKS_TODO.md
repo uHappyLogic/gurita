@@ -1,11 +1,5 @@
 # TASKS TODO
 
-## Lay Variant Picks Over Recipe Files
-
-Make a harness, model, or effort pick under **Variants** change any variant in place, whether shipped, the project's, or your own, with no `custom N` made and none of the three recipe files written: `~/.gurita/variants.json` keeps only what was picked, per line (the harness with its form, the model, and the effort, each only where picked, a harness pick bringing the model and effort it set), and at every read the picks are laid over the lines the file holds now, each pick finding its line by the skill the line runs, and by order where a chain runs one skill twice. New, removed, and reordered steps, changed prompts and flags, and every value not picked come from the file, a pick whose line is gone or that its line can no longer take is not laid, the file's own value standing there with no mark, and every stored `custom N` stays in the store and in the lists exactly as any other stored variant, changed in place by a pick as it already is, nothing converted, marked, or removed. It is verified by the variant store's, the variant edits', the recipe reader's, and the Settings tests of a pick on each kind of variant, the picks laid over a recipe file changed afterwards, and a pick that can no longer be laid, with `gurita-vscode/USAGE.md` stating that a pick no longer makes a `custom N` and that those standing are kept until deleted.
-
----
-
 ## Add A Reset To Every Variant
 
 Draw a **Reset** button on each variant under **Variants** that returns that variant's lines alone to its own origin, the variant keeping its name: a shipped variant to the default the extension proposes, a variant of `gurita_recipes.md` or of your own recipe file to the lines its file holds now, and a duplicate to the lines of the variant it was made from, read from the `from` it already records, as that variant now stands, any change made to it in place included. The recipe's other variants and its picked default are untouched, a variant listed as **Deleted** keeps its own **Reset** that shows it again, and a recipe carries no reset. It is verified by the variant edits' and the Settings tests of a reset on a changed shipped, project, and own variant, on a duplicate of a changed variant, and on a deleted one, with `gurita-vscode/USAGE.md` following.

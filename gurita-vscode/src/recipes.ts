@@ -22,11 +22,13 @@
 // and every other own recipe after them, in the own file's order.
 // Over that merged list the per-user variant store (`variantStore.ts`) is laid wherever the
 // extension reads recipes: a stored copy stands in for the shipped or own variant it copies and
-// keeps its place in the recipe's order, a hidden variant is left out, and the further stored
+// keeps its place in the recipe's order, a hidden variant is left out, a variant whose lines a pick
+// in the settings view changed is listed in its place, under its name and origin, with the picks laid
+// over the lines its file holds now (`linePicks.ts`), and the further stored
 // variants are listed after the recipe's other variants, in the store's order, of a stored
 // variant repeated within one recipe, the same name standing in for the same variant or for none,
 // the first kept; the store's records under a recipe name none of the three files holds, a retired
-// name, are passed over, stored variants, hiding records, and picks alike, so they form no recipe,
+// name, are passed over, stored variants, changes, hiding records, and picks alike, so they form no recipe,
 // stand in the store untouched, and join the recipe again once a file holds the name; and a recipe
 // every variant of which is left out is dropped. A recipe's default is its picked variant, the store's
 // pick standing for it when it names a listed variant, a pick of a copied variant meaning the copy
@@ -66,7 +68,8 @@
 // assignment, never a chain; a project or own variant joining the recipe by its heading, or any
 // other stored variant of it, is no task run and is drawn and run as any variant is. The shipped
 // `Derive and complete tasks` (`PREPARE_AND_EXECUTE_RECIPE`) holds its two headless lines as one
-// block, and that shipped variant alone ends in the task run (`endsInTaskRun`): a mission page draws
+// block, and that shipped variant alone, its lines changed by a pick or not, ends in the task run
+// (`endsInTaskRun`), unless its last line goes to Claude Desktop: a mission page draws
 // it as a runnable entry so marked, whose click runs its lines as a chain and, once they all
 // finished, Auto-assign and the task run; a project, own, or stored variant of it, a rename's copy
 // included, runs its lines as a chain and nothing after them. A mission page also leaves out every variant with at least
@@ -77,6 +80,7 @@
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { Harness, readLine } from './lineValues';
+import { layPicks } from './linePicks';
 import { ReadOrigin, ReadVariantRef, SourceRef, StoredVariant, VariantOrigin, VariantRef, VariantStore, readVariantStore } from './variantStore';
 import type { WorkflowStep } from './workflow';
 
@@ -230,13 +234,22 @@ export function isTaskRun(recipe: Recipe, variant: Variant): boolean {
 /**
  * Whether `variant` of `recipe` ends in the task run: a variant holding lines of the shipped recipe
  * named `Derive and complete tasks` (`PREPARE_AND_EXECUTE_RECIPE`) that is the shipped file's own,
- * whose lines run as a chain followed, once they all finished, by Auto-assign and the task run. A
+ * whose lines run as a chain followed, once they all finished, by Auto-assign and the task run, a
+ * harness, model, or effort picked on one of them included. One whose last line was switched onto
+ * Claude Desktop is none, since nothing tells when the session that line opens there is over. A
  * variant of the project's recipe file or of the person's own joining that recipe, every stored
  * variant of it, a rename's copy, a duplicate, and a `custom N` alike, and a variant of another
  * recipe, whatever it holds, is none: it runs its lines as a chain and nothing after them.
  */
 export function endsInTaskRun(recipe: Recipe, variant: Variant): boolean {
-  return recipe.name === PREPARE_AND_EXECUTE_RECIPE && recipe.group === 'shipped' && variantOrigin(variant) === 'shipped' && variant.lines.length > 0;
+  const last = variant.lines[variant.lines.length - 1];
+  return (
+    recipe.name === PREPARE_AND_EXECUTE_RECIPE &&
+    recipe.group === 'shipped' &&
+    variantOrigin(variant) === 'shipped' &&
+    last !== undefined &&
+    readLine(last)?.harness !== 'claude-desktop'
+  );
 }
 
 /** A block of lines read beneath a heading: undefined until its first fence opens. */
@@ -537,6 +550,15 @@ function storedVariant(stored: StoredVariant, file: string): Variant {
   };
 }
 
+/**
+ * The variant `read`, read from a file of origin `origin` in the recipe `recipe`, with the picks
+ * `store` holds for it laid over its lines, or as read when it holds none.
+ */
+function changedVariant(read: Variant, recipe: string, origin: ReadOrigin, store: VariantStore): Variant {
+  const change = store.changes.find((each) => each.recipe === recipe && each.name === read.name && each.origin === origin);
+  return change === undefined ? read : variant(read.name, layPicks(read.lines, change.lines), origin, read.file);
+}
+
 /** Whether two stored variants stand in for the same shipped, project, or own variant, or both for none. */
 export function sameCopies(one: ReadVariantRef | undefined, other: ReadVariantRef | undefined): boolean {
   return one === undefined || other === undefined ? one === other : one.name === other.name && one.origin === other.origin;
@@ -545,7 +567,8 @@ export function sameCopies(one: ReadVariantRef | undefined, other: ReadVariantRe
 /**
  * Lays the variant store `store`, read from `file`, over the merged recipe list: in each recipe a
  * stored copy stands in for the shipped or own variant it copies, in that variant's place, the
- * first copy of a variant doing so; a hidden variant not copied is left out; every other stored
+ * first copy of a variant doing so; a hidden variant not copied is left out; a variant the store
+ * holds picks for has them laid over the lines its file holds (`layPicks`); every other stored
  * variant of the recipe follows, in the store's order. Of stored variants of one recipe carrying
  * one name and standing in for the same variant, or for none, the first is kept, so a copy of a
  * shipped variant and a copy of an own variant of that name stand side by side as the two do.
@@ -586,7 +609,7 @@ export function overlayVariantStore(recipes: readonly Recipe[], store: VariantSt
       if (store.hidden.some((hidden) => hidden.recipe === recipe.name && hidden.name === each.name && hidden.origin === origin)) {
         continue;
       }
-      variants.push(each);
+      variants.push(changedVariant(each, recipe.name, origin as ReadOrigin, store));
     }
     variants.push(...stored.filter((record) => !placed.has(record)).map((record) => storedVariant(record, file)));
     if (variants.length > 0) {

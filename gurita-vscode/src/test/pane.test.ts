@@ -1795,7 +1795,7 @@ interface EditedVariant extends ListedVariant {
   rows: PostedRow[];
 }
 
-test("a pick in a line's dropdown on a shipped variant leaves it unchanged beside a custom N holding the changed line, a second pick keeping the name and a reset restoring the lines", async () => {
+test("a pick in a line's dropdown on a shipped variant changes the line in place, the page's button following, a stored variant changed in the store and its reset restoring the lines", async () => {
   const home = process.env.HOME;
   const fakeHome = fs.mkdtempSync(path.join(os.tmpdir(), 'gurita-pane-home-'));
   process.env.HOME = fakeHome;
@@ -1850,61 +1850,47 @@ test("a pick in a line's dropdown on a shipped variant leaves it unchanged besid
       ['default', [{ skill: 'review-mission-requirements', interactive: false, harness: 'claude' }]],
     ], 'each line running a gurita: skill is posted with its row, the own line without an editor included');
 
-    // A model pick on a shipped variant's line: the variant stays as it is, a custom 1 holding the changed line added after the others.
+    // A model pick on a shipped variant's line changes it in place, the pick alone kept, none added.
     let shown = await pick({ type: 'replaceLineValue', recipe: 'Review requirements', variant: { name: 'Claude Code', origin: 'shipped' }, line: 1, kind: 'model', value: 'fable' });
     const changed = shippedLines[1].replace('--model "opus"', '--model "fable"');
-    assert.deepStrictEqual(stored().variants, [
-      { recipe: 'Review requirements', name: 'custom 1', lines: [shippedLines[0], changed, shippedLines[2]], from: { name: 'Claude Code', origin: 'shipped' } },
+    const names = [['Claude Code', 'shipped', true], ['Antigravity', 'shipped', false], ['default', 'own', false]];
+    assert.deepStrictEqual(stored().variants, []);
+    assert.deepStrictEqual(stored().changes, [
+      { recipe: 'Review requirements', name: 'Claude Code', origin: 'shipped', lines: [{ skill: 'provide-alternatives-to-all-open-questions', model: 'fable', on: 'claude' }] },
     ]);
-    assert.deepStrictEqual(shown.variants.map((each) => [each.name, each.origin, each.isDefault]), [
-      ['Claude Code', 'shipped', true],
-      ['Antigravity', 'shipped', false],
-      ['default', 'own', false],
-      ['custom 1', 'stored', false],
-    ], 'the shipped variant stays listed and the default, custom 1 beside it');
-    assert.deepStrictEqual(shown.variants[0].lines, shippedLines, 'the shipped variant is unchanged');
-    assert.deepStrictEqual(shown.variants[3].lines, [shippedLines[0], changed, shippedLines[2]]);
-    assert.deepStrictEqual(shown.variants[3].editors[1], { harness: 'claude', model: 'fable', effort: 'high', harnesses: ALL_HARNESSES, ...EARLIER_LINE });
-    assert.deepStrictEqual(shown.variants[3].from, { name: 'Claude Code', origin: 'shipped' });
-    assert.deepStrictEqual(shown.entry.variants.map((each) => each.name), ['Claude Code', 'Antigravity', 'default', 'custom 1'], "the mission page's dropdown lists custom 1 last");
-    assert.strictEqual(selectedName(shown.entry), 'Claude Code', 'custom 1 is not selected');
-    assert.deepStrictEqual(shown.entry.lines, shippedLines, "the page's button still runs the shipped lines");
+    assert.deepStrictEqual(shown.variants.map((each) => [each.name, each.origin, each.isDefault]), names, 'no variant is added');
+    assert.deepStrictEqual(shown.variants[0].lines, [shippedLines[0], changed, shippedLines[2]]);
+    assert.deepStrictEqual(shown.variants[0].editors[1], { harness: 'claude', model: 'fable', effort: 'high', harnesses: ALL_HARNESSES, ...EARLIER_LINE });
+    assert.deepStrictEqual(shown.entry.variants.map((each) => each.name), ['Claude Code', 'Antigravity', 'default']);
+    assert.strictEqual(selectedName(shown.entry), 'Claude Code');
+    assert.deepStrictEqual(shown.entry.lines, [shippedLines[0], changed, shippedLines[2]], "the page's button runs the changed line");
 
-    // An effort pick, from the harness's whole effort list, on custom 1 changes it in the store, its name kept.
-    shown = await pick({ type: 'replaceLineValue', recipe: 'Review requirements', variant: { name: 'custom 1', origin: 'stored' }, line: 1, kind: 'effort', value: 'xhigh' });
-    assert.strictEqual(stored().variants.length, 1, 'custom 1 is changed in place');
-    assert.strictEqual(stored().variants[0].name, 'custom 1', 'a second edit of custom 1 keeps its name');
-    assert.strictEqual(stored().variants[0].lines[1], changed.replace('--effort high', '--effort xhigh'));
+    // An effort pick, from the harness's whole effort list, joins the model picked on the line.
+    shown = await pick({ type: 'replaceLineValue', recipe: 'Review requirements', variant: { name: 'Claude Code', origin: 'shipped' }, line: 1, kind: 'effort', value: 'xhigh' });
+    assert.strictEqual(shown.variants[0].lines[1], changed.replace('--effort high', '--effort xhigh'));
 
-    // An Antigravity line takes its own harness's effort list, and its custom takes the next number.
+    // An Antigravity line takes its own harness's effort list.
     shown = await pick({ type: 'replaceLineValue', recipe: 'Review requirements', variant: { name: 'Antigravity', origin: 'shipped' }, line: 0, kind: 'effort', value: 'high' });
-    assert.match(shown.variants[4].lines[0], /--model "gemini-4-argon" --effort high;$/);
-    assert.deepStrictEqual(shown.variants.map((each) => [each.name, each.origin]), [
-      ['Claude Code', 'shipped'],
-      ['Antigravity', 'shipped'],
-      ['default', 'own'],
-      ['custom 1', 'stored'],
-      ['custom 2', 'stored'],
-    ]);
+    assert.match(shown.variants[1].lines[0], /--model "gemini-4-argon" --effort high;$/);
+    assert.deepStrictEqual(shown.variants.map((each) => [each.name, each.origin, each.isDefault]), names);
 
-    // A recipe of one block: its default stays unchanged beside its custom 1, a second edit keeps the name, and a reset restores the lines.
+    // A stored custom N an earlier version made is listed as any stored variant, a pick changing it in the store and its reset restoring its source's lines.
     const mixed = ['agy -p "/gurita:review-mission-requirements --mission <path>" --model "gemini-4-argon" --effort medium;'];
-    shown = await pick({ type: 'replaceLineValue', recipe: 'Mixed review', variant: { name: 'default', origin: 'shipped' }, line: 0, kind: 'effort', value: 'high' }, 'Mixed review');
-    assert.deepStrictEqual(shown.variants.map((each) => [each.name, each.origin, each.isDefault]), [['default', 'shipped', true], ['custom 1', 'stored', false]]);
-    assert.deepStrictEqual(shown.variants[0].lines, mixed, 'the default is unchanged');
+    const kept = { recipe: 'Mixed review', name: 'custom 1', lines: mixed, from: { name: 'default', origin: 'shipped' } };
+    fs.writeFileSync(store, JSON.stringify({ ...stored(), variants: [kept] }));
     shown = await pick({ type: 'replaceLineValue', recipe: 'Mixed review', variant: { name: 'custom 1', origin: 'stored' }, line: 0, kind: 'model', value: 'claude-opus-5-5' }, 'Mixed review');
-    assert.deepStrictEqual(shown.variants.map((each) => each.name), ['default', 'custom 1'], 'a second edit of custom 1 keeps its name');
-    assert.deepStrictEqual(shown.variants[1].lines, ['agy -p "/gurita:review-mission-requirements --mission <path>" --model "claude-opus-5-5" --effort high;']);
+    assert.deepStrictEqual(shown.variants.map((each) => [each.name, each.origin, each.isDefault]), [['default', 'shipped', true], ['custom 1', 'stored', false]]);
+    assert.deepStrictEqual(shown.variants.map((each) => each.lines), [mixed, ['agy -p "/gurita:review-mission-requirements --mission <path>" --model "claude-opus-5-5" --effort medium;']]);
     assert.strictEqual(selectedName(shown.entry), 'default');
     shown = await pick({ type: 'resetVariantLines', recipe: 'Mixed review', variant: { name: 'custom 1', origin: 'stored' } }, 'Mixed review');
     assert.deepStrictEqual(shown.variants.map((each) => [each.name, each.origin, each.lines]), [['default', 'shipped', mixed], ['custom 1', 'stored', mixed]], 'the reset restores the lines under the same name');
-    assert.deepStrictEqual(stored().variants.filter((each: { recipe: string }) => each.recipe === 'Mixed review').map((each: { name: string }) => each.name), ['custom 1'], 'its entry stays in the store');
+    assert.deepStrictEqual(stored().variants, [kept], 'its entry stays in the store');
     assert.deepStrictEqual(shown.entry.variants.map((each) => each.name), ['default', 'custom 1']);
 
     // A value the list does not offer, the value the line carries, a line without a control, a reset of a variant not stored, or a message not in form writes and posts nothing.
     const before = fs.readFileSync(store, 'utf8');
     const quiet = posted.length;
-    const copy = { name: 'custom 1', origin: 'stored' };
+    const copy = { name: 'Claude Code', origin: 'shipped' };
     send({ type: 'replaceLineValue', recipe: 'Review requirements', variant: copy, line: 0, kind: 'effort', value: 'max' });
     send({ type: 'replaceLineValue', recipe: 'Review requirements', variant: copy, line: 0, kind: 'model', value: 'gemini-4-argon' });
     send({ type: 'replaceLineValue', recipe: 'Review requirements', variant: copy, line: 0, kind: 'model', value: 'fable' });
@@ -1971,33 +1957,28 @@ test("a pick in a line's harness dropdown rewrites the line onto the picked harn
     // Antigravity's lists starting from its shipped claude-opus-5-5 and high.
     let shown = await pick({ type: 'replaceLineHarness', recipe: 'Review requirements', variant: { name: 'Claude Code', origin: 'shipped' }, line: 0, harness: 'antigravity' });
     const onAgy = 'agy -p "/gurita:review-mission-requirements --mission <path>" --model "claude-opus-5-5" --effort high;';
-    assert.deepStrictEqual(stored().variants, [
-      { recipe: 'Review requirements', name: 'custom 1', lines: [onAgy, shippedLines[1], shippedLines[2]], from: { name: 'Claude Code', origin: 'shipped' } },
-    ], 'a shipped variant gets a custom 1 holding the rewritten line beside it');
-    assert.deepStrictEqual(shown.variants.map((each) => [each.name, each.origin]), [['Claude Code', 'shipped'], ['Antigravity', 'shipped'], ['default', 'own'], ['custom 1', 'stored']]);
-    assert.deepStrictEqual(shown.variants[0].lines, shippedLines, 'the shipped variant is unchanged');
-    assert.deepStrictEqual(shown.variants[3].editors[0], { harness: 'antigravity', model: 'claude-opus-5-5', effort: 'high', harnesses: ALL_HARNESSES, ...EARLIER_LINE }, "the redrawn row's dropdowns stand on Antigravity");
-    assert.deepStrictEqual(shown.variants[3].rows[0], { skill: 'review-mission-requirements', interactive: false, harness: 'antigravity' });
-    assert.deepStrictEqual(shown.entry.lines, shippedLines, "the page's button still runs the selected shipped variant");
-    const entry = await entryAfter({ type: 'selectVariant', mission: SIGMA, recipe: 'Review requirements', variant: 'custom 1' }, SIGMA, 'Review requirements');
-    assert.strictEqual(selectedName(entry), 'custom 1');
-    assert.deepStrictEqual(entry.lines, [onAgy, shippedLines[1], shippedLines[2]], "the page's button runs the rewritten line once custom 1 is selected");
+    assert.deepStrictEqual(stored().changes, [
+      { recipe: 'Review requirements', name: 'Claude Code', origin: 'shipped', lines: [{ skill: 'review-mission-requirements', harness: 'agy', form: 'headless', model: 'claude-opus-5-5', effort: 'high' }] },
+    ], 'the harness is kept with its form and the model and effort it set');
+    assert.deepStrictEqual(shown.variants.map((each) => [each.name, each.origin]), [['Claude Code', 'shipped'], ['Antigravity', 'shipped'], ['default', 'own']], 'no variant is added');
+    assert.deepStrictEqual(shown.variants[0].editors[0], { harness: 'antigravity', model: 'claude-opus-5-5', effort: 'high', harnesses: ALL_HARNESSES, ...EARLIER_LINE }, "the redrawn row's dropdowns stand on Antigravity");
+    assert.deepStrictEqual(shown.variants[0].rows[0], { skill: 'review-mission-requirements', interactive: false, harness: 'antigravity' });
+    assert.deepStrictEqual(shown.entry.lines, [onAgy, shippedLines[1], shippedLines[2]], "the page's button runs the rewritten line");
 
-    // An offered effort is kept, and custom 1 is changed in place.
-    const copy = { name: 'custom 1', origin: 'stored' };
+    // An offered effort is kept.
+    const copy = { name: 'Claude Code', origin: 'shipped' };
     shown = await pick({ type: 'replaceLineHarness', recipe: 'Review requirements', variant: copy, line: 1, harness: 'antigravity' });
-    assert.strictEqual(stored().variants.length, 1);
-    assert.strictEqual(stored().variants[0].name, 'custom 1', 'a second edit of custom 1 keeps its name');
-    assert.strictEqual(stored().variants[0].lines[1], 'agy -p "/gurita:provide-alternatives-to-all-open-questions --mission <path>" --model "claude-opus-5-5" --effort high;');
+    assert.deepStrictEqual(stored().variants, []);
+    assert.strictEqual(shown.variants[0].lines[1], 'agy -p "/gurita:provide-alternatives-to-all-open-questions --mission <path>" --model "claude-opus-5-5" --effort high;');
 
-    // Antigravity to Claude Code, its medium kept since Claude Code's shipped list offers it, and back again on custom 1.
+    // Antigravity to Claude Code, its medium kept since Claude Code's shipped list offers it, and the first line back again.
     shown = await pick({ type: 'replaceLineHarness', recipe: 'Review requirements', variant: { name: 'Antigravity', origin: 'shipped' }, line: 0, harness: 'claude' });
-    assert.strictEqual(shown.variants[4].name, 'custom 2');
-    assert.strictEqual(shown.variants[4].lines[0], 'claude -p "/gurita:review-mission-requirements --mission <path>" --model "fable" --effort medium;');
-    assert.deepStrictEqual(shown.variants[4].editors[0], { harness: 'claude', model: 'fable', effort: 'medium', harnesses: LAST_LINE_HARNESSES, ...LAST_LINE });
+    assert.strictEqual(shown.variants.length, 3);
+    assert.strictEqual(shown.variants[1].lines[0], 'claude -p "/gurita:review-mission-requirements --mission <path>" --model "fable" --effort medium;');
+    assert.deepStrictEqual(shown.variants[1].editors[0], { harness: 'claude', model: 'fable', effort: 'medium', harnesses: LAST_LINE_HARNESSES, ...LAST_LINE });
     shown = await pick({ type: 'replaceLineHarness', recipe: 'Review requirements', variant: copy, line: 0, harness: 'claude' });
     const backOnClaude = 'claude -p "/gurita:review-mission-requirements --mission <path>" --model "fable" --effort high;';
-    assert.strictEqual(shown.variants[3].lines[0], backOnClaude, 'the way back takes the first listed model and keeps the offered effort');
+    assert.strictEqual(shown.variants[0].lines[0], backOnClaude, 'the way back takes the first listed model and keeps the offered effort');
 
     // Claude Code to Codex: with Codex's shipped model and effort removed, no Codex model is listed, and the switch is refused
     // in today's error notification, nothing written.
@@ -2012,7 +1993,7 @@ test("a pick in a line's harness dropdown rewrites the line onto the picked harn
     shown = await pick({ type: 'replaceLineHarness', recipe: 'Review requirements', variant: copy, line: 0, harness: 'codex' });
     assert.deepStrictEqual(notifications, ['The harness could not be changed: The codex model list offers no model to rewrite a line with.']);
     assert.strictEqual(fs.readFileSync(store, 'utf8'), before, 'a refused switch writes nothing');
-    assert.strictEqual(shown.variants[3].lines[0], backOnClaude);
+    assert.strictEqual(shown.variants[0].lines[0], backOnClaude);
 
     // With a Codex model and no Codex effort listed, the switch goes ahead and writes no effort override.
     typedValues.push('gpt-5.5');
@@ -2021,9 +2002,9 @@ test("a pick in a line's harness dropdown rewrites the line onto the picked harn
     assert.deepStrictEqual((await postedLists(listsFrom)).codex, { models: ['gpt-5.5'], efforts: [] });
     shown = await pick({ type: 'replaceLineHarness', recipe: 'Review requirements', variant: copy, line: 0, harness: 'codex' });
     const onCodex = "codex exec '$gurita:review-mission-requirements --mission <path>' -m \"gpt-5.5\";";
-    assert.strictEqual(stored().variants[0].lines[0], onCodex);
-    assert.deepStrictEqual(shown.variants[3].editors[0], { harness: 'codex', model: 'gpt-5.5', harnesses: ALL_HARNESSES, ...EARLIER_LINE }, 'a Codex line without the override gets no effort dropdown');
-    assert.deepStrictEqual(shown.variants[3].rows[0], { skill: 'review-mission-requirements', interactive: false, harness: 'codex' });
+    assert.strictEqual(shown.variants[0].lines[0], onCodex);
+    assert.deepStrictEqual(shown.variants[0].editors[0], { harness: 'codex', model: 'gpt-5.5', harnesses: ALL_HARNESSES, ...EARLIER_LINE }, 'a Codex line without the override gets no effort dropdown');
+    assert.deepStrictEqual(shown.variants[0].rows[0], { skill: 'review-mission-requirements', interactive: false, harness: 'codex' });
     inputBoxes.length = 0;
 
     // With a Codex effort listed, an effort Codex offers is kept, written as the override.
@@ -2032,13 +2013,13 @@ test("a pick in a line's harness dropdown rewrites the line onto the picked harn
     send({ type: 'addHarnessValue', harness: 'codex', kind: 'effort' });
     assert.deepStrictEqual((await postedLists(effortsFrom)).codex, { models: ['gpt-5.5'], efforts: ['high'] });
     shown = await pick({ type: 'replaceLineHarness', recipe: 'Review requirements', variant: copy, line: 1, harness: 'codex' });
-    assert.strictEqual(stored().variants[0].lines[1], "codex exec '$gurita:provide-alternatives-to-all-open-questions --mission <path>' -m \"gpt-5.5\" -c model_reasoning_effort=high;");
-    assert.deepStrictEqual(shown.variants[3].editors[1], { harness: 'codex', model: 'gpt-5.5', effort: 'high', harnesses: ALL_HARNESSES, ...EARLIER_LINE });
+    assert.strictEqual(shown.variants[0].lines[1], "codex exec '$gurita:provide-alternatives-to-all-open-questions --mission <path>' -m \"gpt-5.5\" -c model_reasoning_effort=high;");
+    assert.deepStrictEqual(shown.variants[0].editors[1], { harness: 'codex', model: 'gpt-5.5', effort: 'high', harnesses: ALL_HARNESSES, ...EARLIER_LINE });
     inputBoxes.length = 0;
 
     // Codex back to Claude Code: a line without the override takes the first listed effort, the shipped line given back.
     shown = await pick({ type: 'replaceLineHarness', recipe: 'Review requirements', variant: copy, line: 0, harness: 'claude' });
-    assert.strictEqual(shown.variants[3].lines[0], shippedLines[0], 'the round trip gives the shipped line');
+    assert.strictEqual(shown.variants[0].lines[0], shippedLines[0], 'the round trip gives the shipped line');
 
     // The harness the line runs on, a harness not named, a line without both flags, or a message not in form writes and posts nothing.
     before = fs.readFileSync(store, 'utf8');

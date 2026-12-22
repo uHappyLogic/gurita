@@ -824,6 +824,16 @@ test('only the shipped Derive and complete tasks variant ends in the task run, n
     ],
     'every stored variant of it, a rename\'s copy, a custom N, and a copy of a retired variant alike, runs its lines as a chain alone',
   );
+  const picked = (pick: unknown): Recipe => {
+    const change = { recipe: PREPARE_AND_EXECUTE_RECIPE, name: 'answer, derive, assign, complete', origin: 'shipped', lines: [{ skill: 'derive-tasks', ...(pick as object) }] };
+    return byName(overlayVariantStore(merged, parseVariantStore(JSON.stringify({ changes: [change] }), file), file), PREPARE_AND_EXECUTE_RECIPE);
+  };
+  const cheaper = picked({ model: 'sonnet', on: 'claude' });
+  assert.match(cheaper.variants[0].lines[1], /--model "?sonnet"?/);
+  assert.ok(endsInTaskRun(cheaper, cheaper.variants[0]), 'the shipped variant with a model picked on a line still ends in the task run');
+  const sent = picked({ harness: 'claude-desktop', form: 'interactive' });
+  assert.match(sent.variants[0].lines[1], /^claude-desktop /);
+  assert.ok(!endsInTaskRun(sent, sent.variants[0]), 'with its last line sent to Claude Desktop, whose end nothing tells, it does not');
   const page = (remembered: string) =>
     pageRecipes(stageRecipes(merged, 'derive'), ['path'], new Map([[PREPARE_AND_EXECUTE_RECIPE, remembered]])).find((entry) => entry.name === PREPARE_AND_EXECUTE_RECIPE);
   for (const name of ['Project chain', 'Mine']) {

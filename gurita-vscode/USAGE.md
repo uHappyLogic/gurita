@@ -1250,9 +1250,12 @@ once on `Loop finished: no task remains`. A task list that does not read once th
 starts nothing more, shown as `The task run of <path> was not started: its task list could not be read.`,
 and a step that cannot start shows `Auto-assign of <path> was not started: <cause>`.
 
-Only the shipped variant runs so. A variant of the project's recipe file or of your own joining the
+Only the shipped variant runs so, a harness, model, or effort picked on one of its lines in the
+Settings window included; with its last line picked onto Claude Desktop alone it runs as a chain
+ending in Claude Desktop, with nothing after it, since nothing tells when that session is over. A
+variant of the project's recipe file or of your own joining the
 recipe by its `### Derive and complete tasks` heading, and every variant stored for it in the
-Settings window, a rename's copy, a duplicate, or a `custom N` made from a line's dropdown, runs its
+Settings window, a rename's copy, a duplicate, or a `custom N` an earlier version made, runs its
 lines as a chain and nothing after them, with no Auto-assign step and no task run, as does a recipe
 of your own holding the same lines: no recipe file has a form or a marker for the step or the task
 run. To complete the tasks after such a chain, end it with an interactive `complete-all-tasks` line
@@ -1745,8 +1748,8 @@ window opens in three layers, and the extension queries no harness for any of th
   stand whatever the recipe files hold, so no list shrinks when a line leaves the shipped file:
   Antigravity's and Codex's lists keep their values though no shipped line carries them any more.
 - **The values the lines carry.** The values the lines of the shipped recipes, the project's
-  recipe file, your own recipes, and your stored variants (those under a recipe name no recipe file
-  holds included) carry are still read and merged in after
+  recipe file, your own recipes, your stored variants (those under a recipe name no recipe file
+  holds included), and the variants a pick changed carry are still read and merged in after
   the shipped ones, in the order they first appear, a value the shipped list already holds not
   listed twice: `--model` and `--effort` on a `claude` or `agy` line, and on a `codex` line `-m`
   for the model and the config override `-c model_reasoning_effort=<level>` for the effort. The
@@ -2051,7 +2054,7 @@ is no task run, and is drawn on no page; and deleting it takes the button off th
 shipped variant takes its button off. Each
 variant shows its name, its lines in the name's hover text, and where it comes from (`shipped`,
 `the project's` for the project's recipe file, `yours` for your own recipe file, `stored` for a
-duplicate or a `custom N` a line edit added, or `stored copy of` the variant a rename made it
+duplicate or a `custom N` an earlier version made, or `stored copy of` the variant a rename made it
 stand in for), and the recipe's default is marked
 **Default**. A button recipe carries a note
 that its default is the variant its button runs until another variant is selected in the dropdown
@@ -2082,10 +2085,11 @@ recipe file:
   listed after the recipe's other variants and remembering the variant it was made from.
 - **Rename** asks for the new name, the box opening with the current name filled in. A shipped
   variant or one of the project's or your own recipe file gets a stored copy of the new name standing in for it in
-  its place; a stored variant is renamed in the store. When the variant is the picked default,
+  its place, holding its lines as they stand, what you picked on them included, and taking up no later
+  change of the file; a stored variant is renamed in the store. When the variant is the picked default,
   the pick goes with it to the new name.
 - **Delete** takes the variant out of its recipe. A shipped variant or one of the project's or your
-  own recipe file gets a record hiding it, and is then listed as **Deleted** with a **Reset** control alone; a
+  own recipe file gets a record hiding it, what you picked on its lines dropped, and is then listed as **Deleted** with a **Reset** control alone; a
   stored duplicate leaves the store; a stored copy leaves it and hides the variant it stood in
   for. Deleting the picked default drops the pick, and the recipe falls back to its first listed
   variant.
@@ -2249,26 +2253,44 @@ and the interactive line of the shipped `discuss-new-task`,
 becomes
 `claude-desktop "/gurita:discuss-new-task --mission <path> <issue description>"; # interactive`.
 On a chain the pick rewrites the last line alone, its earlier lines kept as they stand: on
-`Review requirements` it stores a `custom N` holding the chain's first three lines unchanged and, as its
+`Review requirements` the chain keeps its first three lines unchanged and gets, as its
 last line, `claude-desktop "/gurita:recommend-all-open-questions --mission <path>"; # interactive`.
 How each such variant is run is described under Sending an action to Claude Desktop below.
 A Claude Desktop line is drawn as its skill's name with its `interactive` mark and Claude Desktop
 as its harness, as text: it gets no harness, model, or effort dropdown, so it is not switched back
-from its row, and a stored `custom N` holding it returns to the line it was made from through its
-**Reset**. No indicator of the dropped values is drawn in the window, on the action's button, or
+from its row. A stored variant holding it returns to the lines it was made from through its
+**Reset**, and a shipped variant, or one of the project's or your own recipe file, to its file's lines
+once you delete it and reset the **Deleted** entry. No indicator of the dropped values is drawn in the window, on the action's button, or
 at the send.
 
-A pick, of any harness, is written to
-`~/.gurita/variants.json`. On a shipped variant or one of the project's or your own recipe file,
-one named `default` included, the variant is left untouched and listed, and a stored variant named `custom N` is
-added beside it, after the recipe's other variants, holding the changed lines, N the lowest number
-from 1 that no variant of the recipe carries (`custom 1`, then `custom 2`, a number freed by a
-delete taken again). The new variant is neither selected in any dropdown nor made the default, so
-every button runs what it ran before until you select it or make it the default, and it remembers
-the variant it was made from, which its **Reset** returns its lines to. On a stored variant, a
-`custom N` included, the line is changed in the store and the variant keeps its name, so a second
-pick on `custom 1` changes `custom 1`. Like every other edit, a pick is shown at once in the window
-and on the mission pages.
+A pick, of any harness, model, or effort, changes its variant in place, whether shipped, the
+project's, your own, or stored: the variant keeps its name, its place, and its standing as the
+default, so every button standing on it runs the changed line from the next click. Like every other
+edit, a pick is shown at once in the window and on the mission pages.
+
+None of the three recipe files is written. For a shipped variant or one of the project's or your own
+recipe file, `~/.gurita/variants.json` keeps only what you picked, per line, in its `changes` part:
+the harness with its form, the model, and the effort, each only where picked, a harness pick bringing
+the model and effort it set. At every read the picks are laid over the lines the file holds then, so
+an update of the extension, or an edit of the project's or your own file, still reaches a variant you
+changed:
+
+- New, removed, and reordered steps, changed prompts and flags, and every value you did not pick
+  come from the file.
+- A pick finds its line by the skill the line runs, and by order where a chain runs one skill twice;
+  lines of a known harness that run no skill are told apart by their order among themselves.
+- A pick whose line is gone, or that its line can no longer take, is not laid, and the file's own
+  value stands there, with no mark: an interactive or Claude Desktop pick on a line that is no longer
+  the last, or a model picked on Claude Code where the file's line now runs on Antigravity. It stays
+  in the store, and is laid again once the file holds a line that takes it, until you pick anew on
+  the line.
+
+A stored variant holds its lines whole, and a pick changes them in the store.
+
+A pick no longer makes a `custom N`. Earlier versions left a shipped, project, or own variant
+untouched and added a stored variant of that name beside it for each pick; those standing are kept
+until you delete them, as any other stored variant: listed and selectable, able to be the default,
+renamed, deleted, and reset by hand, and changed in place by a pick.
 
 ### Discord
 
@@ -3306,8 +3328,7 @@ No shipped recipe holds an Antigravity or a Codex line, and none holds `<Task Ti
 line is composed by the task run itself (see The task run below).
 
 No shipped recipe holds a Claude Desktop line: a variant that sends an action to Claude Desktop is
-one you make, such as a `custom N` from a harness dropdown in the Settings window (see Variants
-above).
+one you change so yourself, from a harness dropdown in the Settings window (see Variants above).
 
 ### The project's recipe file
 
@@ -4089,8 +4110,8 @@ nothing; nothing runs in its place.
 
 ### A chain ending in Claude Desktop
 
-A chain whose last line opens with `claude-desktop`, such as a `custom N` of `Review requirements` or of
-`Derive tasks` made from its last line's harness dropdown, runs its earlier lines first, as an
+A chain whose last line opens with `claude-desktop`, such as `Review requirements` or `Derive tasks`
+once its last line is picked onto it in the harness dropdown, runs its earlier lines first, as an
 ordinary run in a terminal of its own: the runner is handed those lines alone, never the Desktop
 word, the run is tracked until it ends (see When a run ends above), the mission's page drawing
 every action button disabled meanwhile as for any run, and the live missions are re-read at its end

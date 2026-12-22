@@ -1242,7 +1242,7 @@ test('an install request naming no harness, or no scope Claude Code offers, star
   assert.strictEqual(pluginRuns.pluginRunGoing(), undefined);
 });
 
-test("a Claude Desktop pick in the harness dropdown stores the line rewritten as a custom N variant, a headless one-line variant and a chain's last line included, and one on an earlier line of a chain writes nothing", async () => {
+test("a Claude Desktop pick in the harness dropdown changes the line in place, a headless one-line variant and a chain's last line included, and one on an earlier line of a chain writes nothing", async () => {
   const window = openWindow();
   const store = path.join(home, '.gurita', 'variants.json');
   const kept = fs.existsSync(store) ? fs.readFileSync(store, 'utf8') : undefined;
@@ -1260,36 +1260,34 @@ test("a Claude Desktop pick in the harness dropdown stores the line rewritten as
     from = window.posted.length;
     sendSettings({ type: 'replaceLineHarness', recipe: 'discuss-new-task', variant: { name: 'fable high', origin: 'shipped' }, line: 0, harness: 'claude-desktop' });
     await until(() => postedOf(window, 'variants', from).length > 0, 'the pick is posted to the window');
-    const stored = JSON.parse(fs.readFileSync(store, 'utf8')).variants as { recipe: string; name: string; lines: string[] }[];
+    type Listed = { recipes: { name: string; variants: { name: string; lines: string[] }[] }[] };
+    const linesOf = (recipe: string): [string, string[]][] | undefined =>
+      (postedOf(window, 'variants', from)[0].variants as Listed).recipes.find((each) => each.name === recipe)?.variants.map((each) => [each.name, each.lines]);
     assert.deepStrictEqual(
-      stored.filter((each) => each.recipe === 'discuss-new-task').map((each) => [each.name, each.lines]),
-      [['custom 1', ['claude-desktop "/gurita:discuss-new-task --mission <path> <issue description>"; # interactive']]],
-      'the rewritten line is stored as custom 1 in the variant store',
+      (JSON.parse(fs.readFileSync(store, 'utf8')).changes as { recipe: string }[]).filter((each) => each.recipe === 'discuss-new-task'),
+      [{ recipe: 'discuss-new-task', name: 'fable high', origin: 'shipped', lines: [{ skill: 'discuss-new-task', harness: 'claude-desktop', form: 'interactive' }] }],
+      'the pick alone is kept in the variant store',
     );
-    const listed = (postedOf(window, 'variants', from)[0].variants as { recipes: { name: string; variants: { name: string; lines: string[] }[] }[] }).recipes.find(
-      (each) => each.name === 'discuss-new-task',
-    );
-    assert.deepStrictEqual(listed?.variants.map((each) => each.name), ['fable high', 'custom 1'], 'the shipped variant stays listed beside its custom');
+    assert.deepStrictEqual(linesOf('discuss-new-task'), [['fable high', ['claude-desktop "/gurita:discuss-new-task --mission <path> <issue description>"; # interactive']]], 'the shipped variant is changed in place');
     from = window.posted.length;
     sendSettings({ type: 'replaceLineHarness', recipe: 'Finish mission', variant: { name: 'opus high', origin: 'shipped' }, line: 0, harness: 'claude-desktop' });
     await until(() => postedOf(window, 'variants', from).length > 0, "the pick on Finish mission's headless line is posted to the window");
-    const finish = (JSON.parse(fs.readFileSync(store, 'utf8')).variants as { recipe: string; name: string; lines: string[] }[]).filter((each) => each.recipe === 'Finish mission');
     assert.deepStrictEqual(
-      finish.map((each) => [each.name, each.lines]),
-      [['custom 1', ['claude-desktop "/gurita:finish-mission --mission <path>"; # interactive']]],
-      "Finish mission's headless line is stored made interactive on Claude Desktop, its -p, model, effort, and bypass flag dropped",
+      linesOf('Finish mission'),
+      [['opus high', ['claude-desktop "/gurita:finish-mission --mission <path>"; # interactive']]],
+      "Finish mission's headless line is made interactive on Claude Desktop, its -p, model, effort, and bypass flag dropped",
     );
     from = window.posted.length;
     sendSettings({ type: 'replaceLineHarness', recipe: 'Review requirements', variant: { name: 'starting state, review, alternatives, picks', origin: 'shipped' }, line: 3, harness: 'claude-desktop' });
     await until(() => postedOf(window, 'variants', from).length > 0, "the pick on Review requirements's last line is posted to the window");
-    const firstRun = (JSON.parse(fs.readFileSync(store, 'utf8')).variants as { recipe: string; name: string; lines: string[] }[]).filter((each) => each.recipe === 'Review requirements');
-    assert.deepStrictEqual(firstRun.map((each) => each.name), ['custom 1']);
-    assert.strictEqual(firstRun[0].lines.length, 4, 'the chain keeps its four lines');
-    assert.ok(firstRun[0].lines.slice(0, 3).every((each) => each.startsWith('claude -p ')), 'its earlier lines are kept');
+    const firstRun = linesOf('Review requirements') ?? [];
+    assert.deepStrictEqual(firstRun.map(([name]) => name), ['starting state, review, alternatives, picks']);
+    assert.strictEqual(firstRun[0][1].length, 4, 'the chain keeps its four lines');
+    assert.ok(firstRun[0][1].slice(0, 3).every((each) => each.startsWith('claude -p ')), 'its earlier lines are kept');
     assert.strictEqual(
-      firstRun[0].lines[3],
+      firstRun[0][1][3],
       'claude-desktop "/gurita:recommend-all-open-questions --mission <path>"; # interactive',
-      "Review requirements's last line is stored on Claude Desktop",
+      "Review requirements's last line goes to Claude Desktop",
     );
   } finally {
     if (kept === undefined) {
@@ -1319,7 +1317,7 @@ test('the window edits no line apart from the variants of its recipe: a duplicat
   assert.strictEqual(notifications.length, told, 'nothing is told');
 });
 
-test("a harness pick with its form in the dropdown stores the line rewritten into that form as a custom N variant, and an interactive pick on a line that is not last writes nothing", async () => {
+test("a harness pick with its form in the dropdown rewrites the line into that form in place, and an interactive pick on a line that is not last writes nothing", async () => {
   const window = openWindow();
   const store = path.join(home, '.gurita', 'variants.json');
   const kept = fs.existsSync(store) ? fs.readFileSync(store, 'utf8') : undefined;
@@ -1354,14 +1352,17 @@ test("a harness pick with its form in the dropdown stores the line rewritten int
     from = window.posted.length;
     sendSettings({ type: 'replaceLineHarness', recipe: 'Finish mission', variant: { name: 'opus high', origin: 'shipped' }, line: 0, harness: 'claude', form: 'interactive' });
     await until(() => postedOf(window, 'variants', from).length > 0, 'the pick is posted to the window');
-    const stored = JSON.parse(fs.readFileSync(store, 'utf8')).variants as { recipe: string; name: string; lines: string[] }[];
     assert.deepStrictEqual(
-      stored.filter((each) => each.recipe === 'Finish mission').map((each) => [each.name, each.lines]),
-      [['custom 1', ['claude "/gurita:finish-mission --mission <path>" --dangerously-skip-permissions --model "opus" --effort high; # interactive']]],
-      'the line rewritten into the interactive form is stored as custom 1 in the variant store',
+      (JSON.parse(fs.readFileSync(store, 'utf8')).changes as { recipe: string }[]).filter((each) => each.recipe === 'Finish mission'),
+      [{ recipe: 'Finish mission', name: 'opus high', origin: 'shipped', lines: [{ skill: 'finish-mission', harness: 'claude', form: 'interactive' }] }],
+      'the pick alone is kept in the variant store',
     );
     const finish = (postedOf(window, 'variants', from)[0].variants as Listed).recipes.find((each) => each.name === 'Finish mission');
-    assert.deepStrictEqual(finish?.variants.map((each) => [each.name, each.editors[0]?.form]), [['opus high', 'headless'], ['custom 1', 'interactive']], 'the shipped variant stays listed beside its custom');
+    assert.deepStrictEqual(
+      finish?.variants.map((each) => [each.name, each.lines, each.editors[0]?.form]),
+      [['opus high', ['claude "/gurita:finish-mission --mission <path>" --dangerously-skip-permissions --model "opus" --effort high; # interactive'], 'interactive']],
+      'the shipped variant is changed in place',
+    );
   } finally {
     if (kept === undefined) {
       fs.rmSync(store, { force: true });
