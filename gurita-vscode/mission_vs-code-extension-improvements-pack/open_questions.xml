@@ -37,57 +37,6 @@
       <drawback>It shows no person deciding anything and none of the idea&apos;s review and input, so it presents the journey&apos;s outline rather than how the extension is actually used, which the GIF is meant to showcase.</drawback>
     </alternative>
   </open-question>
-  <open-question id="Overlong button text">
-    <question>A button under Actions shows the action&apos;s name, beneath it the selected variant&apos;s name, such as starting state, review, alternatives, picks, and beneath that project for a project&apos;s variant, so both its width and its height follow the variant selected. How is a line longer than the shared width shown, wrapped onto further lines or cut short with the whole text in the hover, and is the button&apos;s height held the same too, which wrapping would change?</question>
-    <applied-principle>In sight, detail beside</applied-principle>
-    <applied-principle>Hold it by construction</applied-principle>
-    <recommendation option="Cut to one line, project mark inline">One line for each name, with the whole text in the hover and in the dropdown, gives every button exactly one size whatever is selected, at the compact height of two lines and with no line kept blank for a mark that is seldom there; a pick then changes neither width nor height, and the cut meets only a name longer than any the shipped recipes draw.</recommendation>
-    <alternative id="Cut to one line, project mark inline">
-      The action&apos;s name and the variant&apos;s name each take one line, cut with an ellipsis where longer than the shared width, the whole text standing in the hover above the variant&apos;s lines. The project mark moves up to the end of the variant&apos;s line, never cut itself, and every button in the list is held at the height of two lines.
-      <advantage>Every button has exactly one size whatever is selected, at the most compact height that still shows the variant on the button, with no line reserved for a mark that is seldom there.</advantage>
-      <drawback>The mark takes width from the name it stands beside, so a project&apos;s variant is cut sooner, and a cut name is read whole only by hovering or opening the dropdown, where two variants alike in their first words look the same on the button.</drawback>
-    </alternative>
-    <alternative id="Wrap, height follows">
-      A line longer than the shared width wraps onto as many further lines as it needs, the action&apos;s name and the variant&apos;s name alike, with project on a line of its own beneath. The height is not held: each button is as tall as the text of the variant selected.
-      <advantage>Every name is read whole on the button with no hover, and it is the smallest change: the chain recipes&apos; buttons already wrap once given a width, and only the nowrap on the other action buttons is lifted for this list.</advantage>
-      <drawback>Picking another variant still resizes the button and shifts the rows below it, the very change of size the goal wants kept as small as possible; only the direction moves from width to height.</drawback>
-    </alternative>
-    <alternative id="Wrap, tallest variant&apos;s height reserved">
-      A line longer than the shared width wraps onto as many further lines as it needs, and each button is held at the height its tallest offered variant takes, its project line included. Buttons of one list may differ in height, but none changes when another variant is selected.
-      <advantage>The only way to show every name whole on the button and still have no size change on a variant pick; the page already receives the names of all the variants a dropdown offers, so it has what it needs to reserve the room.</advantage>
-      <drawback>A button standing on a short variant shows empty room, one very long name in a project&apos;s or your own recipe makes its button tall for good, and reserving room for text not shown is the most drawing work of the set.</drawback>
-    </alternative>
-    <alternative id="Two lines then cut, height follows">
-      The variant&apos;s name, and the action&apos;s name too where it is overlong, wraps onto at most two lines and is cut with an ellipsis beyond that, the whole text standing in the hover above the variant&apos;s lines. The height is not held: a button grows by the second line and by the project line only where the variant selected needs them.
-      <advantage>Ordinary long names, the shipped 43-character &quot;starting state, review, alternatives, picks&quot; among them, can stay readable at a moderate width, while an extreme name can no longer stretch a button without limit.</advantage>
-      <drawback>A variant pick still changes the height, by a line or two, so the size is bounded rather than steady, and the longest names are cut as well.</drawback>
-    </alternative>
-    <alternative id="Two lines then cut, one height">
-      The variant&apos;s name wraps onto at most two lines and is cut with an ellipsis beyond that, the whole text standing in the hover above the variant&apos;s lines; an overlong action&apos;s name is cut on its one line. Every button in the list is held at one height with room for the action&apos;s name, two variant lines, and the project line, whether or not they are filled.
-      <advantage>Every button has the same size whatever is selected, and long variant names mostly stay readable on the button.</advantage>
-      <drawback>Every row becomes as tall as the rare worst case: most shipped variants are as short as &quot;fable high&quot;, and Pause execution and Auto-assign carry no variant at all, so a mission&apos;s list of about ten rows grows mostly by blank space.</drawback>
-    </alternative>
-    <alternative id="Cut to one line, height follows">
-      The action&apos;s name and the variant&apos;s name each take one line, cut with an ellipsis where longer than the shared width, the whole text standing in the hover above the variant&apos;s lines. The project line stays beneath and is drawn only for a project&apos;s variant, so the height is two lines, or three for such a variant.
-      <advantage>Among shipped, own, and stored variants a pick changes nothing in the button&apos;s size, with a few stylesheet rules and no blank room anywhere.</advantage>
-      <drawback>Switching between a project&apos;s variant and any other still changes the height by a line, and a cut name is read whole only by hovering or opening the dropdown, the hover today holding the variant&apos;s lines and not its name.</drawback>
-    </alternative>
-    <alternative id="Cut to one line, three lines reserved">
-      The action&apos;s name and the variant&apos;s name each take one line, cut with an ellipsis where longer than the shared width, the whole text standing in the hover above the variant&apos;s lines. Every button in the list is held at the height of three lines, the third filled by project for a project&apos;s variant and blank otherwise.
-      <advantage>Every button has exactly one size whatever is selected, with project kept on a line of its own as it is drawn now, taking no width from the variant&apos;s name.</advantage>
-      <drawback>In a project with no recipe file of its own the third line is always blank, making every row taller for nothing, and a cut name is read whole only by hovering or opening the dropdown.</drawback>
-    </alternative>
-    <alternative id="Action name wraps, variant cut">
-      The two texts are treated apart: an overlong action&apos;s name wraps and is always shown whole, while the variant&apos;s name takes one line, cut with an ellipsis, the whole text standing in the hover above the variant&apos;s lines, with the project mark at the end of that line. A button&apos;s height is therefore set by its action&apos;s name alone and never changes with the variant selected, though buttons in one list may differ in height.
-      <advantage>What a button does is never cut, a long name of a project&apos;s or your own recipe included, and a variant pick still changes neither width nor height, since the action&apos;s name does not depend on the variant.</advantage>
-      <drawback>The buttons are of one width but not all of one height where an action&apos;s name wraps, and a long variant&apos;s name is read whole only by hovering or opening the dropdown.</drawback>
-    </alternative>
-    <alternative id="Variant name off the button">
-      The button shows the action&apos;s name alone, on one line cut with an ellipsis and whole in the hover where overlong, and is held at that one line&apos;s height. The selected variant&apos;s name, with its project mark, moves out of the button into the row&apos;s text to the right of the dropdown, beside the description, where it may wrap freely.
-      <advantage>It removes the cause: nothing drawn on the button depends on the variant, so its size cannot follow a pick, and the variant&apos;s name is still read whole on the page without a hover.</advantage>
-      <drawback>It gives up the design in which the button itself says what a click will run, makes these buttons differ from those on the question and decision cards, and moves the length into the description, whose row may then change height in a narrow window.</drawback>
-    </alternative>
-  </open-question>
   <open-question id="Shared action names">
     <question>Give input stands both on an idea&apos;s open question, running the recipe discuss-mission-idea-open-question-with-input, and on an idea&apos;s decision card, running discuss-in-mission-idea-context-on-decision. Once each entry in the configuration carries the name its action has in the UI, how are the entries of two actions carrying the same name told apart there?</question>
     <applied-principle>One rule for every member</applied-principle>

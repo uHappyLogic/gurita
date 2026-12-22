@@ -148,5 +148,9 @@ Each live mission and each idea keeps a colour handed out by today's rule in `sr
 
 Every button under Actions, on a mission's page and on an idea's page, has the one same width, given by one rule in the stylesheet both pages share. The buttons on the question and decision cards keep sizing to their text.
 
+### Overlong button text
+
+On a button under Actions the action's name and the variant's name each take one line, cut with an ellipsis where longer than the shared width, the whole text standing in the hover above the variant's lines. The project mark moves up to the end of the variant's line, never cut itself, and every button in the list is held at the height of two lines, so a pick changes neither a button's width nor its height.
+
 ## Out of Scope
 
