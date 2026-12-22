@@ -477,6 +477,46 @@
   </open-question>
   <open-question id="Reset target">
     <question>Each entry in the configuration is to carry a button that resets it to the default the extension proposes. What does that reset return an entry to where the extension proposes none: a variant of the project&apos;s gurita_recipes.md, a variant of your own recipe file, and a stored variant made by duplicating another?</question>
+    <alternative id="Own file, and source as it stands">
+      Every entry has a reset, each to its own origin. A variant of gurita_recipes.md or of your own recipe file returns to the lines its file holds now; a duplicate returns to the lines of the variant it was made from as that variant now stands, any change made to it in place included.
+      <advantage>One rule covers every entry, &quot;back to where it came from&quot;, and it extends the reset stored variants already have (the variant&apos;s `from`, read by `resetVariantLines`) without changing the store&apos;s form.</advantage>
+      <drawback>A duplicate&apos;s target moves: once its source has been changed in place, the reset gives those changed lines rather than any default, and a duplicate whose source was deleted from the store has nothing to return to. For project and own variants it works only if a pick made on them is kept apart from the file&apos;s text, which the question on entries edited in place owns.</drawback>
+    </alternative>
+    <alternative id="Own file, and file text at the root">
+      Every entry has a reset, each to text a recipe file holds. A variant of gurita_recipes.md or of your own recipe file returns to the lines its file holds now; a duplicate is followed back through the variants it was made from to the shipped, project, or own variant at the root, and returns to the lines that variant&apos;s file holds, changes made in place left out.
+      <advantage>A reset always lands on text written in a recipe file, never on another edited entry, so a duplicate descending from a shipped variant returns to exactly what the extension proposes.</advantage>
+      <drawback>A duplicate made to start from an already changed variant loses that starting point on reset, and the chain breaks where a stored variant in the middle was deleted, unless the root is recorded in the store as well. For project and own variants it works only if a pick made on them is kept apart from the file&apos;s text, which the question on entries edited in place owns.</drawback>
+    </alternative>
+    <alternative id="Own file, and lines as duplicated">
+      Every entry has a reset, each to its own starting text. A variant of gurita_recipes.md or of your own recipe file returns to the lines its file holds now; a duplicate returns to the lines it held at the moment it was made, kept in the store for the purpose.
+      <advantage>A duplicate&apos;s reset undoes exactly the edits made to that duplicate, whatever later happens to its source, its deletion included.</advantage>
+      <drawback>The store needs a new part per stored variant, which the duplicates already in ~/.gurita/variants.json lack and need a fallback for, and a duplicate of a shipped variant returns to old lines after an extension update changes the shipped ones. For project and own variants it works only if a pick made on them is kept apart from the file&apos;s text, which the question on entries edited in place owns.</drawback>
+    </alternative>
+    <alternative id="Own file, none for duplicates">
+      A variant of gurita_recipes.md or of your own recipe file has a reset, to the lines its file holds now. A duplicate has none, and the Reset it carries today is removed: it is changed by its controls, or deleted and made anew.
+      <advantage>Reset means one thing everywhere, &quot;as the recipe file has it&quot;, and an entry that only the store holds makes no claim to a default.</advantage>
+      <drawback>It takes away a control duplicates have now and leaves entries without the button the goal gives to each one. For project and own variants it works only if a pick made on them is kept apart from the file&apos;s text, which the question on entries edited in place owns.</drawback>
+    </alternative>
+    <alternative id="Recipe&apos;s shipped variant">
+      A project variant, an own variant, and a duplicate alike return to the lines of the variant the extension ships for the same recipe, each shipped recipe holding exactly one, and keep their own names. An entry of a recipe the extension does not ship has no reset.
+      <advantage>It is the literal reading of &quot;the default the extension proposes&quot;: in a shipped recipe the button gives the same, known working lines on whichever entry it is pressed.</advantage>
+      <drawback>It replaces a variant written to differ from the shipped one with a copy of it under a name that no longer fits, its own text not being what comes back. In Complete tasks the shipped variant holds no line, so a reset there would empty the entry, and recipes of your own or the project&apos;s go without the button.</drawback>
+    </alternative>
+    <alternative id="No file reset, source as it stands">
+      Today&apos;s rule is kept for these entries. A variant of gurita_recipes.md or of your own recipe file has no reset while it is listed, and a duplicate returns to the lines of the variant it was made from as that variant now stands.
+      <advantage>Nothing changes for these three kinds of entry, in code or in habit, and the new button is added only where the extension does propose a default.</advantage>
+      <drawback>Project and own variants go without the button the goal gives to each entry, and have no way back to their file&apos;s lines if picks come to change them in place, which the question on entries edited in place owns. A duplicate&apos;s reset may land on another entry&apos;s edited lines.</drawback>
+    </alternative>
+    <alternative id="No file reset, shipped root only">
+      Only what descends from a shipped variant has a reset. A duplicate whose chain of sources leads back to a shipped variant returns to the lines the extension ships for that variant; a duplicate rooted in a project or own variant, and the project and own variants themselves, have none.
+      <advantage>The button always gives the extension&apos;s own text and never overwrites lines the extension has no proposal for, while duplicates of shipped variants still get it.</advantage>
+      <drawback>Two duplicates that look alike differ in whether they carry the button, by an ancestry that may run through several entries, and duplicates of project and own variants lose the Reset they have now. Project and own variants have no way back to their file&apos;s lines if picks come to change them in place, which the question on entries edited in place owns.</drawback>
+    </alternative>
+    <alternative id="Shipped variants only">
+      None of the three has a reset. The button stands on what the extension ships alone, and the Reset a duplicate carries today is removed.
+      <advantage>It is the simplest rule to state: no default proposed, no button, and so no target to define, store, or explain for these entries.</advantage>
+      <drawback>It departs furthest from the goal&apos;s button on each entry and removes a control duplicates have now, so a wrong pick on one is undone only by hand or by duplicating again. Project and own variants have no way back to their file&apos;s lines if picks come to change them in place, which the question on entries edited in place owns.</drawback>
+    </alternative>
   </open-question>
   <open-question id="Reset button scope">
     <question>Each entry in the configuration is to carry a reset-to-default button, where Reset now stands only on a stored variant, returning its lines to those of the variant it was made from, and on a variant listed as Deleted. Does the new button stand on each variant and reset that variant alone, or on each recipe and return the whole recipe, its variants&apos; lines and names, its deleted variants, and its picked default, to what the extension ships?</question>
