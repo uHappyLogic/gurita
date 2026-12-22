@@ -112,5 +112,9 @@ The jump to an action's entry is a small icon-only control of its own, such as a
 
 The jump opens the Settings window on the action's recipe under Variants: the recipe is expanded, its expansion saved as a click on its heading saves it, and scrolled into view, every other recipe left as it stood, and no variant marked. A text in the filter box is cleared when it would hide the recipe or any of its variants, and otherwise left.
 
+### Palette commands on nothing
+
+The added commands are always listed in the Command Palette. Open Idea… waits for the live read to settle, as Open Mission… does, then shows an information notification when there is no idea to list and an error notification with the cause when no folder is open or the ideas cannot be read. New idea shows an error notification, before it asks for anything, only when no folder is open; while the ideas cannot be read it runs as usual. The side bar's New idea row runs the same command, so it refuses the same way.
+
 ## Out of Scope
 
