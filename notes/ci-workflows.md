@@ -1,0 +1,6 @@
+# The CI and traffic workflows
+
+This document owns the drift gate's one job and the copies of the traffic workflow. Why CI has no path filter and no matrix stands with the build's output in `notes/host-build.md`, and the workflow publishing the extension in `notes/releases.md`: read them before changing a trigger or the publish workflow.
+
+- **CI is one job that publishes nothing.** `drift-gate.yml` runs `--check`, both pytest runs, then Node 22 with `npm ci`, `npm test`, and `npm run package` in `gurita-vscode/`, the VSIX discarded. Every action in every workflow is pinned to a commit SHA, bumped by hand. Reason: a pull request must pass exactly what a maintainer runs, and a pinned SHA cannot move under the workflow. Retired forms: an action referenced by a tag.
+- **The traffic workflow's copies are kept in sync by hand.** Each definition's `.github/workflows/traffic-badges.yml` mirrors the root `.github/workflows/traffic-badges.yml`; find every copy with `grep -rn github-traffic-badge@ .github scripts/hosts` and bump the pinned SHA in all of them together. Reason: actions are pinned to SHAs bumped by hand, and the build renders but never compares the copies with the root file. Retired forms: none recorded.

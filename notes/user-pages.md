@@ -1,0 +1,14 @@
+# The user pages
+
+This document owns what a page of `docs/` may say. The pages leave the mechanics to these sources, and a page is checked against them:
+
+- `core/skills/`: each skill's `SKILL.md` is its exact behaviour and holds its Usage fence. The skill reference and the chains defer to these; check a page against them.
+- `core/shared/`: the shared procedures behind the skills' stops, gates, and commits. Check a page's account of a phase against them; never name them on a page.
+- `core/tools/`: each tool's `--help` and module docstring state its subcommands, flags, and output, for any tool mechanic a page once described.
+- `tests/fixed_console_lines.tsv`: every fixed console line with its source and kind, one row per line. Change a row together with the line it lists; the skill reference only links this file.
+- `tests/`: the suite that pins the tools' and the fixed calls' behaviour, for a mechanic a test states rather than a page.
+- `scripts/build_hosts.py`: its module docstring is the reference for the host build, the slot forms, and the check set, for anything about how a host's wording differs.
+- `README.md`: how a user installs the plugin on each host, under Installation, which the workflow page links rather than repeats.
+
+- **The pages carry user content only.** A page says what a user needs to run the plugin: what each skill is for, when to run it, what it reads, writes, and refuses, and the commit it leaves; the phases and their order; the chains and their flags; the claims and their metrics. Reason: `docs/` serves the plugin's users alone, and maintainer material written beside the user content had grown the pages to 188,503 bytes, most of it detail a user never acts on. Retired forms, which must not return to a page: tool subcommands, flags, and output fields; fixed shell calls and scratch-file, batch-call, staging, and lock-retry mechanics; `core/` file and shared-procedure names; host slot wording and each host's subagent tool names; field measurements, dates, and the history of replaced forms; the list of which tests check which claim.
+- **A mechanic already stated elsewhere is cut and not restated.** When a runtime file, a tool's `--help` or docstring, a test, or the build's docstring already states a mechanic, a page drops it, nothing restates it, and this document names the source instead. Reason: the source is what runs and what the suite checks, and a second statement of it drifts from it without any check failing. Retired forms: moving the cut material into a node instead of dropping it; the Markdown table of fixed console lines in `docs/skill-reference.md`, now the data file `tests/fixed_console_lines.tsv` that the test and the extension's bundle script read, so the page describes the convention for a user and links the file, and never lists its rows or the test's checks again.
