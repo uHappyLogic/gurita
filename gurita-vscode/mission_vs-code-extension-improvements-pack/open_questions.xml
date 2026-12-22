@@ -269,6 +269,36 @@
   </open-question>
   <open-question id="Buttons sharing one width">
     <question>The buttons under Actions are to be all of the same width. Which buttons share that one width: those of one Actions list, a mission&apos;s page and an idea&apos;s page each taking its own, or the buttons of both pages alike, and do the buttons outside the Actions list, on a question&apos;s card and on an idea&apos;s decision card, take it too?</question>
+    <alternative id="Each page&apos;s Actions list alone">
+      The buttons of one page&apos;s Actions list share one width: on a mission&apos;s page the shipped recipes, Pause execution, New task, Ask in mission context, Auto-assign, and the project&apos;s and your own recipes under their headings; on an idea&apos;s page Review idea, Ask in idea context, and Promote to mission, at a width of that page&apos;s own. The buttons on the question and decision cards keep sizing to their text.
+      <advantage>It meets the goal&apos;s sentence on the buttons under Actions exactly, and each list&apos;s dropdowns and descriptions line up in a column where the misalignment shows, while the idea page&apos;s three short names are not stretched to fit a mission&apos;s longer ones.</advantage>
+      <drawback>The same kind of button is two sizes when an idea&apos;s and a mission&apos;s window stand side by side, and a card&apos;s button still changes width when another variant is picked, moving Discuss and Answer in the card&apos;s head.</drawback>
+    </alternative>
+    <alternative id="Both pages&apos; Actions lists alone">
+      Every button under Actions, on a mission&apos;s page and on an idea&apos;s page, has the one same width. The buttons on the question and decision cards keep sizing to their text.
+      <advantage>An action&apos;s button looks the same in every window, so an idea promoted to a mission keeps its button column where it was, and one rule in the stylesheet both pages already share can state it.</advantage>
+      <drawback>The idea page&apos;s three short buttons take a width set by the mission page&apos;s longer names, and the cards&apos; buttons still move on a variant change. The two pages are separate webviews, so it depends on how the shared width is arrived at: a width measured from drawn buttons would have to be carried from one page to the other.</drawback>
+    </alternative>
+    <alternative id="Each page&apos;s width, cards included">
+      Each page has one width of its own, taken by its Actions list and by every action button on its cards: Discuss, Answer, and each Answer with this alternative on a mission&apos;s page; the buttons on a question&apos;s card and Give input on a decision&apos;s card on an idea&apos;s page.
+      <advantage>It is the widest reading of the idea&apos;s &quot;all the buttons should also be of the same width&quot; within one window: no action button on a page differs from another or changes width with its variant.</advantage>
+      <drawback>The card&apos;s head does not wrap and cuts the Short Title short, so two buttons at the Actions width leave the title less room, and Answer with this alternative, whose name is longer than most and whose variant stands on the same line, must either widen the whole page&apos;s buttons or give up its one-line form.</drawback>
+    </alternative>
+    <alternative id="One width on both pages, cards included">
+      Every action button of both pages has the one same width, those under Actions and those on the question and decision cards alike.
+      <advantage>One rule with no exception covers every action button in either window, so nothing is left to size to its text and any button added later follows it.</advantage>
+      <drawback>The longest name anywhere sets or strains the width everywhere: Answer with this alternative and a mission&apos;s chains act on the idea page&apos;s short buttons, and Short Titles are cut sooner on every card. A width measured from drawn buttons would also have to be carried between the two webviews.</drawback>
+    </alternative>
+    <alternative id="Each page&apos;s Actions width, cards a width of their own">
+      Each page&apos;s Actions list has one width of its own, and the buttons in the heads of the cards, Discuss, Answer, and Give input, share a second, narrower width. Answer with this alternative, alone on its row with its variant on the same line, keeps sizing to its text.
+      <advantage>The card-head buttons also stop moving when a variant is picked and match one another, while the Short Title keeps most of its room and each list&apos;s width fits its own names.</advantage>
+      <drawback>It goes past the goal&apos;s sentence on the buttons under Actions and leaves several widths to keep, for a small gain on an idea&apos;s cards, where a lone Give input per card has no neighbour to line up with.</drawback>
+    </alternative>
+    <alternative id="Both pages&apos; Actions width, cards a width of their own">
+      The buttons under Actions have one width on both pages, and the buttons in the heads of the cards, Discuss, Answer, and Give input, share a second, narrower width on both pages. Answer with this alternative, alone on its row with its variant on the same line, keeps sizing to its text.
+      <advantage>Each kind of button, an Actions button and a card button, looks the same in every window and holds still on a variant change, with only two widths in all and no Short Title squeezed by Actions-wide buttons.</advantage>
+      <drawback>The idea page&apos;s short Actions buttons are stretched to the mission page&apos;s names, and it goes past the goal&apos;s sentence on the buttons under Actions. Widths measured from drawn buttons would have to be carried between the two webviews, twice over.</drawback>
+    </alternative>
   </open-question>
   <open-question id="Shared button width">
     <question>The buttons under Actions now have padding and no width, each as wide as the longer of its action&apos;s name and its selected variant&apos;s name. What is the one width they are to share: a fixed width set in the stylesheet, or the width of the widest button the list could draw, and measured over which variants if so?</question>
