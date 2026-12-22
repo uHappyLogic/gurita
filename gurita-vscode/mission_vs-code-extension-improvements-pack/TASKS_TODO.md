@@ -1,11 +1,5 @@
 # TASKS TODO
 
-## Offer New Idea And Settings In Palette
-
-List **Gurita: New idea** and **Gurita: Settings** in the Command Palette at all times, beside **Refresh Missions** and **Open Mission…**, each doing what the side bar's row and the gear do. **New idea** shows an error notification, before it asks for anything, only when no folder is open, and runs as usual while the ideas cannot be read; the side bar's **New idea** row runs the same command, so it refuses the same way. It is verified by the manifest test pinning the palette's commands in `src/test/missionTree.test.ts` following and by tests of the command with no folder open and with the ideas unreadable, with `gurita-vscode/USAGE.md` following.
-
----
-
 ## Add Open Idea To The Palette
 
 Retitle `gurita.openIdea` `Open Idea…` and list it in the Command Palette at all times: run with no argument, it waits for the live read to settle, as **Open Mission…** does, then offers exactly the ideas the side bar's **Ideas** group shows a row for at that moment, in the same order, each by its title and path, by the one rule the extension already holds for the rows (`ideaHidden` in `src/ideaRows.ts`), and opens the picked idea's window. It shows an information notification when there is no idea to list and an error notification with the cause when no folder is open or the ideas cannot be read. It is verified by the manifest tests in `src/test/missionTree.test.ts` and `src/test/ideaWindow.test.ts` following and by tests of the pick list against the rows (an idea handed over to a live mission left out except while its promotion's run still goes or has stopped with its terminal open, a handed-over idea whose mark names no live mission offered) and of each notification, with `gurita-vscode/USAGE.md` following.

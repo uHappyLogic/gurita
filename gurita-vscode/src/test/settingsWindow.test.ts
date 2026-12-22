@@ -427,15 +427,15 @@ function rowDescription(label: string): string | undefined {
   return item.description;
 }
 
-test('the manifest contributes the Settings command with a gear icon, hidden from the Command Palette and run by an icon action in the view title bar beside Refresh', () => {
+test('the manifest contributes the Settings command with a gear icon, offered in the Command Palette as Gurita: Settings and run by an icon action in the view title bar beside Refresh', () => {
   const manifest = JSON.parse(fs.readFileSync(path.join(__dirname, '..', '..', 'package.json'), 'utf8'));
   const contributed = manifest.contributes.commands.find((each: { command: string }) => each.command === settingsWindow.SETTINGS_COMMAND);
   assert.ok(contributed !== undefined, 'the Settings command is contributed');
-  assert.strictEqual(contributed.title, 'Settings');
+  assert.strictEqual(`${contributed.category}: ${contributed.title}`, 'Gurita: Settings');
   assert.strictEqual(contributed.icon, '$(gear)');
   assert.ok(
-    manifest.contributes.menus.commandPalette.some((entry: { command: string; when: string }) => entry.command === settingsWindow.SETTINGS_COMMAND && entry.when === 'false'),
-    'the Settings command is hidden from the Command Palette',
+    !manifest.contributes.menus.commandPalette.some((entry: { command: string }) => entry.command === settingsWindow.SETTINGS_COMMAND),
+    'no Command Palette entry hides the Settings command or limits when it is offered',
   );
   assert.deepStrictEqual(
     manifest.contributes.menus['view/title'],

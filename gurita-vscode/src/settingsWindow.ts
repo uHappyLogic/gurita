@@ -1,5 +1,5 @@
 // The Settings window: one webview panel of its own in the editor area, belonging to no mission,
-// opened by the Settings command, which the Command Palette hides and the side-bar view's title bar
+// opened by the Settings command, which the Command Palette offers and the side-bar view's title bar
 // runs as an icon action beside Refresh, and revealed when it is already open. Its `webview.html`
 // is set once, to the page shell the mission windows use with the window's own script,
 // `out/webview/settings.js`, which posts a ready message on every load, the window opened or
@@ -313,7 +313,7 @@ export const SAVED_WINDOW = 'settings';
 export const SETTINGS_TITLE = 'Gurita Settings';
 
 /**
- * The Settings command, hidden from the Command Palette and run by the side-bar view's Settings
+ * The Settings command, offered by the Command Palette as Gurita: Settings and run by the side-bar view's Settings
  * title-bar action: it opens the Settings window, or reveals it when it is already open.
  */
 export const SETTINGS_COMMAND = 'gurita.openSettings';

@@ -902,26 +902,28 @@ test("the manifest contributes the activity-bar container with the tracked icon,
   assert.ok(fs.statSync(path.join(extensionRoot, 'media', 'activity-bar.svg')).isFile(), 'the container names a tracked icon file');
 });
 
-test('the manifest contributes no pane command and offers the refresh command and Gurita: Open Mission… alone in the Command Palette', () => {
+test('the manifest contributes no pane command and offers Refresh Missions, Settings, New idea, and Open Mission… alone in the Command Palette, at all times', () => {
   const manifest = JSON.parse(fs.readFileSync(path.join(__dirname, '..', '..', 'package.json'), 'utf8'));
   const contributed = manifest.contributes.commands.map((each: { command: string }) => each.command);
   assert.ok(contributed.includes(missionTree.OPEN_MISSION_COMMAND), 'the open-mission command is contributed');
   assert.ok(!contributed.includes('gurita.openMissionPane'), 'the pane command is removed');
   assert.ok(!manifest.activationEvents.some((event: string) => event.includes('openMissionPane')), 'and so is its activation event');
   const hidden = new Set(
-    manifest.contributes.menus.commandPalette.filter((entry: { when: string }) => entry.when === 'false').map((entry: { command: string }) => entry.command),
+    manifest.contributes.menus.commandPalette.map((entry: { command: string }) => entry.command),
   );
+  assert.ok(manifest.contributes.menus.commandPalette.every((entry: { when: string }) => entry.when === 'false'), 'every Command Palette entry hides its command outright');
   assert.deepStrictEqual(
-    contributed.filter((command: string) => !hidden.has(command)),
-    [missionTree.REFRESH_COMMAND, missionTree.OPEN_MISSION_COMMAND],
-    'every contributed command but the refresh and open-mission commands is hidden from the Command Palette',
+    manifest.contributes.commands
+      .filter((each: { command: string }) => !hidden.has(each.command))
+      .map((each: { command: string; category: string; title: string }) => [each.command, `${each.category}: ${each.title}`]),
+    [
+      [missionTree.REFRESH_COMMAND, 'Gurita: Refresh Missions'],
+      [settingsWindow.SETTINGS_COMMAND, 'Gurita: Settings'],
+      [missionTree.STARTING_COMMANDS.discussGoal, 'Gurita: New idea'],
+      [missionTree.OPEN_MISSION_COMMAND, 'Gurita: Open Mission…'],
+    ],
+    'exactly these four carry no Command Palette entry, so they are always offered, and every other contributed command is hidden',
   );
-  assert.ok(
-    !manifest.contributes.menus.commandPalette.some((entry: { command: string }) => entry.command === missionTree.OPEN_MISSION_COMMAND),
-    'the open-mission command carries no Command Palette entry hiding it',
-  );
-  const open = manifest.contributes.commands.find((each: { command: string }) => each.command === missionTree.OPEN_MISSION_COMMAND);
-  assert.strictEqual(`${open.category}: ${open.title}`, 'Gurita: Open Mission…', 'the Command Palette offers it as Gurita: Open Mission…');
 });
 
 test("the manifest titles the starting row's command New idea and holds no command that defines a mission, nor does the extension register one", () => {
@@ -934,11 +936,10 @@ test("the manifest titles the starting row's command New idea and holds no comma
   assert.ok(!commands.has('gurita.defineMission'), 'the removed command is not registered');
 });
 
-test('the manifest offers the variant action inline and in the context menu of the starting row, and hides the commands behind the rows from the Command Palette', () => {
+test("the manifest offers the variant action inline and in the context menu of the starting row, and hides the action and the bootstrap offer's command from the Command Palette", () => {
   const manifest = JSON.parse(fs.readFileSync(path.join(__dirname, '..', '..', 'package.json'), 'utf8'));
   const hidden = [
     missionTree.STARTING_COMMANDS.bootstrap,
-    missionTree.STARTING_COMMANDS.discussGoal,
     missionTree.PICK_VARIANT_COMMAND,
   ];
   const contributed = manifest.contributes.commands.map((each: { command: string }) => each.command);
@@ -1827,4 +1828,104 @@ test("a handed-over idea's row holds no control that starts a run, every other i
     const contributed = manifest.contributes.commands.find((each: { command: string }) => each.command === command);
     assert.match(contributed.icon, /^\$\([a-z-]+\)$/);
   }
+});
+
+test('New idea with no folder open shows an error notification and asks for nothing, from its row and from the Command Palette alike', async () => {
+  const row = item('New idea').command;
+  assert.strictEqual(row?.command, missionTree.STARTING_COMMANDS.discussGoal, "the row's click runs the command the Command Palette offers");
+  const [started, opened] = [terminals.length, webviewPanels.length];
+  for (const folders of [undefined, []]) {
+    workspace.folders = folders;
+    await refreshUntil(() => view.message !== undefined, 'the view shows the failed read');
+    for (const shown of [true, false]) {
+      if (shown) {
+        items();
+      }
+      errors.length = 0;
+      inputPrompts.length = 0;
+      await commands.get(row.command)?.();
+      assert.deepStrictEqual(errors, [pane.NEW_IDEA_NO_FOLDER], 'it says so in one error notification');
+      assert.deepStrictEqual(inputPrompts, [], 'and asks for nothing');
+      pane.forgetStartingOffers();
+    }
+    workspace.folders = [{ uri: { fsPath: root } }];
+    await refreshUntil(() => view.message === undefined, 'the read is drawn again');
+  }
+  assert.strictEqual(webviewPanels.length, opened, 'no input panel opens');
+  assert.strictEqual(terminals.length, started, 'and no run starts');
+  errors.length = 0;
+});
+
+test('New idea runs as usual while the ideas cannot be read', async () => {
+  const aside = path.join(root, 'ideas-aside');
+  const stood = fs.existsSync(path.join(root, 'ideas'));
+  if (stood) {
+    fs.renameSync(path.join(root, 'ideas'), aside);
+  }
+  fs.symlinkSync('ideas', path.join(root, 'ideas'));
+  await refreshUntil(() => ideaItems()[0].label === missionTree.IDEAS_FAILURE_LABEL, 'the failed read is drawn');
+  const started = terminals.length;
+  errors.length = 0;
+  inputPrompts.length = 0;
+  inputAnswers.push('Ship it.');
+  await commands.get(missionTree.STARTING_COMMANDS.discussGoal)?.();
+  assert.deepStrictEqual(errors, [], 'nothing is refused');
+  assert.strictEqual(inputPrompts.length, 1, 'the idea is asked for');
+  assert.deepStrictEqual(terminals.slice(started).map((each) => [each.name, each.options.cwd, each.options.env?.GURITA_IDEA_DESCRIPTION]), [
+    ['Gurita: discuss-new-mission-idea', root, 'Ship it.'],
+  ]);
+  closeTerminal?.(terminals[started]);
+  fs.unlinkSync(path.join(root, 'ideas'));
+  if (stood) {
+    fs.renameSync(aside, path.join(root, 'ideas'));
+  }
+  await refreshUntil(() => ideaItems()[0].label !== missionTree.IDEAS_FAILURE_LABEL, 'the read is drawn again');
+});
+
+test('New idea run from the Command Palette while the view is not shown runs the variant remembered now, not the one the row last drew', async () => {
+  const row = provider.getChildren().find((each) => provider.getTreeItem(each).label === 'New idea');
+  nextPick = 'quick';
+  await commands.get(missionTree.PICK_VARIANT_COMMAND)?.(row);
+  nextPick = undefined;
+  // The redraw the pick asked for resolves no row, as the editor resolves none of a view not shown.
+  const started = terminals.length;
+  inputAnswers.push('Ship it.');
+  await commands.get(missionTree.STARTING_COMMANDS.discussGoal)?.();
+  assert.strictEqual(terminals.length, started + 1);
+  assert.ok(terminals[started].options.shellArgs?.some((arg) => arg.startsWith('agy -i "/gurita:discuss-new-mission-idea')), String(terminals[started].options.shellArgs));
+  closeTerminal?.(terminals[started]);
+  stored.delete(selections.PROJECT_SELECTIONS_KEY);
+});
+
+test("New idea and Settings run from the Command Palette in a session whose view was never shown, New idea on the variant remembered of the project's own recipe file", async () => {
+  for (const each of context.subscriptions.splice(0) as { dispose(): void }[]) {
+    each.dispose();
+  }
+  pane.forgetStartingOffers();
+  assert.ok(!pane.liveReadStarted(), "the earlier session's read is released");
+  const own = emptyProject();
+  fs.writeFileSync(
+    path.join(own, 'gurita_recipes.md'),
+    '### discuss-new-mission-idea\n\n#### ours\n```\nclaude "/gurita:discuss-new-mission-idea <idea description>" --model "opus" --effort low; # interactive\n```\n',
+  );
+  workspace.folders = [{ uri: { fsPath: own } }];
+  stored.set(selections.PROJECT_SELECTIONS_KEY, { 'discuss-new-mission-idea': 'ours' });
+  extension.activate(context);
+  const started = terminals.length;
+  errors.length = 0;
+  inputAnswers.push('Ship it.');
+  await commands.get(missionTree.STARTING_COMMANDS.discussGoal)?.();
+  assert.deepStrictEqual(errors, []);
+  assert.strictEqual(terminals.length, started + 1, 'the run starts with no row ever drawn');
+  assert.strictEqual(terminals[started].options.cwd, own);
+  assert.ok(terminals[started].options.shellArgs?.some((arg) => arg.includes('"opus"')), String(terminals[started].options.shellArgs));
+  assert.deepStrictEqual(stored.get(selections.PROJECT_SELECTIONS_KEY), { 'discuss-new-mission-idea': 'ours' }, 'and the remembered variant is kept');
+  closeTerminal?.(terminals[started]);
+
+  // An earlier test may have left the one Settings window open, which the command then brings forward.
+  const shown = () => webviewPanels.filter((each) => each.viewType === settingsWindow.SETTINGS_VIEW_TYPE).reduce((count, each) => count + 1 + each.reveals, 0);
+  const before = shown();
+  await commands.get(settingsWindow.SETTINGS_COMMAND)?.();
+  assert.strictEqual(shown(), before + 1, 'Settings opens its window or brings it forward');
+  stored.delete(selections.PROJECT_SELECTIONS_KEY);
 });

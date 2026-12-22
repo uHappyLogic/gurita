@@ -5,7 +5,9 @@
 // standing above the mission rows in every state of the view, drawn as `startingRows.ts` lays
 // it out from the variant the project remembers for its recipe, a click on it running that variant
 // and its inline icon action, also in its context menu, offering the recipe's variants in a
-// QuickPick that changes the remembered one without starting a run; then one row per live mission,
+// QuickPick that changes the remembered one without starting a run, and its click's command offered by
+// the Command Palette too as Gurita: New idea, which runs the same with the view never shown and which,
+// with no folder open, tells so in an error notification before it asks for anything; then one row per live mission,
 // in the order `missions.py live` prints them. Each
 // row is drawn from the session's live read as `missionRows.ts` lays it out: its label the
 // mission's title, its description the next workflow step's name and the two counts, its tooltip
@@ -37,9 +39,8 @@
 // starting row is redrawn too whenever the variant remembered for it changes. The
 // view's title bar carries Refresh as an icon action running the refresh command, which re-reads
 // the live missions and redraws the tree and every open window from the fresh read, the Settings
-// window included, and which the Command Palette offers too, the one other command of the
-// extension's own it offers beside Open Mission… and the view's focus command; and beside it
-// Settings, an icon action running the Settings command, hidden from the Command Palette, which
+// window included, and which the Command Palette offers too; and beside it
+// Settings, an icon action running the Settings command, which the Command Palette offers as well and which
 // opens the Settings window (`settingsWindow.ts`) or reveals it.
 //
 // The view's first resolution in a session also starts the harness check in the background, through
@@ -107,6 +108,7 @@ import { MissionRow, RowState, missionRow } from './missionRows';
 import {
   OPEN_MISSION_COMMAND,
   SessionRead,
+  forgetStartingOffers,
   onSessionRead,
   onStartingSelection,
   openMissionWindow,
@@ -119,6 +121,7 @@ import {
   sessionRoot,
   startLiveRead,
   startingOffers,
+  startingOffersDrawn,
 } from './pane';
 import { runningIdeas, runningMissions, stoppedIdeas, stoppedMissions } from './runs';
 import { PLUGIN_NOTICE_LABEL, pluginNotice } from './pluginNotice';
@@ -181,7 +184,10 @@ export function waitingBadge(missions: readonly MissionRow[], ideas: readonly Id
  */
 export const REFRESH_COMMAND = 'gurita.refreshMissions';
 
-/** The command a click on the starting row and on the bootstrap offer row runs, hidden from the Command Palette. */
+/**
+ * The command a click on the starting row and on the bootstrap offer row runs: the starting row's
+ * offered by the Command Palette as Gurita: New idea, the bootstrap offer's hidden from it.
+ */
 export const STARTING_COMMANDS: Readonly<Record<StartingButton, string>> = {
   bootstrap: 'gurita.bootstrapWorkflow',
   discussGoal: 'gurita.newMission',
@@ -689,6 +695,7 @@ export function registerMissionTree(context: vscode.ExtensionContext): MissionTr
   };
   const view = vscode.window.createTreeView(MISSIONS_VIEW, { treeDataProvider: provider });
   const redraw = (): void => {
+    forgetStartingOffers();
     view.message = viewMessage();
     view.badge = waitingBadge(missionRows(), ideaRows());
     changed.fire();
@@ -708,9 +715,13 @@ export function registerMissionTree(context: vscode.ExtensionContext): MissionTr
       void refreshSettings(context);
     }),
     ...[BOOTSTRAP_ROW, STARTING_ROW].map(({ button }) =>
-      vscode.commands.registerCommand(STARTING_COMMANDS[button], () => {
+      vscode.commands.registerCommand(STARTING_COMMANDS[button], async () => {
         startLiveRead(context);
-        return runStartingRow(context, button);
+        // With no row drawn the recipe is read here, and the project's own recipe file is known only once the read has settled.
+        if (!startingOffersDrawn()) {
+          await settledRead(context);
+        }
+        await runStartingRow(context, button);
       }),
     ),
     vscode.commands.registerCommand(OPEN_MISSION_COMMAND, (mission?: unknown) => {

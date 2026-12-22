@@ -25,8 +25,8 @@ The view's title bar carries **Refresh** as an icon action. It runs the command
 it re-reads the live missions, every mission's documents, the project's ideas, and the recipes, and redraws the tree
 and every open window from that fresh read, the Settings window included, in every state of the
 view. Beside it stands **Settings**, a gear icon action that opens the Settings window (see The
-Settings window below), or brings it forward when it is already open; its command
-(`gurita.openSettings`) is hidden from the Command Palette.
+Settings window below), or brings it forward when it is already open; the Command Palette offers its
+command too, as **Gurita: Settings** (`gurita.openSettings`), which does the same.
 
 ### The plugin notice row
 
@@ -115,6 +115,13 @@ settles, with no mission live, while the live missions cannot be read, and above
 - A click on the row runs that variant: it asks for the idea, what you want done, in
   the input panel, and the run then starts at the project root. It belongs to no mission and no idea.
   **Cancel** or closing the panel's tab starts nothing.
+- The Command Palette offers the row's command at all times as **Gurita: New idea**
+  (`gurita.newMission`), which does what a click on the row does, whether or not the side-bar view
+  is shown.
+- With no folder open there is no project to keep an idea in, so the click and the Command Palette's
+  command alike ask for nothing and show one error notification, `New idea was not started: no folder
+  is open in this window, so there is no project to keep the idea in.` While the ideas or the live
+  missions cannot be read, **New idea** runs as usual.
 - The new idea's window opens by itself, without taking the keyboard focus, so the cursor stays in
   the terminal where the conversation runs. The run notes the ideas it finds when it starts, and the
   window opens on the first re-read, made while the run's terminal is still open, that lists an idea
@@ -138,9 +145,8 @@ settles, with no mission live, while the live missions cannot be read, and above
   and one whose recipe cannot be read or run reads `cannot run`, each with the cause in its hover
   text and told in an error notification on a click or on the action.
 
-The commands behind the row and the action (`gurita.newMission`
-and `gurita.pickStartingVariant`, which the bootstrap offer row also offers) are hidden from the
-Command Palette.
+The command behind the action (`gurita.pickStartingVariant`, which the bootstrap offer row also
+offers) is hidden from the Command Palette.
 
 ### The mission rows
 
@@ -388,8 +394,8 @@ its goal and its completed tasks shown or hidden, its selected pane, and its que
 already open, or whose saved state cannot be read, is closed.
 **Gurita: Refresh Missions** (`gurita.refreshMissions`) and the side-bar view's **Refresh**
 title-bar action re-read everything and redraw every open window; of the extension's own
-commands that refresh command and **Gurita: Open Mission…** are the only ones the Command
-Palette offers.
+commands the Command Palette offers that refresh command, **Gurita: Open Mission…**,
+**Gurita: New idea**, and **Gurita: Settings**, each at all times, and no other.
 
 The project root is the top level of the git work tree holding the first workspace folder;
 every other folder is ignored. The extension reads the live missions that `missions.py live`
@@ -1485,7 +1491,7 @@ The settings open in a window of their own in the editor area, titled **Gurita S
 belonging to no mission. The **Settings** gear in the side-bar view's title bar, beside
 **Refresh**, opens it, or brings it forward when it is already open, so there is never more than
 one, and so does the same gear in every mission window's editor title bar, which runs the same
-command; that command is hidden from the Command Palette. The small gear beside a button on a
+command, and the Command Palette's **Gurita: Settings**. The small gear beside a button on a
 mission's or an idea's page opens the window at that button's action (see The gear beside a button below). You
 close it as you close any editor tab, and it has no close control of its own. The window holds
 buttons, dropdowns, and the anchors to its sections only: anything you type is asked for in VS
@@ -1554,7 +1560,7 @@ or an idea's page opens it at that button's action in the same way. What the com
 - `"discord"` opens it at **Discord**, as **Open Discord settings** on a fault's notification does.
 
 The section is opened first when it is collapsed, and the place stays in view while the window is
-still filling in above it, until you scroll. With no argument, as from the gear, or with any other,
+still filling in above it, until you scroll. With no argument, as from the gear and the Command Palette, or with any other,
 the command only opens the window or brings it forward.
 
 Under

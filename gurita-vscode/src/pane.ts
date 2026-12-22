@@ -783,7 +783,11 @@ interface OpeningRun {
  */
 const openingRuns = new Set<OpeningRun>();
 
-/** What the side-bar view's starting row and bootstrap offer row last drew, which a row's click runs. */
+/**
+ * What the side-bar view's starting row and bootstrap offer row last drew, which a row's click runs,
+ * undefined before the view first drew them and from each redraw asked for until the view draws them
+ * again, which a view that is not shown does not.
+ */
 let drawnOffers: Record<MissionButton, StartingOffer> | undefined;
 
 /**
@@ -3191,10 +3195,25 @@ export function startingOffers(context: vscode.ExtensionContext): Record<Mission
   return drawnOffers;
 }
 
+/** Forgets what the side-bar view's rows last drew, as a redraw of the view is asked for: what they ran may have changed. */
+export function forgetStartingOffers(): void {
+  drawnOffers = undefined;
+}
+
+/** Whether what the side-bar view's rows run stands as they last drew it. */
+export function startingOffersDrawn(): boolean {
+  return drawnOffers !== undefined;
+}
+
+/** The error notification a New idea asked for with no folder open is answered with. */
+export const NEW_IDEA_NO_FOLDER = 'New idea was not started: no folder is open in this window, so there is no project to keep the idea in.';
+
 /**
- * Runs the side-bar view's row `button` on the variant it last drew: for New idea the idea, typed
+ * Runs the side-bar view's row `button` on the variant it last drew, or, where the view has not drawn
+ * it, as when the Command Palette runs New idea with the view not shown, on the one it would draw,
+ * its recipe read afresh: for New idea the idea, typed
  * into the input panel, and for the bootstrap offer row nothing typed. Either run belongs to
- * nothing. A row drawn with no variant, or whose recipe cannot be read or run,
+ * nothing. New idea with no folder open tells so in an error notification and asks for nothing. A row drawn with no variant, or whose recipe cannot be read or run,
  * tells why in an error notification, and a panel cancelled or closed
  * starts nothing. A New idea run is an opening run (`startOpeningRun`): while its terminal is open
  * the window of the idea it opens opens by itself, without taking the keyboard focus, and so does
@@ -3202,10 +3221,14 @@ export function startingOffers(context: vscode.ExtensionContext): Record<Mission
  */
 export async function runStartingRow(context: vscode.ExtensionContext, button: MissionButton): Promise<void> {
   const spec = MISSION_BUTTONS[button];
-  const offer = drawnOffers?.[button];
-  if (spec === undefined || offer === undefined) {
+  if (spec === undefined) {
     return;
   }
+  if (button === 'discussGoal' && (vscode.workspace.workspaceFolders?.length ?? 0) === 0) {
+    void vscode.window.showErrorMessage(NEW_IDEA_NO_FOLDER);
+    return;
+  }
+  const offer = (drawnOffers ?? readStartingOffers(context))[button];
   if (offer.state !== 'offered') {
     void vscode.window.showErrorMessage(offer.cause);
     return;

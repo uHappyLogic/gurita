@@ -213,15 +213,7 @@
       ],
       "commandPalette": [
         {
-          "command": "gurita.openSettings",
-          "when": "false"
-        },
-        {
           "command": "gurita.bootstrapWorkflow",
-          "when": "false"
-        },
-        {
-          "command": "gurita.newMission",
           "when": "false"
         },
         {
