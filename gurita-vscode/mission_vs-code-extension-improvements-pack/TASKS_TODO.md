@@ -1,11 +1,5 @@
 # TASKS TODO
 
-## Keep An Idea Window's Goal State
-
-Have an idea's page save whether its goal is shown or hidden with the webview's `setState`, beside the sub tab and the places in its lists that it already keeps, so an idea's window comes back with its goal as it was left through hiding and showing its tab and through a restart or a window reload, and starts with the goal hidden once closed and opened again. A finished mission's window stays as it is. It is verified by the idea page's tests of the goal's state kept through a re-created page and hidden on a window opened afresh, with `gurita-vscode/USAGE.md` following.
-
----
-
 ## Offer New Idea And Settings In Palette
 
 List **Gurita: New idea** and **Gurita: Settings** in the Command Palette at all times, beside **Refresh Missions** and **Open Mission…**, each doing what the side bar's row and the gear do. **New idea** shows an error notification, before it asks for anything, only when no folder is open, and runs as usual while the ideas cannot be read; the side bar's **New idea** row runs the same command, so it refuses the same way. It is verified by the manifest test pinning the palette's commands in `src/test/missionTree.test.ts` following and by tests of the command with no folder open and with the ideas unreadable, with `gurita-vscode/USAGE.md` following.

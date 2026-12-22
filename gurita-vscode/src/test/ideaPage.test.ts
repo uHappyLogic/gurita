@@ -119,7 +119,25 @@ test("the page opens on the idea's title, path, and status, the goal hidden behi
   assert.deepStrictEqual(parts(page, 'goal'), []);
   assert.ok(buttons(page).includes('Show goal'));
   assert.deepStrictEqual(page.posted, [{ type: 'ready' }], 'the control posts nothing');
-  assert.deepStrictEqual(parts(load(), 'goal'), [], 'a fresh load hides it');
+});
+
+/** The page as its window creates it again, its tab shown again or its window restored, given back the state `page` saved last. */
+function recreated(page: Page): Page {
+  const again = loadScript('idea.js', undefined, { state: page.saved[page.saved.length - 1] });
+  again.send(answer());
+  return again;
+}
+
+test('a shown goal is kept through a re-created page, as a hidden one is, and is hidden in a window opened afresh', () => {
+  const page = load();
+  press(page, 'Show goal');
+  const again = recreated(page);
+  assert.strictEqual(parts(again, 'goal').length, 1, 'a page re-created shows the goal again');
+  press(again, 'Hide goal');
+  const hidden = recreated(again);
+  assert.deepStrictEqual(parts(hidden, 'goal'), [], 'and hides it again once it was hidden');
+  assert.ok(buttons(hidden).includes('Show goal'));
+  assert.deepStrictEqual(parts(load(), 'goal'), [], 'a window opened afresh opens with the goal hidden');
 });
 
 test('Open idea.md posts the idea, whatever its parts read as', () => {
@@ -217,7 +235,7 @@ test('a handed-over idea says so and names its mission, Open mission standing on
   assert.deepStrictEqual(parts(page, 'handover'), []);
 });
 
-test('the failure and the notice of an idea no longer found replace the whole page, the next answer drawing it again with its goal hidden', () => {
+test('the failure and the notice of an idea no longer found replace the whole page, the next answer drawing it again with its goal as it was left', () => {
   const page = load();
   press(page, 'Show goal');
   page.send({ type: 'ideasFailure', cause: 'no git' });
@@ -228,7 +246,12 @@ test('the failure and the notice of an idea no longer found replace the whole pa
   assert.deepStrictEqual(buttons(page), []);
   page.send(answer());
   assert.strictEqual(shownQuestion(page), 'One');
-  assert.deepStrictEqual(parts(page, 'goal'), []);
+  assert.strictEqual(parts(page, 'goal').length, 1);
+
+  const again = loadScript('idea.js', undefined, { state: page.saved[page.saved.length - 1] });
+  again.send({ type: 'ideasFailure', cause: 'no git' });
+  again.send(answer());
+  assert.strictEqual(parts(again, 'goal').length, 1, 'a page re-created keeps it through a failed first read');
 });
 
 /** The button labelled `label` drawn within `node`, by its name's own element, its variant's name beside it. */

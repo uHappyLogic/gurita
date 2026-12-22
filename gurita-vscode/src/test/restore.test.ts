@@ -471,12 +471,13 @@ async function answered(panel: StubPanel): Promise<Record<string, unknown>> {
   return panel.posted[panel.posted.length - 1];
 }
 
-test("a restored idea window is taken over with its page shell carrying its path and drawn from the idea's document as it stands, at the sub tab, question, and decision card it was left at", async () => {
+test("a restored idea window is taken over with its page shell carrying its path and drawn from the idea's document as it stands, with its goal shown and at the sub tab, question, and decision card it was left at", async () => {
   const before = ideaPage(GUIDE);
-  assert.deepStrictEqual(lastSaved(before), { idea: GUIDE, pane: 'questions', places: {} }, 'the page saves its path on loading');
+  assert.deepStrictEqual(lastSaved(before), { idea: GUIDE, goal: false, pane: 'questions', places: {} }, 'the page saves its path on loading, its goal hidden');
   await refresh();
   const opened = await restore(ideaWindow.IDEA_VIEW_TYPE, 'A guide', lastSaved(before));
   before.send(await answered(opened));
+  before.root.all().filter((each) => each.has('goal-toggle'))[0].click();
   before.key('ArrowRight');
   pickTab(before, 1);
   const inputs = before.root.all().filter((each) => each.tagName === 'button' && each.dataset.focus?.startsWith('run-inputIdeaDecision'));
@@ -485,6 +486,7 @@ test("a restored idea window is taken over with its page shell carrying its path
   const left = lastSaved(before);
   assert.deepStrictEqual(left, {
     idea: GUIDE,
+    goal: true,
     pane: 'decisions',
     places: { questions: { name: 'How long it is', index: 1 }, decisions: { name: 'File format', index: 1 } },
   });
@@ -506,6 +508,7 @@ test("a restored idea window is taken over with its page shell carrying its path
   assert.deepStrictEqual(lastSaved(page), left, 'a restored page saves the place it was given back before anything is drawn');
   page.send(await answered(restored));
   assert.strictEqual(drawnText(page, 'idea-title'), 'A better guide');
+  assert.strictEqual(drawnText(page, 'goal-toggle'), 'Hide goal', 'its goal is shown as it was left');
   const cards = page.root.all().filter((each) => each.has('decision'));
   assert.deepStrictEqual(cards.map((each) => each.scrolledTo), [false, true], 'the card last acted on is brought into view');
   pickTab(page, 0);
@@ -518,9 +521,9 @@ test("a restored idea window is taken over with its page shell carrying its path
   assert.strictEqual(restored.reveals, 1, 'it reveals the restored one');
 });
 
-test('an idea page whose saved place cannot be read opens on the first open question', () => {
-  for (const state of [{ idea: GUIDE }, { idea: GUIDE, pane: 'goal', places: null }, { idea: GUIDE, pane: 7, places: { questions: null, decisions: { name: 'File format' } } }, { idea: GUIDE, places: { questions: { name: 1, index: 1 } } }]) {
-    assert.deepStrictEqual(lastSaved(ideaPage(GUIDE, state)), { idea: GUIDE, pane: 'questions', places: {} }, JSON.stringify(state));
+test('an idea page whose saved state cannot be read opens on the first open question with its goal hidden', () => {
+  for (const state of [{ idea: GUIDE }, { idea: GUIDE, goal: 'yes' }, { idea: GUIDE, pane: 'goal', places: null }, { idea: GUIDE, pane: 7, places: { questions: null, decisions: { name: 'File format' } } }, { idea: GUIDE, places: { questions: { name: 1, index: 1 } } }]) {
+    assert.deepStrictEqual(lastSaved(ideaPage(GUIDE, state)), { idea: GUIDE, goal: false, pane: 'questions', places: {} }, JSON.stringify(state));
   }
 });
 
@@ -541,7 +544,7 @@ test('a restored idea window first shown while its idea already has a window, or
 
 test('a restored window whose idea is no longer found stays open on the notice, and draws the idea at its place once it stands again', async () => {
   const gone = 'ideas/gone/';
-  const state = { idea: gone, pane: 'questions', places: { questions: { name: 'How long it is', index: 1 } } };
+  const state = { idea: gone, goal: true, pane: 'questions', places: { questions: { name: 'How long it is', index: 1 } } };
   const restored = await restore(ideaWindow.IDEA_VIEW_TYPE, 'Gone', state);
   assert.strictEqual(restored.disposed, false);
   assert.strictEqual(restored.title, 'Gone', 'its tab keeps the title it came back with');
@@ -550,11 +553,12 @@ test('a restored window whose idea is no longer found stays open on the notice, 
   assert.deepStrictEqual(notice, { type: 'ideaNotFound', path: gone });
   page.send(notice);
   assert.strictEqual(page.root.all().filter((each) => each.has('not-found')).length, 1);
-  assert.deepStrictEqual(lastSaved(page), state, 'the saved place outlives the notice');
+  assert.deepStrictEqual(lastSaved(page), state, 'the saved state outlives the notice');
   fs.mkdirSync(path.join(root, gone));
   fs.writeFileSync(path.join(root, gone, 'idea.md'), ideaText('Back again'));
   await refresh();
   page.send(restored.posted[restored.posted.length - 1]);
   assert.strictEqual(drawnText(page, 'short-title'), 'How long it is');
+  assert.strictEqual(drawnText(page, 'goal-toggle'), 'Hide goal');
   assert.strictEqual(restored.title, 'Back again');
 });

@@ -7,8 +7,9 @@
 // The page opens on the idea's title with two controls beside it, Show goal and Open idea.md, and
 // beneath them its path and its status in words, the status's detail as its hover text. Show goal
 // shows the whole goal beneath them, drawn by the text renderer, and turns into Hide goal, which
-// hides it again. The goal is hidden on every load: whether it is shown is held in this script's
-// memory only, through the redraws while the page stays shown. Open idea.md posts the idea's path, so
+// hides it again. The goal is hidden in a window opened afresh, and whether it is shown is saved with
+// `setState` on every click of the control, so it holds through every redraw, the failure line, the
+// notice of an idea no longer found, and a re-creation of the page. Open idea.md posts the idea's path, so
 // the extension opens the document in a native editor, which is where its free-prose sections are
 // read, none of them being on the page. Once the idea was handed over, a notice beneath says so and
 // names the mission by its path, with an Open mission control while the extension posts that mission
@@ -57,11 +58,12 @@
 // list opens at its top.
 //
 // The page saves its idea's path, which the page shell carries on its root element, with `setState`,
-// beside the pane shown and the places in both lists, once on every load before anything is posted,
-// again with every redraw, and as a decision's Give input is clicked, and reads the pane and the places
-// back with `getState`. So a page re-created, its tab hidden and shown again or its window restored
-// after a restart or a window reload, opens at the place it was left at, and a restored window hands the
-// extension its idea's path. A saved pane or place that cannot be read counts as none.
+// beside whether the goal is shown, the pane shown, and the places in both lists, once on every load
+// before anything is posted, again with every redraw, and as a decision's Give input is clicked, and
+// reads all but the path back with `getState`. So a page re-created, its tab hidden and shown again or
+// its window restored after a restart or a window reload, opens as it was left, and a restored window
+// hands the extension its idea's path. A saved value that cannot be read counts as none. The state goes
+// with the window when it is closed, so one opened again starts from the defaults.
 //
 // A part the extension posts as failed, the goal, the open questions, or the decisions, is replaced
 // where it is drawn by a notice naming the file and the departure, the other two drawn as usual. Every
@@ -132,6 +134,8 @@ declare function acquireVsCodeApi(): VsCodeApi;
   interface PageState {
     /** The path of the window's idea, as the page shell carries it, so a restored window knows its idea. */
     idea?: string;
+    /** Whether the introduction shows the goal. */
+    goal: boolean;
     pane: Pane;
     places: Partial<Record<Pane, Place>>;
   }
@@ -181,8 +185,9 @@ declare function acquireVsCodeApi(): VsCodeApi;
 
   /** The idea as the extension last posted it, undefined while the page draws something else. */
   let shown: Idea | undefined;
-  let goalShown = false;
-  const saved = (vscode.getState() ?? {}) as { pane?: unknown; places?: Partial<Record<Pane, unknown>> };
+  const saved = (vscode.getState() ?? {}) as { goal?: unknown; pane?: unknown; places?: Partial<Record<Pane, unknown>> };
+  /** Whether the introduction shows the goal, as saved, hidden in a window opened afresh. */
+  let goalShown = saved.goal === true;
   let pane: Pane = saved.pane === 'decisions' ? 'decisions' : 'questions';
   /** The question shown and the decision whose Give input was clicked last, undefined until a first one is. */
   const places: Record<Pane, Place | undefined> = { questions: savedPlace(saved.places?.questions), decisions: savedPlace(saved.places?.decisions) };
@@ -200,9 +205,9 @@ declare function acquireVsCodeApi(): VsCodeApi;
     return typeof place?.name === 'string' && Number.isInteger(place.index) ? { name: place.name, index: place.index as number } : undefined;
   }
 
-  /** Saves the window's idea and the place the page stands at. */
+  /** Saves the window's idea, whether its goal is shown, and the place the page stands at. */
   function save(): void {
-    const state: PageState = { idea: root.dataset.idea, pane, places };
+    const state: PageState = { idea: root.dataset.idea, goal: goalShown, pane, places };
     vscode.setState(state);
   }
 
@@ -606,10 +611,9 @@ declare function acquireVsCodeApi(): VsCodeApi;
     returnedTo = undefined;
   }
 
-  /** Draws the box `node` in place of the whole page, the goal hidden again for the idea's next answer. */
+  /** Draws the box `node` in place of the whole page. */
   function replacePage(node: HTMLElement): void {
     shown = undefined;
-    goalShown = false;
     clock = undefined;
     keepTicking();
     root.replaceChildren(node);

@@ -832,9 +832,9 @@ Command Palette. One idea window opens by itself: that of the idea a **New idea*
 taking the keyboard focus (see The New idea row above).
 
 The windows survive a restart or a window reload: every idea window that was open comes back in the
-editor group and tab position it held, redrawn from a fresh read of the idea, on the sub tab and the
-open question you left it on, with the goal hidden and the card of the decision you last clicked **Give
-input** on brought into view. Where that question or decision is gone, the one now at its place in the
+editor group and tab position it held, redrawn from a fresh read of the idea, with its goal shown or
+hidden as you left it, on the sub tab and the open question you left it on, and with the card of the
+decision you last clicked **Give input** on brought into view. Where that question or decision is gone, the one now at its place in the
 list is shown. A window that comes back for an idea
 whose window is already open, or whose saved state cannot be read, is closed, and one whose idea is no
 longer found stays open on the notice saying so.
@@ -844,7 +844,8 @@ longer found stays open on the notice saying so.
   record; the count of open questions standing; `Reviewed, no open question standing`; or `Handed
   over`. A status that could not be told reads `Status not read`, with the cause as its hover text.
 - **Show goal** shows the whole `## Goal` section beneath them and turns into **Hide goal**. The goal
-  is hidden every time the page loads.
+  is hidden in a window you open and then stays as you left it, shown or hidden, for as long as the
+  window is open, as on a mission's page. A window you close and open again starts with it hidden.
 - **Open idea.md** opens the idea's document in an ordinary editor tab. The window shows none of the
   document's free-prose sections, so that tab is where you read them, and where you edit the document.
 - **The status area** names the run of the idea while one goes, `Running` with the action, its variant,
