@@ -1,31 +1,4 @@
 <open-questions>
-  <open-question id="Sample button controls">
-    <question>A sample on an idea&apos;s open-question card is to carry a button that opens the input panel with that sample as the starting text, the run it then starts being Give input&apos;s. Does each sample&apos;s button carry the variant dropdown and the jump to the entry in the configuration that Give input carries on the same card, or is it a bare control that runs the variant selected on the card&apos;s Give input, with neither?</question>
-    <applied-principle>One rule for every member</applied-principle>
-    <applied-principle>Standing rule holds whole</applied-principle>
-    <applied-principle>Counterpart&apos;s form for parallels</applied-principle>
-    <recommendation option="Shared dropdown and jump">A sample&apos;s button starts Give input&apos;s run, so it is drawn as every button that runs a recipe is, by the group the page already draws and with the jump the recorded decision gives each such button, and its dropdown stands on Give input&apos;s one remembered pick as the Give input buttons of the decision cards already share theirs: the variant a click runs is read on the button itself, no selection is stored per sample, which has only its text to be keyed by, and no button on a page is left as an exception to the jump.</recommendation>
-    <alternative id="Shared dropdown and jump">
-      Each sample carries the full group Give input has: the button showing the selected variant&apos;s name, the variant dropdown, and the jump. All of the dropdowns stand on the one selection Give input keeps for the project, so a pick on any sample moves Give input and every other sample with it.
-      <advantage>Each sample&apos;s button looks and works like every other button that runs a recipe: the variant it will run is readable on it, and can be changed or its entry reached without leaving the sample. It is how the Give input buttons on the decision cards already share one pick, and the page&apos;s existing button group draws it.</advantage>
-      <drawback>A card with several samples fills with identical dropdowns and icons that all do the same thing, crowding the sample texts, and a pick made on one sample visibly changes the others, though its place beside that sample suggests it is that sample&apos;s alone.</drawback>
-    </alternative>
-    <alternative id="Bare button">
-      Each sample carries one button and nothing beside it. Its click opens the input panel with the sample as the starting text, and the run it starts uses the variant selected on the card&apos;s Give input, whose name and lines stand in the button&apos;s hover text. The variant dropdown and the jump stand once on the card, on Give input.
-      <advantage>The card stays light: a sample gains one control, not three, and the variant is picked in one place. Nothing is lost by it, since Give input&apos;s selection is remembered once per project and its dropdown and jump stand on the same card, which shows one question at a time.</advantage>
-      <drawback>The variant a sample&apos;s button will run shows only in its hover text or up at Give input. It also needs the recorded rule that every button on a page that runs a recipe carries the jump to be read as not covering this one, as a second way into Give input; that decision&apos;s list does not name the samples.</drawback>
-    </alternative>
-    <alternative id="Button with jump only">
-      Each sample carries its button and, directly after it, the small icon-only jump, which opens the Settings window on Give input&apos;s recipe. It has no variant dropdown: the run uses the variant selected on the card&apos;s Give input.
-      <advantage>It keeps the recorded rule on the jump to the letter, using the placement already decided for an action with no dropdown, while the variant is still picked in one place on the card.</advantage>
-      <drawback>Every sample repeats an icon leading to the very entry Give input&apos;s own jump opens on the same card, while the control a person would more likely want at hand, the variant pick, is the one left out.</drawback>
-    </alternative>
-    <alternative id="Own dropdown and jump">
-      Each sample carries the full group, the button showing its variant&apos;s name, the variant dropdown, and the jump, and its dropdown holds a selection of its own, remembered for that sample alone. A pick on one sample leaves Give input and the other samples where they stood.
-      <advantage>It matches the closest control the extension has, Answer with this alternative on a mission&apos;s question card, where each alternative&apos;s button keeps its own variant, so a dropdown beside a sample changes that sample only.</advantage>
-      <drawback>It needs a new store of selections, and a sample has no identifier to key it by, only its text, so a reworded sample loses its pick. A sample&apos;s run is also the same recording of an input as Give input&apos;s, usually made once per question, so a variant remembered per sample is seldom used, while a variant picked on Give input would not reach a sample holding a pick of its own.</drawback>
-    </alternative>
-  </open-question>
   <open-question id="Changed variant after update">
     <question>A harness, model, or effort pick under Variants is to change a shipped, project, or own variant in place, the change kept in ~/.gurita/variants.json and laid over the variant while its recipe file&apos;s lines stay beneath. When those lines later change in the file, as when an extension update ships a changed chain or the project&apos;s gurita_recipes.md is edited, does the changed variant go on running the lines it held when the pick was made, until it is reset, or take up the file&apos;s new lines with only the picked values laid over them?</question>
     <applied-principle>A person&apos;s own work survives</applied-principle>

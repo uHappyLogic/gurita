@@ -176,5 +176,9 @@ The recording shows six stops on one path from end to end: New idea, Promote to 
 
 The whole journey is recorded in one session with cuts, against the stand-in `claude`. `gurita-vscode/scripts/capture_demo.js` drives one VS Code session on one seeded project through the whole journey and holds the recording between the chosen stretches, as it already does while a still is taken, so waits and unshown steps leave no frames. `scripts/demo_claude.py` scripts every skill a recorded stretch runs, interactive sessions included, and what an unshown step leaves behind is brought about in the same project while the recording is held. No stretch is captured in a session of its own and joined into the GIF.
 
+### Sample button controls
+
+Each sample's button on an idea's open-question card carries the full group Give input has on the same card: the button showing the selected variant's name, the variant dropdown, and the jump to the entry in the configuration. Every sample's dropdown stands on the one selection Give input keeps for the project, so a pick on any sample moves Give input and every other sample with it, and no selection is stored per sample.
+
 ## Out of Scope
 
