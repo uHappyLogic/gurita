@@ -101,8 +101,9 @@
 // Under Variants the window draws
 // every recipe the extension posts, the chains, the twelve fixed-name button recipes, and the
 // recipes and variants of the own recipe file, in one flat alphabetical list sorted
-// case-insensitively by name, whatever file or store a recipe comes from and with no grouping by
-// source, each recipe's variants in the order posted, the deleted ones last: each variant
+// case-insensitively by heading, whatever file or store a recipe comes from and with no grouping by
+// source, a fixed-name recipe headed by the name its action carries in the UI with the recipe's own
+// name in smaller, muted text beside it, every other recipe by its one name, each recipe's variants in the order posted, the deleted ones last: each variant
 // with where it comes from, whether it is the recipe's default, and its Duplicate, Rename, Delete,
 // and Make default controls, a stored variant the extension posts with the variant it was made
 // from also its Reset control, which returns its lines to that variant's and keeps its name, and
@@ -181,8 +182,8 @@
 //
 // Above the recipes under Variants stands a filter box, the one control on the window typed into.
 // While it holds text other than blanks, the recipes are filtered by it, a match being the text
-// found, case-insensitively, in a recipe's name, a harness's name as the window shows it, or a
-// model: a recipe whose name matches is listed with all its variants, the deleted ones included, a
+// found, case-insensitively, in a recipe's name, the name of the action heading it, a harness's name
+// as the window shows it, or a model: a recipe either of whose names matches is listed with all its variants, the deleted ones included, a
 // recipe matched only through the harness or model of some of its variants, any of a variant's
 // lines counting, with those variants alone, and every other recipe is hidden, a line saying so
 // when none is left. Every listed recipe is drawn expanded, whatever its saved state; a recipe
@@ -335,6 +336,8 @@ declare function acquireVsCodeApi(): VsCodeApi;
   /** One recipe as the window lists it, with its variants and those a hiding record hides. */
   interface SettingsRecipe {
     name: string;
+    /** For a recipe named after its skill, the name its action carries in the UI, which heads its entry. */
+    action?: string;
     group: RecipeGroup;
     /** Whether a button outside the recipe list runs it by its fixed name. */
     fixed: boolean;
@@ -517,10 +520,10 @@ declare function acquireVsCodeApi(): VsCodeApi;
   const VARIANTS_LINE = 'Every action recipe in alphabetical order, each with its variants: where a variant comes from, which is the default, and its lines.';
   const VARIANTS_FAILURE_LINE = 'The variants could not be read.';
   /** What the filter box above the recipes is called, and what it shows while empty. */
-  const FILTER_LABEL = 'Filter the recipes by recipe name, harness, or model';
-  const FILTER_PLACEHOLDER = 'Filter by recipe, harness, or model';
+  const FILTER_LABEL = 'Filter the recipes by action name, recipe name, harness, or model';
+  const FILTER_PLACEHOLDER = 'Filter by action, recipe, harness, or model';
   /** What the window says while the filter's text matches no recipe. */
-  const NO_MATCH_LINE = 'No recipe, harness, or model matches the filter.';
+  const NO_MATCH_LINE = 'No action, recipe, harness, or model matches the filter.';
   const DUPLICATE_LABEL = 'Duplicate';
   const RENAME_LABEL = 'Rename';
   const DELETE_LABEL = 'Delete';
@@ -1610,20 +1613,26 @@ declare function acquireVsCodeApi(): VsCodeApi;
     return list;
   }
 
-  /** Orders recipe names alphabetically, a capital and its small letter counting as one. */
+  /** The name the entry of the recipe `recipe` is headed by: its action's where it has one, else its own. */
+  function recipeHeading(recipe: SettingsRecipe): string {
+    return recipe.action ?? recipe.name;
+  }
+
+  /** Orders headings and recipe names alphabetically, a capital and its small letter counting as one. */
   const NAME_ORDER = new Intl.Collator('en', { sensitivity: 'accent' });
 
   /**
-   * The posted recipes in the order the window lists them: one flat alphabetical list by name,
-   * sorted case-insensitively, whatever file or store a recipe comes from and with no grouping by
-   * source, two names differing only in case keeping the order posted. Each recipe comes with its
+   * The posted recipes in the order the window lists them: one flat alphabetical list by
+   * heading, sorted case-insensitively, whatever file or store a recipe comes from and with no
+   * grouping by source, two of one heading standing by their recipe names, and two whose names
+   * differ only in case keeping the order posted. Each recipe comes with its
    * place in what the extension posted, which its controls' focus keys name it by, so a key names
    * the same recipe wherever the list draws it.
    */
   function alphabetical(recipes: readonly SettingsRecipe[]): [SettingsRecipe, number][] {
     return recipes
       .map((recipe, posted): [SettingsRecipe, number] => [recipe, posted])
-      .sort(([a, first], [b, second]) => NAME_ORDER.compare(a.name, b.name) || first - second);
+      .sort(([a, first], [b, second]) => NAME_ORDER.compare(recipeHeading(a), recipeHeading(b)) || NAME_ORDER.compare(a.name, b.name) || first - second);
   }
 
   /**
@@ -1655,7 +1664,8 @@ declare function acquireVsCodeApi(): VsCodeApi;
   }
 
   /**
-   * The recipes `recipes` as the window lists them under Variants, in one alphabetical list, with
+   * The recipes `recipes` as the window lists them under Variants, in one alphabetical list, each
+   * headed by its action's name with the recipe's beside it, or by the recipe's alone, with
    * their variants in the order posted, each named with where it comes from and whether it is the
    * default, and after them each variant a hiding record hides: while the filter box holds text,
    * the recipes and variants it matches alone, each recipe expanded until toggled, or the line
@@ -1671,7 +1681,10 @@ declare function acquireVsCodeApi(): VsCodeApi;
       }
       const block = element('div', undefined, 'variant-recipe');
       block.dataset.recipe = recipe.name;
-      const title = element('h5', recipe.name);
+      const title = element('h5', recipeHeading(recipe));
+      if (recipe.action !== undefined) {
+        title.append(element('span', recipe.name, 'recipe-name'));
+      }
       block.append(title);
       const shown: HTMLElement[] = [];
       if (recipe.fixed) {
@@ -1695,7 +1708,8 @@ declare function acquireVsCodeApi(): VsCodeApi;
         );
       });
       block.append(list);
-      collapseToggle(block, title, recipe.name, `toggle-recipe-${recipeIndex}`, shown, () => recipeExpanded(recipe.name), (open) => {
+      const named = recipe.action === undefined ? recipe.name : `${recipe.action} (${recipe.name})`;
+      collapseToggle(block, title, named, `toggle-recipe-${recipeIndex}`, shown, () => recipeExpanded(recipe.name), (open) => {
         rememberRecipe(recipe.name, open);
       });
       drawn.push(block);
@@ -1727,13 +1741,13 @@ declare function acquireVsCodeApi(): VsCodeApi;
 
   /**
    * What the filter lists of the recipe `recipe` while it matches `needle`: every variant and every
-   * hidden one when its name matches, else the indices of the variants matched through a line and
+   * hidden one when its name or its action's matches, else the indices of the variants matched through a line and
    * none of the hidden ones, or undefined when nothing of it matches and it is hidden. With an empty
    * `needle` every recipe is listed whole.
    */
   function filtered(recipe: SettingsRecipe, needle: string): { variants: number[]; hidden: boolean } | undefined {
     const every = recipe.variants.map((_, index) => index);
-    if (needle === '' || holds(recipe.name, needle)) {
+    if (needle === '' || holds(recipe.name, needle) || holds(recipeHeading(recipe), needle)) {
       return { variants: every, hidden: true };
     }
     const matched = every.filter((index) => variantMatches(recipe.variants[index], needle));

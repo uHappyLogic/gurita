@@ -551,9 +551,28 @@ test("an edit made in the Settings window reaches the open mission windows' page
   let paneFrom = pane.posted.length;
   sendSettings({ type: 'pickDefault', recipe: 'discuss-new-mission-idea', variant: { name: 'quick', origin: 'own' } });
   await until(() => postedOf(window, 'variants', from).length > 0 && postedOf(pane, 'page', paneFrom).length > 0, "the edit is posted to the Settings window and the mission's window");
-  const listed = (postedOf(window, 'variants', from)[0].variants as { recipes: { name: string; variants: { name: string; isDefault: boolean }[] }[] }).recipes.find(
-    (each) => each.name === 'discuss-new-mission-idea',
+  const { recipes: posted } = postedOf(window, 'variants', from)[0].variants as {
+    recipes: { name: string; action?: string; variants: { name: string; isDefault: boolean }[] }[];
+  };
+  assert.deepStrictEqual(
+    Object.fromEntries(posted.flatMap((each) => (each.action === undefined ? [] : [[each.name, each.action]]))),
+    {
+      'discuss-open-question': 'Discuss',
+      'answer-open-question': 'Answer',
+      'answer-open-question-with-alternative': 'Answer with this alternative',
+      'discuss-new-mission-idea': 'New idea',
+      'promote-mission-idea-to-delivery': 'Promote to mission',
+      'discuss-new-task': 'New task',
+      'discuss-in-mission-context': 'Ask in mission context',
+      'init-mission-base-workflow': 'Bootstrap the workflow',
+      'review-mission-idea': 'Review idea',
+      'discuss-mission-idea-open-question-with-input': 'Give input',
+      'discuss-in-mission-idea-context': 'Ask in idea context',
+      'discuss-in-mission-idea-context-on-decision': 'Give input',
+    },
+    "each recipe named after its skill is posted with its action's name, and no other recipe is",
   );
+  const listed = posted.find((each) => each.name === 'discuss-new-mission-idea');
   assert.deepStrictEqual(listed?.variants.filter((each) => each.isDefault).map((each) => each.name), ['quick'], 'the window lists the default picked');
   assert.ok(redraws > 0, 'the tree is redrawn');
   assert.strictEqual(rowDescription('New idea'), 'gemini-4-argon · low', 'the New idea row describes the default picked');

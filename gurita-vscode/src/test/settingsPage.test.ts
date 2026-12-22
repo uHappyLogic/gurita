@@ -3,7 +3,7 @@ import * as assert from 'node:assert';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { FakeElement, Page, loadScript, stylesheetRules } from './fakePage';
-import { BUTTON_RECIPES, parseShippedRecipes } from '../recipes';
+import { BUTTON_ACTIONS, BUTTON_RECIPES, parseShippedRecipes } from '../recipes';
 import { settingsRecipes } from '../variantEdits';
 import { parseVariantStore } from '../variantStore';
 
@@ -3440,9 +3440,9 @@ test('under Variants a filter box stands above the recipes, empty, listing every
   const box = filterBox(page);
   assert.strictEqual(box.type, 'search');
   assert.strictEqual(box.value, '');
-  assert.strictEqual(box.getAttribute('aria-label'), 'Filter the recipes by recipe name, harness, or model');
-  assert.strictEqual(box.title, 'Filter the recipes by recipe name, harness, or model');
-  assert.strictEqual((box as unknown as { placeholder: string }).placeholder, 'Filter by recipe, harness, or model');
+  assert.strictEqual(box.getAttribute('aria-label'), 'Filter the recipes by action name, recipe name, harness, or model');
+  assert.strictEqual(box.title, 'Filter the recipes by action name, recipe name, harness, or model');
+  assert.strictEqual((box as unknown as { placeholder: string }).placeholder, 'Filter by action, recipe, harness, or model');
   assert.strictEqual(box.dataset.focus, 'variant-filter', 'it keeps the focus through a redraw');
   const body = sectionOf(page, 'variant-edits').all().find((each) => each.has('section-body'));
   assert.ok(body !== undefined);
@@ -3498,10 +3498,10 @@ test('a filter matching nothing hides every recipe and says so, and a redraw fro
   page.send(FILTERABLE);
   filterBox(page).input('nothing like it');
   assert.deepStrictEqual(listedRecipes(page), []);
-  assert.ok(texts(page).includes('No recipe, harness, or model matches the filter.'));
+  assert.ok(texts(page).includes('No action, recipe, harness, or model matches the filter.'));
   assert.ok(sectionOf(page, 'variant-edits').all().some((each) => each.has('variant-filter-empty')));
   filterBox(page).input('codex');
-  assert.ok(!texts(page).includes('No recipe, harness, or model matches the filter.'), 'the line goes once a recipe matches');
+  assert.ok(!texts(page).includes('No action, recipe, harness, or model matches the filter.'), 'the line goes once a recipe matches');
   page.send(CHECKED);
   page.send(FILTERABLE);
   assert.strictEqual(filterBox(page).value, 'codex', 'the box keeps its text through a redraw');
@@ -3570,4 +3570,107 @@ test("the Variants section lists every shipped chain and the task run under thei
     ['Review requirements', [['starting state, review, alternatives, picks', 'shipped', 'Default']]],
   ]);
   assert.ok(rows.every(([, variants]) => variants.every(([name]) => name !== 'default')), 'no shipped variant is called default');
+});
+
+/** The Variants part drawn from the shipped recipes as the extension lists them, nothing stored. */
+function loadShippedVariants(): Page {
+  const file = path.join(__dirname, '..', '..', 'shipped_recipes.md');
+  const store = '/home/someone/.gurita/variants.json';
+  const shipped = parseShippedRecipes(fs.readFileSync(file, 'utf8'), file);
+  const page = loadSettings();
+  page.send({
+    type: 'variants',
+    variants: { state: 'read', recipes: settingsRecipes(shipped, parseVariantStore('{}', store), store, Object.values(BUTTON_RECIPES)) },
+  });
+  return page;
+}
+
+/** Each entry under Variants in the order drawn: its heading, and the recipe name beside it, undefined where it shows one name alone. */
+function entryHeadings(page: Page): [string, string | undefined][] {
+  return sectionOf(page, 'variant-edits')
+    .all()
+    .filter((each) => each.has('variant-recipe'))
+    .map((block) => {
+      const heading = block.children[0] as FakeElement;
+      const beside = heading.children.filter((child): child is FakeElement => child instanceof FakeElement && child.has('recipe-name'));
+      assert.ok(beside.length <= 1);
+      assert.strictEqual(block.dataset.recipe, beside[0]?.textContent ?? heading.textContent, 'the entry is known by its recipe name');
+      return [heading.textContent, beside[0]?.textContent];
+    });
+}
+
+test("under Variants a recipe named after its skill is headed by its action's name, its recipe name beside it, and sorted by that name, a recipe carrying its button's name showing it alone", () => {
+  const page = loadShippedVariants();
+  assert.deepStrictEqual(entryHeadings(page), [
+    ['Answer', 'answer-open-question'],
+    ['Answer with this alternative', 'answer-open-question-with-alternative'],
+    ['Approve picks and review again', undefined],
+    ['Ask in idea context', 'discuss-in-mission-idea-context'],
+    ['Ask in mission context', 'discuss-in-mission-context'],
+    ['Bootstrap the workflow', 'init-mission-base-workflow'],
+    ['Complete tasks', undefined],
+    ['Derive and complete tasks', undefined],
+    ['Derive tasks', undefined],
+    ['Discuss', 'discuss-open-question'],
+    ['Finish mission', undefined],
+    ['Give input', 'discuss-in-mission-idea-context-on-decision'],
+    ['Give input', 'discuss-mission-idea-open-question-with-input'],
+    ['New idea', 'discuss-new-mission-idea'],
+    ['New task', 'discuss-new-task'],
+    ['Promote to mission', 'promote-mission-idea-to-delivery'],
+    ['Review idea', 'review-mission-idea'],
+    ['Review requirements', undefined],
+  ]);
+  const toggles = sectionOf(page, 'variant-edits')
+    .all()
+    .filter((each) => each.has('variant-recipe'))
+    .map((block) => toggleOf(block.children[0] as FakeElement));
+  const inputs = toggles.map((each) => each.getAttribute('aria-label') ?? '').filter((label) => label.includes('Give input'));
+  assert.deepStrictEqual(
+    inputs,
+    ['Expand Give input (discuss-in-mission-idea-context-on-decision)', 'Expand Give input (discuss-mission-idea-open-question-with-input)'],
+    'the two Give input entries are told apart by their recipe names on their toggles too',
+  );
+  const idea = toggles[13];
+  idea.click();
+  assert.deepStrictEqual(
+    page.saved[page.saved.length - 1],
+    { window: 'settings', sections: {}, recipes: { 'discuss-new-mission-idea': true } },
+    'an expansion is saved under the recipe name',
+  );
+  const rules = stylesheetRules().filter((rule) => rule.selectors.includes('.variant-recipe h5 .recipe-name'));
+  assert.strictEqual(rules.length, 1);
+  assert.deepStrictEqual(['font-size', 'font-weight', 'opacity'].map((name) => rules[0].declarations.get(name)), ['0.85em', 'normal', '0.8'], 'the recipe name is smaller and muted');
+});
+
+test("the filter matches an entry by its action's name and by its recipe name alike, listing it with all its variants", () => {
+  const page = loadShippedVariants();
+  const whole = listedRecipes(page).find(([name]) => name === 'discuss-new-mission-idea')?.[2];
+  for (const typed of ['New idea', 'new IDEA', 'discuss-new-mission-idea']) {
+    filterBox(page).input(typed);
+    assert.deepStrictEqual(listedRecipes(page), [['discuss-new-mission-idea', true, whole]], typed);
+  }
+  filterBox(page).input('give input');
+  assert.deepStrictEqual(listedRecipes(page).map(([name]) => name), [BUTTON_RECIPES.inputIdeaDecision, BUTTON_RECIPES.inputIdeaQuestion], 'one name finds both entries');
+  filterBox(page).input('Finish mission');
+  assert.deepStrictEqual(listedRecipes(page).map(([name]) => name), ['Finish mission'], "a recipe carrying its button's name is found by it");
+});
+
+test('the names heading the entries are those the pages draw on the buttons running the recipes', () => {
+  const read = (script: string) => fs.readFileSync(path.join(__dirname, '..', '..', 'src', 'webview', script), 'utf8');
+  const [mission, idea] = [read('page.ts'), read('idea.ts')];
+  for (const [key, script] of [
+    ['discussQuestion', mission],
+    ['answerQuestion', mission],
+    ['discussTask', mission],
+    ['askMission', mission],
+    ['reviewIdea', idea],
+    ['askIdea', idea],
+    ['promoteIdea', idea],
+    ['inputIdeaQuestion', idea],
+    ['inputIdeaDecision', idea],
+  ] as const) {
+    assert.ok(script.includes(`['${key}', '${BUTTON_ACTIONS[key]}', `), `${key} is drawn as ${BUTTON_ACTIONS[key]}`);
+  }
+  assert.ok(mission.includes(`const label = '${BUTTON_ACTIONS.answerWithAlternative}';`));
 });

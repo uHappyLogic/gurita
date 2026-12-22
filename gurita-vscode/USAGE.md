@@ -1522,7 +1522,7 @@ stores in `~/.gurita/variants.json` or anywhere else.
 
 Under
 **Variants** each recipe is headed
-by its name, collapsed until you expand it. Beneath each such heading every variant, a **Deleted** one included, is drawn as a
+by the name its action carries on the pages and in the side bar (see Variants below), collapsed until you expand it. Beneath each such heading every variant, a **Deleted** one included, is drawn as a
 card of its own: indented under the heading, with a vertical line down its left edge and space
 between one card and the next, the card holding the variant's name, where it comes from, its
 controls, and its line editor. The cards only set the recipes apart from their variants; they
@@ -2008,9 +2008,32 @@ store itself, and the extension writes nothing into the project.
 
 Under **Variants** the window lists every recipe with its variants, read afresh every time the window
 opens: the chains, the eight recipes the buttons and rows outside the recipe list run by their fixed names, the four that work on an existing idea,
-and the recipes and variants of the project's recipe file and of your own recipe file. They stand in one flat alphabetical list, sorted by name
-with a capital and its small letter counting as one, whatever file a recipe comes from and
-with no grouping by source, so `discuss-new-task` stands between `Derive tasks` and
+and the recipes and variants of the project's recipe file and of your own recipe file. Each of
+those twelve is named after its skill, so its entry is headed by the name its button or row carries, with
+the recipe's name in smaller, muted text beside it:
+
+| Heading | Recipe |
+| --- | --- |
+| **Answer** | `answer-open-question` |
+| **Answer with this alternative** | `answer-open-question-with-alternative` |
+| **Ask in idea context** | `discuss-in-mission-idea-context` |
+| **Ask in mission context** | `discuss-in-mission-context` |
+| **Bootstrap the workflow** | `init-mission-base-workflow` |
+| **Discuss** | `discuss-open-question` |
+| **Give input**, on a decision | `discuss-in-mission-idea-context-on-decision` |
+| **Give input**, on an open question | `discuss-mission-idea-open-question-with-input` |
+| **New idea** | `discuss-new-mission-idea` |
+| **New task** | `discuss-new-task` |
+| **Promote to mission** | `promote-mission-idea-to-delivery` |
+| **Review idea** | `review-mission-idea` |
+
+The two **Give input** entries carry the same heading, and the recipe name beside it tells one from
+the other. Every other recipe already carries its button's name and shows that one name. The recipe
+name stays what a recipe file and `~/.gurita/variants.json` know a recipe by.
+
+The recipes stand in one flat alphabetical list, sorted by heading
+with a capital and its small letter counting as one, two of the same heading by their recipe names, whatever file a recipe comes from and
+with no grouping by source, so **Discuss** stands between `Derive tasks` and
 `Finish mission`; the mission pages keep their own order, the shipped file's, then the project's
 recipes, then your own. Within a recipe the variants are not sorted: they keep their order, the
 shipped ones, the project's, your own, then the stored ones, a stored copy in the place of the
@@ -2037,13 +2060,14 @@ beside the button.
 Above the recipes stands a filter box, the one place in the window you type into, empty when the
 window opens. While it holds text other than blanks it narrows the list to what the text matches,
 a capital and its small letter counting as one: the text is looked for in each recipe's name, in
+the name of the action heading it, so `New idea` and `discuss-new-mission-idea` find the same entry, in
 the name of the harness each variant's lines run on as the window shows it (`Claude Code`,
 `Antigravity`, `Codex`, `Claude Desktop`), and in the model each line carries, whether or not the
-line gets a model dropdown. A recipe whose name matches is listed with all its variants, the
+line gets a model dropdown. A recipe either of whose names matches is listed with all its variants, the
 **Deleted** ones included; a recipe matched only through the harness or model of some of its
 variants is listed with those variants alone, a variant matching when any one of its lines does, so
 `sonnet` finds a two-line variant whose second line runs on `sonnet`; every other recipe is hidden,
-and a line, `No recipe, harness, or model matches the filter.`, says so when none is left. Every
+and a line, `No action, recipe, harness, or model matches the filter.`, says so when none is left. Every
 recipe listed is drawn expanded, whatever its collapse state; you can still collapse one while
 filtering, but that lasts only until the text changes and is never saved. Clearing the box lists
 every recipe again, each in the collapse state it held before you typed. The text stays in the box

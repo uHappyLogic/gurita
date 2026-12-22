@@ -914,6 +914,33 @@ export const BUTTON_RECIPES = {
 } as const;
 
 /**
+ * The name each of those buttons and rows carries in the UI, by the same keys: the name the Settings
+ * window heads the recipe's entry by. The side-bar rows take theirs from here; a page script loads
+ * no module, so the pages write their labels themselves and the tests hold them to these. The two
+ * inputs on an idea share one name, and their recipes' names tell them apart.
+ */
+export const BUTTON_ACTIONS: Readonly<Record<keyof typeof BUTTON_RECIPES, string>> = {
+  discussQuestion: 'Discuss',
+  answerQuestion: 'Answer',
+  answerWithAlternative: 'Answer with this alternative',
+  discussGoal: 'New idea',
+  promoteIdea: 'Promote to mission',
+  discussTask: 'New task',
+  askMission: 'Ask in mission context',
+  bootstrap: 'Bootstrap the workflow',
+  reviewIdea: 'Review idea',
+  inputIdeaQuestion: 'Give input',
+  askIdea: 'Ask in idea context',
+  inputIdeaDecision: 'Give input',
+};
+
+/** The name the action running the fixed-name recipe `recipe` carries in the UI, or undefined for any other recipe. */
+export function buttonAction(recipe: string): string | undefined {
+  const key = (Object.keys(BUTTON_RECIPES) as (keyof typeof BUTTON_RECIPES)[]).find((each) => BUTTON_RECIPES[each] === recipe);
+  return key === undefined ? undefined : BUTTON_ACTIONS[key];
+}
+
+/**
  * The recipe a button runs, by its fixed name: the variants its dropdown offers and the one
  * selected, which it runs; or, when every variant it could run has a line on a disabled harness,
  * the recipe with no variant offered and the cause; or the cause it cannot be run at all.

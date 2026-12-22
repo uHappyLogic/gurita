@@ -16,15 +16,16 @@
 
 import { HARNESSES } from './harnessCheck';
 import { readLine } from './lineValues';
+import { BUTTON_ACTIONS } from './recipes';
 
 /** The starting row or the bootstrap offer, by the key its fixed-name recipe is listed under. */
 export type StartingButton = 'bootstrap' | 'discussGoal';
 
 /** The one starting row, with its control's name. */
-export const STARTING_ROW: { button: StartingButton; label: string } = { button: 'discussGoal', label: 'New idea' };
+export const STARTING_ROW: { button: StartingButton; label: string } = { button: 'discussGoal', label: BUTTON_ACTIONS.discussGoal };
 
 /** The bootstrap offer row, drawn above the starting row while it stands, with its control's name. */
-export const BOOTSTRAP_ROW: { button: StartingButton; label: string } = { button: 'bootstrap', label: 'Bootstrap the workflow' };
+export const BOOTSTRAP_ROW: { button: StartingButton; label: string } = { button: 'bootstrap', label: BUTTON_ACTIONS.bootstrap };
 
 /** The separator between a variant's harness, model, and effort, as the mission rows' slots use it. */
 export const VALUE_SEPARATOR = ' · ';

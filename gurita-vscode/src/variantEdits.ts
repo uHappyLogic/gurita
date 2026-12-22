@@ -68,6 +68,7 @@ import {
 import {
   Recipe,
   Variant,
+  buttonAction,
   defaultVariant,
   isHeadless,
   overlayVariantStore,
@@ -337,6 +338,8 @@ export interface SettingsVariant extends VariantTarget {
 /** One recipe as the settings view lists it: its variants in order and the variants a hiding record hides. */
 export interface SettingsRecipe {
   name: string;
+  /** For a recipe named after its skill, the name its action carries in the UI, which heads its entry; left out for every other. */
+  action?: string;
   group: Recipe['group'];
   /** Whether one of the buttons outside the chains runs it by its fixed name, its default the variant the button runs. */
   fixed: boolean;
@@ -355,7 +358,7 @@ export interface SettingsRecipe {
  * (`lineEditor`), the last line both forms and every earlier line the headless one alone.
  * A recipe every variant of which is hidden stays listed, so its variants can be reset, and no
  * recipe is left out for its stage or for a disabled harness. `fixed` names the recipes
- * the fixed-name buttons run. `desktopOffered` is whether Claude Desktop is offered in the window
+ * the fixed-name buttons run, each listed with the name its action carries (`buttonAction`). `desktopOffered` is whether Claude Desktop is offered in the window
  * (`desktopOffered` in `harnessCheck.ts`): where it is not, no line editor offers it, a line
  * already opening with `claude-desktop` staying listed as its text.
  */
@@ -370,7 +373,8 @@ export function settingsRecipes(
   return base.map(({ name, group }) => {
     const recipe = overlaid.find((each) => each.name === name);
     const variants = settingsVariants(base, store, name, recipe, recipe?.variants ?? [], desktopOffered);
-    return { name, group, fixed: fixed.includes(name), variants, hidden: hiddenVariants(store, name, variants) };
+    const action = fixed.includes(name) ? buttonAction(name) : undefined;
+    return { name, ...(action === undefined ? {} : { action }), group, fixed: fixed.includes(name), variants, hidden: hiddenVariants(store, name, variants) };
   });
 }
 
