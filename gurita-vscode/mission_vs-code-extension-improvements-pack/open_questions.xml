@@ -37,43 +37,6 @@
       <drawback>It shows no person deciding anything and none of the idea&apos;s review and input, so it presents the journey&apos;s outline rather than how the extension is actually used, which the GIF is meant to showcase.</drawback>
     </alternative>
   </open-question>
-  <open-question id="Entries edited in place">
-    <question>Today a variant read from the shipped recipe file, the project&apos;s gurita_recipes.md, or your own recipe file is never changed by a harness, model, or effort pick under Variants in the Settings window: the pick adds a stored variant custom N beside it. With that protection removed, which variants does a pick change in place, the shipped ones alone or the project&apos;s and your own file&apos;s too, and is the change kept in the per-user store ~/.gurita/variants.json laid over the variant or written into the file the variant comes from?</question>
-    <applied-principle>One rule for every member</applied-principle>
-    <applied-principle>State at its owner&apos;s scope</applied-principle>
-    <applied-principle>Build on what stands</applied-principle>
-    <recommendation option="Every variant, in the store">One rule holds for every entry, through the one store the extension already writes and the overlay a rename&apos;s stored copy already uses: a pick behaves alike on a shipped, a project&apos;s, and your own variant, no shared or hand-kept file changes through a dropdown, a personal pick never alters what the project shares, and each file&apos;s lines stay beneath the change for a reset to return to.</recommendation>
-    <alternative id="Every variant, in the store">
-      A pick changes any variant in place, shipped, the project&apos;s, or your own, and every change is kept in ~/.gurita/variants.json laid over the variant. None of the three recipe files is written, and a pick no longer makes a custom N at all.
-      <advantage>One rule holds for every entry, through the store the extension already writes and the overlay a rename&apos;s stored copy already uses, and each file&apos;s lines stay beneath the change, there for a reset to return to. No shared or hand-kept file changes through a dropdown.</advantage>
-      <drawback>The store names a project&apos;s variant by recipe, name, and the origin project, never by which project, so a change made in one project also lies over a same-named variant in another. An overlay also hides later edits of the file beneath it, so a teammate&apos;s change to a shared variant goes unseen until it is reset.</drawback>
-    </alternative>
-    <alternative id="Shipped alone, in the store">
-      A harness, model, or effort pick changes a shipped variant in place: the variant keeps its name, its place, and its default mark, and the changed lines are kept in ~/.gurita/variants.json laid over it, the shipped file untouched. A pick on a variant of the project&apos;s gurita_recipes.md or of your own recipe file still leaves it as it is and adds a stored custom N beside it.
-      <advantage>It removes the protection exactly where the goal names it, on the entries the extension proposes, and only there does the file itself hold a proposed default for a reset to return to. It leaves variants somebody wrote by hand alone.</advantage>
-      <drawback>The same dropdown behaves in two ways in one list: a pick on a shipped variant changes what its button runs at once, while a pick on the project&apos;s or your own variant beside it adds a custom N that nothing runs until it is selected.</drawback>
-    </alternative>
-    <alternative id="Shipped and own, in the store">
-      A pick changes a shipped variant or a variant of your own recipe file in place, the changed lines of both kept in ~/.gurita/variants.json laid over the variant, neither file written. A pick on a variant of the project&apos;s gurita_recipes.md still adds a stored custom N beside it.
-      <advantage>Everything that is personal is edited in place, through the one store the extension already writes, while a variant the team shares stays listed as the team wrote it and a personal departure from it shows as a separate custom N.</advantage>
-      <drawback>Your own recipe file no longer tells what runs: a later hand edit of an overlaid variant has no effect until the change in the store is reset. The project&apos;s variants also remain an exception to how a pick behaves.</drawback>
-    </alternative>
-    <alternative id="Shipped in the store, own in its file">
-      A pick changes a shipped variant or a variant of your own recipe file in place. A shipped variant&apos;s change is kept in ~/.gurita/variants.json laid over it; your own variant&apos;s changed line is written into your own recipe file, by default ~/.gurita/recipes.md or the path gurita.ownRecipesFile names. A pick on a variant of the project&apos;s gurita_recipes.md still adds a stored custom N beside it.
-      <advantage>Your own recipe file stays the one true account of your own variants, so what you read or edit there by hand is what runs, and no hidden layer stands over a file that is yours to change.</advantage>
-      <drawback>The extension becomes a second writer of a hand-kept Markdown file it has only ever read, so it needs a line-exact writer that keeps comments and layout and copes with a file open unsaved in an editor. The former line is lost once written, so what a reset can return to depends on what the reset is to return such a variant to.</drawback>
-    </alternative>
-    <alternative id="Every variant, own in its file">
-      A pick changes any variant in place. Your own variant&apos;s changed line is written into your own recipe file, while a change to a shipped variant or to one of the project&apos;s gurita_recipes.md is kept in ~/.gurita/variants.json laid over it. A pick no longer makes a custom N at all.
-      <advantage>A pick behaves alike on every entry, and each change lands where its owner&apos;s scope is: your own file holds your own variants truly, and a personal pick never alters what the project shares.</advantage>
-      <drawback>It carries both costs at once: a writer for a hand-kept Markdown file whose former line is lost, leaving what a reset can return to dependent on the reset&apos;s target, and a per-user overlay on project variants that reaches a same-named variant in another project and hides the team&apos;s later edits.</drawback>
-    </alternative>
-    <alternative id="Every variant, each file its own">
-      A pick changes any variant in place and writes the change where the variant comes from: into the project&apos;s gurita_recipes.md for a project&apos;s variant and into your own recipe file for your own. A shipped variant&apos;s change alone is kept in ~/.gurita/variants.json laid over it, since the shipped file lies in the installed extension and is replaced with each update. A pick no longer makes a custom N at all.
-      <advantage>What the project&apos;s and your own files say is always what runs, and a pick on a project&apos;s variant reaches everyone who works on the project through its commit, with no overlay hiding anyone&apos;s later edit of either file.</advantage>
-      <drawback>One click in a personal Settings window alters a tracked file the team shares, leaving an uncommitted change in the work tree and, once committed, one person&apos;s model or harness for everybody. It also needs the Markdown writer, and the former line survives only in git or nowhere, so what a reset can return to depends on the reset&apos;s target.</drawback>
-    </alternative>
-  </open-question>
   <open-question id="Reset button scope">
     <question>Each entry in the configuration is to carry a reset-to-default button, where Reset now stands only on a stored variant, returning its lines to those of the variant it was made from, and on a variant listed as Deleted. Does the new button stand on each variant and reset that variant alone, or on each recipe and return the whole recipe, its variants&apos; lines and names, its deleted variants, and its picked default, to what the extension ships?</question>
     <applied-principle>Counterpart&apos;s form for parallels</applied-principle>
@@ -570,7 +533,6 @@
     <question>Each entry in the configuration is to carry a button that resets it to the default the extension proposes. What does that reset return an entry to where the extension proposes none: a variant of the project&apos;s gurita_recipes.md, a variant of your own recipe file, and a stored variant made by duplicating another?</question>
     <applied-principle>One rule for every member</applied-principle>
     <applied-principle>Build on what stands</applied-principle>
-    <depends-on question="Entries edited in place" option="Every variant, in the store"/>
     <recommendation option="Own file, and source as it stands">Every entry gets the button under one rule, back to where it came from: a project&apos;s or your own variant returns to the lines its file holds now, and a duplicate to its source as that now stands, which is the reset stored variants already have, read from the from they already record, with no new part in the store and no fallback for the duplicates already written.</recommendation>
     <alternative id="Own file, and source as it stands">
       Every entry has a reset, each to its own origin. A variant of gurita_recipes.md or of your own recipe file returns to the lines its file holds now; a duplicate returns to the lines of the variant it was made from as that variant now stands, any change made to it in place included.

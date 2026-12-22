@@ -92,5 +92,9 @@ The buttons under Actions share one constant width set in the stylesheet, in em,
 
 Under Variants in the Settings window each of the thirteen entries whose recipe is named after its skill is headed by its action's name and sorted into the alphabetical list by it, with the recipe name shown in smaller, muted text beside or beneath the heading. The filter box matches both names. The recipe name stays the identifier in the recipe files and in `~/.gurita/variants.json`, and an entry whose recipe already carries its button's name shows that one name.
 
+### Entries edited in place
+
+A harness, model, or effort pick under Variants changes any variant in place, whether shipped, the project's, or your own, and every change is kept in `~/.gurita/variants.json` laid over the variant. None of the three recipe files is written, each file's lines staying beneath the change for a reset to return to, and a pick no longer makes a `custom N` at all.
+
 ## Out of Scope
 
