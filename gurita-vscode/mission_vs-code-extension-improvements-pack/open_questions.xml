@@ -868,5 +868,20 @@
   </open-question>
   <open-question id="Discuss recipe fate">
     <question>The Discuss button on an idea&apos;s open question is dropped, and it is the one control that runs the shipped recipe discuss-mission-idea-open-question. Is that recipe removed from gurita-vscode/shipped_recipes.md, and so from Variants in the Settings window, together with the button, or kept there with no button running it?</question>
+    <alternative id="Remove with the button">
+      The recipe discuss-mission-idea-open-question leaves gurita-vscode/shipped_recipes.md and BUTTON_RECIPES in the same change as the button, so Variants no longer lists it. Give input&apos;s own recipe, discuss-mission-idea-open-question-with-input, and the skill both recipes invoke stay as they are. Whatever a user stored under the removed name stays untouched in ~/.gurita/variants.json, listed nowhere unless a recipe file of the project or the user holds a recipe of that name, and USAGE.md says so.
+      <advantage>Every shipped recipe under Variants stays one that something in the extension runs. It also repeats what was done when the Answer with recommendation button was dropped: its recipe left the shipped file with it, and the variant store, the Settings listing, and USAGE.md already handle and describe stored variants left under such a name.</advantage>
+      <drawback>A user&apos;s own variants of the recipe vanish from the Settings window with no notice, and the shipped line that opens an interactive session on one idea question is gone from the extension: that session is then started by typing the skill in a terminal, or approximated through Ask in idea context. The tests of the recipes, the variant edits, the runs, and the idea window that name the recipe all have to change.</drawback>
+    </alternative>
+    <alternative id="Keep listed without a mark">
+      Only the button and its entry in BUTTON_RECIPES go. The recipe stays in gurita-vscode/shipped_recipes.md and is listed and editable under Variants as an ordinary recipe, with nothing there saying that no button runs it.
+      <advantage>The smallest change: the shipped file and every variant a user stored under the recipe stay as they are and visible, and a button could be given back later without shipping the recipe anew.</advantage>
+      <drawback>Variants shows a recipe whose edits, default, and variants have no effect anywhere: no mission page can list it either, since its line needs an idea path and a Short Title the page&apos;s action list cannot fill. It stands beside the nearly identically named recipe Give input runs, so a user looking for Give input&apos;s entry can edit the wrong one. How misleading that is depends on how entries come to carry their action&apos;s name, since this one has no action to be named after.</drawback>
+    </alternative>
+    <alternative id="Keep listed and marked unused">
+      Only the button and its entry in BUTTON_RECIPES go. The recipe stays in gurita-vscode/shipped_recipes.md and under Variants, where a note on its block says that no button runs it, in the place where a button&apos;s recipe carries the note that a button outside the action list runs it.
+      <advantage>A user&apos;s stored variants and the interactive line stay visible and at hand to copy into a terminal, while the entry says plainly that editing it changes no button.</advantage>
+      <drawback>It adds a new kind of entry, with its own note, tests, and USAGE.md text, for one recipe the extension cannot run, and leaves a permanent dead entry in a list this mission is making easier to search.</drawback>
+    </alternative>
   </open-question>
 </open-questions>
