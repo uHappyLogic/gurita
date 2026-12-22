@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import * as assert from 'node:assert';
-import { FakeElement, FakeText, Page, loadScript } from './fakePage';
+import { FakeElement, FakeText, Page, loadScript, stylesheetRules } from './fakePage';
 
 // An idea's window's page script, compiled as the window loads it after the text renderer, run
 // against the small stand-in for the DOM in `fakePage.ts`, so the drawn page can be walked and its
@@ -251,7 +251,7 @@ test('the Actions list holds exactly the three idea-wide actions, each with its 
   );
   assert.deepStrictEqual(rows.map((row) => selects(row).length), [1, 1, 1]);
   const review = action(page.root, 'Review idea');
-  assert.strictEqual(review.title, 'claude review');
+  assert.strictEqual(review.title, 'Review idea\nquick\nclaude review', 'both names in full above the lines');
   assert.strictEqual(text(review), 'Review ideaquick');
   review.click();
   action(page.root, 'Ask in idea context').click();
@@ -263,6 +263,27 @@ test('the Actions list holds exactly the three idea-wide actions, each with its 
     { type: 'runButton', idea: IDEA, button: 'promoteIdea', variant: 'default' },
     { type: 'selectVariant', idea: IDEA, button: 'reviewIdea', variant: 'default' },
   ]);
+});
+
+test("the Actions list's buttons take the one width and height of the shared stylesheet rule, a card's keeping to its text and its lines alone in its hover text", () => {
+  const sized = stylesheetRules().filter((rule) => rule.selectors.includes('.recipe-list button.action'));
+  assert.strictEqual(sized.length, 1);
+  assert.deepStrictEqual([sized[0].declarations.get('width'), sized[0].declarations.get('height')], ['20em', '3.2em']);
+  const page = load();
+  const listed = part(page, 'recipe-list').all().filter((each) => each.tagName === 'button');
+  assert.deepStrictEqual(listed.map((each) => [text(each.children[0]), each.has('action'), each.style.width]), [
+    ['Review idea', true, undefined],
+    ['Ask in idea context', true, undefined],
+    ['Promote to mission', true, undefined],
+  ]);
+  for (const each of listed) {
+    assert.deepStrictEqual(each.children.map((child) => (child as FakeElement).className), ['recipe-name', 'recipe-variant-name'], 'one line each');
+  }
+  const input = action(part(page, 'card'), 'Give input');
+  assert.ok(!listed.includes(input));
+  assert.strictEqual(input.title, 'claude input');
+  press(page, `${DECISIONS} (2)`);
+  assert.strictEqual(action(parts(page, 'decision')[0], 'Give input').title, 'claude decide');
 });
 
 test("the default's entry alone is marked (default) in every button's dropdown, the button showing the bare name", () => {

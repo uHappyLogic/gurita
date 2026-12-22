@@ -353,8 +353,8 @@ declare function acquireVsCodeApi(): VsCodeApi;
 
   /**
    * The button `key` labelled `label` with the dropdown of its variants beside it: its name and the
-   * selected variant's, whose lines are its hover text; `hover`, with the cause where it is drawn
-   * disabled for one, while it offers none. While a run of the idea goes the button is drawn disabled
+   * selected variant's, whose lines are its hover text, beneath both names in full in the Actions
+   * list; `hover`, with the cause where it is drawn disabled for one, while it offers none. While a run of the idea goes the button is drawn disabled
    * too, its dropdown staying usable. The default's entry in the dropdown is marked `(default)` after its
    * name, the button showing the bare one. `on` is the Short Title or the identifier it is drawn on.
    * A button drawn on several cards at once is given `repeated`, what its click does before it is
@@ -379,7 +379,9 @@ declare function acquireVsCodeApi(): VsCodeApi;
     if (variant !== undefined) {
       node.append(element('span', variant, 'recipe-variant-name'));
     }
-    node.title = entry.lines.join('\n');
+    // A button of the Actions list, drawn on no card, takes the list's one width, which may cut either name.
+    const whole = on === undefined && variant !== undefined ? [label, variant] : [];
+    node.title = [...whole, ...entry.lines].join('\n');
     const choice = element('select', undefined, 'recipe-variant');
     choice.title = `The variant of ${label}`;
     choice.setAttribute('aria-label', choice.title);

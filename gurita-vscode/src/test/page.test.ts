@@ -80,9 +80,10 @@ function buttons(page: Page): FakeElement[] {
   return page.root.all().filter((each) => each.tagName === 'button');
 }
 
-/** The spans a recipe button draws, its name and, when it runs a variant, that variant's name, in order. */
+/** The texts a recipe button draws, in order: its name and, when it runs a variant, what the variant's line holds, that variant's name and its project mark. */
 function recipeParts(each: FakeElement): string[] {
-  return each.children.filter((child): child is FakeElement => child instanceof FakeElement).map((child) => child.textContent);
+  const elements = (node: FakeElement) => node.children.filter((child): child is FakeElement => child instanceof FakeElement);
+  return elements(each).flatMap((child) => (child.has('recipe-variant-line') ? elements(child) : [child])).map((child) => child.textContent);
 }
 
 /** The name a button shows: its own text, or a recipe button's name span. */
@@ -525,7 +526,7 @@ test('each action is drawn on a row of its own, its one line of description to t
     [['entry', ['unknown', 'dropdown']], ['description', 'Something of my own, with `code` kept as typed.']],
   ]);
   assert.deepStrictEqual(recipeNames(page).slice(0, 2), ['Derive tasks', 'Derive tasks (Antigravity)'], 'the buttons keep their names');
-  assert.strictEqual(named(page, 'Derive tasks').title, 'echo <path>', "the hover text still shows the variant's lines");
+  assert.strictEqual(named(page, 'Derive tasks').title, 'Derive tasks\ndefault\necho <path>', "the hover text still shows the variant's lines, beneath both names");
   const rules = stylesheetRules();
   const rule = (selector: string): Map<string, string> => {
     const found = rules.find((each) => each.selectors.includes(selector));
@@ -575,11 +576,81 @@ test("each recipe button shows its name with the selected variant's name beneath
     const shown = named(page, name);
     assert.ok(!shown.all().some((each) => each.has('recipe-values')), `${name} draws no values line`);
     assert.ok(!recipeParts(shown).some((part) => part.includes(' · ')), `${name} lists no harnesses, models, or efforts`);
-    assert.ok(shown.children.some((child) => child instanceof FakeElement && child.has('recipe-variant-name')), `${name} draws the variant's name`);
+    assert.ok(shown.all().some((each) => each.has('recipe-variant-name')), `${name} draws the variant's name`);
   }
-  assert.strictEqual(named(page, 'Review requirements').title, firstRun.join('\n'));
-  assert.strictEqual(named(page, 'Mixed').title, mixed.join('\n'));
-  assert.strictEqual(named(page, 'Shell steps').title, shell.join('\n'));
+  assert.strictEqual(named(page, 'Review requirements').title, ['Review requirements', 'Claude Code', ...firstRun].join('\n'));
+  assert.strictEqual(named(page, 'Mixed').title, ['Mixed', 'default', ...mixed].join('\n'));
+  assert.strictEqual(named(page, 'Shell steps').title, ['Shell steps', 'default', ...shell].join('\n'));
+});
+
+test('every button under Actions takes the one width and the height of two lines from one stylesheet rule, whatever its texts, the card buttons none', () => {
+  const rules = stylesheetRules();
+  const sized = rules.filter((rule) => rule.selectors.some((selector) => /button\.(recipe|action)\b[^ ]*$/.test(selector)) && ['width', 'min-width', 'height'].some((name) => rule.declarations.has(name)));
+  assert.strictEqual(sized.length, 1, 'one rule sizes the action buttons');
+  assert.deepStrictEqual(sized[0].selectors, ['.recipe-list button.recipe', '.recipe-list button.action'], 'on the Actions lists alone');
+  assert.deepStrictEqual(
+    ['box-sizing', 'width', 'min-width', 'height', 'line-height'].map((name) => sized[0].declarations.get(name)),
+    ['border-box', '20em', '20em', '3.2em', '1.3'],
+  );
+  const rule = (selector: string) => rules.filter((each) => each.selectors.includes(selector)).map((each) => Object.fromEntries(each.declarations));
+  const cut = [{ display: 'block', 'white-space': 'nowrap', overflow: 'hidden', 'text-overflow': 'ellipsis' }];
+  assert.deepStrictEqual(rule('.recipe-list .recipe-name'), cut, "the action's name takes one line, cut with an ellipsis");
+  assert.deepStrictEqual(rule('.recipe-list .recipe-variant-name'), cut, "and so does the variant's name");
+  assert.strictEqual(rule('.recipe-list .recipe-variant-line')[0].display, 'flex', "the mark stands on the variant's line");
+  assert.deepStrictEqual(rule('.recipe-list .recipe-variant-origin'), [{ flex: 'none' }], 'and is never cut itself');
+
+  const page = loadPage();
+  const recipes = [
+    runnable('Review requirements', 'shipped', ['echo <path>'], [{ name: 'starting state, review, alternatives, picks', own: false }]),
+    runnable('A project recipe', 'project', ['echo <path>'], [{ name: 'team', own: false, project: true }]),
+    runnable('A recipe of my own with a name far longer than the shared width', 'own', ['echo <path>']),
+  ];
+  page.send(liveButtons(fixedButtons('opus', 'high'), [], (missionPath, title) => mission(missionPath, title, { recipes: { state: 'read', recipes } })));
+  const listed = page.root.all().filter((each) => each.has('recipe-list')).flatMap((list) => list.all().filter((each) => each.tagName === 'button'));
+  assert.deepStrictEqual(listed.map(shownName), [
+    'Review requirements',
+    'Pause execution',
+    'New task',
+    'Ask in mission context',
+    'Auto-assign',
+    'A project recipe',
+    'A recipe of my own with a name far longer than the shared width',
+  ]);
+  for (const each of listed) {
+    assert.ok(each.has('recipe') || each.has('action'), `the rule reaches ${shownName(each)}`);
+    assert.ok(each.style.width === undefined && each.style.height === undefined, 'and the page sets no size of its own');
+  }
+  const card = page.root.all().find((each) => each.has('card')) as FakeElement;
+  const onCard = card.all().filter((each) => each.tagName === 'button');
+  assert.deepStrictEqual([...new Set(onCard.map(shownName))], ['Discuss', 'Answer', 'Answer with this alternative']);
+  assert.ok(onCard.every((each) => !listed.includes(each)), 'a card button stands in no Actions list');
+});
+
+test("a button under Actions holds the project mark at the end of its variant's line, and opens its hover text on both names in full", () => {
+  const page = loadPage();
+  const name = 'A recipe of the project with a name far longer than the shared width';
+  const variant = 'a variant of the project with a name far longer than the shared width';
+  const variants: Choice[] = [{ name: variant, own: false, project: true }, { name: 'short', own: false }];
+  const send = (selected: number) => {
+    const entry = { state: 'offered', lines: ['echo card'], variants, selected };
+    page.send(
+      liveButtons({ discussTask: entry, discussQuestion: entry }, [], (missionPath, title) =>
+        mission(missionPath, title, { recipes: { state: 'read', recipes: [runnable(name, 'project', ['echo one', 'echo two'], variants, selected)] } }),
+      ),
+    );
+  };
+  const lines = (label: string) =>
+    (named(page, label).children as FakeElement[]).map((line) => (line.has('recipe-variant-line') ? (line.children as FakeElement[]).map((each) => [each.className, each.textContent]) : line.textContent));
+  send(0);
+  const marked = [['recipe-variant-name', variant], ['recipe-variant-origin', 'project']];
+  assert.deepStrictEqual(lines(name), [name, marked], 'two lines, the mark after the name on the second');
+  assert.deepStrictEqual(lines('New task'), ['New task', marked]);
+  assert.strictEqual(named(page, name).title, `${name}\n${variant}\necho one\necho two`);
+  assert.strictEqual(named(page, 'New task').title, `New task\n${variant}\necho card`);
+  assert.strictEqual(named(page, 'Discuss').title, 'echo card', 'a card button, never cut, shows its lines alone');
+  send(1);
+  assert.deepStrictEqual(lines(name), [name, [['recipe-variant-name', 'short']]], 'no mark on a variant that is not the project\'s');
+  assert.strictEqual(named(page, name).title, `${name}\nshort\necho one\necho two`);
 });
 
 /** The recipe entries drawn on the page shown, each the entry's button or non-runnable entry with the dropdown beside it. */
@@ -680,7 +751,7 @@ test("the button's label and hover text follow the selected variant, and a click
   const live = (selected: number) => pageOf(mission(ALPHA, 'Alpha', { step: 'execute', recipes: { state: 'read', recipes: [executeTasks(selected)] } }));
   page.send(live(0));
   assert.deepStrictEqual(recipeParts(named(page, 'Complete tasks')), ['Complete tasks', 'Claude Code']);
-  assert.strictEqual(named(page, 'Complete tasks').title, 'claude -p "/gurita:complete-all-tasks --mission <path>" --model "opus" --effort high;');
+  assert.strictEqual(named(page, 'Complete tasks').title, 'Complete tasks\nClaude Code\nclaude -p "/gurita:complete-all-tasks --mission <path>" --model "opus" --effort high;');
   const before = page.posted.length;
   (recipeEntries(page)[0].dropdown as FakeElement).change('2');
   assert.deepStrictEqual(
@@ -690,7 +761,7 @@ test("the button's label and hover text follow the selected variant, and a click
   );
   page.send(live(2));
   assert.deepStrictEqual(recipeParts(named(page, 'Complete tasks')), ['Complete tasks', 'Mine']);
-  assert.strictEqual(named(page, 'Complete tasks').title, 'claude -p "/gurita:complete-all-tasks --mission <path>" --model "sonnet" --effort medium;');
+  assert.strictEqual(named(page, 'Complete tasks').title, 'Complete tasks\nMine\nclaude -p "/gurita:complete-all-tasks --mission <path>" --model "sonnet" --effort medium;');
   assert.deepStrictEqual(options(recipeEntries(page)[0].dropdown as FakeElement).map(([, , picked]) => picked), [false, false, true]);
   named(page, 'Complete tasks').click();
   assert.deepStrictEqual(page.posted[page.posted.length - 1], { type: 'runRecipe', mission: ALPHA, recipe: 'Complete tasks', variant: 'Mine' });
@@ -718,7 +789,7 @@ test('Complete tasks posted as the task run is drawn as a recipe button on per-t
   assert.ok(button.has('recipe'), 'it takes the recipe buttons\' look');
   assert.strictEqual(
     button.title,
-    'Start the task run: every remaining task in a session of its own, one at a time, under the harness, model, and effort its row in Remaining tasks shows now',
+    'Complete tasks\nper-task assignment\nStart the task run: every remaining task in a session of its own, one at a time, under the harness, model, and effort its row in Remaining tasks shows now',
     'it runs no line of its own, so its hover text says what it starts',
   );
   assert.strictEqual(button.disabled, false);
@@ -743,7 +814,7 @@ test('Complete tasks posted as the task run is drawn as a recipe button on per-t
     }),
   );
   assert.deepStrictEqual(recipeParts(named(page, 'Complete tasks')), ['Complete tasks', 'Project chain', 'project']);
-  assert.strictEqual(named(page, 'Complete tasks').title, 'echo project <path>');
+  assert.strictEqual(named(page, 'Complete tasks').title, 'Complete tasks\nProject chain\necho project <path>');
   page.send(live(taskRun([{ name: 'per-task assignment', own: false }, { name: 'Project chain', own: false, project: true }])));
   assert.deepStrictEqual(options(recipeEntries(page)[0].dropdown as FakeElement), [['per-task assignment', '0', true], ['Project chain (project)', '1', false]]);
 
@@ -775,14 +846,14 @@ test('Derive and complete tasks posted as ending in the task run is drawn as any
   assert.ok(button.has('recipe'));
   assert.strictEqual(
     button.title,
-    `${lines.join('\n')}\nThen, once these lines all finished: Auto-assign, skipped while no task_assignment_guideline.md stands, and the task run, every remaining task in a session of its own, one at a time, under the harness, model, and effort its row in Remaining tasks then shows`,
+    `Derive and complete tasks\nanswer, derive, assign, complete\n${lines.join('\n')}\nThen, once these lines all finished: Auto-assign, skipped while no task_assignment_guideline.md stands, and the task run, every remaining task in a session of its own, one at a time, under the harness, model, and effort its row in Remaining tasks then shows`,
     'its hover text shows its lines and says what follows them',
   );
   const before = page.posted.length;
   button.click();
   assert.deepStrictEqual(page.posted.slice(before), [{ type: 'runRecipe', mission: ALPHA, recipe: 'Derive and complete tasks', variant: 'answer, derive, assign, complete' }], 'a click posts its variant as any button does');
   page.send(entry(false));
-  assert.strictEqual(named(page, 'Derive and complete tasks').title, lines.join('\n'), 'a variant posted with no mark shows its lines alone');
+  assert.strictEqual(named(page, 'Derive and complete tasks').title, ['Derive and complete tasks', 'answer, derive, assign, complete', ...lines].join('\n'), 'a variant posted with no mark shows nothing after its lines');
   page.send(entry(true, [ALPHA]));
   assert.strictEqual(named(page, 'Derive and complete tasks').disabled, true, 'drawn disabled while a run of the mission goes');
 });
@@ -871,6 +942,9 @@ function fixedShown(page: Page): Record<string, [string[], string]> {
   return shown;
 }
 
+/** The fixed-name buttons standing under Actions, whose hover text opens on both names in full; the question card's show their lines alone. */
+const UNDER_ACTIONS = ['New task', 'Ask in mission context'];
+
 test("every fixed-name button shows its name with its selected variant's name beneath it, never the values its lines carry, and its lines in its hover text, following what is posted", () => {
   const page = loadPage();
   page.send(liveButtons(fixedButtons('fable', 'xhigh')));
@@ -878,7 +952,10 @@ test("every fixed-name button shows its name with its selected variant's name be
     Object.fromEntries(
       FIXED_BUTTONS.map(([label, key]) => [
         label,
-        [[label, 'default'], `claude -p "/gurita:${key} --mission <path>" --model "${model}" --effort ${effort};`],
+        [
+          [label, 'default'],
+          `${UNDER_ACTIONS.includes(label) ? `${label}\ndefault\n` : ''}claude -p "/gurita:${key} --mission <path>" --model "${model}" --effort ${effort};`,
+        ],
       ]),
     );
   assert.deepStrictEqual(fixedShown(page), expected('fable', 'xhigh'), 'all five buttons, with either pane shown');
@@ -903,7 +980,7 @@ test("every fixed-name button shows its name with its selected variant's name be
   );
   const shown = fixedShown(page);
   assert.deepStrictEqual(shown.Discuss, [['Discuss', 'Mixed'], mixed.join('\n')]);
-  assert.deepStrictEqual(shown['New task'], [['New task', 'Echo'], 'echo <issue description>'], 'a variant of no readable line shows its name too');
+  assert.deepStrictEqual(shown['New task'], [['New task', 'Echo'], 'New task\nEcho\necho <issue description>'], 'a variant of no readable line shows its name too');
   assert.deepStrictEqual(shown.Answer, [['Answer'], 'Record an answer you type as the decision'], 'a recipe that cannot be read shows the name alone');
 
   // Nothing posted for the buttons: every one shows its name alone.

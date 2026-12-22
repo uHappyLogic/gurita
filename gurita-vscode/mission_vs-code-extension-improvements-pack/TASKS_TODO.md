@@ -1,11 +1,5 @@
 # TASKS TODO
 
-## Give The Actions Buttons One Width
-
-Give every button under **Actions**, on a mission's page and on an idea's page, one constant width set in em by one rule in the stylesheet both pages share (`gurita-vscode/src/pane.ts`), large enough for the 43-character variant name `starting state, review, alternatives, picks` at 0.85em, so roughly 20em with the padding, nothing measured and no variant pick, filled step, edit, or added recipe changing it. The action's name and the variant's name each take one line, cut with an ellipsis where longer than the shared width, the whole text standing in the hover above the variant's lines, the project mark moves up to the end of the variant's line, never cut itself, and every button in the list is held at the height of two lines, while the buttons on the question and decision cards keep sizing to their text. It is verified by the page's, the idea page's, and the stylesheet's tests of the one rule, the two lines, the hover text, and the project mark's place, with `gurita-vscode/USAGE.md` following.
-
----
-
 ## Add The Settings Jump To Mission Pages
 
 On a mission's page, draw a small icon-only control of its own, such as a gear, at all times directly after the variant dropdown in the same `recipe-entry` span, or directly after the button where the action has no dropdown, on every button that runs a recipe: those of the **Actions** list, and **Discuss**, **Answer**, and each **Answer with this alternative** on the question card. It is about as narrow as the 1.8em arrow, carries a hover text and a screen-reader label naming the action's settings, is no part of the button itself, so it cannot start a run by a slip and stays usable while a run has the button disabled, and one click opens the Settings window on the action's recipe under **Variants**, **Auto-assign**'s opening it at its values under **Auto-assign and guideline runs** and **Pause execution**, which has no entry anywhere in Settings, carrying none. It is verified by the page's and the pane's tests of the control on each button, its absence on **Pause execution**, each click's target, and its use during a run, with `gurita-vscode/USAGE.md` following.

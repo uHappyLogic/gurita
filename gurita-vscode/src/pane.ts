@@ -3275,7 +3275,13 @@ function nonce(): string {
  * the selected one underlined, with only the selected pane's content beneath them. It draws every
  * variant dropdown beside a button as its arrow alone, the selected name kept out of sight and
  * the opened list's options in the dropdown's colours, and the selected variant's name on its own
- * line beneath a button's name. Push buttons, the `recipe`, `action`, and `control` classes
+ * line beneath a button's name. One rule gives every button of an Actions list, on a mission's page
+ * and on an idea's, the same width and height, both in em: wide enough for the longest line the
+ * shipped recipes draw, the variant name `starting state, review, alternatives, picks`, and two
+ * lines high, so nothing is measured and no variant pick changes a button's size. The name and the
+ * variant's name take one line each there, cut with an ellipsis, the mark of a project's variant
+ * standing uncut at the end of the variant's line; the buttons on the cards keep sizing to their
+ * text. Push buttons, the `recipe`, `action`, and `control` classes
  * alike, take three ranks. One shared rule draws every one secondary: the theme's secondary button
  * colour, its hover colour, and a 1px outline in the contrast border colour, else the foreground
  * colour, so it stands out against both the page and its own fill. A recipe button marked
@@ -3603,6 +3609,10 @@ export function pageShell(webview: vscode.Webview, scripts: vscode.Uri[], title:
   .alternative-actions button.action .recipe-variant-name { display: inline; margin-left: 0.5em; }
   button.recipe .recipe-variant-origin, button.action .recipe-variant-origin { display: block; font-size: 0.8em; font-style: italic; opacity: 0.7; }
   .alternative-actions button.action .recipe-variant-origin { display: inline; margin-left: 0.5em; }
+  .recipe-list button.recipe, .recipe-list button.action { box-sizing: border-box; width: 20em; min-width: 20em; height: 3.2em; line-height: 1.3; }
+  .recipe-list .recipe-name, .recipe-list .recipe-variant-name { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .recipe-list .recipe-variant-line { display: flex; justify-content: center; align-items: baseline; gap: 0.5em; }
+  .recipe-list .recipe-variant-origin { flex: none; }
   .recipe-unknown { border: 1px dashed var(--vscode-inputValidation-warningBorder); padding: 0.3em 0.9em; opacity: 0.85; }
   .input-panel { display: flex; flex-direction: column; gap: 0.5em; margin: 1em 0; }
   .input-panel .input-prompt { margin: 0; }

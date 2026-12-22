@@ -875,7 +875,10 @@ longer found stays open on the notice saying so.
 Each of these buttons fills in the idea's path, and the Short Title or the identifier it stands on, so
 the input is all you type. Beside each stands a dropdown of its recipe's variants, the default's entry
 marked `(default)` after its name, the button showing
-the selected one's bare name and, as its hover text, its lines. A pick is remembered once per project, for
+the selected one's bare name and, as its hover text, its lines. The three buttons under **Actions** take
+the one width and the height of two lines a mission page's **Actions** buttons have, their hover text
+opening on the action's and the variant's whole names (see The buttons' one width below), while the
+**Give input** buttons on the cards size to their text. A pick is remembered once per project, for
 every idea's window and for the promotion on the ideas' rows, so a pick on one decision's card shows on
 every decision's card. A recipe in the project's file or in your
 own only adds variants to the one of the same name; none is listed as an action of its own. A button whose
@@ -3066,7 +3069,7 @@ Under the page's **Actions** heading the list is drawn in up to three parts, one
 row holds the recipe's button with its dropdown beside it and, to their right, the recipe's one
 line of description from its `Description:` line (see The description line above), a recipe
 with none standing on its row alone, while the button's hover text still shows the selected
-variant's lines. First come the shipped
+variant's lines, beneath the recipe's and the variant's whole names. First come the shipped
 recipes, one button each in the shipped file's order, with no heading of their own; a project or
 own recipe carrying a shipped recipe's name joins that recipe's button rather than adding one.
 Beneath them, still under no heading of their own, stand the four mission-wide actions' rows
@@ -3079,10 +3082,21 @@ is named, so a button says which variant a click runs: `Review requirements` as 
 `starting state, review, alternatives, picks`, `Derive tasks` reads `answer, derive`, and
 `Complete tasks` on the task run reads `per-task assignment`, and the same button standing on a
 variant of your own reads that variant's name. The button lists
-no harness, model, or effort; those stay readable in its hover text, which shows the variant's
-lines as written, and in the Settings window (see Variants above); the task run's hover text says
+no harness, model, or effort; those stay readable in its hover text, which shows, beneath the two
+names, the variant's lines as written, and in the Settings window (see Variants above); the task run's hover text says
 what it starts instead, and that of `Derive and complete tasks` on its shipped variant adds, beneath
 its lines, the Auto-assign step and the task run that follow them.
+
+**The buttons' one width.** Every button under **Actions**, on a mission's page and on an idea's page
+alike, has the same width, 20em, and the same height, that of two lines, **Pause execution** and
+**Auto-assign**, which show their label alone, included. The width is fixed in the pages' stylesheet,
+wide enough for the longest text the shipped recipes draw,
+`starting state, review, alternatives, picks`, and follows your font size alone: no variant you pick,
+step the diagram fills, edit of a recipe, or recipe you add changes a button's size. The action's name
+and the variant's name take one line each, and one longer than the width is cut with an ellipsis, so
+the button's hover text opens on both in full, a line each, above the variant's lines. The buttons on
+the question and decision cards take no fixed width: each is as wide as its text, and its hover text
+shows the variant's lines alone.
 
 Beside each recipe's button, or its non-runnable entry, stands a dropdown of the recipe's
 variants, drawn as its arrow alone, since the button beside it already names the variant
@@ -3094,7 +3108,8 @@ own; the Settings window says where each comes from. The entry of the recipe's d
 **Make default** in the Settings window, or the first listed while none is picked (see Variants
 above). The mark stays on the default whichever variant you select, no entry carries it while the
 default is left out of the dropdown, and the button never shows it. A button whose selected variant is the
-project's shows `project` beneath the variant's name. The dropdown offers only the variants the page can draw: a
+project's shows `project` at the end of the variant's line, after its name, never cut even where the
+name is. The dropdown offers only the variants the page can draw: a
 variant holding a placeholder the page cannot fill, or no line, is left out of it, the task run
 alone excepted, and a recipe none of whose variants the page can draw
 is not listed. The dropdown stands on the variant selected, and the button's label, its hover
@@ -3134,7 +3149,10 @@ one of no line, and one with at least one line on a disabled harness are left ou
 The dropdown stands on the variant selected, and the button's label, its hover text, and a click
 all follow it. Each button, every **Answer with this alternative** button included, standing on
 its own dropdown's variant, shows its name and, beneath it, the name of the variant selected, always and exactly as the variant is
-named, in the recipe buttons' form, with that variant's lines as written in its hover text, so
+named, with that variant's lines as written in its hover text, those of **New task** and **Ask in
+mission context** in the recipe buttons' one width and with both names above the lines (see The
+recipes a page lists above), a **Discuss** or **Answer** button as wide as its text, a project's variant
+marked `project` beneath its name there, so
 **New task** on the shipped `discuss-new-task` and **Ask in mission context** on the shipped
 `discuss-in-mission-context` each read `fable high` beneath their names; an **Answer
 with this alternative** button, on its alternative's row of its own, reads the variant's name

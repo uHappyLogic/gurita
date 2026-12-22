@@ -1533,10 +1533,11 @@ declare function acquireVsCodeApi(): VsCodeApi;
     const rows = [drawRunControls(mission)];
     for (const [key, label, hover, type, note] of MISSION_ACTIONS) {
       const row = element('div', undefined, 'recipe-row mission-action');
+      const entry = mission.buttons?.[key];
+      const node = fixedButton(entry, label, hover, 'action', busy, (variant) => vscode.postMessage({ type, mission: mission.path, variant }));
+      headHover(node, label, entry?.state === 'offered' ? entry.variants[entry.selected] : undefined);
       row.append(
-        fixedEntry(key, mission.buttons?.[key], label, hover, 'action', busy, mission.path, (variant) =>
-          vscode.postMessage({ type, mission: mission.path, variant }),
-        ),
+        buttonEntry(node, fixedDropdown(key, entry, label, mission.path)),
         element('span', note, 'recipe-description mission-action-note'),
       );
       rows.push(row);
@@ -2029,9 +2030,9 @@ declare function acquireVsCodeApi(): VsCodeApi;
 
   /**
    * A recipe's button: its name, then the selected variant's name, exactly as the variant is named,
-   * with the variant's lines as written in its hover text, followed, for the variant that ends in
-   * the task run, by what follows them, or, for the task run, which runs no line of its own, a hover
-   * text saying what it starts. It is drawn primary when the extension marks it so, the one button
+   * with both names in full and then the variant's lines as written in its hover text, followed, for
+   * the variant that ends in the task run, by what follows them, or, for the task run, which runs no
+   * line of its own, by what it starts in place of the lines. It is drawn primary when the extension marks it so, the one button
    * the step the diagram fills offers, and secondary otherwise, as every other push button is.
    */
   function recipeButton(recipe: Extract<PageRecipe, { kind: 'runnable' | 'taskRun' }>, busy: boolean, onClick: () => void): HTMLButtonElement {
@@ -2043,22 +2044,36 @@ declare function acquireVsCodeApi(): VsCodeApi;
     } else {
       node.title = recipe.endsInTaskRun === true ? `${recipe.lines.join('\n')}\n${ENDS_IN_TASK_RUN_HOVER}` : recipe.lines.join('\n');
     }
+    headHover(node, recipe.name, recipe.variants[recipe.selected]);
     return node;
   }
 
   /**
-   * Appends to a button the name of its selected variant `variant`, exactly as the variant is
-   * named, and, for a variant of the project's recipe file, the mark that it is the project's
-   * beside it; nothing while no variant is selected.
+   * Puts the whole of a button's name `name` and of its selected variant's name, a line each, above
+   * the hover text of a button under Actions, whose one width may cut either; the hover text stays
+   * as it is while no variant is selected.
+   */
+  function headHover(node: HTMLElement, name: string, variant: PageVariantChoice | undefined): void {
+    if (variant !== undefined) {
+      node.title = `${name}\n${variant.name}\n${node.title}`;
+    }
+  }
+
+  /**
+   * Appends to a button the line of its selected variant `variant`: its name, exactly as the variant
+   * is named, and, for a variant of the project's recipe file, the mark that it is the project's
+   * after it; nothing while no variant is selected.
    */
   function appendVariantName(node: HTMLElement, variant: PageVariantChoice | undefined): void {
     if (variant === undefined) {
       return;
     }
-    node.append(element('span', variant.name, 'recipe-variant-name'));
+    const line = element('span', undefined, 'recipe-variant-line');
+    line.append(element('span', variant.name, 'recipe-variant-name'));
     if (variant.project) {
-      node.append(element('span', PROJECT_VARIANT_MARK, 'recipe-variant-origin'));
+      line.append(element('span', PROJECT_VARIANT_MARK, 'recipe-variant-origin'));
     }
+    node.append(line);
   }
 
   /**
