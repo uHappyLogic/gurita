@@ -160,5 +160,9 @@ Both buttons keep the label Give input, and nothing is added for the shared name
 
 Every entry has a reset, each to its own origin, where the extension proposes no default. A variant of `gurita_recipes.md` or of your own recipe file returns to the lines its file holds now; a duplicate returns to the lines of the variant it was made from, read from the `from` it already records, as that variant now stands, any change made to it in place included.
 
+### Buttons carrying the jump
+
+Every button on a page that runs a recipe carries the jump: those of both Actions lists, Discuss, Answer, and each Answer with this alternative on a mission's question card, and Give input on an idea's question card and decision card. The side bar's rows carry none. Auto-assign carries one as well, opening the Settings window at its values under Auto-assign and guideline runs; Pause execution, which has no entry anywhere in Settings, carries none.
+
 ## Out of Scope
 

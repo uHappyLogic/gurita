@@ -37,52 +37,6 @@
       <drawback>It shows no person deciding anything and none of the idea&apos;s review and input, so it presents the journey&apos;s outline rather than how the extension is actually used, which the GIF is meant to showcase.</drawback>
     </alternative>
   </open-question>
-  <open-question id="Buttons carrying the jump">
-    <question>Which actions carry the one-click jump to their entry in the configuration: the buttons of the Actions list on a mission&apos;s and an idea&apos;s page alone, or also the buttons on a question&apos;s card and on an idea&apos;s decision card and the side bar&apos;s New idea row, and what does a button that runs no recipe, Pause execution or Auto-assign, carry?</question>
-    <applied-principle>Goal&apos;s wording is the bar</applied-principle>
-    <applied-principle>One rule for every member</applied-principle>
-    <recommendation option="All page buttons with Auto-assign">The goal reaches an action&apos;s entry from the action&apos;s button on a page, so every page button with an entry carries the jump, the cards&apos; included, by one rule that asks nobody to know which actions are recipes: Auto-assign opens the Settings window at its values as the window already opens at the Discord section, Pause execution has no entry to open, and the side bar&apos;s rows, which stand on no page, carry none.</recommendation>
-    <alternative id="All page buttons with Auto-assign">
-      Every button on a page that runs a recipe carries the jump: those of both Actions lists, Discuss, Answer, and each Answer with this alternative on a mission&apos;s question card, and Give input on an idea&apos;s question card and decision card. The side bar&apos;s rows carry none. Auto-assign carries one as well, opening the Settings window at its values under Auto-assign and guideline runs; Pause execution, which has no entry anywhere in Settings, carries none.
-      <advantage>Every page button with anything to configure leads to it, so a person on a page never has to know which actions are recipes and which is a run of the extension&apos;s own.</advantage>
-      <drawback>It carries the repeated jumps on the question card and the second kind of target together, and New idea, the action whose entry could not be found, still has no jump.</drawback>
-    </alternative>
-    <alternative id="Actions lists, recipes only">
-      Every recipe button in the Actions list of a mission&apos;s page and of an idea&apos;s page carries the jump, the project&apos;s and your own recipes included. The buttons on the question and decision cards and the side bar&apos;s rows carry none. Pause execution and Auto-assign, which run no recipe, carry no jump.
-      <advantage>The smallest change with one plain rule: the jump stands in one kind of row, each with room beside its description, and always leads to a recipe under Variants.</advantage>
-      <drawback>The card actions, whose recipe names differ most from their labels (Give input runs discuss-mission-idea-open-question-with-input), and New idea, the action whose entry could not be found, are left to the filter box, short of the goal&apos;s wording that an action&apos;s entry is reached from its button on a page.</drawback>
-    </alternative>
-    <alternative id="Actions lists with Auto-assign">
-      Every recipe button in the Actions list of a mission&apos;s page and of an idea&apos;s page carries the jump, the project&apos;s and your own recipes included. The buttons on the question and decision cards and the side bar&apos;s rows carry none. Auto-assign carries one as well, opening the Settings window at its values under Auto-assign and guideline runs; Pause execution, which has no entry anywhere in Settings, carries none.
-      <advantage>Every action in the Actions lists that has anything to configure leads to it, and Auto-assign&apos;s harness, model, and effort, which its button shows nowhere, become findable, while the cards stay uncluttered.</advantage>
-      <drawback>The card actions and New idea still have no jump, and the control leads to two kinds of place, a recipe under Variants or a section of three values, so the window must also be openable at that section, where it takes only the Discord section today.</drawback>
-    </alternative>
-    <alternative id="Actions lists and side bar, recipes only">
-      Every recipe button in the Actions lists of both pages carries the jump, and so do the side bar&apos;s two rows that run a recipe no page has a button for, New idea and, while it stands, Bootstrap the workflow, as an inline action and context-menu entry beside Choose Variant. The buttons on the question and decision cards carry none. Pause execution and Auto-assign, which run no recipe, carry no jump.
-      <advantage>It covers New idea, the very action whose entry could not be found and which has no button on any page, without adding a control to the dense question cards.</advantage>
-      <drawback>It reaches past the goal&apos;s &quot;from the action&apos;s button on a page&quot; into the tree while leaving out buttons that do stand on a page, so Discuss, Answer, Answer with this alternative, and Give input are the actions with no jump, and the side-bar rows gain a second inline icon.</drawback>
-    </alternative>
-    <alternative id="Actions lists and side bar with Auto-assign">
-      Every recipe button in the Actions lists of both pages carries the jump, and so do the side bar&apos;s two rows that run a recipe no page has a button for, New idea and, while it stands, Bootstrap the workflow, as an inline action and context-menu entry beside Choose Variant. The buttons on the question and decision cards carry none. Auto-assign carries one as well, opening the Settings window at its values under Auto-assign and guideline runs; Pause execution, which has no entry anywhere in Settings, carries none.
-      <advantage>Every standing action, on a page&apos;s list or in the side bar, leads to its configuration whether that is a recipe or a run&apos;s three values, and only the buttons repeated on cards go without.</advantage>
-      <drawback>The jump needs both a tree action and a second kind of target, the Auto-assign section, and yet the card buttons, which the goal&apos;s wording covers, still have none.</drawback>
-    </alternative>
-    <alternative id="All page buttons, recipes only">
-      Every button on a page that runs a recipe carries the jump: those of both Actions lists, Discuss, Answer, and each Answer with this alternative on a mission&apos;s question card, and Give input on an idea&apos;s question card and decision card. The side bar&apos;s rows carry none. Pause execution and Auto-assign, which run no recipe, carry no jump.
-      <advantage>It is the goal&apos;s wording taken literally, an action&apos;s entry reached from the action&apos;s button on a page, with one rule: a page button that has a variant dropdown has a jump.</advantage>
-      <drawback>A mission&apos;s question card repeats the same jump on every Answer with this alternative button, crowding a card that already pairs each button with a dropdown, how much depending on where the control is placed; and New idea, having no page button, still has no jump.</drawback>
-    </alternative>
-    <alternative id="Every recipe control, recipes only">
-      Every control that runs a recipe carries the jump: the buttons of both Actions lists, all the buttons on a mission&apos;s question card and on an idea&apos;s question and decision cards, and the side bar&apos;s New idea and Bootstrap the workflow rows, there as an inline action and context-menu entry beside Choose Variant. Pause execution and Auto-assign, which run no recipe, carry no jump.
-      <advantage>No recipe action is an exception: whatever offers a variant choice, on a page or in the side bar, also leads to its entry under Variants, New idea included.</advantage>
-      <drawback>It is wider than the goal asks, built twice, once in the webview pages and once as a tree command, with the jump repeated per alternative on the question card, while Auto-assign&apos;s values, kept in Settings too, stay without one.</drawback>
-    </alternative>
-    <alternative id="Every configurable action">
-      Every control that runs a recipe carries the jump: the buttons of both Actions lists, all the buttons on a mission&apos;s question card and on an idea&apos;s question and decision cards, and the side bar&apos;s New idea and Bootstrap the workflow rows, there as an inline action and context-menu entry beside Choose Variant. Auto-assign carries one as well, opening the Settings window at its values under Auto-assign and guideline runs; Pause execution, which has no entry anywhere in Settings, carries none.
-      <advantage>The rule is complete and easy to state: any action with configuration in the Settings window, a recipe or a run&apos;s three values, is one click from it wherever the action stands.</advantage>
-      <drawback>It is the largest change: page controls, a tree command, and a second kind of target in the Settings window, with the jump repeated per alternative on the question card and a second inline icon on the side-bar rows.</drawback>
-    </alternative>
-  </open-question>
   <open-question id="Remembered pane versus default">
     <question>A mission&apos;s page opens on a default pane the extension works out, Tasks once a review commit stands and no question is open and Open questions otherwise. Once the pane a person selected is remembered, does it hold whatever the mission&apos;s state becomes, or does the page go back to the default pane when that default changes, as when the last open question is answered?</question>
     <applied-principle>Goal&apos;s wording is the bar</applied-principle>
