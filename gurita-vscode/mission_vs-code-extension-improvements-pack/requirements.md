@@ -164,5 +164,9 @@ Every entry has a reset, each to its own origin, where the extension proposes no
 
 Every button on a page that runs a recipe carries the jump: those of both Actions lists, Discuss, Answer, and each Answer with this alternative on a mission's question card, and Give input on an idea's question card and decision card. The side bar's rows carry none. Auto-assign carries one as well, opening the Settings window at its values under Auto-assign and guideline runs; Pause execution, which has no entry anywhere in Settings, carries none.
 
+### Remembered pane versus default
+
+The selected pane holds whatever the mission's state becomes, while the page is shown and when it comes back. The default pane decides only for a mission whose pane headers were never clicked.
+
 ## Out of Scope
 
