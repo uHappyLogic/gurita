@@ -140,5 +140,9 @@ The recipe `discuss-mission-idea-open-question` leaves `gurita-vscode/shipped_re
 
 Once every icon of the set is carried, a late idea or mission is handed the icon the fewest carry, the first of those in the set's order, as `src/colours.ts` does with the six colours. It keeps that icon for as long as it stands, even after an icon frees up. Nothing further is added to tell the sharers apart: the title on the row and on the window's tab does that.
 
+### Icon and colour
+
+Each live mission and each idea keeps a colour handed out by today's rule in `src/colours.ts`: the one of the six theme colours the fewest carry, kept in `workspaceState` by path and passed from an idea to its promoted mission. The icon is handed out beside it by a rule of its own, neither choosing the other, and the colour tints whatever icon stands on the row, the tab, and the terminals.
+
 ## Out of Scope
 
