@@ -302,6 +302,41 @@
   </open-question>
   <open-question id="Shared button width">
     <question>The buttons under Actions now have padding and no width, each as wide as the longer of its action&apos;s name and its selected variant&apos;s name. What is the one width they are to share: a fixed width set in the stylesheet, or the width of the widest button the list could draw, and measured over which variants if so?</question>
+    <alternative id="Fixed, fits shipped variants">
+      One constant width in the stylesheet, set in em and large enough for the longest line the shipped recipes draw: the 43-character variant name `starting state, review, alternatives, picks` at 0.85em, wider than the longest action name, so roughly 20em with the padding. Nothing is measured, and no variant, step, or edit changes it.
+      <advantage>The width never moves, whatever variant is picked, step is filled, or recipe is added, which meets the goal&apos;s least change in size fully, for one stylesheet rule and with every shipped name on one line.</advantage>
+      <drawback>The number is tied by hand to the shipped names, so a longer name of a project&apos;s, your own, or a renamed variant overflows it, and how that looks depends on how a line longer than the shared width is shown. Rows whose names are all short, such as `Review idea` over `fable xhigh`, stand about twice as wide as they need, taking room from the description in a narrow window.</drawback>
+    </alternative>
+    <alternative id="Fixed, fits action names">
+      One constant width in the stylesheet, set in em and large enough for the longest shipped action name alone, `Approve picks and review again` in the primary button&apos;s bold, roughly 17em with the padding. The variant&apos;s name beneath takes whatever that width gives it.
+      <advantage>The width never moves, as with any constant, while the column stays narrower and leaves more of the row to the description, the name that says what the button does always being whole.</advantage>
+      <drawback>The longest shipped variant name, that of `Review requirements`, does not fit on one line, so the first action a new mission offers shows an overlong line out of the box. The option holds only as well as the way a line longer than the shared width is shown.</drawback>
+    </alternative>
+    <alternative id="Share of the window">
+      A width set in the stylesheet as a share of the page&apos;s width between a lower and an upper bound in em, for example 35% held between 12em and 20em. It follows the window&apos;s width alone, never the text on the buttons.
+      <advantage>Picking a variant, moving to another step, or adding a recipe never changes it, and in a narrow window, as when a terminal or another editor stands beside the page, the buttons give way so that the description keeps readable room.</advantage>
+      <drawback>The buttons change size whenever the window or a split is resized, and in a narrow window even shipped names stop fitting, so how a line longer than the shared width is shown matters in ordinary use rather than for unusual names only.</drawback>
+    </alternative>
+    <alternative id="Widest action name">
+      The width of the widest action name among the buttons that share it, project&apos;s and your own recipes included, worked out when the page is drawn. No variant&apos;s name counts towards it.
+      <advantage>Every action name is whole whatever recipes a project adds, and no variant pick, rename, or added variant can change the width, with no hand-kept number.</advantage>
+      <drawback>The width still changes when the filled step lists other actions, being wide while `Approve picks and review again` stands and narrow on `Finish mission`, and many variant names, the shipped chains&apos; first, are longer than it, leaving them to the way a line longer than the shared width is shown.</drawback>
+    </alternative>
+    <alternative id="Widest variant listed">
+      The width of the widest button the list could draw as it stands: the longest line over the names of the actions now listed and every variant their dropdowns offer, selected or not, worked out when the page is drawn.
+      <advantage>Picking another variant never changes the width, and every name, a project&apos;s or your own included, fits on one line in the narrowest column that allows it.</advantage>
+      <drawback>The width jumps when the filled step changes the listed actions, and when a variant is added, renamed, or left out because its harness is disabled. One very long variant name, even one never selected, widens every button with no limit and squeezes the descriptions.</drawback>
+    </alternative>
+    <alternative id="Widest variant, every step">
+      The width of the widest button over every action the page could draw in any step of a mission, not only those now listed: the longest line over all their names and all the variants their dropdowns can offer, project&apos;s and your own included.
+      <advantage>The width holds through variant picks and through the mission&apos;s steps alike, while every name still fits on one line without a hand-kept number.</advantage>
+      <drawback>The page is posted only the recipes fitting the filled step, so the extension has to post the other names for measuring too, and the width is often set by a button that is not in sight. It still moves when variants are edited, and one very long name widens every button on every step with no limit.</drawback>
+    </alternative>
+    <alternative id="Widest variant, capped">
+      The width of the widest button over every action the page could draw in any step and all their variants, as measured, but never above an upper limit set in the stylesheet, about the 20em the longest shipped variant name needs. A name longer than the limit does not widen the buttons further.
+      <advantage>Holds through variant picks and steps and shrinks to fit where every name is short, while one very long project or own variant name cannot push the descriptions aside.</advantage>
+      <drawback>The most machinery of all, a measurement over names not in sight plus a hand-kept limit. With the shipped names already at the limit, a mission&apos;s page mostly ends up at the width a plain constant would give, and names past the limit still depend on how a line longer than the shared width is shown.</drawback>
+    </alternative>
   </open-question>
   <open-question id="Overlong button text">
     <question>A button under Actions shows the action&apos;s name, beneath it the selected variant&apos;s name, such as starting state, review, alternatives, picks, and beneath that project for a project&apos;s variant, so both its width and its height follow the variant selected. How is a line longer than the shared width shown, wrapped onto further lines or cut short with the whole text in the hover, and is the button&apos;s height held the same too, which wrapping would change?</question>
