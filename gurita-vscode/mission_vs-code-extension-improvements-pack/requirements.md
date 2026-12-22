@@ -88,5 +88,9 @@ An icon is unique among every live mission and every idea standing under `ideas/
 
 The buttons under Actions share one constant width set in the stylesheet, in em, large enough for the longest line the shipped recipes draw: the 43-character variant name `starting state, review, alternatives, picks` at 0.85em, wider than the longest action name, so roughly 20em with the padding. Nothing is measured, and no variant pick, filled step, edit, or added recipe changes the width.
 
+### Entry naming
+
+Under Variants in the Settings window each of the thirteen entries whose recipe is named after its skill is headed by its action's name and sorted into the alphabetical list by it, with the recipe name shown in smaller, muted text beside or beneath the heading. The filter box matches both names. The recipe name stays the identifier in the recipe files and in `~/.gurita/variants.json`, and an entry whose recipe already carries its button's name shows that one name.
+
 ## Out of Scope
 
