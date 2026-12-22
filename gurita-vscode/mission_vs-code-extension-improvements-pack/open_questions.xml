@@ -7,6 +7,36 @@
   </open-question>
   <open-question id="Journey length and size">
     <question>The present demo GIF shows one run and weighs 1.09 MB, and the capture script refuses a GIF over 5 MB. How long may the GIF of the whole journey run, and how large may its file be, given that it is to stand both in the root README.md and on the extension&apos;s listing page?</question>
+    <alternative id="Up to 45 seconds, bound cut to 2.5 MB">
+      The journey runs at most 45 seconds, against the present GIF&apos;s 27, and MAX_BYTES in scripts/capture_demo.js is lowered from 5 MB to 2.5 MB. The one file standing on both pages is held close to the present 1.09 MB.
+      <advantage>Both pages stay light, the root README.md being the project&apos;s front page, and a visitor can watch the whole loop in one sitting. The 45 seconds come to about 1.8 MB at the present GIF&apos;s average of 40 KB per second, so the lower bound is reachable at the present 1024 px width.</advantage>
+      <drawback>The recorded pointer takes 0.9 seconds to reach each control and pages are held 1.5 to 2.2 seconds, so 45 seconds hold few stops or hurry past them; it is viable only if the stops chosen under Journey stops are few. File size follows page redraws more than seconds (one second of the present GIF takes 220 KB), so a journey of many window changes may break the tighter bound and need a narrower or less faithful picture.</drawback>
+    </alternative>
+    <alternative id="Up to 45 seconds, 5 MB bound kept">
+      The journey runs at most 45 seconds and the capture script&apos;s 5 MB bound stays as it is. The length is the working limit and the size bound only a guard against an accident.
+      <advantage>The loop is short enough to be watched whole, and the file has ample room for a journey of many redraws at the present width and 256-colour palette, with no change to the size check.</advantage>
+      <drawback>Few stops fit at a readable pace, so it is viable only if the stops chosen under Journey stops are few. Nothing stops the file from growing to several times its present weight on both pages, since the bound sits far above what 45 seconds should need.</drawback>
+    </alternative>
+    <alternative id="60 to 90 seconds, 5 MB bound kept">
+      The journey runs between 60 and 90 seconds, two to three times the present GIF, and the capture script goes on refusing a file over 5 MB.
+      <advantage>It gives the stops between New idea and Finish mission a few readable seconds each, while the file still has a firm ceiling: at the present average of 40 KB per second it comes to about 2.4 to 3.6 MB, within the bound at the present width and palette.</advantage>
+      <drawback>A GIF cannot be sought, so a visitor who scrolls to it midway may wait more than a minute for the start to come round. If the journey&apos;s window changes push the rate well above the present average, the capture is refused and has to be trimmed or drawn smaller to fit.</drawback>
+    </alternative>
+    <alternative id="60 to 90 seconds, bound raised to 10 MB">
+      The journey runs between 60 and 90 seconds, and MAX_BYTES in the capture script is raised from 5 MB to 10 MB.
+      <advantage>The picture keeps its present width and 256-colour palette, or gains a sharper one that makes terminal text easier to read, however many page redraws the journey holds, and a later re-recording does not fail on size.</advantage>
+      <drawback>Both pages may load a file up to nine times the present one, slow to start on a weak connection, and every re-recording adds as much again to the repository&apos;s history, where the captures have already been re-recorded several times.</drawback>
+    </alternative>
+    <alternative id="No length limit, 5 MB bound kept">
+      No length is set, now or later: the journey runs as long as its chosen stops need at a readable pace, and the existing 5 MB bound is the only limit. At the present average rate that bound is reached at about 130 seconds.
+      <advantage>Nothing on the journey is cut or hurried to meet a number of seconds, the script&apos;s one existing check stays the whole rule, and the weight on both pages remains bounded.</advantage>
+      <drawback>The recording may run to two minutes or more, longer than most visitors watch a loop they cannot seek in, so its closing Finish mission may seldom be seen. The size bound limits length only indirectly, since still stretches cost almost nothing.</drawback>
+    </alternative>
+    <alternative id="No length limit, bound raised to 10 MB">
+      No length is set, now or later: the journey runs as long as its chosen stops need, and MAX_BYTES in the capture script is raised from 5 MB to 10 MB, about 260 seconds at the present average rate.
+      <advantage>Even a journey showing every step a person takes fits at a readable pace and at the present picture quality, with neither limit deciding what is shown.</advantage>
+      <drawback>It is the heaviest and longest result: a loop of possibly several minutes that cannot be sought, standing on two landing pages, slow to load, and adding up to 10 MB to the repository&apos;s history at each re-recording. It earns its cost only if Journey stops calls for a long recording.</drawback>
+    </alternative>
   </open-question>
   <open-question id="Recording window layout">
     <question>The journey GIF is to show the terminal pane positioned to the left, where a run&apos;s terminal now opens in VS Code&apos;s default bottom panel of a 1440 by 900 window whose Gurita side bar is 350 px wide. How is the window laid out in the recording: is the terminal the panel moved to the left or a terminal placed on the left some other way, and where do the Gurita side bar and the idea&apos;s or mission&apos;s window stand beside it?</question>
