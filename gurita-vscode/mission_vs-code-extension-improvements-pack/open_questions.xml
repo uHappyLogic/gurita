@@ -520,6 +520,46 @@
   </open-question>
   <open-question id="Reset button scope">
     <question>Each entry in the configuration is to carry a reset-to-default button, where Reset now stands only on a stored variant, returning its lines to those of the variant it was made from, and on a variant listed as Deleted. Does the new button stand on each variant and reset that variant alone, or on each recipe and return the whole recipe, its variants&apos; lines and names, its deleted variants, and its picked default, to what the extension ships?</question>
+    <alternative id="Each variant, lines only">
+      The button stands on each variant and returns that variant&apos;s lines alone, the variant keeping its name. The recipe&apos;s other variants and its picked default are untouched, a variant listed as Deleted keeps its own Reset that shows it again, and a recipe carries no reset.
+      <advantage>It is today&apos;s Reset (resetVariantLines keeps the name and place) extended to every variant, so one press undoes exactly the harness, model, and effort picks made on the variant it stands on and can lose nothing else.</advantage>
+      <drawback>It is no full return to the default: a renamed variant keeps its new name, and a picked default stays until Make default is pressed elsewhere, so an action&apos;s button may still run something other than what the extension ships after the reset.</drawback>
+    </alternative>
+    <alternative id="Each variant, lines and name">
+      The button stands on each variant and returns that variant&apos;s lines and its name together. The recipe&apos;s other variants and its picked default are untouched, a variant listed as Deleted keeps its own Reset, and a recipe carries no reset.
+      <advantage>The variant comes back whole, exactly as its file holds it; since the shipped names state the model and effort (fable high, sonnet medium), the name and the lines cannot be left disagreeing after a reset.</advantage>
+      <drawback>A name given on purpose is lost whenever only the lines were to be undone, unlike today&apos;s Reset, and the picked default still has to be put back by hand. A duplicate has no name of its own to return to, so what the reset does there hangs on what a reset returns a variant to where the extension proposes none.</drawback>
+    </alternative>
+    <alternative id="Each recipe, added variants removed">
+      The button stands on each recipe&apos;s heading and returns the whole recipe to what the extension ships: its variants&apos; lines and names, its deleted variants shown again, its picked default dropped, and the stored variants added to it, duplicates and custom N alike, removed. The variants carry no reset of their own.
+      <advantage>One press gives a certain result, the recipe as it was on the first day whatever was done to it, which is the plainest reading of an entry reset to the default the extension proposes; every shipped recipe holds a single variant, so the recipe is what a reader sees as the action&apos;s entry.</advantage>
+      <drawback>It is the most destructive form: undoing one wrong model pick also deletes the variants a person built under that recipe, with no undo, so it all but needs a confirmation. A recipe only the project&apos;s or your own file holds has no shipped state, so its button hangs on what a reset returns an entry to where the extension proposes none.</drawback>
+    </alternative>
+    <alternative id="Each recipe, added variants kept">
+      The button stands on each recipe&apos;s heading and returns the variants the recipe came with to their lines and names, shows its deleted ones again, and drops its picked default, while the stored variants a person added, duplicates and custom N alike, stay listed as they are. The variants carry no reset of their own.
+      <advantage>One press puts back everything the extension proposes, the variant the action&apos;s button runs by default included, without destroying a variant a person made.</advantage>
+      <drawback>A change to an added variant can no longer be undone, since today&apos;s Reset on a stored variant goes, and in a recipe with several variants one cannot be reset without the others. The recipe does not end up looking as shipped, the added variants still standing in it, and a recipe with no shipped state hangs on what a reset returns an entry to where the extension proposes none.</drawback>
+    </alternative>
+    <alternative id="Both, variant lines, added variants removed">
+      Two buttons: one on each variant returning that variant&apos;s lines alone, its name kept, and one on each recipe&apos;s heading returning the whole recipe to what the extension ships, lines, names, deleted variants, and picked default, with the stored variants added to it removed.
+      <advantage>It covers both needs with two clearly different steps: a safe undo of one variant&apos;s picks, and a complete return of the recipe to its first-day state.</advantage>
+      <drawback>Two resets of very different reach stand close together under one recipe, and mistaking the recipe&apos;s for the variant&apos;s deletes a person&apos;s variants with no undo; the two need distinct labels, most likely a confirmation on the recipe&apos;s, and separate edits, tests, and USAGE.md text.</drawback>
+    </alternative>
+    <alternative id="Both, variant lines, added variants kept">
+      Two buttons: one on each variant returning that variant&apos;s lines alone, its name kept, and one on each recipe&apos;s heading returning the variants the recipe came with to their lines and names, showing its deleted ones again, and dropping its picked default, with the stored variants a person added left as they are.
+      <advantage>Every kind of change can be undone, one variant&apos;s picks alone or the recipe&apos;s names, deletions, and default together, and neither button can destroy a variant a person made.</advantage>
+      <drawback>On a shipped recipe, which holds one shipped variant, the two buttons do nearly the same thing, differing only in the name, the default, and a deletion, a difference their labels must explain; clearing out added variants still takes a Delete on each.</drawback>
+    </alternative>
+    <alternative id="Both, variant lines and name, added variants removed">
+      Two buttons: one on each variant returning that variant&apos;s lines and name together, and one on each recipe&apos;s heading returning the whole recipe to what the extension ships, lines, names, deleted variants, and picked default, with the stored variants added to it removed.
+      <advantage>Both buttons mean the same thing at their own level, this entry exactly as shipped, so neither leaves a remnant of the edits within what it stands on.</advantage>
+      <drawback>Neither button is a gentle one: the variant&apos;s discards a chosen name when only the lines were to be undone, and the recipe&apos;s deletes a person&apos;s variants with no undo. It also carries the cost of two controls to label, test, and document.</drawback>
+    </alternative>
+    <alternative id="Both, variant lines and name, added variants kept">
+      Two buttons: one on each variant returning that variant&apos;s lines and name together, and one on each recipe&apos;s heading returning the variants the recipe came with to their lines and names, showing its deleted ones again, and dropping its picked default, with the stored variants a person added left as they are.
+      <advantage>A single variant can be brought back exactly as its file holds it, and the recipe&apos;s button adds its deletions and default to that, with no variant a person made ever destroyed.</advantage>
+      <drawback>It is the most redundant pair: on a shipped recipe with its one shipped variant the recipe&apos;s button adds only the default and a deletion, and a deleted variant already has its own Reset, so a second control is built, explained, and tested for little more than dropping a picked default.</drawback>
+    </alternative>
   </open-question>
   <open-question id="Existing custom variants">
     <question>The present protection has left stored variants named custom N in users&apos; ~/.gurita/variants.json, each beside the shipped, project, or own variant a pick was made on. Once a pick changes a variant in place, what becomes of those stored custom N variants: do they stay listed as ordinary stored variants, or are they folded into the variant they were made from or removed?</question>
