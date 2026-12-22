@@ -76,5 +76,9 @@ All three stills stay on `gurita-vscode/README.md`, each under its section (The 
 
 The icons handed out are a fixed, ordered list of some 30 to 50 built-in codicons that each picture a thing and differ in silhouette at 16 px, such as `beaker`, `flame`, `telescope`, `compass`, `squirrel`, `snake`, `robot`, `magnet`, `globe`, `key`, `gift`, `piano`, `coffee`, `game`, `paintcan`, `ruby`, and `plug`, the most distinct first. Left out are the icons the extension already draws with a meaning of their own (`library`, `archive`, `pass`, `warning`, `eye`, `bell-dot`, `loading`), arrows, state marks, and logos, and every codicon the 1.107.0 engine floor lacks. The extension ships no icon file: each icon is drawn through a `ThemeIcon`, as the rocket and the light bulb are, so it takes its colour on the row, the tab, and the terminals.
 
+### Idea versus mission mark
+
+The icon tells which piece of work it is, and the kind is written in text at the one place where nothing else says it: an idea's window is titled with the word in front, such as `Idea: <title>`, while a mission's tab keeps its bare title as the unmarked case. Rows stay told apart by the Ideas group and terminals by the path in their name, both unchanged, so the kept icon is identical through the promotion.
+
 ## Out of Scope
 

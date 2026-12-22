@@ -37,37 +37,6 @@
       <drawback>It shows no person deciding anything and none of the idea&apos;s review and input, so it presents the journey&apos;s outline rather than how the extension is actually used, which the GIF is meant to showcase.</drawback>
     </alternative>
   </open-question>
-  <open-question id="Idea versus mission mark">
-    <question>Today rocket marks a mission and lightbulb an idea on the side-bar row, the window&apos;s tab, and a run&apos;s terminal. Once each idea and each mission carries an icon of its own, kept when an idea becomes a mission, what tells an idea from a mission at those places?</question>
-    <applied-principle>Build on what stands</applied-principle>
-    <applied-principle>Counterpart&apos;s form for parallels</applied-principle>
-    <recommendation option="Word on an idea&apos;s tab only">The tab is the one place where nothing says the kind, so an idea&apos;s window left open after its promotion and its mission&apos;s window would read alike; a word in front of the idea&apos;s title, in the form a thinking window&apos;s tab already carries, closes that gap on every VS Code version and leaves the kept icon identical through the promotion, while a word on rows and terminals would only repeat what the Ideas group and the path already say, at the cost of the width a mission&apos;s row is kept compact for.</recommendation>
-    <alternative id="Word on an idea&apos;s tab only">
-      The icon tells which piece of work it is, and the kind is written in text at the one place where nothing else says it: an idea&apos;s window is titled with the word in front, such as Idea: &lt;title&gt;, while a mission&apos;s tab keeps its bare title as the unmarked case. Rows stay told apart by the Ideas group and terminals by the path in their name, both unchanged.
-      <advantage>It closes the one real gap, the tab, with a small change that holds whatever icon is drawn, including in an editor below VS Code 1.108.0, which draws these tabs with no icon at all.</advantage>
-      <drawback>It takes width from an idea&apos;s title on a tab that is often cut short, and the kind is told in three different ways at the three places; in the terminal list the path stands last in the name, so it can be cut off where the list is narrow.</drawback>
-    </alternative>
-    <alternative id="Place and existing text alone">
-      No mark of the kind is added anywhere: rocket and lightbulb go, and each place shows only the icon of its own. A row is told by where it stands, an idea&apos;s beneath the Ideas group and a mission&apos;s above it; a terminal by the path its name already ends in, ideas/… or …/mission_…/; a tab by nothing on the tab itself, its page naming the path once it is shown.
-      <advantage>It needs no new element: the side bar and the terminal names already tell the two apart in words, and a promotion changes nothing about how the work looks, which is the continuity the kept icon is for.</advantage>
-      <drawback>The tab holds the title alone, so an idea&apos;s window left open after its promotion and the new mission&apos;s window can stand side by side with the same icon and the same title, with nothing to tell them apart until one is shown.</drawback>
-    </alternative>
-    <alternative id="Word at all three places">
-      The kind is written as a word, Idea or Mission, on both kinds and in all three places: at the start of a row&apos;s description before its state and counts, in front of the title on the window&apos;s tab, and in the terminal&apos;s name before the recipe&apos;s. The icon says only which piece of work it is.
-      <advantage>One explicit rule holds everywhere and for both kinds, readable without knowing the side bar&apos;s grouping, the path conventions, or any icon, and also where the editor draws no icon on the tab.</advantage>
-      <drawback>It repeats on rows and terminals what the Ideas group and the path already say, and spends scarce width at each place, most of all in a mission row&apos;s description, which is kept compact to fit a normal side bar.</drawback>
-    </alternative>
-    <alternative id="Two forms of each icon">
-      The icon itself carries the kind: every icon handed out exists in two forms of one motif, such as an outline for the idea and a filled or badged form for the mission, and a promotion turns the one into the other while the motif stays. The form shows on the row while idle, on the tab, and on the terminal, with no text added.
-      <advantage>The kind and the identity are read in one glance, the same way at all three places and at no cost in width, and a promotion shows as a visible step of the same piece of work.</advantage>
-      <drawback>It depends on the icon set offering such pairs: only a few built-in codicons come in two forms, so a set of any size would need images drawn for it. The difference is also subtle at 16 pixels, is absent from a row while it spins or shows the bell, and makes the kept icon the same motif rather than the identical icon.</drawback>
-    </alternative>
-    <alternative id="Kind icon kept on the tab">
-      Rocket and lightbulb stay on the window&apos;s tab as the mark of the kind, and the icon of its own is shown on the side-bar row and on the runs&apos; terminals only, where the Ideas group and the path in the name already tell the kind. No text is added at any place.
-      <advantage>Each place shows by icon what it lacks in words: the tab keeps the clear, already familiar sign of the kind beside its title, and no title, description, or name grows longer.</advantage>
-      <drawback>The unique icon is missing from the editor tabs, so an open window can no longer be matched to its row and its terminal by icon, which is a main use of giving each piece of work one, and the goal&apos;s promise of an icon of its own is met only in part. Below VS Code 1.108.0 the tab still shows no kind.</drawback>
-    </alternative>
-  </open-question>
   <open-question id="Icon uniqueness scope">
     <question>An icon is to be unique among the ideas and missions currently open. Which set is that: every live mission and every standing idea of the project, the set the colours are kept for, or only those whose window is open in the editor?</question>
     <applied-principle>Counterpart&apos;s form for parallels</applied-principle>
