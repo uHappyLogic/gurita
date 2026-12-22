@@ -215,7 +215,7 @@ test('the failure state replaces the whole page with the failure line and the ca
   page.send({ type: 'running', missions: [ALPHA] });
   assert.deepStrictEqual(buttons(page), [], 'a running message leaves the failure state as drawn');
   page.send(alphaPage([]));
-  assert.strictEqual(shownPane(page), 'questions', 'the page is drawn again, on its default pane');
+  assert.strictEqual(shownPane(page), 'tasks', 'the page is drawn again, on the pane clicked');
   assertIdle(page);
 });
 
@@ -231,7 +231,7 @@ test('a window whose mission is no longer live draws one fixed notice alone, and
   page.send({ type: 'running', missions: [ALPHA] });
   assert.deepStrictEqual(buttons(page), [], 'a running message leaves the notice as drawn');
   page.send(alphaPage([]));
-  assert.strictEqual(shownPane(page), 'questions', "the mission's page is drawn again, on its default pane");
+  assert.strictEqual(shownPane(page), 'tasks', "the mission's page is drawn again, on the pane clicked");
   assertIdle(page);
 });
 
@@ -2986,7 +2986,12 @@ test('shown completed tasks draw the line saying none is completed, or the failu
   );
 });
 
-test('shown completed tasks stay shown through every redraw and while a chain runs, are saved nowhere, and are hidden on every load and after the failure state or the notice', () => {
+/** The page as its window creates it again, its tab shown again or its window restored, given back the state `page` saved last. */
+function recreated(page: Page): Page {
+  return loadScript('page.js', undefined, { dataset: { mission: ALPHA }, state: page.saved[page.saved.length - 1] });
+}
+
+test('shown completed tasks stay shown through every redraw, while a chain runs, and after the failure state or the notice, are kept through a re-created page, and are hidden in a window opened afresh', () => {
   const page = loadPage();
   page.send(completedPage(COMPLETED));
   paneHeader(page, 'tasks').click();
@@ -3001,15 +3006,19 @@ test('shown completed tasks stay shown through every redraw and while a chain ru
   page.send({ type: 'running', missions: [ALPHA] });
   assert.strictEqual(completedToggle(page).textContent, 'Hide completed tasks');
   assert.strictEqual(completedToggle(page).disabled, false, 'the control stays enabled while a chain runs');
-  assert.ok(page.saved.length > 0);
-  for (const state of page.saved) {
-    assert.ok(!JSON.stringify(state).toLowerCase().includes('completed'), 'no shown or hidden state is saved');
-  }
 
-  const again = loadPage();
+  const again = recreated(page);
   again.send(completedPage(COMPLETED));
-  paneHeader(again, 'tasks').click();
-  assert.strictEqual(completedToggle(again).textContent, 'Show completed tasks', 'a page loaded afresh opens with them hidden');
+  assert.strictEqual(completedToggle(again).textContent, 'Hide completed tasks', 'a page re-created shows them again');
+  completedToggle(again).click();
+  const hidden = recreated(again);
+  hidden.send(completedPage(COMPLETED));
+  assert.strictEqual(completedToggle(hidden).textContent, 'Show completed tasks', 'and hides them again once they were hidden');
+
+  const afresh = loadPage();
+  afresh.send(completedPage(COMPLETED));
+  paneHeader(afresh, 'tasks').click();
+  assert.strictEqual(completedToggle(afresh).textContent, 'Show completed tasks', 'a window opened afresh opens with them hidden');
   for (const between of [{ type: 'liveFailure', cause: 'Error: no' }, { type: 'notLive', path: ALPHA }]) {
     const each = loadPage();
     each.send(completedPage(COMPLETED));
@@ -3017,8 +3026,7 @@ test('shown completed tasks stay shown through every redraw and while a chain ru
     completedToggle(each).click();
     each.send(between);
     each.send(completedPage(COMPLETED));
-    paneHeader(each, 'tasks').click();
-    assert.strictEqual(completedToggle(each).textContent, 'Show completed tasks', `hidden again after ${between.type}`);
+    assert.strictEqual(completedToggle(each).textContent, 'Hide completed tasks', `still shown after ${between.type}`);
   }
 });
 
@@ -3619,29 +3627,31 @@ test('a clicked pane stays selected through redraws and file-event refreshes whi
   assert.strictEqual(shownPane(page), 'questions', 'a clicked pane outlasts a changed default');
 });
 
-test('the failure state, the no-longer-live notice, and a fresh page give way to the default, and the pane is never saved', () => {
+test('a clicked pane holds after the failure state and the notice and through a re-created page, a changed default included, and a window opened afresh stands on the default', () => {
   const page = loadPage();
   page.send(liveWith('questions'));
   paneHeader(page, 'tasks').click();
-  page.send({ type: 'liveFailure', cause: 'Error: no git' });
-  page.send(liveWith('questions'));
-  assert.strictEqual(shownPane(page), 'questions', 'the failure state gives way to the default');
-  paneHeader(page, 'tasks').click();
-  page.send({ type: 'notLive', path: ALPHA });
-  page.send(liveWith('questions'));
-  assert.strictEqual(shownPane(page), 'questions', 'the no-longer-live notice gives way to the default');
-  paneHeader(page, 'tasks').click();
-  page.key('ArrowRight');
-  paneHeader(page, 'questions').click();
-  page.key('ArrowRight');
-  assert.ok(page.saved.length > 0);
-  for (const state of page.saved) {
-    assert.deepStrictEqual(Object.keys(state as object), ['positions']);
-    assert.doesNotMatch(JSON.stringify(state), /tasks|questions/);
+  for (const between of [{ type: 'liveFailure', cause: 'Error: no git' }, { type: 'notLive', path: ALPHA }]) {
+    page.send(between);
+    page.send(liveWith('questions'));
+    assert.strictEqual(shownPane(page), 'tasks', `the clicked pane holds after ${between.type}`);
   }
-  const reopened = loadPage();
-  reopened.send(liveWith('questions'));
-  assert.strictEqual(shownPane(reopened), 'questions');
+  const again = recreated(page);
+  again.send({ type: 'liveFailure', cause: 'Error: no git' });
+  again.send(liveWith('questions'));
+  assert.strictEqual(shownPane(again), 'tasks', 'a page re-created stands on the clicked pane, a failed first read included');
+
+  paneHeader(again, 'questions').click();
+  const changed = recreated(again);
+  changed.send(liveWith('tasks'));
+  assert.strictEqual(shownPane(changed), 'questions', 'the kept pane holds against a default changed meanwhile');
+
+  const afresh = loadPage();
+  afresh.send(liveWith('tasks'));
+  assert.strictEqual(shownPane(afresh), 'tasks', 'a window opened afresh stands on the default');
+  const unclicked = recreated(afresh);
+  unclicked.send(liveWith('questions'));
+  assert.strictEqual(shownPane(unclicked), 'questions', 'and with no header ever clicked a re-created page follows the default posted');
 });
 
 test('the arrow keys move the question view only while the Open questions pane is shown', () => {
@@ -4114,7 +4124,7 @@ test('the control is drawn whatever the length of the goal, the whole of a long 
   }
 });
 
-test('a shown goal stays shown through every redraw while the page stays shown, and is saved nowhere', () => {
+test('a shown goal stays shown through every redraw while the page stays shown', () => {
   const page = loadPage();
   page.send(introductionPage({ state: 'read', title: 'Alpha mission', goal: GOAL }));
   goalToggle(page).click();
@@ -4124,19 +4134,22 @@ test('a shown goal stays shown through every redraw while the page stays shown, 
   page.send({ type: 'running', missions: [ALPHA] });
   assert.strictEqual(goalToggle(page).textContent, 'Hide goal');
   assert.strictEqual(goalToggle(page).disabled, false, 'the control stays enabled while a chain runs');
-  assert.ok(page.saved.length > 0);
-  for (const state of page.saved) {
-    assert.ok(!JSON.stringify(state).toLowerCase().includes('goal'), 'no shown or hidden state is saved');
-  }
 });
 
-test('the goal is hidden on every load of the page and after the failure state or the notice', () => {
+test('a shown goal is kept through a re-created page and after the failure state or the notice, and is hidden in a window opened afresh', () => {
   const first = loadPage();
   first.send(introductionPage({ state: 'read', title: 'Alpha mission', goal: GOAL }));
   goalToggle(first).click();
-  const again = loadPage();
+  const again = recreated(first);
   again.send(introductionPage({ state: 'read', title: 'Alpha mission', goal: GOAL }));
-  assert.strictEqual(goalArea(again), undefined, 'a page loaded afresh opens with the goal hidden');
+  assert.ok(goalArea(again) !== undefined, 'a page re-created shows the goal again');
+  goalToggle(again).click();
+  const hidden = recreated(again);
+  hidden.send(introductionPage({ state: 'read', title: 'Alpha mission', goal: GOAL }));
+  assert.strictEqual(goalArea(hidden), undefined, 'and hides it again once it was hidden');
+  const afresh = loadPage();
+  afresh.send(introductionPage({ state: 'read', title: 'Alpha mission', goal: GOAL }));
+  assert.strictEqual(goalArea(afresh), undefined, 'a window opened afresh opens with the goal hidden');
 
   for (const between of [{ type: 'liveFailure', cause: 'Error: no' }, { type: 'notLive', path: ALPHA }]) {
     const page = loadPage();
@@ -4144,8 +4157,8 @@ test('the goal is hidden on every load of the page and after the failure state o
     goalToggle(page).click();
     page.send(between);
     page.send(introductionPage({ state: 'read', title: 'Alpha mission', goal: GOAL }));
-    assert.strictEqual(goalArea(page), undefined, `the goal is hidden again after ${between.type}`);
-    assert.strictEqual(goalToggle(page).textContent, 'Show goal');
+    assert.ok(goalArea(page) !== undefined, `the goal is still shown after ${between.type}`);
+    assert.strictEqual(goalToggle(page).textContent, 'Hide goal');
   }
 });
 

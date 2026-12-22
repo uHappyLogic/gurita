@@ -383,8 +383,8 @@ opens by itself is that of a mission made by a promotion started from an idea's 
 open (see An idea's runs below); a mission made any other way gets its row through the next re-read and
 its window with a click on that row. The windows survive a
 restart or a window reload: every mission window that was open comes back in the editor group
-and tab position it held, its page redrawn from a fresh read of the live missions and its
-question view where you left it, and a window that comes back for a mission whose window is
+and tab position it held, its page redrawn from a fresh read of the live missions as you left it,
+its goal and its completed tasks shown or hidden, its selected pane, and its question view's place, and a window that comes back for a mission whose window is
 already open, or whose saved state cannot be read, is closed.
 **Gurita: Refresh Missions** (`gurita.refreshMissions`) and the side-bar view's **Refresh**
 title-bar action re-read everything and redraw every open window; of the extension's own
@@ -454,8 +454,8 @@ read." with the tool's error line beneath it. They are read again with the missi
 so a task completed while the window is open appears once its commit lands. A remaining or a
 completed task whose session the extension remembers also carries a **Show thinking**
 button, which opens that session in a window of its own (see Showing a task's thinking below). Like the goal, they
-are hidden every time the page loads: they stay shown through every redraw while the page stays
-shown, but whether they are shown is not saved. The introduction shows the mission's title, the first `# ` heading of its
+are hidden in a window you open and then stay as you left them, shown or hidden, for as long as
+the window is open. The introduction shows the mission's title, the first `# ` heading of its
 `requirements.md`, with one **Show goal** button beside it. Beneath them stands, always, one line
 naming the directory the mission holds, its scope, which the extension takes as the parent of the
 mission's path: a started mission states the hold in force, such as `Holds gurita-vscode/`, in
@@ -470,10 +470,11 @@ which hides it again. The button is there whatever the goal's length, and a goal
 shown whole, with no cut-off and no scrolling area of its own. The goal is drawn by the same small
 text renderer as the question cards: paragraphs separated by a blank line show as paragraphs,
 consecutive `- ` lines as a bulleted list, and text between two backticks as code, while emphasis,
-links, headings, and numbered lists show as plain text. The goal is hidden every time the page
-loads: it stays shown through every redraw while the page stays shown, but whether it is shown is
-not saved, so opening the window again, showing it again after it was hidden, or the failure
-state or the notice below standing in between, hides it afresh. On a mission promoted from an idea
+links, headings, and numbered lists show as plain text. The goal is hidden in a window
+you open and then stays as you left it, shown or hidden, for as long as the window is open: through
+every redraw, hiding and showing the window's tab, a restart or a window reload, and the failure
+state or the notice below standing in between. A window you close and open again starts with it
+hidden. On a mission promoted from an idea
 the title row also carries, after **Show goal**, an **Open idea** button, which opens that idea's
 window, or brings it to the front when it is already open, whether or not a run goes (see The idea
 windows); it is how you reach an idea whose row left the **Ideas** list at its handover. The
@@ -507,13 +508,12 @@ pane's content is shown beneath them. Each header carries its pane's count which
 shown, so the other pane's state reads without switching to it: **Open questions** the number
 of open questions, such as `Open questions (4)`, and **Tasks** the number of remaining tasks,
 such as `Tasks (3 remaining)`, a count of none drawn as `(0)` and `(0 remaining)`. Both follow
-every redraw, and a header whose document could not be read shows its bare name. A page opens on **Tasks** when git holds at least
+every redraw, and a header whose document could not be read shows its bare name. A window you open stands on **Tasks** when git holds at least
 one `Requirements-review:` commit for the mission (the count the workflow diagram reads) and no
-question is open, and on **Open questions** otherwise, a failed git read included. A header you
-click stays selected through every redraw and every refresh from file events while the page
-stays shown; it is not saved, so opening the window again, showing it again after it was hidden,
-or the failure state or the notice below standing in between, opens the page on its default
-afresh. The diagram shows the choices you make, not the plugin's inner steps, as one line of
+question is open, and on **Open questions** otherwise, a failed git read included. Until you
+click a header the page follows that default as the mission changes. A header you
+click stays selected whatever the mission's state becomes, for as long as the window is open, held
+as the goal's state is; a window you close and open again starts on its default. The diagram shows the choices you make, not the plugin's inner steps, as one line of
 seven blocks joined by arrows: **define**, **first review round**, **additional review round**,
 **derive tasks**, **execute tasks**, **follow up tasks**, and **finish**. The two optional
 blocks, **additional review round** and **follow up tasks**, have a dashed border and the five

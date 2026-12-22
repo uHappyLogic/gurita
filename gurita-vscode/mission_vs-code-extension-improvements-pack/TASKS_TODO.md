@@ -1,11 +1,5 @@
 # TASKS TODO
 
-## Keep A Mission Window's View
-
-Have a mission's page save, with the webview's `setState`, whether its goal is shown, whether its completed tasks are shown, and its selected pane, beside the mission's path and the question view's positions it saves there already, so the window comes back as it was left through hiding and showing its tab and through a restart or a window reload, with no new store and no message between page and extension added for it. The selected pane holds whatever the mission's state becomes, while the page is shown and when it comes back, the default pane deciding only for a mission whose pane headers were never clicked, and a window closed and opened again starts from the defaults: goal hidden, completed tasks hidden, default pane. It is verified by the page's and the restore tests of each of the three kept through a re-created page, the kept pane holding against a changed default, and the defaults on a window opened afresh, with `gurita-vscode/USAGE.md` following.
-
----
-
 ## Keep An Idea Window's Goal State
 
 Have an idea's page save whether its goal is shown or hidden with the webview's `setState`, beside the sub tab and the places in its lists that it already keeps, so an idea's window comes back with its goal as it was left through hiding and showing its tab and through a restart or a window reload, and starts with the goal hidden once closed and opened again. A finished mission's window stays as it is. It is verified by the idea page's tests of the goal's state kept through a re-created page and hidden on a window opened afresh, with `gurita-vscode/USAGE.md` following.

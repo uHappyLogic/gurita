@@ -328,10 +328,15 @@ test('the manifest activates the extension on a restore of any of its windows, a
   assert.deepStrictEqual([...serializers.keys()].sort(), [pane.MISSION_VIEW_TYPE, ideaWindow.IDEA_VIEW_TYPE, settingsWindow.SETTINGS_VIEW_TYPE].sort());
 });
 
-test("a mission page keeps its mission's path in its saved state from its first load, its question view's positions coming back with it", () => {
-  assert.deepStrictEqual(missionPageState(ALPHA), { mission: ALPHA, positions: {} });
-  const positions = { [ALPHA]: { title: 'Pane Layout', index: 1 } };
-  assert.deepStrictEqual(missionPageState(ALPHA, { mission: ALPHA, positions }), { mission: ALPHA, positions }, 'a restored page saves the positions it was given back');
+test("a mission page keeps its mission's path in its saved state from its first load, its question view's positions, its goal's and completed tasks' state, and its clicked pane coming back with it", () => {
+  assert.deepStrictEqual(missionPageState(ALPHA), { mission: ALPHA, positions: {}, goal: false, completed: false }, 'a window opened afresh starts from the defaults');
+  const left = { mission: ALPHA, positions: { [ALPHA]: { title: 'Pane Layout', index: 1 } }, goal: true, completed: true, pane: 'tasks' };
+  assert.deepStrictEqual(missionPageState(ALPHA, left), left, 'a restored page saves the view it was given back');
+  assert.deepStrictEqual(
+    missionPageState(ALPHA, { mission: ALPHA, positions: {}, goal: 'yes', completed: 1, pane: 'other' }),
+    { mission: ALPHA, positions: {}, goal: false, completed: false },
+    'and takes the default for a value it cannot read',
+  );
   const settings = loadScript('settings.js');
   assert.deepStrictEqual(
     settings.saved,
@@ -344,7 +349,8 @@ test("a restored mission window starts the session's read, is taken over with it
   await new Promise((resolve) => setTimeout(resolve, 200));
   assert.strictEqual(watchers, 0, 'nothing is read before the restore');
   assert.deepStrictEqual(pane.openMissionWindows(), []);
-  const restored = await restore(pane.MISSION_VIEW_TYPE, 'Alpha mission', missionPageState(ALPHA, { mission: ALPHA, positions: { [ALPHA]: { title: 'X', index: 0 } } }));
+  const left = missionPageState(ALPHA, { mission: ALPHA, positions: { [ALPHA]: { title: 'X', index: 0 } }, goal: true, completed: true, pane: 'tasks' });
+  const restored = await restore(pane.MISSION_VIEW_TYPE, 'Alpha mission', left);
   assert.strictEqual(restored.disposed, false, 'a window with a readable state is kept');
   assert.deepStrictEqual(pane.openMissionWindows(), [ALPHA], 'and taken over as the window of its mission');
   assert.strictEqual(restored.options?.enableScripts, true, "its webview's scripts are enabled again");
@@ -356,6 +362,10 @@ test("a restored mission window starts the session's read, is taken over with it
   restored.receive({ type: 'ready' });
   await until(() => postedOf(restored, 'page').length > 0, 'the page is drawn');
   assert.strictEqual((postedOf(restored, 'page')[0].mission as { path: string }).path, ALPHA, 'drawn from the read for its own path');
+  const page = loadScript('page.js', undefined, { dataset: { mission: ALPHA }, state: left });
+  page.send(postedOf(restored, 'page')[0]);
+  const drawn = page.root.all().map((each) => each.textContent);
+  assert.ok(drawn.includes('Hide goal') && drawn.includes('Hide completed tasks'), 'its goal, its Tasks pane, and its completed tasks shown as they were left');
   assert.strictEqual(restored.title, 'Alpha mission');
 
   const before = panels.length;

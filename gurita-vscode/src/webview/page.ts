@@ -23,10 +23,10 @@
 // the page; the mark is words with no glyph, so it needs no icon font, and the stylesheet gives it no
 // width of its own in the row and clips it to one line, so drawing it moves nothing else. The
 // Show goal control shows the whole goal beneath them, drawn by the text renderer, and turns into Hide goal, which hides it again,
-// whatever the goal's length, with no clamp and no overflow measurement. The goal is hidden on
-// every load of the page: whether it is shown is held in this script's memory only, through the
-// redraws while the page stays shown, never saved with `setState`, so the failure state, the
-// no-longer-live notice, a reopening, or a hidden window shown again hides it afresh. Beneath the
+// whatever the goal's length, with no clamp and no overflow measurement. The goal is hidden in a
+// window opened afresh, and whether it is shown is saved with `setState` on every click of the
+// control, so it holds through every redraw, the failure state, the no-longer-live notice, and a
+// re-creation of the page. Beneath the
 // introduction stands the workflow diagram under a heading of its own, Workflow, drawn by this script
 // with no Mermaid: the choices a person makes as one line of seven neutral blocks joined by arrows,
 // define, first review round, additional review round, derive tasks, execute tasks, follow up
@@ -117,14 +117,12 @@
 // commit's hash, which posts the hash with the page's mission so the extension opens that commit in
 // an editor tab of its own, and its verified bar beneath that, drawn by the
 // text renderer, and turns into Hide completed tasks, which hides them again. Whether they are shown
-// is held in this script's memory only, as the goal's is, so every load of the page hides them
-// afresh. A page opens on the pane the extension posts as the
+// is saved and held as the goal's state is. A window opened afresh stands on the pane the extension posts as the
 // mission's default, Tasks when git holds at least one review commit for it and no
 // question is open and Open questions otherwise, Open questions too when none is posted. A pane
-// header the person clicks stays selected through every redraw while the page stays shown; it
-// is held in this script's memory only, never saved with `setState`, so the failure state, the
-// no-longer-live notice, and every load of the page, a reopening or a hidden window shown again,
-// open on the default afresh. The recipe buttons: the recipe list the extension posts with the page's mission,
+// header the person clicks stays selected whatever the mission's state becomes: it is saved with
+// `setState` on the click and holds as the goal's state does, against a changed default too, so the
+// default decides only while no header was ever clicked in the window. The recipe buttons: the recipe list the extension posts with the page's mission,
 // holding only the recipes that fit the step its diagram fills, those declaring that step, beside
 // them those declaring the additional review round when derive tasks is filled, or when first
 // review round is while any question of the mission is open, and follow up tasks when finish is, and every recipe declaring no step, whichever block is filled, or every recipe
@@ -230,9 +228,11 @@
 // disabled harness reaches the page only as the recipe lists and fixed-name buttons the extension
 // posts without its variants.
 // The page keeps its window's mission path, which the page shell carries on its root element, in
-// the state it saves with `setState`, beside the question view's positions, saving it once on
+// the state it saves with `setState`, beside the question view's positions, whether the goal and
+// the completed tasks are shown, and the pane clicked, saving it once on
 // every load before anything is posted, so a window that is restored after a restart or a window
-// reload hands the extension its mission's path, and its positions come back with it.
+// reload hands the extension its mission's path, and the rest comes back with it. The state goes
+// with the window when it is closed, so one opened again starts from the defaults.
 // Every value is drawn as text, never as markup, since it comes from the workspace; the mission's
 // goal, each task's brief and verified bar, and the card's question, rationale, and alternative texts go through the text renderer
 // (`text.ts`), which the page shell loads before this script, so a stretch between backticks in
@@ -517,6 +517,12 @@ declare function acquireVsCodeApi(): VsCodeApi;
     mission?: string;
     /** The position of the mission's question view, keyed by mission path. */
     positions?: Record<string, Position>;
+    /** Whether the introduction shows the goal. */
+    goal?: boolean;
+    /** Whether the Tasks pane shows the completed tasks. */
+    completed?: boolean;
+    /** The pane whose header the person clicked last, absent while none was. */
+    pane?: MissionPane;
   }
 
   const FAILURE_LINE = 'The live missions could not be read.';
@@ -726,21 +732,12 @@ declare function acquireVsCodeApi(): VsCodeApi;
    * whenever the window's width changes.
    */
   let questionArea: { area: HTMLElement; texts: string[]; shown: string } | undefined;
-  /**
-   * The pane header the person clicked and the mission it was clicked on, held while the page stays
-   * shown and never saved, so the failure state, the notice, or a fresh page opens on the default.
-   */
-  let picked: { mission: string; pane: MissionPane } | undefined;
-  /**
-   * The mission whose goal the introduction shows, held while the page stays shown and never
-   * saved, so the failure state, the notice, or a fresh page hides the goal again.
-   */
-  let goalShown: string | undefined;
-  /**
-   * The mission whose completed tasks the Tasks pane shows, held while the page stays shown and
-   * never saved, so the failure state, the notice, or a fresh page hides them again.
-   */
-  let completedShown: string | undefined;
+  /** The pane whose header the person clicked last, as saved, undefined while none was, the mission's default then deciding. */
+  let picked: MissionPane | undefined = saved.pane === 'tasks' || saved.pane === 'questions' ? saved.pane : undefined;
+  /** Whether the introduction shows the goal, as saved, hidden in a window opened afresh. */
+  let goalShown = saved.goal === true;
+  /** Whether the Tasks pane shows the completed tasks, as saved, hidden in a window opened afresh. */
+  let completedShown = saved.completed === true;
   /** The live timers the page as last drawn holds, each its element and the moment it counts from. */
   let timers: { node: HTMLElement; started: number }[] = [];
   /** The interval ticking the live timers each second, standing only while the page as drawn holds one. */
@@ -927,8 +924,15 @@ declare function acquireVsCodeApi(): VsCodeApi;
     return buttonEntry(node, dropdown, settingsJump(mission.path, label, { button: 'answerWithAlternative' }, `alternative-settings-${index}`));
   }
 
+  /** Saves the window's mission and its view: the question view's positions, what is shown, and the pane clicked. */
   function save(): void {
-    const state: PageState = { mission: ownMission, positions: Object.fromEntries(positions) };
+    const state: PageState = {
+      mission: ownMission,
+      positions: Object.fromEntries(positions),
+      goal: goalShown,
+      completed: completedShown,
+      pane: picked,
+    };
     vscode.setState(state);
   }
 
@@ -959,17 +963,15 @@ declare function acquireVsCodeApi(): VsCodeApi;
     draw();
   }
 
-  /** The pane shown beneath the mission's pane headers: the one clicked while it holds, else the mission's default. */
+  /** The pane shown beneath the mission's pane headers: the one clicked last, else the mission's default. */
   function shownPane(mission: Mission): MissionPane {
-    if (picked !== undefined && picked.mission === mission.path) {
-      return picked.pane;
-    }
-    return mission.defaultPane === 'tasks' ? 'tasks' : 'questions';
+    return picked ?? (mission.defaultPane === 'tasks' ? 'tasks' : 'questions');
   }
 
-  /** Shows the pane clicked on the mission's page, held while the page stays shown. */
-  function pick(mission: string, pane: MissionPane): void {
-    picked = { mission, pane };
+  /** Shows the pane whose header was clicked, saving it. */
+  function pick(pane: MissionPane): void {
+    picked = pane;
+    save();
     draw();
   }
 
@@ -1029,9 +1031,9 @@ declare function acquireVsCodeApi(): VsCodeApi;
     section.setAttribute('aria-label', 'Introduction');
     const part = mission.introduction;
     const title = part?.state === 'read' && part.title !== undefined ? part.title : mission.title;
-    const shown = goalShown === mission.path;
+    const shown = goalShown;
     const head = element('div', undefined, 'introduction-head');
-    const toggle = button(shown ? HIDE_GOAL : SHOW_GOAL, 'control goal-toggle', () => toggleGoal(mission.path));
+    const toggle = button(shown ? HIDE_GOAL : SHOW_GOAL, 'control goal-toggle', toggleGoal);
     toggle.setAttribute('aria-expanded', String(shown));
     toggle.dataset.focus = 'goal-toggle';
     head.append(element('h2', title, 'mission-title'), toggle);
@@ -1105,9 +1107,10 @@ declare function acquireVsCodeApi(): VsCodeApi;
     markNode = mark;
   }
 
-  /** Shows the goal of the mission at `mission` when it is hidden and hides it when it is shown. */
-  function toggleGoal(mission: string): void {
-    goalShown = goalShown === mission ? undefined : mission;
+  /** Shows the goal when it is hidden and hides it when it is shown, saving which. */
+  function toggleGoal(): void {
+    goalShown = !goalShown;
+    save();
     draw();
   }
 
@@ -1886,9 +1889,9 @@ declare function acquireVsCodeApi(): VsCodeApi;
   function drawCompletedTasks(mission: Mission): HTMLElement {
     const section = element('section', undefined, 'task-part completed-tasks');
     section.setAttribute('aria-label', COMPLETED_HEADING);
-    const shown = completedShown === mission.path;
+    const shown = completedShown;
     const head = element('div', undefined, 'task-part-head');
-    const toggle = button(shown ? HIDE_COMPLETED : SHOW_COMPLETED, 'control completed-toggle', () => toggleCompleted(mission.path));
+    const toggle = button(shown ? HIDE_COMPLETED : SHOW_COMPLETED, 'control completed-toggle', toggleCompleted);
     toggle.setAttribute('aria-expanded', String(shown));
     toggle.dataset.focus = 'completed-toggle';
     head.append(element('h3', COMPLETED_HEADING, 'task-part-heading'), toggle);
@@ -2018,9 +2021,10 @@ declare function acquireVsCodeApi(): VsCodeApi;
     return line;
   }
 
-  /** Shows the completed tasks of the mission at `mission` when they are hidden and hides them when they are shown. */
-  function toggleCompleted(mission: string): void {
-    completedShown = completedShown === mission ? undefined : mission;
+  /** Shows the completed tasks when they are hidden and hides them when they are shown, saving which. */
+  function toggleCompleted(): void {
+    completedShown = !completedShown;
+    save();
     draw();
   }
 
@@ -2210,7 +2214,7 @@ declare function acquireVsCodeApi(): VsCodeApi;
     headers.setAttribute('role', 'tablist');
     headers.setAttribute('aria-label', 'Mission documents');
     for (const [pane, header] of PANES) {
-      const tab = button(headerWithCount(mission, pane, header), 'pane-tab', () => pick(mission.path, pane));
+      const tab = button(headerWithCount(mission, pane, header), 'pane-tab', () => pick(pane));
       tab.setAttribute('role', 'tab');
       tab.setAttribute('aria-selected', String(pane === shown));
       tab.dataset.focus = `pane-${pane}`;
@@ -2245,15 +2249,6 @@ declare function acquireVsCodeApi(): VsCodeApi;
     }
     const scrolled = window.scrollY;
     const focused = document.activeElement instanceof HTMLElement ? document.activeElement.dataset.focus : undefined;
-    if (picked !== undefined && picked.mission !== shownMission.path) {
-      picked = undefined;
-    }
-    if (goalShown !== undefined && goalShown !== shownMission.path) {
-      goalShown = undefined;
-    }
-    if (completedShown !== undefined && completedShown !== shownMission.path) {
-      completedShown = undefined;
-    }
     card = undefined;
     diagram = undefined;
     questionArea = undefined;
@@ -2304,11 +2299,6 @@ declare function acquireVsCodeApi(): VsCodeApi;
   window.addEventListener('message', (event: MessageEvent<WindowMessage>) => {
     const message = event.data;
     if (message.type === 'page') {
-      if (drawn !== 'page') {
-        picked = undefined;
-        goalShown = undefined;
-        completedShown = undefined;
-      }
       shownMission = message.mission;
       running = new Set(message.running ?? []);
       taskRuns = new Set(message.taskRuns ?? []);
@@ -2321,15 +2311,9 @@ declare function acquireVsCodeApi(): VsCodeApi;
       draw();
     } else if (message.type === 'liveFailure') {
       drawn = 'failure';
-      picked = undefined;
-      goalShown = undefined;
-      completedShown = undefined;
       drawFailure(message.cause);
     } else if (message.type === 'notLive') {
       drawn = 'notLive';
-      picked = undefined;
-      goalShown = undefined;
-      completedShown = undefined;
       drawNotLive();
     } else if (message.type === 'running') {
       running = new Set(message.missions);
