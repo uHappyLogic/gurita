@@ -2980,14 +2980,20 @@ export function postedRun(post: ButtonPost | undefined, variant: unknown): Poste
  * undefined when the person dismisses a box or cancels or closes a panel. A long value, one of
  * `PANEL_VALUES`, is asked for in the input panel (`inputPanel.ts`), an editor tab holding one
  * textarea, which refuses blanks; every other in VS Code's own input box, one line, which for an
- * optional placeholder accepts an empty value and for every other asks for one.
+ * optional placeholder accepts an empty value and for every other asks for one. `starts` holds, by
+ * placeholder name, the text a long value's panel opens on, there to be edited, one it does not name
+ * opening empty.
  */
-export async function askValues(context: vscode.ExtensionContext, names: readonly string[]): Promise<Record<string, string> | undefined> {
+export async function askValues(
+  context: vscode.ExtensionContext,
+  names: readonly string[],
+  starts: Readonly<Record<string, string>> = {},
+): Promise<Record<string, string> | undefined> {
   const values: Record<string, string> = {};
   for (const name of names) {
     const panel = PANEL_VALUES[name];
     if (panel !== undefined) {
-      const typed = await askInPanel(context, panel, PROMPTS[name].prompt);
+      const typed = await askInPanel(context, panel, PROMPTS[name].prompt, starts[name]);
       if (typed === undefined) {
         return undefined;
       }
@@ -3398,7 +3404,7 @@ function nonce(): string {
  * An idea's window takes a mission page's introduction, pane headers, pager, and card, its path and
  * status on one muted line beneath the title, its status area and its Actions list; the line beside
  * the promotion saying how many questions stand open takes the warning colour; a question's samples stand apart by a line down each
- * one's left edge, and the entries of the decisions list are cards one beneath the other, each its
+ * one's left edge, each with its button beneath its text, and the entries of the decisions list are cards one beneath the other, each its
  * identifier, wrapping where it is long, with its button at the right, and its text beneath, a card
  * brought into view stopping clear of the sticky status area.
  */
@@ -3632,6 +3638,7 @@ export function pageShell(webview: vscode.Webview, scripts: vscode.Uri[], title:
   .idea-question .idea-text p + p, .idea-question .idea-text p + ul, .idea-question .idea-text ul + p, .idea-question .sample p + p { margin-top: 0.5em; }
   .idea-question .idea-text ul { list-style: disc; padding-left: 1.6em; }
   .idea-question .samples .sample { margin: 0.5em 0 0; padding-left: 0.6em; border-left: 3px solid var(--vscode-descriptionForeground); }
+  .sample-actions { display: flex; align-items: center; margin: 0.35em 0 0; }
   .decision-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.5em; }
   .decision-list .decision { scroll-margin-top: 4em; }
   .decision-list .decision-identifier { flex: 1; min-width: 0; overflow-wrap: anywhere; }
@@ -3667,7 +3674,7 @@ export function pageShell(webview: vscode.Webview, scripts: vscode.Uri[], title:
   button.settings-jump:focus-visible { outline: 1px solid var(--vscode-focusBorder); }
   select.recipe-variant option { color: var(--vscode-dropdown-foreground); background: var(--vscode-dropdown-background); }
   button.recipe .recipe-variant-name, button.action .recipe-variant-name { display: block; font-size: 0.85em; opacity: 0.8; }
-  .alternative-actions button.action .recipe-variant-name { display: inline; margin-left: 0.5em; }
+  .alternative-actions button.action .recipe-variant-name, .sample-actions button.action .recipe-variant-name { display: inline; margin-left: 0.5em; }
   button.recipe .recipe-variant-origin, button.action .recipe-variant-origin { display: block; font-size: 0.8em; font-style: italic; opacity: 0.7; }
   .alternative-actions button.action .recipe-variant-origin { display: inline; margin-left: 0.5em; }
   .recipe-list button.recipe, .recipe-list button.action { box-sizing: border-box; width: 20em; min-width: 20em; height: 3.2em; line-height: 1.3; }

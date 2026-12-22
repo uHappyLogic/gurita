@@ -28,9 +28,11 @@
 // Ask in idea context, and Promote to mission, each a button of one fixed-name recipe with the arrow-only
 // dropdown of its variants beside it, the default's entry marked `(default)`, and a note at its right, the promotion's carrying, while open
 // questions stand, the line the extension posts saying how many there are and that a promotion leaves
-// them unanswered. A question's card carries one more such button, Give input, nothing standing on a
-// sample, and every decision's card one of its own, Give input too, the dropdowns of them
-// all standing on the one variant the extension posts for that button. A click posts the
+// them unanswered. A question's card carries one more such button, Give input, and beneath each of its
+// samples the same button again, Give input from this sample, whose click also posts that sample, so
+// that what is typed starts from its text. Every decision's card carries one of its own, Give input too.
+// The dropdowns of a button drawn more than once all stand on the one variant the extension posts for
+// it, so a pick on any sample moves Give input and every other sample with it. A click posts the
 // button, the variant it stands on, and the Short Title or the identifier it was made on, and the
 // extension asks for what is typed. A button whose recipe cannot be run shows its name alone, its click
 // telling why, and one whose every variant is left out for a disabled harness is drawn disabled. Each
@@ -153,8 +155,10 @@ declare function acquireVsCodeApi(): VsCodeApi;
     ['askIdea', 'Ask in idea context', 'Type a question about the idea, or something you hold about it, and open an interactive session on it.'],
     ['promoteIdea', 'Promote to mission', "Create a mission from the idea's goal and mark the idea as handed over. The run starts at once."],
   ];
-  /** The one button on a question's card: its button, its label, and its hover text while its recipe cannot be run. */
+  /** The button in the head of a question's card: its button, its label, and its hover text while its recipe cannot be run. */
   const QUESTION_ACTION: [IdeaAction, string, string] = ['inputIdeaQuestion', 'Give input', "Type your input on this question, recorded in the idea's document"];
+  /** The same button beneath each of that question's samples, in the same form, its input starting from the sample's text. */
+  const SAMPLE_ACTION: [IdeaAction, string, string] = ['inputIdeaQuestion', 'Give input from this sample', "Edit this sample into your input on this question, recorded in the idea's document"];
   /** The one button on a decision's card, in the same form. */
   const DECISION_ACTION: [IdeaAction, string, string] = ['inputIdeaDecision', 'Give input', 'Type your input on this decision and open an interactive session on it'];
   /** The gear every settings jump shows, the text form of the character asked for so that no emoji is drawn. */
@@ -378,19 +382,22 @@ declare function acquireVsCodeApi(): VsCodeApi;
    * name, the button showing the bare one. `on` is the Short Title or the identifier it is drawn on.
    * A button drawn on several cards at once is given `repeated`, what its click does before it is
    * posted, and takes `on` into the keys the focus is kept under, so a redraw returns it to its own card.
+   * One drawn beneath a sample is given `sample`, that sample's text, posted with its click, and its
+   * index, which its focus keys take in; its dropdown and its jump, those of the one button Give input, name that button.
    */
-  function actionEntry(idea: Idea, [key, label, hover]: [IdeaAction, string, string], on?: string, repeated?: () => void): HTMLElement {
+  function actionEntry(idea: Idea, [key, label, hover]: [IdeaAction, string, string], on?: string, repeated?: () => void, sample?: { text: string; index: number }): HTMLElement {
     const entry = idea.buttons?.[key];
     const variant = entry?.state === 'offered' ? entry.variants[entry.selected]?.name : undefined;
-    const focus = repeated === undefined ? key : `${key}-${on}`;
+    const focus = sample !== undefined ? `${key}-sample-${sample.index}` : repeated === undefined ? key : `${key}-${on}`;
+    const settled = sample === undefined ? label : QUESTION_ACTION[1];
     const node = button('', 'action', `run-${focus}`, () => {
       repeated?.();
-      vscode.postMessage({ type: 'runButton', idea: idea.path, button: key, variant, on });
+      vscode.postMessage({ type: 'runButton', idea: idea.path, button: key, variant, on, sample: sample?.text });
     });
     node.disabled = idea.run !== undefined || entry?.state === 'disabled';
     node.append(element('span', label, 'recipe-name'));
     const item = element('span', undefined, 'recipe-entry');
-    const jump = settingsJump(idea, key, label, `settings-${focus}`);
+    const jump = settingsJump(idea, key, settled, `settings-${focus}`);
     if (entry?.state !== 'offered') {
       node.title = entry?.state === 'disabled' ? `${hover}\n${entry.cause}` : hover;
       item.append(node, jump);
@@ -403,7 +410,7 @@ declare function acquireVsCodeApi(): VsCodeApi;
     const whole = on === undefined && variant !== undefined ? [label, variant] : [];
     node.title = [...whole, ...entry.lines].join('\n');
     const choice = element('select', undefined, 'recipe-variant');
-    choice.title = `The variant of ${label}`;
+    choice.title = `The variant of ${settled}`;
     choice.setAttribute('aria-label', choice.title);
     choice.dataset.focus = `variant-${focus}`;
     entry.variants.forEach((each, index) => {
@@ -440,7 +447,7 @@ declare function acquireVsCodeApi(): VsCodeApi;
     return view;
   }
 
-  /** One question's card: its Short Title with its button, its text, and its samples where it has any. */
+  /** One question's card: its Short Title with its button, its text, and its samples where it has any, each with the button giving input from it. */
   function drawCard(idea: Idea, question: Question): HTMLElement {
     const card = element('article', undefined, 'card idea-question');
     card.setAttribute('aria-label', question.title);
@@ -457,11 +464,16 @@ declare function acquireVsCodeApi(): VsCodeApi;
     if (question.samples.length > 0) {
       const slot = element('div', undefined, 'slot');
       const list = element('ul', undefined, 'samples');
-      for (const sample of question.samples) {
+      question.samples.forEach((text, index) => {
         const item = element('li', undefined, 'sample');
-        item.append(...renderText(sample));
+        item.append(...renderText(text));
+        if (idea.handover === undefined) {
+          const actions = element('div', undefined, 'sample-actions');
+          actions.append(actionEntry(idea, SAMPLE_ACTION, question.title, undefined, { text, index }));
+          item.append(actions);
+        }
         list.append(item);
-      }
+      });
       slot.append(element('h5', SAMPLES_HEADING), list);
       card.append(slot);
     }

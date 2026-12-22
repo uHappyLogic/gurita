@@ -87,6 +87,31 @@ test('the text typed is saved as it is typed and given back to the textarea when
   assert.strictEqual(part(loadInput({ value: 3 }), 'input-value').value, '', 'a saved state holding no text gives none back');
 });
 
+test('a starting text posted with the prompt is laid in the textarea to be edited, on every load until the text is changed, and never over what was typed or cleared', () => {
+  const start = 'A newcomer\n\n  <b>reading</b> it first';
+  const page = loadInput();
+  page.send({ type: 'input', prompt: 'The input', start });
+  assert.strictEqual(part(page, 'input-value').value, start, 'exactly as posted');
+  assert.deepStrictEqual(page.saved, [], 'a text nobody touched is not kept, the next answer bringing it again');
+  button(page, 'Run').click();
+  part(page, 'input-value').input(`${start}, twice`);
+  button(page, 'Run').click();
+  assert.deepStrictEqual(page.posted.slice(1), [{ type: 'run', value: start }, { type: 'run', value: `${start}, twice` }], 'it runs as it stands or as edited');
+  page.send({ type: 'input', prompt: 'The input', start });
+  assert.strictEqual(part(page, 'input-value').value, `${start}, twice`);
+
+  for (const left of ['Half an input', '']) {
+    const again = loadInput({ value: left });
+    again.send({ type: 'input', prompt: 'The input', start });
+    assert.strictEqual(part(again, 'input-value').value, left, 'what was left in the textarea stands');
+  }
+  for (const none of [undefined, 7]) {
+    const empty = loadInput();
+    empty.send({ type: 'input', prompt: 'The input', start: none });
+    assert.strictEqual(part(empty, 'input-value').value, '', 'with no starting text it opens empty');
+  }
+});
+
 test("the stylesheet sets the input panel's textarea as wide as the page in the editor's font and the input colours, its refusal line in the error colour", () => {
   const rules = stylesheetRules();
   const rule = (selector: string) => {

@@ -31,7 +31,8 @@ A click on an idea's row opens its window, where the idea is shaped before any m
 shows the idea's goal on request and opens its `idea.md` in an ordinary editor tab, and its three
 actions review the idea for what only you can give, ask a question about it or tell it something new,
 and promote it to a mission. Its open questions stand one card at a time, each with its samples and
-the button **Give input**, and a tab beside them lists the decisions to be made
+the button **Give input**, which each sample carries too, starting your input from that sample's text,
+and a tab beside them lists the decisions to be made
 during delivery as cards, each with its own **Give input**. While a run of the idea goes, the window
 names it, with **Show terminal** and **Show thinking** beside it, and holds back the buttons that would
 start another. Once the idea is handed over, its window stays to read, names the mission it became,

@@ -637,6 +637,8 @@ your input or question, are typed
 into the input panel: a small window of its own opened as an editor tab, titled
 **Gurita: Answer**, **Gurita: Issue**, **Gurita: Idea**, **Gurita: Input**, or **Gurita: Ask**, holding the value's prompt above one
 textarea, where the text may run over several lines, with **Run** and **Cancel** beneath it.
+The textarea opens empty, except from **Give input from this sample** on an idea's window, where it
+opens on that sample's text for you to edit.
 **Run** starts the run with the text exactly as typed, line breaks included, and closes the
 panel; a **Run** with nothing but blanks typed is refused with a line beneath the textarea and
 the panel stays open. **Cancel**, or closing the panel's tab, starts nothing, as Escape in an
@@ -861,10 +863,12 @@ longer found stays open on the notice saying so.
     them unanswered; it only informs, and with none standing it is not shown.
 - **Open questions**, the pane the window opens on, shows one question at a time as a card: its Short
   Title, its text, and its samples. **First**, **Previous**, and **Next**, or the left and right arrow
-  keys, step through them. The card carries one button that starts a run, **Give input**, which asks for
+  keys, step through them. In the card's head stands **Give input**, which asks for
   your input in the input panel and records it in a headless run, the
-  `discuss-mission-idea-open-question-with-input` recipe. A sample carries no control: to take one,
-  give it as your input.
+  `discuss-mission-idea-open-question-with-input` recipe. Beneath each sample stands the same button
+  again, **Give input from this sample**, which opens the input panel with that sample as the starting
+  text: run it as it stands, or edit it first. The run starts with the text as you
+  leave it.
 - **Decisions to be made during delivery**, the sub tab beside it, lists every entry of that list as a
   card of its own, its identifier and its text, each carrying its own **Give input** button. It asks for
   your input on that decision in the input panel and opens an interactive session on it, the
@@ -882,9 +886,10 @@ the selected one's bare name and, as its hover text, its lines. After the dropdo
 which opens the Settings window on that button's recipe (see The gear beside a button below). The three buttons under **Actions** take
 the one width and the height of two lines a mission page's **Actions** buttons have, their hover text
 opening on the action's and the variant's whole names (see The buttons' one width below), while the
-**Give input** buttons on the cards size to their text. A pick is remembered once per project, for
+buttons on the cards size to their text. A pick is remembered once per project, for
 every idea's window and for the promotion on the ideas' rows, so a pick on one decision's card shows on
-every decision's card. A recipe in the project's file or in your
+every decision's card, and a pick beneath any sample shows on the question card's **Give input** and
+beneath every other sample, none keeping a pick of its own. A recipe in the project's file or in your
 own only adds variants to the one of the same name; none is listed as an action of its own. A button whose
 every variant is on a disabled harness is drawn disabled, and one whose recipe cannot be run shows its
 name alone, its click telling why. A run starts whether or not the idea's `idea.md` holds an
@@ -892,8 +897,9 @@ uncommitted change.
 
 While a run of the idea goes, whichever button started it, headless or interactive, the page draws
 all of these buttons disabled, as a mission's page does its own: **Review idea**, **Ask in idea
-context**, **Promote to mission**, and **Give input** on the question's card and on every
-decision's. They are enabled again the moment the run ends. Everything else stays usable meanwhile:
+context**, **Promote to mission**, **Give input** on the question's card and on every
+decision's, and **Give input from this sample** beneath each sample. They are enabled again the
+moment the run ends. Everything else stays usable meanwhile:
 the buttons' dropdowns, the gear beside each button, **Show goal**, **Open idea.md**, the two sub tabs, **First**, **Previous**, **Next**, and the arrow keys, and **Show
 terminal**.
 
@@ -2059,7 +2065,8 @@ the recipe's name in smaller, muted text beside it:
 
 The two **Give input** entries carry the same heading, and the recipe name beside it tells one from
 the other. Every other recipe already carries its button's name and shows that one name. The recipe
-name stays what a recipe file and `~/.gurita/variants.json` know a recipe by.
+name stays what a recipe file and `~/.gurita/variants.json` know a recipe by. **Give input from this
+sample** has no entry of its own: it runs the recipe of **Give input** on an open question.
 
 The recipes stand in one flat alphabetical list, sorted by heading
 with a capital and its small letter counting as one, two of the same heading by their recipe names, whatever file a recipe comes from and
@@ -3203,8 +3210,9 @@ text and to a screen reader, as `Open the settings of New task`.
 
 The buttons of an idea's window carry the same gear in the same place: **Review idea**, **Ask in idea
 context**, and **Promote to mission** in the **Actions** list, **Give input** on the question's card,
-and **Give input** on every decision's. The two **Give input** gears open different entries, each its
-own button's recipe. The window of an idea handed over holds none of these buttons, and so no gear.
+**Give input from this sample** beneath each of its samples, and **Give input** on every decision's.
+The question's gear and a decision's open different entries, each its own button's recipe, while a
+sample's opens the question's, the one entry the two buttons share. The window of an idea handed over holds none of these buttons, and so no gear.
 
 A click opens the window, or brings it forward, on the action's recipe under **Variants**, expanded
 and scrolled into view (see The Settings window above). **Auto-assign** runs no recipe, so its gear
@@ -3319,7 +3327,8 @@ as an ordinary recipe, and which no mission page draws, since each of its
 variants holds `<Short Title>`, a value the page's action list cannot fill.
 
 The file also shipped a recipe `discuss-mission-idea-open-question`, run by a **Discuss** button an
-idea's question card no longer carries: the card's one button is **Give input**, whose recipe,
+idea's question card no longer carries: the card's buttons are **Give input** and, beneath each
+sample, **Give input from this sample**, whose one recipe,
 `discuss-mission-idea-open-question-with-input`, runs the same skill and ships as before. Nothing
 removes or changes what you stored under the removed name in `~/.gurita/variants.json`, a renamed or
 changed variant, a record of a deleted one, and a picked default alike, but it is listed nowhere,

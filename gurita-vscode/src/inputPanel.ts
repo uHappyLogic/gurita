@@ -3,10 +3,12 @@
 // about an existing idea, where VS Code's input box would hold it on one line. Its page
 // (`src/webview/input.ts`) draws the value's prompt above
 // one textarea, with Run and Cancel beneath it, inside the page shell every window shares. The
+// textarea opens empty, or on the starting text the panel is opened with, there to be edited. The
 // panel resolves the text typed when Run is pressed, and undefined when Cancel is pressed or its
 // tab is closed, exactly as a dismissed input box does, and closes itself either way. A Run with
 // nothing but blanks typed is refused on the page and resolves nothing, the panel staying open. The
-// page keeps the text typed in its webview state, so a tab hidden and shown again holds it still.
+// page keeps the text typed in its webview state, so a tab hidden and shown again holds it still,
+// whatever text it started from.
 // No serializer is registered for the panel's view type, so a panel open before a restart or a
 // window reload is not restored, its value left unasked, as a box open then would be.
 
@@ -21,10 +23,10 @@ type InputPageMessage = { type?: 'ready' | 'run' | 'cancel'; value?: unknown };
 
 /**
  * Asks for one value in an input panel opened as an editor tab titled `title`, its page drawing
- * `prompt` above the textarea: resolves the text typed when Run is pressed with anything but blanks
+ * `prompt` above the textarea, which opens on `start` where it is given and empty otherwise: resolves the text typed when Run is pressed with anything but blanks
  * typed, and undefined when Cancel is pressed or the tab is closed, the panel closed either way.
  */
-export function askInPanel(context: vscode.ExtensionContext, title: string, prompt: string): Promise<string | undefined> {
+export function askInPanel(context: vscode.ExtensionContext, title: string, prompt: string, start?: string): Promise<string | undefined> {
   return new Promise((resolve) => {
     const scripts = vscode.Uri.joinPath(context.extensionUri, 'out', 'webview');
     const panel = vscode.window.createWebviewPanel(INPUT_VIEW_TYPE, title, vscode.ViewColumn.Active, webviewOptions(context));
@@ -41,7 +43,7 @@ export function askInPanel(context: vscode.ExtensionContext, title: string, prom
     panel.webview.onDidReceiveMessage(
       (message: InputPageMessage) => {
         if (message?.type === 'ready') {
-          void panel.webview.postMessage({ type: 'input', prompt });
+          void panel.webview.postMessage(start === undefined ? { type: 'input', prompt } : { type: 'input', prompt, start });
         } else if (message?.type === 'run') {
           if (typeof message.value === 'string' && message.value.trim() !== '') {
             settle(message.value);

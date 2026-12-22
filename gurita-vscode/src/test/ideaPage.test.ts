@@ -132,7 +132,7 @@ test('the open questions are drawn as cards, one at a time, stepped by the pager
   const page = load();
   assert.strictEqual(shownQuestion(page), 'One');
   assert.strictEqual(text(part(page, 'idea-text')), 'The text of One.');
-  assert.deepStrictEqual(parts(page, 'sample').map(text), ['A newcomer', 'A <b>maintainer</b>'], 'markup is drawn as text');
+  assert.deepStrictEqual(parts(page, 'sample').map((each) => text(each.children[0])), ['A newcomer', 'A <b>maintainer</b>'], 'markup is drawn as text');
   assert.strictEqual(text(part(page, 'counter')), '1 / 3');
   assert.ok(page.root.all().filter((each) => ['First', 'Previous'].includes(text(each)) && each.tagName === 'button').every((each) => each.disabled));
   press(page, 'Next');
@@ -238,6 +238,8 @@ function action(node: FakeElement, label: string): FakeElement {
   return found[0];
 }
 
+const SAMPLE_LABEL = 'Give input from this sample';
+
 /** Whether `each` is a settings jump, the gear beside a button that opens the Settings window on its recipe. */
 function isJump(each: FakeElement): boolean {
   return each.has('settings-jump');
@@ -307,7 +309,7 @@ test("the default's entry alone is marked (default) in every button's dropdown, 
     press(page, `${DECISIONS} (2)`);
     return [...questions, ...read().slice(3)];
   };
-  const labels = ['Review idea', 'Ask in idea context', 'Promote to mission', 'Give input', 'Give input', 'Give input'];
+  const labels = ['Review idea', 'Ask in idea context', 'Promote to mission', 'Give input', SAMPLE_LABEL, SAMPLE_LABEL, 'Give input', 'Give input'];
   const expected = (marked: string[]) => labels.map((label) => [label, 'opus high', marked]);
   assert.deepStrictEqual(drawn(0), expected(['opus high (default)', 'quick']));
   assert.deepStrictEqual(drawn(1), expected(['opus high', 'quick (default)']), 'a default picked in the Settings window, not the variant selected');
@@ -322,21 +324,48 @@ test('the line on the questions a promotion leaves unanswered stands beside the 
   assert.deepStrictEqual(parts(page, 'promotion-notice'), []);
 });
 
-test("a question's card carries Give input alone, posting its Short Title, and no sample carries a control", () => {
+test("a question's card carries Give input in its head, posting its Short Title, and the same group beneath each sample, posting that sample too", () => {
   const page = load();
   const card = part(page, 'card');
-  assert.deepStrictEqual(card.all().filter((each) => each.tagName === 'button' && !isJump(each)).map((each) => text(each.children[0])), ['Give input']);
-  assert.strictEqual(selects(card).length, 1);
-  for (const sample of parts(page, 'sample')) {
-    assert.ok(sample.all().every((each) => each.tagName !== 'button' && each.tagName !== 'select'));
+  assert.deepStrictEqual(card.all().filter((each) => each.tagName === 'button' && !isJump(each)).map((each) => text(each.children[0])), ['Give input', SAMPLE_LABEL, SAMPLE_LABEL]);
+  const samples = parts(page, 'sample');
+  for (const sample of samples) {
+    const [group] = sample.all().filter((each) => each.has('recipe-entry'));
+    assert.deepStrictEqual((group.children as FakeElement[]).map((each) => (isJump(each) ? 'jump' : each.tagName)), ['button', 'select', 'jump']);
+    assert.strictEqual(text(group.children[0]), `${SAMPLE_LABEL}default`, "the button shows the selected variant's name");
+    assert.deepStrictEqual([(group.children[0] as FakeElement).title, (group.children[1] as FakeElement).title], ['claude input', 'The variant of Give input']);
   }
   action(card, 'Give input').click();
+  action(samples[1], SAMPLE_LABEL).click();
+  action(samples[0], SAMPLE_LABEL).click();
   press(page, 'Next');
+  assert.strictEqual(parts(page, 'sample-actions').length, 0, 'a question with no sample has the one button');
   action(part(page, 'card'), 'Give input').click();
   assert.deepStrictEqual(page.posted.slice(1), [
     { type: 'runButton', idea: IDEA, button: 'inputIdeaQuestion', variant: 'default', on: 'One' },
+    { type: 'runButton', idea: IDEA, button: 'inputIdeaQuestion', variant: 'default', on: 'One', sample: 'A <b>maintainer</b>' },
+    { type: 'runButton', idea: IDEA, button: 'inputIdeaQuestion', variant: 'default', on: 'One', sample: 'A newcomer' },
     { type: 'runButton', idea: IDEA, button: 'inputIdeaQuestion', variant: 'default', on: 'Two' },
   ]);
+});
+
+test('every sample stands on the one selection of Give input, a pick on any of them moving Give input and every other sample', () => {
+  const inputs = (selected: number) => ({ buttons: { ...BUTTONS, inputIdeaQuestion: offered('claude input', ['default', 'quick'], selected) } });
+  const page = load(inputs(0));
+  const card = () => part(page, 'card');
+  const standing = () => card().all().filter((each) => each.has('recipe-entry')).map((each) => [text(each.children[0]), ...selects(each)[0].children.filter((node) => (node as FakeElement).selected).map(text)]);
+  const all = (variant: string, marked: string) => ['Give input', SAMPLE_LABEL, SAMPLE_LABEL].map((label) => [`${label}${variant}`, marked]);
+  assert.deepStrictEqual(standing(), all('default', 'default (default)'));
+  selects(parts(page, 'sample')[1])[0].change('1');
+  selects(parts(page, 'sample')[0])[0].change('1');
+  selects(card())[0].change('1');
+  const pick = { type: 'selectVariant', idea: IDEA, button: 'inputIdeaQuestion', variant: 'quick' };
+  assert.deepStrictEqual(page.posted.slice(1), [pick, pick, pick], 'every pick is the one of Give input, naming no sample');
+
+  page.activate(selects(parts(page, 'sample')[1])[0]);
+  page.send(answer(inputs(1)));
+  assert.deepStrictEqual(standing(), all('quick', 'quick'));
+  assert.deepStrictEqual(selects(card()).map((each) => each.focused), [false, false, true], 'the focus returns to the dropdown of its own sample');
 });
 
 test("every decision's card carries Give input and its dropdown, posting its own identifier, every dropdown standing on the one pick", () => {
@@ -433,7 +462,7 @@ test("every button of the page has a settings jump after its dropdown, or after 
   ] as const) {
     page.send(answer(change));
     for (const [tab, onCards] of [
-      ['Open questions (3)', [['Give input', 'inputIdeaQuestion']]],
+      ['Open questions (3)', [['Give input', 'inputIdeaQuestion'], [SAMPLE_LABEL, 'inputIdeaQuestion'], [SAMPLE_LABEL, 'inputIdeaQuestion']]],
       [`${DECISIONS} (2)`, [['Give input', 'inputIdeaDecision'], ['Give input', 'inputIdeaDecision']]],
     ] as const) {
       press(page, tab);
@@ -448,7 +477,7 @@ test("every button of the page has a settings jump after its dropdown, or after 
         const jump = children[children.length - 1];
         assert.strictEqual(jump.tagName, 'button');
         assert.strictEqual(text(jump), '\u2699\uFE0E', 'a gear alone');
-        assert.strictEqual(jump.title, `Open the settings of ${label}`);
+        assert.strictEqual(jump.title, `Open the settings of ${label === SAMPLE_LABEL ? 'Give input' : label}`, "a sample's names the entry it opens");
         assert.strictEqual(jump.getAttribute('aria-label'), jump.title, 'a screen reader is told the same');
         assert.strictEqual(jump.disabled, false, `the jump of ${label} is enabled ${state}`);
         const from = page.posted.length;
@@ -489,7 +518,9 @@ test('every button that starts a run is disabled while a run of the idea goes, e
   const run = { recipe: 'discuss-in-mission-idea-context', variant: 'default', started: 988 };
   const starting = (page: Page) => parts(page, 'action').map((each) => [text(each.children[0]), each.disabled]);
   const labelled = (names: string[], disabled: boolean) => names.map((name) => [name, disabled]);
-  const onQuestions = ['Review idea', 'Ask in idea context', 'Promote to mission', 'Give input'];
+  const onQuestions = ['Review idea', 'Ask in idea context', 'Promote to mission', 'Give input', SAMPLE_LABEL, SAMPLE_LABEL];
+  /** The buttons while a question with no sample is shown. */
+  const onSecond = onQuestions.slice(0, 4);
   const onDecisions = ['Review idea', 'Ask in idea context', 'Promote to mission', 'Give input', 'Give input'];
   const page = load();
   assert.deepStrictEqual(starting(page), labelled(onQuestions, false));
@@ -513,7 +544,7 @@ test('every button that starts a run is disabled while a run of the idea goes, e
   press(page, 'Previous');
   page.key('ArrowRight');
   assert.strictEqual(shownQuestion(page), 'Two');
-  assert.deepStrictEqual(starting(page), labelled(onQuestions, true), 'another card is drawn disabled too');
+  assert.deepStrictEqual(starting(page), labelled(onSecond, true), 'another card is drawn disabled too');
 
   press(page, `${DECISIONS} (2)`);
   assert.deepStrictEqual(starting(page), labelled(onDecisions, true));
@@ -525,7 +556,8 @@ test('every button that starts a run is disabled while a run of the idea goes, e
     assert.deepStrictEqual(starting(page), labelled(onDecisions, false), `enabled again once the run ${outcome}`);
   }
   press(page, 'Open questions (3)');
-  assert.deepStrictEqual(starting(page), labelled(onQuestions, false));
+  assert.deepStrictEqual(starting(page), labelled(onSecond, false));
+  press(page, 'Previous');
 
   // A button that offers no variant, and one whose recipe cannot be run, are disabled by a run as well.
   const buttons = { ...BUTTONS, reviewIdea: { state: 'disabled', cause: 'All are off.' }, askIdea: undefined };

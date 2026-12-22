@@ -57,6 +57,8 @@ let nextButton: string | undefined;
 /** What the next input panels are answered with, in order, and the title of every one opened. */
 const typed: string[] = [];
 const inputTitles: string[] = [];
+/** What each input panel opened was answered on its page's ready message. */
+const inputAnswers: unknown[] = [];
 
 const workspace = { folders: undefined as { uri: { fsPath: string } }[] | undefined };
 const windowState = { focused: true };
@@ -168,6 +170,7 @@ const stub = {
         inputTitles.push(title);
         setTimeout(() => {
           receive?.({ type: 'ready' });
+          inputAnswers.push(...panel.posted);
           const value = typed.shift();
           if (value === undefined) {
             panel.dispose();
@@ -668,7 +671,27 @@ test("each button runs its recipe by its fixed name with the idea's path filled 
   write({ [`${GUIDE}idea.md`]: GUIDE_TEXT });
 });
 
-test('a click naming a question, a decision, a variant, or a button not posted starts nothing, nor does an input panel closed', async () => {
+test("a click beneath a sample opens the input panel on that sample's text, and the run starts with the text as edited, every other click's panel opening empty", async () => {
+  const panel = ofIdea('A guide');
+  panel.receive({ type: 'ready' });
+  const prompt = "Your input, what you hold on it, written into the idea's document";
+  inputTitles.length = 0;
+  inputAnswers.length = 0;
+  typed.push('A maintainer, new to it.');
+  const terminal = await clicked(panel, { button: 'inputIdeaQuestion', on: 'Who it is for', sample: 'A maintainer' });
+  assert.deepStrictEqual(inputTitles, ['Gurita: Input']);
+  assert.deepStrictEqual(inputAnswers, [{ type: 'input', prompt, start: 'A maintainer' }]);
+  assert.strictEqual(terminal.name, `Gurita: discuss-mission-idea-open-question-with-input (${GUIDE})`);
+  assert.deepStrictEqual([terminal.env.GURITA_SHORT_TITLE, terminal.env.GURITA_IDEA_INPUT], ['Who it is for', 'A maintainer, new to it.']);
+  await end(terminal, GUIDE, 'finished');
+
+  inputAnswers.length = 0;
+  typed.push('Mine.');
+  await end(await clicked(panel, { button: 'inputIdeaQuestion', on: 'Who it is for' }), GUIDE, 'finished');
+  assert.deepStrictEqual(inputAnswers, [{ type: 'input', prompt }], 'Give input itself opens empty');
+});
+
+test('a click naming a question, a sample, a decision, a variant, or a button not posted starts nothing, nor does an input panel closed', async () => {
   const panel = ofIdea('A guide');
   panel.receive({ type: 'ready' });
   const before = terminals.length;
@@ -676,6 +699,10 @@ test('a click naming a question, a decision, a variant, or a button not posted s
   for (const message of [
     { button: 'inputIdeaQuestion', on: 'Page order' },
     { button: 'inputIdeaQuestion' },
+    { button: 'inputIdeaQuestion', on: 'Who it is for', sample: 'A stranger' },
+    { button: 'inputIdeaQuestion', on: 'How long it is', sample: 'A newcomer' },
+    { button: 'inputIdeaQuestion', on: 'Who it is for', sample: 1 },
+    { button: 'inputIdeaDecision', on: 'File format', sample: 'A newcomer' },
     { button: 'discussIdeaQuestion', on: 'Who it is for', variant: 'fable xhigh' },
     { button: 'inputIdeaDecision', on: 'Who it is for' },
     { button: 'reviewIdea', variant: 'absent' },

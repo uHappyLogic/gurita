@@ -47,7 +47,8 @@
 // The buttons are five, each running a shipped recipe by its fixed name (`ideaButtons` in `pane.ts`), so
 // a recipe of the project's or the user's own file only adds variants to them: the review pass, the
 // free question, and the promotion, which concern the whole idea; the input given on an open
-// question; and the input given on a decision to be made during delivery. Each one's
+// question, from the button on its card or from the one beneath any of its samples, whose text the
+// input then starts from; and the input given on a decision to be made during delivery. Each one's
 // variant is remembered once per project, shared with every other idea's window and with the
 // promotion's control on an idea's row. A click fills the idea's path and the Short Title or the
 // identifier it was made on, asks for the typed input alone, in the input panel, and starts the run
@@ -117,6 +118,8 @@ type IdeaPageMessage = {
   variant?: unknown;
   /** The Short Title or the decision's identifier a button was clicked on. */
   on?: unknown;
+  /** The sample a button was clicked beneath, as its text, left out by every other click. */
+  sample?: unknown;
 };
 
 /** What each button takes from the place it is clicked on, by its placeholder, and what it has typed. */
@@ -373,13 +376,19 @@ function namesFor(posted: PostedIdea, placeholder: string): string[] {
   return posted.decisions.state === 'read' ? posted.decisions.content.map((each) => each.identifier) : [];
 }
 
+/** The samples of the open question of the idea `posted` whose Short Title is `title`, none where it posted no such question. */
+function samplesOf(posted: PostedIdea, title: unknown): string[] {
+  return posted.questions.state === 'read' ? posted.questions.content.find((each) => each.title === title)?.samples ?? [] : [];
+}
+
 /**
  * Runs the button `button` of the window `win`, clicked while standing on the variant named `variant`
- * and, for one on an open question or a decision, on the name `on`: its typed input asked for, its run
- * started. A button, a variant, or a name the latest answer did not post, a run of the idea already
+ * and, for one on an open question or a decision, on the name `on`: its typed input asked for, the
+ * input panel opening on `sample` where the click was made beneath that sample of the question, and its
+ * run started. A button, a variant, a name, or a sample of that question the latest answer did not post, a run of the idea already
  * going, and an input panel cancelled or closed start nothing.
  */
-async function runButton(context: vscode.ExtensionContext, win: IdeaWindow, button: unknown, variant: unknown, on: unknown): Promise<void> {
+async function runButton(context: vscode.ExtensionContext, win: IdeaWindow, button: unknown, variant: unknown, on: unknown, sample: unknown): Promise<void> {
   const { idea, posted, posts } = win;
   if (posted === undefined || posts === undefined || typeof button !== 'string' || !Object.hasOwn(ACTIONS, button)) {
     return;
@@ -391,6 +400,13 @@ async function runButton(context: vscode.ExtensionContext, win: IdeaWindow, butt
       return;
     }
     values[placeholder] = on;
+  }
+  const starts: Record<string, string> = {};
+  if (sample !== undefined) {
+    if (button !== 'inputIdeaQuestion' || typeof sample !== 'string' || !samplesOf(posted, on).includes(sample)) {
+      return;
+    }
+    starts['idea input'] = sample;
   }
   if (refuseWhileRunning({ idea })) {
     return;
@@ -404,7 +420,7 @@ async function runButton(context: vscode.ExtensionContext, win: IdeaWindow, butt
     await startPromotion(context, root, idea, run);
     return;
   }
-  const answers = await askValues(context, typed);
+  const answers = await askValues(context, typed, starts);
   if (answers !== undefined) {
     await startOnIdea(context, root, idea, run, { ...values, ...answers });
   }
@@ -485,7 +501,7 @@ function hookIdeaWindow(context: vscode.ExtensionContext, idea: string, panel: v
       } else if (message.type === 'showThinking') {
         openRunThinking(context, win);
       } else if (message.type === 'runButton') {
-        void runButton(context, win, message.button, message.variant, message.on);
+        void runButton(context, win, message.button, message.variant, message.on, message.sample);
       } else if (message.type === 'selectVariant') {
         selectVariant(context, win, message.button, message.variant);
       } else if (message.type === 'openSettings') {

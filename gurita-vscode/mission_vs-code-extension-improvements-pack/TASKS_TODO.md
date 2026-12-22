@@ -1,11 +1,5 @@
 # TASKS TODO
 
-## Start Idea Input From A Sample
-
-Give each sample on an idea's open-question card a button that opens the input panel, as **Give input** does, with that sample as the starting text, `askInPanel` in `gurita-vscode/src/inputPanel.ts` gaining the starting text it has no parameter for today. Each sample's button carries the full group **Give input** has on the same card (the button showing the selected variant's name, the variant dropdown, and the jump to the entry in the configuration), every sample's dropdown standing on the one selection **Give input** keeps for the project, so a pick on any sample moves **Give input** and every other sample with it and no selection is stored per sample. It is verified by the idea page's, the idea window's, and the input page's tests of the sample buttons, the panel opening on the sample's text, the one shared selection, and the run started with the text as edited, with `gurita-vscode/USAGE.md` following.
-
----
-
 ## Keep A Mission Window's View
 
 Have a mission's page save, with the webview's `setState`, whether its goal is shown, whether its completed tasks are shown, and its selected pane, beside the mission's path and the question view's positions it saves there already, so the window comes back as it was left through hiding and showing its tab and through a restart or a window reload, with no new store and no message between page and extension added for it. The selected pane holds whatever the mission's state becomes, while the page is shown and when it comes back, the default pane deciding only for a mission whose pane headers were never clicked, and a window closed and opened again starts from the defaults: goal hidden, completed tasks hidden, default pane. It is verified by the page's and the restore tests of each of the three kept through a re-created page, the kept pane holding against a changed default, and the defaults on a window opened afresh, with `gurita-vscode/USAGE.md` following.
