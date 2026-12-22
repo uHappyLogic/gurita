@@ -37,37 +37,6 @@
       <drawback>It shows no person deciding anything and none of the idea&apos;s review and input, so it presents the journey&apos;s outline rather than how the extension is actually used, which the GIF is meant to showcase.</drawback>
     </alternative>
   </open-question>
-  <open-question id="Stills on the listing page">
-    <question>The three stills sidebar-view.png, mission-page.png, and settings-window.png leave the root README.md, where the GIF takes their place, but they also stand on the listing page gurita-vscode/README.md beside the GIF and are recorded with it by the capture script. Are the stills kept on the listing page and still recorded with the GIF, or dropped from the listing page, the capture script, and the repository?</question>
-    <applied-principle>Goal&apos;s wording is the bar</applied-principle>
-    <applied-principle>Build on what stands</applied-principle>
-    <recommendation option="Keep all three, recorded with the GIF">The goal takes the stills out of the root README.md alone, so the listing page keeps a full-resolution picture beside each section that describes a view, which a GIF scaled to 1024 px does not give, and the script goes on taking them in the GIF&apos;s own session with the recording held, so stills and GIF always show one version of the UI, no second capture pass is written, and the published 1.0.1 listing&apos;s images stay unbroken.</recommendation>
-    <alternative id="Keep all three, recorded with the GIF">
-      All three stills stay on gurita-vscode/README.md, each under its section (The side-bar view, A mission page, The Settings window), with the GIF under See it run. scripts/capture_demo.js goes on taking them in the GIF&apos;s own session and writing the four files together, only when every step succeeded, so they are re-recorded with the journey GIF and their alt texts are brought up to date.
-      <advantage>The listing page keeps a full-resolution, readable picture beside each section that describes a view, which a looping GIF scaled to 1024 px wide does not give, and the stills and the GIF always show the same version of the UI.</advantage>
-      <drawback>The capture keeps its all-or-nothing coupling: a failed still discards the whole journey recording, and refreshing one still means recording the journey again. The still moments also have to be found again in the new session, so the cost depends on how the journey is captured and which stops it shows.</drawback>
-    </alternative>
-    <alternative id="Keep all three, captured apart from the GIF">
-      All three stills stay on gurita-vscode/README.md under their sections, but they are no longer taken during the GIF&apos;s recording: the capture script takes them in a pass of its own, over a seeded project put in the state each still needs, which can be run without recording the GIF and writes its files independently of it.
-      <advantage>The listing page keeps its three readable pictures, while a UI change to one view can be re-shot without recording the whole journey, and neither capture can fail the other.</advantage>
-      <drawback>It is the most capture code to write and keep: a second driven session with its own seeding and steps. The stills and the GIF can also drift apart, showing different versions of the UI when only one is re-recorded.</drawback>
-    </alternative>
-    <alternative id="Keep the Settings still alone">
-      settings-window.png stays on gurita-vscode/README.md under The Settings window and is still taken by the capture script in its step after the recording. sidebar-view.png and mission-page.png are dropped from the listing page, the capture script, .vscodeignore, BUILDING.md, and the repository, the GIF being the one picture of the side bar and the mission&apos;s page; the text of their two sections stays.
-      <advantage>Each picture earns its place: the journey from New idea to Finish mission passes through the side bar and a mission&apos;s page but has no need to open the Settings window, so only the view the GIF is likely to leave out keeps a still.</advantage>
-      <drawback>The side bar and the mission&apos;s page, the two views used most, lose their readable full-resolution pictures, and the page is illustrated unevenly. It pays only if the stops the journey shows do include those two views and leave Settings out. Deleting the two files also breaks their images on the already published 1.0.1 listing, which loads them from the repository&apos;s HEAD, until the next version is published.</drawback>
-    </alternative>
-    <alternative id="Drop all three everywhere">
-      The three stills are removed from gurita-vscode/README.md, from scripts/capture_demo.js, .vscodeignore, and BUILDING.md, and from the repository. The GIF is the listing page&apos;s only picture, as it is the root README.md&apos;s, and the sections on the side bar, the mission&apos;s page, and the Settings window stay as text.
-      <advantage>One capture is left to record, describe, and keep current: the script loses its still steps and the Settings step after the recording, and both READMEs present the extension through the same single GIF.</advantage>
-      <drawback>The listing page, where people decide whether to install, is left with one GIF scaled to 1024 px wide, in which a view cannot be studied at rest, and the Settings window may have no picture at all, depending on the stops the journey shows. Deleting the files also breaks three images on the already published 1.0.1 listing, which loads them from the repository&apos;s HEAD, until the next version is published.</drawback>
-    </alternative>
-    <alternative id="Drop all three, files left for the published listing">
-      The three stills are removed from gurita-vscode/README.md and from scripts/capture_demo.js, so the GIF is the listing page&apos;s only picture and nothing records the stills any more, but the three files stay in gurita-vscode/media/ as they are, still kept out of the VSIX, until a version with the new listing page is published and they can be deleted.
-      <advantage>It gives the single-GIF page and the simpler capture script without breaking the published 1.0.1 listing, whose images are loaded from the repository&apos;s HEAD, in the time before the next release.</advantage>
-      <drawback>Three files of about 0.8 MB that nothing in the tree shows or records stay behind, and their deletion is a follow-up outside this mission that is easily forgotten. The new listing page still loses its full-resolution pictures, that of the Settings window among them.</drawback>
-    </alternative>
-  </open-question>
   <open-question id="Icon set">
     <question>Every mission now carries the built-in codicon rocket and every idea lightbulb, tinted through a theme colour, the extension holding no icon image. Which icons are handed out so that each idea and each mission has one of its own: a chosen list of built-in codicons, and which and how many, or icon images the extension ships?</question>
     <applied-principle>Build on what stands</applied-principle>

@@ -68,5 +68,9 @@ In the recording the terminal is VS Code's own panel moved to the left, through 
 
 In the root `README.md`'s Gurita for VS Code section the three paragraphs stand word for word beside the GIF, each naming its own view or window, and no text of their own is written for the journey the GIF shows, which its alt text alone describes. The closing line stays as the link to `gurita-vscode/README.md` for how to use the extension, its mention of a recording removed.
 
+### Stills on the listing page
+
+All three stills stay on `gurita-vscode/README.md`, each under its section (The side-bar view, A mission page, The Settings window), with the GIF under See it run; they leave the root `README.md` alone. `gurita-vscode/scripts/capture_demo.js` goes on taking them in the GIF's own session and writing the four files together, only when every step succeeded, so they are re-recorded with the journey GIF and their alt texts are brought up to date.
+
 ## Out of Scope
 
