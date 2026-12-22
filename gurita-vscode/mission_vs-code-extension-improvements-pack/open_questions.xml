@@ -37,42 +37,6 @@
       <drawback>It shows no person deciding anything and none of the idea&apos;s review and input, so it presents the journey&apos;s outline rather than how the extension is actually used, which the GIF is meant to showcase.</drawback>
     </alternative>
   </open-question>
-  <open-question id="Icon exhaustion">
-    <question>Each idea and each mission is to carry an icon unique among those currently open. What happens once more ideas and missions are open than the icon set holds icons: is an icon then handed out a second time, as a colour is once all six are carried, or does something else tell the late ones apart?</question>
-    <applied-principle>Counterpart&apos;s form for parallels</applied-principle>
-    <applied-principle>Limit sized by recorded cases</applied-principle>
-    <recommendation option="Reuse the least carried icon and keep it">It is the rule the colours already follow and USAGE.md already states, so one piece of hand-out logic serves both and an icon once seen never changes, the idea-to-mission step included; with a set of a few dozen the case is an outlier the title on the row and the tab settles, not worth a second mark, a later move of an icon, or a generated image.</recommendation>
-    <alternative id="Reuse the least carried icon and keep it">
-      Once every icon of the set is carried, a late idea or mission is handed the icon the fewest carry, the first of those in the set&apos;s order, as src/colours.ts does with the six colours. It keeps that icon for as long as it stands, even after an icon frees up. Nothing further is added to tell the sharers apart: the title on the row and on the window&apos;s tab does that.
-      <advantage>It is the rule the colours already follow and USAGE.md already states, so one piece of handing-out logic serves both, every idea and mission has an icon, and an icon once seen never changes, the idea-to-mission step included.</advantage>
-      <drawback>Uniqueness stays broken for as long as both sharers stand, even while other icons lie free again, and two sharers may also show the same colour, leaving the title alone to separate them.</drawback>
-    </alternative>
-    <alternative id="Reuse the least carried icon until one frees up">
-      Once every icon of the set is carried, a late idea or mission is handed the icon the fewest carry, as with the colours. The sharing is temporary: at the first re-read that finds an icon carried by no one, the later of two sharers is moved to it, so sharing lasts only while more stand than the set holds.
-      <advantage>Uniqueness among those currently open, which the goal asks for, is restored by itself as soon as it is possible, while everyone still has an icon in the meantime.</advantage>
-      <drawback>A late one&apos;s icon changes under the user, against the point of recognising it by its icon, and a terminal keeps the icon it was created with, so a run&apos;s terminal can disagree with its row and tab after the move. It also needs a rule the colours do not have.</drawback>
-    </alternative>
-    <alternative id="Reuse in a different colour and keep it">
-      An icon is handed out a second time only in a colour none of its present carriers shows, so what is unique past the set&apos;s size is the pair of icon and colour. The late one keeps its pair for as long as it stands. Only once every pair is carried, six times the set&apos;s size, is the least carried pair handed out again.
-      <advantage>Late ones stay distinguishable at a glance on the row, the tab, and the terminal, up to six times the set&apos;s size, with marks the extension already draws and none that ever changes.</advantage>
-      <drawback>The icon alone is still shared, even after others free up, so the goal&apos;s wording is met only by the pair, and the difference is lost on whoever cannot tell the theme&apos;s colours apart. It is viable only if each idea and mission keeps a colour that can differ between two carriers of one icon, which the question on icon and colour settles.</drawback>
-    </alternative>
-    <alternative id="Reuse in a different colour until one frees up">
-      An icon is handed out a second time only in a colour none of its present carriers shows, so the pair of icon and colour stays unique up to six times the set&apos;s size, past which the least carried pair is reused. When an icon comes to be carried by no one, the later of two sharers is moved to it.
-      <advantage>It is the strictest reading that a limited set allows: two sharers differ visibly while sharing is unavoidable, and each has an icon of its own again as soon as one is free.</advantage>
-      <drawback>It is the most logic of the reuse rules, and it changes a mark that was already distinguishable, leaving running terminals on the old icon. Like any rule on the pair, it is viable only if each idea and mission keeps a colour that can differ between two carriers of one icon, which the question on icon and colour settles.</drawback>
-    </alternative>
-    <alternative id="No icon of its own until one frees up">
-      No icon is ever handed out twice. A late idea or mission gets none of its own and is drawn with one fixed generic icon kept outside the set, which every late one shares, and it is handed an icon of its own at the first re-read that finds one free.
-      <advantage>An icon of the set always means exactly one idea or mission, so it can be trusted without checking the title, and the generic icon says openly that the set has run out.</advantage>
-      <drawback>All late ones look alike by icon, the more of them the worse, where reuse would spread them over the set, and each changes its icon later, a terminal already open keeping the generic one.</drawback>
-    </alternative>
-    <alternative id="Generated icon for each late one">
-      Past the set&apos;s size the extension makes the icon itself: each late idea or mission gets a generated image, such as a number or letters in a plain shape, that no other standing one carries, and keeps it for as long as it stands. The icon set is thereby never exhausted.
-      <advantage>It is the only rule under which every idea and mission has a unique icon at any count, with no sharing and no later change of icon.</advantage>
-      <drawback>It adds the making and storing of image files, in light and dark forms, to an extension that holds no such image, for a case that may seldom occur. A ThemeColor tints a codicon and not an image, so a late one&apos;s colour would have to be drawn into the image or left out, and how well it matches the others depends on what the icon set is made of, which its own question settles.</drawback>
-    </alternative>
-  </open-question>
   <open-question id="Icon and colour">
     <question>Each live mission and each idea now carries one of the theme&apos;s six terminal ANSI colours, which tints its icon on its row, its tab, and its terminals and is handed out again once all six are carried. Once each also carries an icon of its own, does it keep a colour handed out as now, independently of the icon, is the colour tied to the icon, or is the colour dropped?</question>
     <applied-principle>Standing rule holds whole</applied-principle>

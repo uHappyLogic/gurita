@@ -136,5 +136,9 @@ A mission's window comes back with its goal, its completed tasks, and its select
 
 The recipe `discuss-mission-idea-open-question` leaves `gurita-vscode/shipped_recipes.md` and `BUTTON_RECIPES` in the same change as the button, so Variants no longer lists it. Give input's own recipe, `discuss-mission-idea-open-question-with-input`, and the skill both recipes invoke stay as they are. Whatever a user stored under the removed name stays untouched in `~/.gurita/variants.json`, listed nowhere unless a recipe file of the project or the user holds a recipe of that name, and `USAGE.md` says so.
 
+### Icon exhaustion
+
+Once every icon of the set is carried, a late idea or mission is handed the icon the fewest carry, the first of those in the set's order, as `src/colours.ts` does with the six colours. It keeps that icon for as long as it stands, even after an icon frees up. Nothing further is added to tell the sharers apart: the title on the row and on the window's tab does that.
+
 ## Out of Scope
 
