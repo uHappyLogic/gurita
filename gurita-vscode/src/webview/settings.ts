@@ -169,7 +169,12 @@
 // sections' order, sticks to the top edge of the window as it scrolls; a click on one opens its
 // section when it is collapsed and scrolls it into view beneath the row. The extension opens a
 // section the same way when it posts `openSection`, as it does for the Discord section when a
-// notification of a Discord fault opens the window there. Every section can be
+// notification of a Discord fault opens the window there, and for Auto-assign and guideline runs.
+// Posted with a recipe's name, it opens Variants and, there, that recipe, once the variants are
+// posted: expanded, saved as a click on its heading saves it, and scrolled into view, no variant
+// marked and every other recipe left as it stood, the filter box emptied first when its text hides
+// the recipe or any of its variants and left otherwise. What it opened stays in view through the
+// redraws that follow, whatever they draw above it, until the window is scrolled. Every section can be
 // collapsed and expanded by its heading, its toggle marked expanded or not: a collapsed section
 // keeps its heading and the line saying what it holds and hides the rest. Every recipe under
 // Variants can be collapsed and expanded the same way by its own heading, a collapsed recipe
@@ -433,7 +438,7 @@ declare function acquireVsCodeApi(): VsCodeApi;
     | { type: 'variants'; variants: VariantsRead }
     | { type: 'discord'; discord: DiscordSettings }
     | { type: 'discordCheck'; check: DiscordCheck }
-    | { type: 'openSection'; section: string };
+    | { type: 'openSection'; section: string; recipe?: string };
 
   /** The heading of the settings. */
   const SETTINGS_LABEL = 'Settings';
@@ -702,6 +707,15 @@ declare function acquireVsCodeApi(): VsCodeApi;
       expanded.recipes[name] = open;
     }
   }
+
+  /** The recipe the extension opened the window at, by its name, while the variants it stands among are not posted yet. */
+  let awaitedRecipe: string | undefined;
+
+  /**
+   * What the extension last opened the window at, a section and, for a recipe, the recipe's name,
+   * with the scroll position that brought it into view; undefined once the window was scrolled.
+   */
+  let landing: { section: string; recipe?: string; at: number } | undefined;
   /** The harness check the extension last posted; undefined until one is posted. */
   let harnessCheck: HarnessCheck | undefined;
   /** The install or update run the extension last posted as going; undefined while none is. */
@@ -1680,6 +1694,7 @@ declare function acquireVsCodeApi(): VsCodeApi;
         continue;
       }
       const block = element('div', undefined, 'variant-recipe');
+      block.id = `recipe-${recipeIndex}`;
       block.dataset.recipe = recipe.name;
       const title = element('h5', recipeHeading(recipe));
       if (recipe.action !== undefined) {
@@ -2116,7 +2131,8 @@ declare function acquireVsCodeApi(): VsCodeApi;
 
   /**
    * Redraws the whole window in place, keeping the scroll position and the focus on the control
-   * that held it, the filter box keeping its caret too.
+   * that held it, the filter box keeping its caret too, and what the extension opened the window at
+   * in view while the window was not scrolled since.
    */
   function draw(): void {
     const scrolled = window.scrollY;
@@ -2134,6 +2150,11 @@ declare function acquireVsCodeApi(): VsCodeApi;
           again.setSelectionRange(start, end);
         }
       }
+    }
+    if (landing !== undefined && landing.at === scrolled) {
+      land(landing.section, landing.recipe);
+    } else {
+      landing = undefined;
     }
   }
 
@@ -2169,24 +2190,76 @@ declare function acquireVsCodeApi(): VsCodeApi;
     } else if (message.type === 'discordCheck') {
       discordCheck = message.check;
     } else if (message.type === 'openSection') {
-      openSectionNamed(message.section);
+      openAt(message.section, message.recipe);
       return;
     } else {
       return;
     }
     draw();
+    openAwaitedRecipe();
   });
 
   /**
-   * Opens the section of class `name` as a click on its anchor does: expanded where it was
+   * Opens the section of class `section` as a click on its anchor does: expanded where it was
    * collapsed, saving that, and scrolled into view beneath the row of anchors; nothing for a name no
-   * section has.
+   * section has. Given `recipe`, the recipe of that name is opened there too, as
+   * `openAwaitedRecipe` opens it, once the variants are posted.
    */
-  function openSectionNamed(name: string): void {
-    if (typeof name !== 'string') {
+  function openAt(section: unknown, recipe: unknown): void {
+    if (typeof section !== 'string') {
       return;
     }
-    root.querySelector<HTMLElement>(`[data-focus="anchor-${name.replace(/[^a-z-]/g, '')}"]`)?.click();
+    const name = section.replace(/[^a-z-]/g, '');
+    const anchor = root.querySelector<HTMLElement>(`[data-focus="anchor-${name}"]`);
+    if (anchor === null) {
+      return;
+    }
+    anchor.click();
+    land(name);
+    awaitedRecipe = typeof recipe === 'string' ? recipe : undefined;
+    openAwaitedRecipe();
+  }
+
+  /**
+   * Opens the recipe the window waits to be opened at, once the variants are posted: the filter
+   * box emptied when its text hides the recipe or any of its variants, the recipe expanded where it
+   * was collapsed, saved as a click on its heading saves it, and scrolled into view. A recipe the
+   * variants posted do not hold, or a list that could not be read, leaves the window at Variants.
+   */
+  function openAwaitedRecipe(): void {
+    if (awaitedRecipe === undefined || variantsRead === undefined) {
+      return;
+    }
+    const name = awaitedRecipe;
+    awaitedRecipe = undefined;
+    const recipe = variantsRead.state === 'read' ? variantsRead.recipes.find((each) => each.name === name) : undefined;
+    if (recipe === undefined) {
+      return;
+    }
+    if (!listedWhole(recipe)) {
+      filterText = '';
+      filteredExpansion = {};
+    }
+    if (!recipeExpanded(name)) {
+      rememberRecipe(name, true);
+      saveState();
+    }
+    draw();
+    land('variant-edits', name);
+  }
+
+  /** Whether the filter box's present text leaves the recipe `recipe` listed with every variant, the deleted ones included. */
+  function listedWhole(recipe: SettingsRecipe): boolean {
+    const kept = filtered(recipe, filterNeedle());
+    return kept !== undefined && kept.variants.length === recipe.variants.length && (kept.hidden || recipe.hidden.length === 0);
+  }
+
+  /** Scrolls the section `section`, or the recipe `recipe` listed under Variants, into view, and keeps it there through the redraws that follow (`draw`). */
+  function land(section: string, recipe?: string): void {
+    const place = recipe !== undefined && variantsRead?.state === 'read' ? variantsRead.recipes.findIndex((each) => each.name === recipe) : -1;
+    const block = place < 0 ? null : root.querySelector<HTMLElement>(`#recipe-${place}`);
+    (block ?? root.querySelector<HTMLElement>(`#section-${section}`))?.scrollIntoView({ block: 'start' });
+    landing = { section, recipe, at: window.scrollY };
   }
 
   draw();

@@ -1523,6 +1523,23 @@ showing the tab and a restart or window reload that brings the open window back;
 and open again starts from the defaults. Collapsing and navigating change nothing the window
 stores in `~/.gurita/variants.json` or anywhere else.
 
+The command behind the gear, `gurita.openSettings`, can also open the window at one place, whether
+the window is not open yet, open, or open in a hidden tab. What it takes as its argument says where:
+
+- `{ "recipe": "<recipe name>" }` opens it on that recipe under **Variants**, named by its recipe
+  name, such as `discuss-new-task` for **New task**. The recipe is expanded, its expansion kept as a
+  click on its heading keeps it, and scrolled into view; every other recipe stays as it stood, and
+  no variant is marked. A text in the filter box (see Variants below) is cleared when it would hide
+  the recipe or any of its variants, a **Deleted** one included, and otherwise left. A name no listed
+  recipe carries opens the window at **Variants**.
+- `"run-assignments"` opens it at **Auto-assign and guideline runs**, whose first values are
+  **Auto-assign**'s.
+- `"discord"` opens it at **Discord**, as **Open Discord settings** on a fault's notification does.
+
+The section is opened first when it is collapsed, and the place stays in view while the window is
+still filling in above it, until you scroll. With no argument, as from the gear, or with any other,
+the command only opens the window or brings it forward.
+
 Under
 **Variants** each recipe is headed
 by the name its action carries on the pages and in the side bar (see Variants below), collapsed until you expand it. Beneath each such heading every variant, a **Deleted** one included, is drawn as a

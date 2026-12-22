@@ -492,6 +492,49 @@ test('the Settings command opens one Settings window in the editor area, reveals
   await until(() => postedOf(openWindow(), 'harnessCheck').some((message) => (message.check as { state: string }).state === 'checked'), 'the check is posted');
 });
 
+test('the Settings command given a target opens the page at it: at once in a window shown, on the next ready message in one opened afresh or hidden, and nowhere for any other argument', () => {
+  const run = commands.get(settingsWindow.SETTINGS_COMMAND);
+  assert.ok(run !== undefined);
+  const recipe = { type: 'openSection', section: 'variant-edits', recipe: 'discuss-new-task' };
+  const runs = { type: 'openSection', section: 'run-assignments' };
+  let window = openWindow();
+  for (const [target, message] of [
+    [{ recipe: 'discuss-new-task' }, recipe],
+    [settingsWindow.RUNS_SECTION, runs],
+    [settingsWindow.DISCORD_SECTION, { type: 'openSection', section: 'discord' }],
+  ] as const) {
+    const [from, reveals] = [window.posted.length, window.reveals];
+    run(target);
+    assert.deepStrictEqual(postedOf(window, 'openSection', from), [message], 'the open window is posted the target at once');
+    assert.strictEqual(window.reveals, reveals + 1);
+  }
+
+  const hiddenFrom = window.posted.length;
+  window.visible = false;
+  run({ recipe: 'discuss-new-task' });
+  window.visible = true;
+  assert.deepStrictEqual(postedOf(window, 'openSection', hiddenFrom), [], 'the page of a hidden tab is loaded afresh, so nothing is posted before it is ready');
+  sendSettings({ type: 'ready' });
+  assert.deepStrictEqual(postedOf(window, 'openSection', hiddenFrom), [recipe]);
+
+  for (const [target, message] of [[{ recipe: 'discuss-new-task' }, recipe], [settingsWindow.RUNS_SECTION, runs]] as const) {
+    closeWindow();
+    run(target);
+    window = openWindow();
+    assert.deepStrictEqual(postedOf(window, 'openSection'), [], 'nothing is posted before the page is ready');
+    sendSettings({ type: 'ready' });
+    assert.deepStrictEqual(postedOf(window, 'openSection'), [message]);
+    sendSettings({ type: 'ready' });
+    assert.strictEqual(postedOf(window, 'openSection').length, 1, 'a later ready message opens nothing again');
+  }
+
+  const from = window.posted.length;
+  for (const other of [undefined, 'nowhere', { recipe: 3 }, { groupId: 1, editorIndex: 0 }, null]) {
+    run(other);
+  }
+  assert.deepStrictEqual(postedOf(window, 'openSection', from), [], 'any other argument opens the window alone');
+});
+
 test("the harness check runs once in the session, across the window's close and reopening, and again only on check again", async () => {
   await until(() => checkRuns() === 1, 'the first opening runs the check');
   sendSettings({ type: 'ready' });

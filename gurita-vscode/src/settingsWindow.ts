@@ -200,10 +200,13 @@
 // category, every reading of the window posting the check kept; the refresh command leaves it as
 // it stands.
 //
-// The window opens at its Discord section when a notification of a fault the bridge cannot repair
-// asks for it (`discordMissions.ts`): `openSettings` is given the section, or the Settings command
-// its name, and the page is posted `openSection`, with its first ready message where the window is
-// opened afresh, which expands the section and scrolls it into view as its anchor does.
+// The window can be opened at a target, given to `openSettings` or to the Settings command as its
+// argument (`SettingsTarget`): a section by its name, the Discord section, as a notification of a
+// fault the bridge cannot repair asks for it (`discordMissions.ts`), or Auto-assign and guideline
+// runs, or `{ recipe }`, one recipe under Variants by its recipe name. The page is posted
+// `openSection`, which expands the section and scrolls it into view as its anchor does, and for a
+// recipe expands the recipe there and scrolls to it. A page not loaded, the window opened afresh or
+// its tab hidden, takes no message, so the target then waits for the page's next ready message.
 //
 // The Settings window open before a restart or a window reload comes back in the editor group and
 // tab position it held, through a `WebviewPanelSerializer` for its view type: its page saves one
@@ -317,11 +320,17 @@ export const SETTINGS_COMMAND = 'gurita.openSettings';
 /** The Discord section's name, which `openSettings` is given to open the window at it. */
 export const DISCORD_SECTION = 'discord';
 
-/** The sections the window can be opened at. */
-export type SettingsSection = typeof DISCORD_SECTION;
+/** The name of the section Auto-assign and guideline runs, which holds the values Auto-assign starts under. */
+export const RUNS_SECTION = 'run-assignments';
 
-/** The section the Settings window opening now is to be opened at, posted to its page with its first ready message. */
-let pendingSection: SettingsSection | undefined;
+/** The name of the Variants section, which a recipe's entry stands in. */
+const VARIANTS_SECTION = 'variant-edits';
+
+/** What the window can be opened at: a section by its name, or one recipe under Variants by its recipe name. */
+export type SettingsTarget = typeof DISCORD_SECTION | typeof RUNS_SECTION | { recipe: string };
+
+/** The target a page not loaded yet is to be opened at, posted to it with its next ready message. */
+let pendingTarget: SettingsTarget | undefined;
 
 /** A message the Settings window's page posts to the extension. */
 type SettingsPageMessage =
@@ -472,7 +481,7 @@ type SettingsMessage =
   | { type: 'variants'; variants: VariantsRead }
   | { type: 'discord'; discord: DiscordSettings }
   | { type: 'discordCheck'; check: DiscordCheckShown }
-  | { type: 'openSection'; section: SettingsSection };
+  | { type: 'openSection'; section: string; recipe?: string };
 
 /** The Settings window, while it is open. */
 let settingsPanel: vscode.WebviewPanel | undefined;
@@ -549,7 +558,7 @@ export function registerSettingsWindow(context: vscode.ExtensionContext): void {
   registerTrainingRuns(context, () => void postTrainingRun(context, true));
   context.subscriptions.push(
     { dispose: closeBridge },
-    vscode.commands.registerCommand(SETTINGS_COMMAND, (section?: unknown) => openSettings(context, section === DISCORD_SECTION ? DISCORD_SECTION : undefined)),
+    vscode.commands.registerCommand(SETTINGS_COMMAND, (target?: unknown) => openSettings(context, settingsTarget(target))),
     vscode.window.registerWebviewPanelSerializer(SETTINGS_VIEW_TYPE, {
       deserializeWebviewPanel: async (panel: vscode.WebviewPanel, state: unknown) => restoreSettings(context, panel, state),
     }),
@@ -572,22 +581,41 @@ function restoreSettings(context: vscode.ExtensionContext, panel: vscode.Webview
   hookSettings(context, panel);
 }
 
+/** The target the Settings command's argument `value` names, undefined for anything else, what the editor hands a title-bar action included. */
+function settingsTarget(value: unknown): SettingsTarget | undefined {
+  if (value === DISCORD_SECTION || value === RUNS_SECTION) {
+    return value;
+  }
+  const recipe = typeof value === 'object' && value !== null ? (value as { recipe?: unknown }).recipe : undefined;
+  return typeof recipe === 'string' ? { recipe } : undefined;
+}
+
+/** The message opening the window's page at `target`. */
+function openingMessage(target: SettingsTarget): SettingsMessage {
+  return typeof target === 'string'
+    ? { type: 'openSection', section: target }
+    : { type: 'openSection', section: VARIANTS_SECTION, recipe: target.recipe };
+}
+
 /**
  * Opens the Settings window in the editor area, or reveals it when it is already open, starting
  * the session's live read when nothing has started it yet, as every Gurita command does; given
- * `section`, the window is opened at it, the section expanded and scrolled into view (a fault's
- * notification opens it at its Discord section).
+ * `target`, the window is opened at it, expanded and scrolled into view, at once where its page
+ * stands loaded and otherwise with the page's next ready message.
  */
-export function openSettings(context: vscode.ExtensionContext, section?: SettingsSection): void {
+export function openSettings(context: vscode.ExtensionContext, target?: SettingsTarget): void {
   startLiveRead(context);
   if (settingsPanel !== undefined) {
+    const loaded = settingsPanel.visible && pendingTarget === undefined;
     settingsPanel.reveal();
-    if (section !== undefined) {
-      void post(settingsPanel, { type: 'openSection', section });
+    if (target !== undefined && loaded) {
+      void post(settingsPanel, openingMessage(target));
+    } else if (target !== undefined) {
+      pendingTarget = target;
     }
     return;
   }
-  pendingSection = section;
+  pendingTarget = target;
   hookSettings(context, vscode.window.createWebviewPanel(SETTINGS_VIEW_TYPE, SETTINGS_TITLE, vscode.ViewColumn.Active, webviewOptions(context)));
 }
 
@@ -673,6 +701,7 @@ function hookSettings(context: vscode.ExtensionContext, created: vscode.WebviewP
     () => {
       if (settingsPanel === created) {
         settingsPanel = undefined;
+        pendingTarget = undefined;
       }
     },
     undefined,
@@ -739,9 +768,9 @@ function settingsReady(context: vscode.ExtensionContext, target: vscode.WebviewP
   void post(target, { type: 'guidelineRun', run: guidelineRunGoing() ?? null });
   void post(target, { type: 'trainingRun', going: trainingRunGoing() });
   void post(target, { type: 'workspace', folderOpen: folderOpen(), desktopOffered: desktopOfferedHere() });
-  if (pendingSection !== undefined) {
-    void post(target, { type: 'openSection', section: pendingSection });
-    pendingSection = undefined;
+  if (pendingTarget !== undefined) {
+    void post(target, openingMessage(pendingTarget));
+    pendingTarget = undefined;
   }
   if (harnessCheck === undefined) {
     void checkHarnesses(context);

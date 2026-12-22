@@ -3555,6 +3555,118 @@ test('clearing the filter returns every recipe to the collapse state it held bef
   assert.deepStrictEqual(recipeStates(page), before, 'a redraw after clearing keeps it');
 });
 
+/** The block of the recipe named `name` as drawn now under Variants. */
+function recipeBlock(page: Page, name: string): FakeElement {
+  const found = sectionOf(page, 'variant-edits').all().find((each) => each.has('variant-recipe') && each.dataset.recipe === name);
+  assert.ok(found !== undefined, `no recipe ${name}`);
+  return found;
+}
+
+test('opened at a recipe, the page expands it, saved as a click on its heading saves it, and scrolls it into view, every other recipe left as it stood and no variant marked', () => {
+  const page = loadSettings();
+  page.send(FILTERABLE);
+  toggleOf(recipeBlock(page, 'Mine everywhere').children[0] as FakeElement).click();
+  toggleOf(sectionOf(page, 'variant-edits').children[0] as FakeElement).click();
+  const classes = () => recipeBlock(page, 'Review requirements').all().filter((each) => each.has('variant')).map((each) => each.className);
+  const before = classes();
+  page.send({ type: 'openSection', section: 'variant-edits', recipe: 'Review requirements' });
+  assert.strictEqual(sectionStates(page)['variant-edits'], true, 'the collapsed Variants section is opened');
+  assert.deepStrictEqual(recipeStates(page), { 'Finish mission': false, 'Mine everywhere': true, 'Review requirements': true });
+  assert.strictEqual(recipeBlock(page, 'Review requirements').scrolledTo, true);
+  assert.ok(!recipeBlock(page, 'Finish mission').scrolledTo && !recipeBlock(page, 'Mine everywhere').scrolledTo);
+  assert.deepStrictEqual(classes(), before, 'no variant is marked');
+  assert.deepStrictEqual(page.saved[page.saved.length - 1], {
+    window: 'settings',
+    sections: { 'variant-edits': true },
+    recipes: { 'Mine everywhere': true, 'Review requirements': true },
+  });
+  const count = page.saved.length;
+  page.send({ type: 'openSection', section: 'variant-edits', recipe: 'Review requirements' });
+  assert.strictEqual(recipeStates(page)['Review requirements'], true, 'a recipe already expanded stays so');
+  assert.strictEqual(page.saved.length, count, 'and nothing is saved');
+  page.send({ type: 'openSection', section: 'variant-edits', recipe: 'No such recipe' });
+  assert.strictEqual(sectionOf(page, 'variant-edits').scrolledTo, true, 'a recipe not listed leaves the window at Variants');
+  assert.strictEqual(page.saved.length, count);
+  assert.deepStrictEqual(page.posted.filter((each) => (each as { type: string }).type !== 'ready'), [], 'opening posts nothing to the extension');
+  const margin = stylesheetRules().filter((rule) => rule.selectors.includes('.settings .variant-recipe'));
+  assert.strictEqual(margin.length, 1);
+  assert.ok(Number.parseFloat(margin[0].declarations.get('scroll-margin-top') ?? '0') > 0, 'a recipe scrolled to stands beneath the row of anchors');
+});
+
+test('opened at a recipe before the variants are posted, the page opens it once they are, and keeps it in view through later redraws until the window is scrolled', () => {
+  const page = loadSettings();
+  page.send({ type: 'openSection', section: 'variant-edits', recipe: 'Finish mission' });
+  assert.strictEqual(sectionOf(page, 'variant-edits').scrolledTo, true, 'the window stands at Variants meanwhile');
+  page.send(FILTERABLE);
+  assert.deepStrictEqual(recipeStates(page), { 'Finish mission': true, 'Mine everywhere': false, 'Review requirements': false });
+  assert.strictEqual(recipeBlock(page, 'Finish mission').scrolledTo, true);
+  assert.deepStrictEqual(page.saved[page.saved.length - 1], { window: 'settings', sections: {}, recipes: { 'Finish mission': true } });
+  page.send(CHECKED);
+  assert.strictEqual(recipeBlock(page, 'Finish mission').scrolledTo, true, 'what is drawn above it later does not push it out of view');
+  toggleOf(recipeBlock(page, 'Finish mission').children[0] as FakeElement).click();
+  page.send(FILTERABLE);
+  assert.strictEqual(recipeStates(page)['Finish mission'], false, 'it is opened once, a collapse since then kept');
+  page.scroll(120);
+  page.send(CHECKED);
+  assert.strictEqual(recipeBlock(page, 'Finish mission').scrolledTo, false, 'a window scrolled since stays where it is');
+  assert.strictEqual(page.scrolled[page.scrolled.length - 1], 120);
+});
+
+test('opened at a recipe, the page empties the filter box when its text hides the recipe or any of its variants, and leaves it otherwise', () => {
+  const open = (typed: string, recipe: string): Page => {
+    const page = loadSettings();
+    page.send(FILTERABLE);
+    filterBox(page).input(typed);
+    page.send({ type: 'openSection', section: 'variant-edits', recipe });
+    assert.strictEqual(recipeStates(page)[recipe], true, `${recipe} is expanded under ${typed}`);
+    assert.strictEqual(recipeBlock(page, recipe).scrolledTo, true);
+    return page;
+  };
+  const whole = UNFILTERED.map(([name, , variants]) => [name, variants]);
+  for (const [typed, recipe, why] of [
+    ['mine', 'Finish mission', 'the text hides the recipe'],
+    ['codex', 'Finish mission', 'the text hides one of its variants'],
+  ]) {
+    const page = open(typed, recipe);
+    assert.strictEqual(filterBox(page).value, '', why);
+    assert.deepStrictEqual(listedRecipes(page).map(([name, , variants]) => [name, variants]), whole);
+    assert.deepStrictEqual(recipeStates(page), { 'Finish mission': true, 'Mine everywhere': false, 'Review requirements': false }, 'the others return to their saved state');
+    assert.deepStrictEqual(page.saved[page.saved.length - 1], { window: 'settings', sections: {}, recipes: { 'Finish mission': true } });
+  }
+
+  const deleted = loadSettings();
+  const [review] = FILTERABLE.variants.recipes;
+  deleted.send({ type: 'variants', variants: { state: 'read', recipes: [{ ...review, variants: [review.variants[0]] }] } });
+  filterBox(deleted).input('gemini');
+  deleted.send({ type: 'openSection', section: 'variant-edits', recipe: 'Review requirements' });
+  assert.strictEqual(filterBox(deleted).value, '', 'a text hiding a deleted variant alone is cleared too');
+
+  const kept = open('mission', 'Finish mission');
+  assert.strictEqual(filterBox(kept).value, 'mission', 'a text listing the recipe whole is left');
+  assert.deepStrictEqual(listedRecipes(kept), [['Finish mission', true, ['default', 'Codex']]]);
+  toggleOf(recipeBlock(kept, 'Finish mission').children[0] as FakeElement).click();
+  const held = kept.saved[kept.saved.length - 1];
+  assert.deepStrictEqual(held, { window: 'settings', sections: {}, recipes: {} });
+  kept.send({ type: 'openSection', section: 'variant-edits', recipe: 'Finish mission' });
+  assert.strictEqual(recipeStates(kept)['Finish mission'], true, 'a recipe collapsed while filtering is expanded');
+  assert.deepStrictEqual(kept.saved[kept.saved.length - 1], held, 'its expansion not saved, as a click on its heading is not while the box holds text');
+});
+
+test('opened at Auto-assign and guideline runs, the page opens the section holding the Auto-assign values, kept in view as they are drawn', () => {
+  const page = loadSettings();
+  toggleOf(sectionOf(page, 'run-assignments').children[0] as FakeElement).click();
+  page.send({ type: 'openSection', section: 'run-assignments' });
+  assert.strictEqual(sectionStates(page)['run-assignments'], true);
+  assert.strictEqual(sectionOf(page, 'run-assignments').scrolledTo, true);
+  assert.deepStrictEqual(page.saved[page.saved.length - 1], { window: 'settings', sections: { 'run-assignments': true }, recipes: {} });
+  page.send(runsMessage(
+    { harness: 'claude', model: 'opus', effort: 'high', source: 'shipped' },
+    { harness: 'codex', model: 'gpt-5.5', effort: 'high', source: 'run' },
+  ));
+  assert.strictEqual(sectionOf(page, 'run-assignments').scrolledTo, true);
+  assert.strictEqual(sectionOf(page, 'run-assignments').all().find((each) => each.has('run-assignment'))?.dataset.run, 'assign', 'its values stand first');
+});
+
 test('the filter box takes the theme input colours and its no-match line is muted', () => {
   const rules = stylesheetRules();
   const box = rules.filter((rule) => rule.selectors.includes('.settings input.variant-filter'));

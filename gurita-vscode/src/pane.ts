@@ -3460,6 +3460,7 @@ export function pageShell(webview: vscode.Webview, scripts: vscode.Uri[], title:
   .run-assignments .assignment-values { display: flex; align-items: baseline; flex-wrap: wrap; gap: 0.5em; padding: 0.15em 0; }
   .run-assignments .assignment-label { opacity: 0.8; }
   .run-assignment h5 { margin: 0.5em 0 0.2em; font-size: 1em; }
+  .settings .variant-recipe { scroll-margin-top: 3em; }
   .variant-recipe h5 { margin: 0.6em 0 0.2em; font-size: 1em; }
   .variant-recipe h5 .recipe-name { margin-left: 0.3em; font-size: 0.85em; font-weight: normal; opacity: 0.8; overflow-wrap: anywhere; }
   .variant-recipe .variant-note { margin: 0 0 0.2em; opacity: 0.8; }

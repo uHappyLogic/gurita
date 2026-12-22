@@ -1,11 +1,5 @@
 # TASKS TODO
 
-## Open Settings On An Action's Entry
-
-Let `gurita.openSettings` open the Settings window on one recipe under **Variants**: the recipe is expanded, its expansion saved as a click on its heading saves it, and scrolled into view, every other recipe left as it stood and no variant marked, and a text in the filter box is cleared when it would hide the recipe or any of its variants, and otherwise left. It also opens the window at the values under **Auto-assign and guideline runs**, the target **Auto-assign**'s jump takes. It is what the jump from a page's button opens, and is verified by the Settings window's and its page's tests of each target on a window not yet open and on one already open, the saved expansion, and the filter cleared and left, with `gurita-vscode/USAGE.md` following.
-
----
-
 ## Give The Actions Buttons One Width
 
 Give every button under **Actions**, on a mission's page and on an idea's page, one constant width set in em by one rule in the stylesheet both pages share (`gurita-vscode/src/pane.ts`), large enough for the 43-character variant name `starting state, review, alternatives, picks` at 0.85em, so roughly 20em with the padding, nothing measured and no variant pick, filled step, edit, or added recipe changing it. The action's name and the variant's name each take one line, cut with an ellipsis where longer than the shared width, the whole text standing in the hover above the variant's lines, the project mark moves up to the end of the variant's line, never cut itself, and every button in the list is held at the height of two lines, while the buttons on the question and decision cards keep sizing to their text. It is verified by the page's, the idea page's, and the stylesheet's tests of the one rule, the two lines, the hover text, and the project mark's place, with `gurita-vscode/USAGE.md` following.

@@ -156,7 +156,8 @@ export class FakeElement {
 
   querySelector(selector: string): FakeElement | null {
     const focus = /^\[data-focus="(.*)"\]$/.exec(selector);
-    return this.all().find((each) => focus !== null && each.dataset.focus === focus[1]) ?? null;
+    const id = /^#([\w-]+)$/.exec(selector);
+    return this.all().find((each) => (focus !== null && each.dataset.focus === focus[1]) || (id !== null && each.id === id[1])) ?? null;
   }
 
   /** This element and every element beneath it, in document order. */
