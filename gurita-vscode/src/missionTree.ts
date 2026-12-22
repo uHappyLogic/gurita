@@ -73,8 +73,13 @@
 // user (`stoppedIdeas`), and a steady idea icon otherwise, each drawn in the idea's kept colour as a
 // mission row's icon is. With no idea to list, none found or every one hidden, it holds one leaf
 // saying so, and while `ideas/` cannot be read one leaf with the failure line, the cause as its hover
-// text. A click on an idea's row runs a hidden command of its own, which
-// opens the idea's window (`ideaWindow.ts`), or reveals it when one is open. While the idea is not
+// text. A click on an idea's row runs the open-idea command with the idea's path, which
+// opens the idea's window (`ideaWindow.ts`), or reveals it when one is open. The Command Palette offers
+// the same command as Gurita: Open Idea…, run there with no path: once the live read has settled, it
+// lists in a QuickPick the ideas that have a row at that moment, in the rows' order, each labelled with
+// its title and described by its path, and opens or reveals the picked one's window; with no idea to
+// list it says so in a notification instead, and in an error notification with the cause while the
+// ideas, or the live missions read before them, cannot be read. While the idea is not
 // handed over, its row's `contextValue` gives it two inline icon actions, also in its context menu, each
 // a hidden command run with the row: Promote to Mission starts the promotion of the idea at once, asking
 // nothing, on the variant the row was drawn with, held under the idea's path, and Choose Promotion
@@ -145,6 +150,12 @@ export const PICK_MISSION_TITLE = 'Open Mission';
 
 /** The placeholder of the QuickPick the open-mission command opens when run with no mission path. */
 export const PICK_MISSION_PLACEHOLDER = 'The live mission whose window to open';
+
+/** The title of the QuickPick the open-idea command opens when run with no idea path. */
+export const PICK_IDEA_TITLE = 'Open Idea';
+
+/** The placeholder of the QuickPick the open-idea command opens when run with no idea path. */
+export const PICK_IDEA_PLACEHOLDER = 'The idea whose window to open';
 
 /** The id of the side-bar view, as the manifest's `views` entry contributes it. */
 export const MISSIONS_VIEW = 'gurita.missions';
@@ -252,10 +263,10 @@ export const IDEAS_ID = 'gurita.ideas';
 /** The icon of the Ideas row. */
 export const IDEAS_GROUP_ICON = 'library';
 
-/** The label of the one child the Ideas row holds while it lists no idea, the project having none or only hidden ones. */
+/** The label of the one child the Ideas row holds while it lists no idea, the project having none or only hidden ones, which Open Idea… then says in a notification too. */
 export const NO_IDEA_LABEL = 'No idea waits for promotion.';
 
-/** The label of the one child the Ideas row holds while the ideas cannot be read. */
+/** The label of the one child the Ideas row holds while the ideas cannot be read, and the opening of the error notification Open Idea… then shows, the cause following it. */
 export const IDEAS_FAILURE_LABEL = 'The ideas could not be read.';
 
 /** The hidden command a click on a finished mission's row runs, opening or revealing that mission's window. */
@@ -392,6 +403,39 @@ export async function pickMission(context: vscode.ExtensionContext): Promise<voi
   const picked = await vscode.window.showQuickPick(items, { title: PICK_MISSION_TITLE, placeHolder: PICK_MISSION_PLACEHOLDER });
   if (picked !== undefined) {
     openMissionWindow(context, picked.path);
+  }
+}
+
+/** An idea as the open-idea QuickPick offers it: its title as the label, its path as the description. */
+export interface IdeaPick extends vscode.QuickPickItem {
+  path: string;
+}
+
+/**
+ * The open-idea command run with no idea path, as the Command Palette runs it: once the session's
+ * live read has settled, a QuickPick of the ideas that have a row at that moment, in the rows' order
+ * (`ideaRows`), the picked one's window opened or revealed and a dismissed QuickPick opening nothing;
+ * with no idea to list, or while the ideas or the live missions read before them cannot be read, a
+ * notification saying so in place of the QuickPick.
+ */
+export async function pickIdea(context: vscode.ExtensionContext): Promise<void> {
+  const read = await settledRead(context);
+  if (read.state === 'pending') {
+    return;
+  }
+  const failed = read.state === 'failed' ? read : read.ideas.state === 'failed' ? read.ideas : undefined;
+  if (failed !== undefined) {
+    void vscode.window.showErrorMessage(`${IDEAS_FAILURE_LABEL} ${failed.cause}`);
+    return;
+  }
+  const items: IdeaPick[] = ideaRows().map((row) => ({ label: row.label, description: row.path, path: row.path }));
+  if (items.length === 0) {
+    void vscode.window.showInformationMessage(NO_IDEA_LABEL);
+    return;
+  }
+  const picked = await vscode.window.showQuickPick(items, { title: PICK_IDEA_TITLE, placeHolder: PICK_IDEA_PLACEHOLDER });
+  if (picked !== undefined) {
+    openIdeaWindow(context, picked.path);
   }
 }
 
@@ -734,9 +778,9 @@ export function registerMissionTree(context: vscode.ExtensionContext): MissionTr
     vscode.commands.registerCommand(OPEN_IDEA_COMMAND, (idea?: unknown) => {
       if (typeof idea === 'string') {
         openIdeaWindow(context, idea);
-      } else {
-        startLiveRead(context);
+        return undefined;
       }
+      return pickIdea(context);
     }),
     vscode.commands.registerCommand(OPEN_FINISHED_COMMAND, (mission?: unknown, title?: unknown) => {
       const root = sessionRoot();

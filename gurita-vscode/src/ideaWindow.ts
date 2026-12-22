@@ -1,6 +1,7 @@
 // The ideas' windows: one webview panel in the editor area per idea, of a view type of its own,
 // opened by a click on the idea's row beneath the side-bar view's Ideas row (`missionTree.ts`)
-// through a hidden command, by the Open idea control of the page of the mission the idea was handed
+// through the open-idea command, by a pick from the list the Command Palette's Gurita: Open Idea…, the
+// same command run with no path, offers (`pickIdea` there), by the Open idea control of the page of the mission the idea was handed
 // over as (`onIdeaAsked` in `pane.ts`), or by the button of an idea run's end notification
 // (`ideaRunEndNotice`), each of which reveals the idea's window when one is already open, never two
 // for one idea. The window of the idea a New idea run makes opens by itself, once, without taking the
@@ -106,7 +107,7 @@ export const IDEA_VIEW_TYPE = 'gurita.idea';
 /** The built-in codicon every idea's window's editor tab carries, the one its row shows while idle. */
 export const IDEA_WINDOW_ICON = IDEA_IDLE_ICON;
 
-/** The hidden command a click on an idea's row runs with the idea's path, opening or revealing its window. */
+/** The command a click on an idea's row runs with the idea's path, opening or revealing its window, and which the Command Palette offers as Gurita: Open Idea… with no path. */
 export const OPEN_IDEA_COMMAND = 'gurita.openIdea';
 
 /** What an idea's window's page posts. */

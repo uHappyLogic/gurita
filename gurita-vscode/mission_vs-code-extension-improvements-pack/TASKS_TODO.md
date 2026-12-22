@@ -1,11 +1,5 @@
 # TASKS TODO
 
-## Add Open Idea To The Palette
-
-Retitle `gurita.openIdea` `Open Idea…` and list it in the Command Palette at all times: run with no argument, it waits for the live read to settle, as **Open Mission…** does, then offers exactly the ideas the side bar's **Ideas** group shows a row for at that moment, in the same order, each by its title and path, by the one rule the extension already holds for the rows (`ideaHidden` in `src/ideaRows.ts`), and opens the picked idea's window. It shows an information notification when there is no idea to list and an error notification with the cause when no folder is open or the ideas cannot be read. It is verified by the manifest tests in `src/test/missionTree.test.ts` and `src/test/ideaWindow.test.ts` following and by tests of the pick list against the rows (an idea handed over to a live mission left out except while its promotion's run still goes or has stopped with its terminal open, a handed-over idea whose mark names no live mission offered) and of each notification, with `gurita-vscode/USAGE.md` following.
-
----
-
 ## Give Every Idea Row A Context Menu
 
 Give every idea's row in the side-bar view a context menu of **Open idea.md**, **Reveal in Explorer View**, and **Copy Idea Path**, as a mission's row carries its own, a handed-over idea's row included, whose menu is these three alone since the two promotion entries and their inline icons stay off it. The three commands stay out of the Command Palette, as the mission row's four are. It is verified by the manifest's and the tree's tests of the three entries on an idea's row and on a handed-over idea's row, the promotion entries on the first alone, and what each command does, with `gurita-vscode/USAGE.md` following.

@@ -279,8 +279,9 @@ read, with no mission live too, and not while they cannot be read.
   with the cause as its hover text.
 
 The list is redrawn on every re-read and at every run's start and end, as the mission rows are. A
-click on an idea's row opens that idea's own window (see The idea windows below). The commands behind
-the two actions (`gurita.promoteIdea` and `gurita.pickPromotionVariant`) are hidden from the Command
+click on an idea's row opens that idea's own window (see The idea windows below), and so does picking
+the idea from the Command Palette's **Gurita: Open Idea…**, which lists the ideas that have a row here.
+The commands behind the two actions (`gurita.promoteIdea` and `gurita.pickPromotionVariant`) are hidden from the Command
 Palette.
 
 ### Each mission's and idea's colour
@@ -395,7 +396,7 @@ already open, or whose saved state cannot be read, is closed.
 **Gurita: Refresh Missions** (`gurita.refreshMissions`) and the side-bar view's **Refresh**
 title-bar action re-read everything and redraw every open window; of the extension's own
 commands the Command Palette offers that refresh command, **Gurita: Open Mission…**,
-**Gurita: New idea**, and **Gurita: Settings**, each at all times, and no other.
+**Gurita: Open Idea…**, **Gurita: New idea**, and **Gurita: Settings**, each at all times, and no other.
 
 The project root is the top level of the git work tree holding the first workspace folder;
 every other folder is ignored. The extension reads the live missions that `missions.py live`
@@ -833,9 +834,19 @@ forward when it is already open, so an idea never has two windows while several 
 stand open at once. Its editor tab shows the idea's title, or its path where its `idea.md` opens with
 none, and the light bulb codicon in the idea's colour, whatever the state of its run, on the same
 editors a mission window's tab draws its icon on. **Open idea** on the page of the mission an idea was
-handed over as does the same as a click on the idea's row. The command behind the click (`gurita.openIdea`) is hidden from the
-Command Palette. One idea window opens by itself: that of the idea a **New idea** run opens, without
+handed over as does the same as a click on the idea's row. One idea window opens by itself: that of the idea a **New idea** run opens, without
 taking the keyboard focus (see The New idea row above).
+
+The command behind the click (`gurita.openIdea`) is also offered by the Command Palette, at all times,
+as **Gurita: Open Idea…**. It waits for the read of the live missions and the ideas to settle, starting
+it when nothing has, then lists in a QuickPick exactly the ideas that have a row under **Ideas** at that
+moment, in the same order, each labelled with its title and described by its path, and opens the picked
+one's window, or brings it forward when it is already open; dismissing the QuickPick opens nothing. An
+idea handed over to a live mission is thus left out, except while its promotion's run still goes or has
+stopped with its terminal open, and one whose mark names no live mission is offered. With no idea to
+list it opens no QuickPick and says `No idea waits for promotion.` in a notification, and with no folder
+open, or while the ideas or the live missions cannot be read, it shows an error notification,
+`The ideas could not be read.` followed by the cause.
 
 The windows survive a restart or a window reload: every idea window that was open comes back in the
 editor group and tab position it held, redrawn from a fresh read of the idea, with its goal shown or

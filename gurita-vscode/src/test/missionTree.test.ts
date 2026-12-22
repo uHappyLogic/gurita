@@ -300,6 +300,7 @@ const extension = require('../extension') as typeof import('../extension');
 const runs = require('../runs') as typeof import('../runs');
 const missionTree = require('../missionTree') as typeof import('../missionTree');
 const pane = require('../pane') as typeof import('../pane');
+const ideaWindow = require('../ideaWindow') as typeof import('../ideaWindow');
 const startingRows = require('../startingRows') as typeof import('../startingRows');
 const selections = require('../selections') as typeof import('../selections');
 const settingsWindow = require('../settingsWindow') as typeof import('../settingsWindow');
@@ -902,7 +903,7 @@ test("the manifest contributes the activity-bar container with the tracked icon,
   assert.ok(fs.statSync(path.join(extensionRoot, 'media', 'activity-bar.svg')).isFile(), 'the container names a tracked icon file');
 });
 
-test('the manifest contributes no pane command and offers Refresh Missions, Settings, New idea, and Open Mission… alone in the Command Palette, at all times', () => {
+test('the manifest contributes no pane command and offers Refresh Missions, Settings, New idea, Open Mission…, and Open Idea… alone in the Command Palette, at all times', () => {
   const manifest = JSON.parse(fs.readFileSync(path.join(__dirname, '..', '..', 'package.json'), 'utf8'));
   const contributed = manifest.contributes.commands.map((each: { command: string }) => each.command);
   assert.ok(contributed.includes(missionTree.OPEN_MISSION_COMMAND), 'the open-mission command is contributed');
@@ -921,8 +922,9 @@ test('the manifest contributes no pane command and offers Refresh Missions, Sett
       [settingsWindow.SETTINGS_COMMAND, 'Gurita: Settings'],
       [missionTree.STARTING_COMMANDS.discussGoal, 'Gurita: New idea'],
       [missionTree.OPEN_MISSION_COMMAND, 'Gurita: Open Mission…'],
+      [ideaWindow.OPEN_IDEA_COMMAND, 'Gurita: Open Idea…'],
     ],
-    'exactly these four carry no Command Palette entry, so they are always offered, and every other contributed command is hidden',
+    'exactly these five carry no Command Palette entry, so they are always offered, and every other contributed command is hidden',
   );
 });
 
@@ -1572,6 +1574,21 @@ function ideaItems(): StubTreeItem[] {
   return provider.getChildren(group).map((row) => provider.getTreeItem(row));
 }
 
+/** Runs Open Idea… as the Command Palette does, picking the idea titled `pick` or dismissing the list, and gives what its one QuickPick offered, undefined with none opened. */
+async function openIdeaPicks(pick?: string): Promise<[string, string | undefined][] | undefined> {
+  const before = quickPicks.length;
+  nextPick = pick;
+  await commands.get(ideaWindow.OPEN_IDEA_COMMAND)?.();
+  nextPick = undefined;
+  assert.ok(quickPicks.length <= before + 1, 'at most one QuickPick opens');
+  return quickPicks[before]?.items.map((each) => [each.label, each.description]);
+}
+
+/** The title and the path of each idea row the side bar draws, in its order, a row's click naming the path. */
+function ideaRowsDrawn(): [string, string | undefined][] {
+  return ideaItems().map((each) => [each.label, each.command?.arguments?.[0] as string | undefined]);
+}
+
 function ideaItem(label: string): StubTreeItem {
   const found = ideaItems().find((each) => each.label === label);
   assert.ok(found !== undefined, `no idea row labelled ${label}`);
@@ -1632,6 +1649,33 @@ test('the Ideas row stands expanded between the mission rows and Finished missio
   assert.strictEqual(new Set(ids).size, ids.length, 'every row has an id of its own');
 });
 
+test("the Command Palette's Open Idea… lists the ideas that have a row, in the rows' order, and opens or reveals the picked one's window", async () => {
+  const windows = () => webviewPanels.filter((each) => each.viewType === ideaWindow.IDEA_VIEW_TYPE);
+  const [opened, started, picks] = [windows().length, terminals.length, quickPicks.length];
+  assert.deepStrictEqual(
+    await openIdeaPicks(),
+    [
+      ['Fresh idea', 'ideas/a-fresh/'],
+      ['Open idea', 'ideas/b-open/'],
+      ['Reviewed idea', 'ideas/c-reviewed/'],
+      ['Handed idea', 'ideas/d-handed/'],
+      ['Broken idea', 'ideas/e-broken/'],
+    ],
+    'a handed-over idea whose mark names no live mission is offered too',
+  );
+  assert.deepStrictEqual(await openIdeaPicks(), ideaRowsDrawn(), 'exactly the rows, in their order');
+  assert.strictEqual(quickPicks[picks].options.title, missionTree.PICK_IDEA_TITLE);
+  assert.strictEqual(windows().length, opened, 'a dismissed QuickPick opens nothing');
+  await openIdeaPicks('Reviewed idea');
+  assert.deepStrictEqual(windows().slice(opened).map((each) => each.title), ['Reviewed idea'], "the pick opens the picked idea's window");
+  assert.ok(ideaWindow.openIdeaWindows().includes('ideas/c-reviewed/'));
+  const { reveals } = windows()[opened];
+  await openIdeaPicks('Reviewed idea');
+  assert.strictEqual(windows().length, opened + 1, 'picking an idea whose window is open creates no second window');
+  assert.strictEqual(windows()[opened].reveals, reveals + 1, 'it reveals the open one');
+  assert.strictEqual(terminals.length, started, 'and the command starts no run');
+});
+
 test("an idea's row spins while its run goes and shows the bell while its stopped run's terminal is open, the badge counting it beside the missions", async () => {
   const OPEN = 'ideas/b-open/';
   assert.ok(closeTerminal !== undefined);
@@ -1686,14 +1730,18 @@ test('a handed-over idea has no row while its mission is live, but for the lengt
   };
   await refreshUntil(marked, 'the mark naming the live mission is read');
   assert.strictEqual(ideaItem('Handed idea').iconPath?.id, missionTree.RUNNING_ICON, 'the row stays while the run goes');
+  assert.ok(ideaRowsDrawn().some(([, idea]) => idea === HANDED));
+  assert.deepStrictEqual(await openIdeaPicks(), ideaRowsDrawn(), 'Open Idea… offers it while its promotion goes');
   fs.writeFileSync(endFileOf(stopped), '{"outcome": "stopped", "line": 1, "total": 1, "skill": "promote-mission-idea-to-delivery"}');
   await until(() => runs.stoppedIdeas().includes(HANDED), 'the stopped run waits');
   assert.strictEqual(ideaItem('Handed idea').iconPath?.id, missionTree.WAITING_ICON, 'and while its stopped run waits');
+  assert.deepStrictEqual(await openIdeaPicks(), ideaRowsDrawn(), 'Open Idea… offers it while its stopped promotion waits');
   assert.deepStrictEqual(view.badge, { value: 1, tooltip: '1 idea waits on you' });
   closeTerminal(stopped);
   assert.ok(!listed(), "the terminal's close takes the row away");
   assert.strictEqual(view.badge, undefined);
   assert.deepStrictEqual(ideaItems().map((each) => each.label), ['Fresh idea', 'Open idea', 'Reviewed idea', 'Broken idea'], 'every other idea stays');
+  assert.deepStrictEqual(await openIdeaPicks(), ideaRowsDrawn(), 'Open Idea… leaves it out with its row');
 
   // With nothing but the hidden idea in ideas/, the row holds the one line it holds with none.
   const aside = path.join(root, 'ideas-aside');
@@ -1703,6 +1751,10 @@ test('a handed-over idea has no row while its mission is live, but for the lengt
   await refreshUntil(() => ideaItems()[0].label === missionTree.NO_IDEA_LABEL, 'only the hidden idea stands');
   assert.ok(marked(), 'the hidden idea is still read');
   assert.strictEqual(ideaItems().length, 1);
+  notices.length = 0;
+  errors.length = 0;
+  assert.strictEqual(await openIdeaPicks(), undefined, 'with only the hidden idea Open Idea… opens no QuickPick');
+  assert.deepStrictEqual([notices.splice(0), errors], [[missionTree.NO_IDEA_LABEL], []], 'and says so in an information notification');
   fs.rmSync(path.join(root, 'ideas'), { recursive: true });
   fs.renameSync(aside, path.join(root, 'ideas'));
 
@@ -1750,6 +1802,10 @@ test('the Ideas row holds one failure note while ideas/ cannot be read, and stan
   const notes = ideaItems();
   assert.deepStrictEqual(notes.map((each) => [each.label, each.collapsibleState, each.command]), [['The ideas could not be read.', 0, undefined]]);
   assert.match(notes[0].tooltip ?? '', /ELOOP/);
+  notices.length = 0;
+  errors.length = 0;
+  assert.strictEqual(await openIdeaPicks(), undefined, 'Open Idea… opens no QuickPick while the ideas cannot be read');
+  assert.deepStrictEqual(errors.splice(0), [`${missionTree.IDEAS_FAILURE_LABEL} ${notes[0].tooltip}`], 'it shows the cause in an error notification');
   assert.ok(items().some((each) => each.label === 'Alpha mission'), 'the mission rows are drawn as usual');
   fs.unlinkSync(path.join(root, 'ideas'));
   fs.renameSync(path.join(root, 'ideas-aside'), path.join(root, 'ideas'));
@@ -1757,6 +1813,9 @@ test('the Ideas row holds one failure note while ideas/ cannot be read, and stan
   workspace.folders = undefined;
   await refreshUntil(() => view.message !== undefined, 'the view shows the failed read');
   assert.ok(!items().some((each) => each.label === IDEAS_LABEL), 'no Ideas row while the live read fails');
+  assert.strictEqual(await openIdeaPicks(), undefined, 'nor does it with no folder open');
+  assert.deepStrictEqual(errors.splice(0), [`${missionTree.IDEAS_FAILURE_LABEL} No folder is open in this window.`]);
+  assert.deepStrictEqual(notices, [], 'neither state is told as there being no idea');
   workspace.folders = [{ uri: { fsPath: root } }];
   await refreshUntil(() => view.message === undefined && ideaItems().length === 5, 'the read is drawn again');
 });
@@ -1928,4 +1987,20 @@ test("New idea and Settings run from the Command Palette in a session whose view
   await commands.get(settingsWindow.SETTINGS_COMMAND)?.();
   assert.strictEqual(shown(), before + 1, 'Settings opens its window or brings it forward');
   stored.delete(selections.PROJECT_SELECTIONS_KEY);
+});
+
+test('Open Idea… run in a session whose view was never shown starts the live read and waits for it to settle', async () => {
+  for (const each of context.subscriptions.splice(0) as { dispose(): void }[]) {
+    each.dispose();
+  }
+  assert.ok(!pane.liveReadStarted(), "the earlier session's read is released");
+  const own = emptyProject();
+  fs.mkdirSync(path.join(own, 'ideas', 'only'), { recursive: true });
+  fs.writeFileSync(path.join(own, 'ideas', 'only', 'idea.md'), '# Only idea\n\n## Goal\n\nA goal.\n');
+  workspace.folders = [{ uri: { fsPath: own } }];
+  extension.activate(context);
+  errors.length = 0;
+  notices.length = 0;
+  assert.deepStrictEqual(await openIdeaPicks(), [['Only idea', 'ideas/only/']]);
+  assert.deepStrictEqual([errors, notices], [[], []], 'the pending read is told as neither a failure nor an empty list');
 });

@@ -585,11 +585,13 @@ test("a headless idea run's end is notified unless the idea's window is the acti
   nextButton = undefined;
 });
 
-test('the manifest contributes the open-idea command and hides it from the Command Palette', () => {
+test('the manifest contributes the open-idea command, offered in the Command Palette as Gurita: Open Idea…', () => {
   const manifest = JSON.parse(fs.readFileSync(path.join(__dirname, '..', '..', 'package.json'), 'utf8'));
-  assert.ok(manifest.contributes.commands.some((each: { command: string }) => each.command === ideaWindow.OPEN_IDEA_COMMAND));
+  const open = manifest.contributes.commands.find((each: { command: string }) => each.command === ideaWindow.OPEN_IDEA_COMMAND);
+  assert.strictEqual(`${open?.category}: ${open?.title}`, 'Gurita: Open Idea…');
   assert.ok(
-    manifest.contributes.menus.commandPalette.some((entry: { command: string; when: string }) => entry.command === ideaWindow.OPEN_IDEA_COMMAND && entry.when === 'false'),
+    !manifest.contributes.menus.commandPalette.some((entry: { command: string }) => entry.command === ideaWindow.OPEN_IDEA_COMMAND),
+    'no Command Palette entry hides the open-idea command or limits when it is offered',
   );
 });
 
