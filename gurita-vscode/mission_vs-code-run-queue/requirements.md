@@ -252,5 +252,9 @@ For a mission whose tasks are already derived but not all completed, the step th
 
 For a mission that was already reviewed but holds an open question without a recommended pick, the step that adds a series gives the row Approve picks and review again, Derive and complete tasks, Finish mission. The added round records the picks that do stand, reviews the requirements again, and gives every question still open its alternatives and a recommended pick; Derive and complete tasks then records those picks and derives.
 
+### Series on a row in use
+
+Given an idea or a mission whose row already holds actions, the step that adds a series looks for the furthest action of the flow that the row holds, waiting or running, and adds only what follows it in the flow, behind everything the row holds. A row holding Review requirements and two answers gets Derive and complete tasks and Finish mission; one holding Finish mission gets nothing. A row holding no action of the flow gets the flow from its present step on. The next row of the series waits for the row's one Finish mission, whether the row held it or the step added it.
+
 ## Out of Scope
 
