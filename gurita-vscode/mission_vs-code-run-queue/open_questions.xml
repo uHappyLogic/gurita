@@ -892,6 +892,41 @@
   </open-question>
   <open-question id="Notifications of queued runs">
     <question>Every run holding a headless line shows a notification in VS Code at its end, finished or stopped, so a long queue would raise one after another. Which ends does the user get a notification of when the runs come from the queue: every run&apos;s as today, only a stopped run&apos;s, or also the end of a row or of the whole queue?</question>
+    <alternative id="Every run&apos;s end, as today">
+      A queued run is treated exactly like one started by hand: each run holding a headless line shows its one notification at its end, finished or stopped, while its mission&apos;s or idea&apos;s window is not the active editor or VS Code is not focused. The end of a row or of the whole queue gets no notification of its own.
+      <advantage>Nothing changes: one rule covers every run however it was started, the existing `notifyEnd` in `src/runs.ts` serves as it stands, and the user can follow each step of the queue without opening its window.</advantage>
+      <drawback>A long series raises one notification after another, most of them saying only that the queue went on as planned, so the stopped run, which has the same information style as the finished ones, is easily missed among them, and nothing tells that the last one was the last.</drawback>
+    </alternative>
+    <alternative id="Stopped runs only">
+      A queued run notifies only when it stopped, under today&apos;s condition on the active window and focus. A queued run that finished, the end of a row, and the end of the whole queue show no notification.
+      <advantage>Every notification from the queue means that something did not go as lined up and may need the user, so none is noise however long the queue is.</advantage>
+      <drawback>A queue that went through whole says nothing, so the user has to look to learn that the work is done, and silence reads the same whether the queue is still going or finished. Which ends are told depends on which ones the queue counts as stopped, a pause on request included.</drawback>
+    </alternative>
+    <alternative id="Stopped runs and each row&apos;s end">
+      A queued run notifies when it stopped, and one notification tells that a row is done, when the last action queued on that idea or mission has finished. The finished runs before it in the row, and the end of the whole queue, show none.
+      <advantage>The user hears once per idea or mission, at the point where its lined-up work is complete and its result is there to look at or to queue more on, with no notification for the steps between.</advantage>
+      <drawback>The saving depends on the rows&apos; length: **Review idea** queued on several ideas makes rows of one action each, so every run notifies as today. A row to which the user keeps adding actions can be told done more than once, and no notification says that nothing is left in the whole queue. What a row&apos;s end is depends on whether a promoted idea&apos;s row goes on as its mission&apos;s row.</drawback>
+    </alternative>
+    <alternative id="Stopped runs and the whole queue&apos;s end">
+      A queued run notifies when it stopped, and one notification tells that the whole queue is done, when its last run has finished and nothing is left waiting. Finished runs before that, and the end of a single row, show none.
+      <advantage>It tells the two things a user who left the queue alone needs to know, that something stopped or that everything is done, with a single notification for a queue that went through, however many rows it held.</advantage>
+      <drawback>In a long or constantly refilled queue the end comes late or hardly ever, so a mission finished early, or an idea reviewed and ready for its inputs, goes untold until then unless the user looks. While a row stands held by a stop, the queue is not done, so its end is never told until that row is dealt with.</drawback>
+    </alternative>
+    <alternative id="One notification when the queue comes to rest">
+      No single queued run notifies, finished or stopped. One notification is shown when nothing of the queue is running and nothing more can start, whether because all of it is done or because what is left is held by stopped runs, and it says which of the two it is and names the runs that stopped.
+      <advantage>The fewest interruptions that still tell the outcome: the user is called once, when the queue can go no further without them, and learns everything that stopped at one time.</advantage>
+      <drawback>A run that stops early in one row is told only once the other rows have come to their end, perhaps hours later, and the actions behind it stand idle meanwhile unless the user notices the side bar&apos;s bell. How long that delay is depends on how far a stopped run&apos;s hold reaches over the other rows.</drawback>
+    </alternative>
+    <alternative id="No notification from the queue">
+      Runs that come from the queue show no end notification at all, and neither does the end of a row or of the queue. Their ends are read from what already stands in VS Code, the side-bar row&apos;s bell and the view&apos;s badge for a stopped run whose terminal is still open and the page&apos;s status area for the last run, and from the queue&apos;s window. Runs started by hand notify as today.
+      <advantage>The queue never interrupts, and there is no new kind of notification to define, word, or keep in step with the queue&apos;s states.</advantage>
+      <drawback>A stop is told only by a quiet bell and count in the side bar, seen only while VS Code is in view, so a row can stand held for a long time unnoticed, in the very use where the user is meant to walk away.</drawback>
+    </alternative>
+    <alternative id="A setting chooses which ends notify">
+      A new `gurita.*` setting, beside `gurita.autoCloseFinishedRuns`, has the user choose what the queue notifies of: every run&apos;s end, stopped runs only, stopped runs and each row&apos;s end, stopped runs and the whole queue&apos;s end, or nothing. The extension ships with one of these as the default.
+      <advantage>Queues of very different shape, four one-action reviews or one series running for a day, and users who watch or walk away, each get the amount of telling that suits them, with no single choice forced on all.</advantage>
+      <drawback>Every level has to be built, tested, and described in `USAGE.md`, row and queue ends included, and the choice is not avoided, since most users keep the default, which still has to be picked.</drawback>
+    </alternative>
   </open-question>
   <open-question id="Queue on Discord">
     <question>On a project connected to Discord the bridge already draws each mission&apos;s and idea&apos;s runs, their stops, and a task that needs the user. Does the bridge also show the queue, such as what waits behind a run and how far the queue has come, or do queued runs appear there only as runs started by hand do?</question>
