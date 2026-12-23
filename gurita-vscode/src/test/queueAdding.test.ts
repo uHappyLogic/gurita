@@ -4,7 +4,8 @@ import { execFileSync } from 'node:child_process';
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
-// Adding rows and actions in the queue's window, against a stub of the `vscode` module standing in
+import { queueOf } from './shortQueue';
+// Adding rows and actions in the queue's window and changing its waiting actions there, against a stub of the `vscode` module standing in
 // for the editor and a git fixture holding missions and ideas: the lists the user picks from, what
 // is asked for, and what then stands in the stored queue.
 const Module = require('node:module') as {
@@ -28,6 +29,8 @@ const shown: { title: string; items: Item[] }[] = [];
 let picks: (string | number | undefined)[] = [];
 /** The input panels opened, by title, and what the next ones are answered with, none left closing the tab. */
 const inputs: string[] = [];
+/** What each input panel opened on, as its page is answered. */
+const opened: { start?: string; optional?: boolean }[] = [];
 let typed: string[] = [];
 /** What happens while an input panel is open, before it is answered. */
 let meanwhile: (() => void) | undefined;
@@ -68,6 +71,7 @@ const stub = {
       if (viewType === 'gurita.input') {
         inputs.push(title);
         setTimeout(() => {
+          receive?.({ type: 'ready' });
           meanwhile?.();
           const value = typed.shift();
           if (value === undefined) {
@@ -91,7 +95,10 @@ const stub = {
             }
             return disposable;
           },
-          postMessage: (message: { queue?: import('../queueBoxes').PostedQueue }) => {
+          postMessage: (message: { type: string; start?: string; optional?: boolean; queue?: import('../queueBoxes').PostedQueue }) => {
+            if (message.type === 'input') {
+              opened.push(message);
+            }
             posted = message.queue ?? posted;
             return Promise.resolve(true);
           },
@@ -126,6 +133,7 @@ const load = Module._load;
 Module._load = (request, parent, isMain) => (request === 'vscode' ? stub : load(request, parent, isMain));
 const { openQueue } = require('../queueWindow') as typeof import('../queueWindow');
 const { NO_ROW_MESSAGE } = require('../queueAdding') as typeof import('../queueAdding');
+const { NOTHING_TO_WAIT_FOR, NO_WAIT } = require('../queueArranging') as typeof import('../queueArranging');
 const model = require('../queue') as typeof import('../queue');
 const { SELECTIONS_KEY } = require('../selections') as typeof import('../selections');
 Module._load = load;
@@ -333,4 +341,119 @@ test('what was typed is added to the queue as it stands by then, and a row gone 
   await send({ type: 'addAction', row: rowOf(BETA).id }, ['Promote to mission']);
   failing = false;
   assert.deepStrictEqual([errors, queue()], [['The action was not added: the disk is full'], before]);
+});
+
+/** Stores a queue of a mission's and an idea's row, in the short form of `shortQueue.ts`, every action in the runs and values `changes` gives by its id. */
+function store(alpha: string, beta: string, changes: Record<string, Partial<import('../queue').QueuedAction>> = {}): import('../queue').Queue {
+  const short = queueOf(alpha, beta);
+  const subjects = [
+    { kind: 'mission' as const, path: ALPHA, title: 'Alpha' },
+    { kind: 'idea' as const, path: BETA, title: 'Beta' },
+  ];
+  const rows = short.rows.map((row, at) => ({ ...row, ...subjects[at], actions: row.actions.map((each) => ({ ...each, ...changes[each.id] })) }));
+  stored.set(model.QUEUE_KEY, { ...short, rows });
+  return queue();
+}
+
+/** The stored actions of both rows, in the short form. */
+const kept = () => queue().rows.map((row) => row.actions.map(({ id, waitsFor }) => (waitsFor === undefined ? id : `${id}>${waitsFor}`)).join(' '));
+
+/** Clicks the button of the action `action`'s box for `change`, and waits until every answer was given and the queue drawn anew or, where nothing is to change, left. */
+async function change(action: string, name: string, answers: (string | number | undefined)[] = [], texts: string[] = []): Promise<void> {
+  shown.length = inputs.length = errors.length = notices.length = opened.length = 0;
+  picks = answers;
+  typed = texts;
+  receiveQueue?.({ type: 'changeAction', action, change: name });
+  await new Promise((resolve) => setTimeout(resolve, 40));
+  assert.deepStrictEqual([picks, typed], [[], []], 'every answer was asked for');
+}
+
+test('a waiting action is moved earlier and later in its row and removed, asking for nothing', async () => {
+  store('a1:done a2 a3 a4>b1', 'b1');
+  await change('a4', 'earlier');
+  assert.deepStrictEqual(kept(), ['a1 a2 a4>b1 a3', 'b1']);
+  assert.deepStrictEqual(posted?.lanes[0].boxes.map((box) => box.id), ['a1', 'a2', 'a4', 'a3'], 'the window is drawn afresh');
+  await change('a2', 'later');
+  assert.deepStrictEqual(kept(), ['a1 a4>b1 a2 a3', 'b1']);
+  await change('b1', 'remove');
+  assert.deepStrictEqual([kept(), shown, inputs, errors], [['a1 a4>b1 a2 a3', ''], [], [], []], 'the wait on the removed action stays');
+  await change('a4', 'earlier');
+  assert.deepStrictEqual([kept()[0], errors], ['a1 a4>b1 a2 a3', ['The action was not moved: its row has no such place for it.']]);
+});
+
+test("a waiting action's variant is picked from those the queue offers and changed in place, one it cannot take refused", async () => {
+  const run = (recipe: string, variant: string) => ({ run: { kind: 'recipe' as const, recipe, variant } });
+  store('a1 a2', 'b1', { a1: run('Finish mission', 'on codex'), a2: run('No such recipe', 'gone') });
+  await change('a1', 'variant', ['opus high']);
+  assert.deepStrictEqual(shown[0].items.map((each) => [each.label, each.detail]), [['opus high', undefined], ['on codex', 'Kept now'], ['by hand', undefined]]);
+  assert.deepStrictEqual(rowOf(ALPHA).actions.map((each) => each.id), ['a1', 'a2'], 'it keeps its place');
+  assert.deepStrictEqual(rowOf(ALPHA).actions[0].run, run('Finish mission', 'opus high').run);
+  const before = queue();
+  await change('a1', 'variant', ['by hand']);
+  assert.match(errors.join(), /^Finish mission cannot be queued in its variant by hand: it holds an interactive line/);
+  await change('a1', 'variant', [undefined]);
+  await change('a2', 'variant');
+  assert.deepStrictEqual([notices, queue()], [['No such recipe has no other variant to be queued in.'], before]);
+});
+
+test('a typed text is changed in the input panel, opened on the text the action holds, and kept exactly as typed', async () => {
+  const text = ' On disk,\n\n  "always"\n';
+  store('a1 a2', 'b1', { a1: { values: { 'Short Title': 'Which name', 'answer text': text } }, a2: { values: { 'Short Title': 'Which name', note: 'why' } } });
+  await change('a1', 'text', [], [`${text}twice `]);
+  assert.deepStrictEqual([inputs, opened.map((each) => [each.start, each.optional])], [['Gurita: Answer'], [[text, undefined]]]);
+  assert.deepStrictEqual(rowOf(ALPHA).actions[0].values, { 'Short Title': 'Which name', 'answer text': `${text}twice ` });
+  const before = queue();
+  await change('a1', 'text');
+  assert.deepStrictEqual([inputs.length, queue()], [1, before], 'a panel closed changes nothing');
+  await change('a2', 'text', [], ['']);
+  assert.deepStrictEqual(opened.map((each) => [each.start, each.optional]), [['why', true]]);
+  assert.strictEqual(rowOf(ALPHA).actions[1].values.note, '', 'a note can be emptied, as it can be left empty');
+});
+
+test('a wait is set, changed, and removed from a list naming the mission or the idea beside each action not done yet', async () => {
+  store('a1:done a2:running a3', 'b1 b2', { a3: { values: { 'Short Title': 'Which cache' } } });
+  await change('b2', 'wait', ['Recipe a3']);
+  assert.deepStrictEqual(shown[0].items, [
+    { label: 'Recipe a2', description: 'Mission · Alpha', detail: 'Action 2 of 3 · Running', value: { waitsFor: 'a2' } },
+    { label: 'Recipe a3', description: 'Mission · Alpha', detail: 'Action 3 of 3 · Waiting · Which cache', value: { waitsFor: 'a3' } },
+  ]);
+  assert.deepStrictEqual(kept(), ['a1 a2 a3', 'b1 b2>a3']);
+  assert.strictEqual(posted?.lanes[1].boxes[1].wait?.text, 'Waits for Recipe a3 of Alpha');
+  await change('b2', 'wait', ['Recipe a2']);
+  assert.deepStrictEqual([shown[0].items.map((each) => each.label), shown[0].items[2].detail], [[NO_WAIT, 'Recipe a2', 'Recipe a3'], 'Action 3 of 3 · Waiting · Which cache · Waited for now']);
+  assert.deepStrictEqual(kept(), ['a1 a2 a3', 'b1 b2>a2']);
+  await change('b2', 'wait', [undefined]);
+  assert.deepStrictEqual(kept(), ['a1 a2 a3', 'b1 b2>a2'], 'a pick dismissed changes nothing');
+  await change('b2', 'wait', [NO_WAIT]);
+  assert.deepStrictEqual(kept(), ['a1 a2 a3', 'b1 b2']);
+  store('a1:done', 'b1');
+  await change('b1', 'wait');
+  assert.deepStrictEqual([shown, notices], [[], [NOTHING_TO_WAIT_FOR]]);
+});
+
+test('a wait and a move that would make rows wait for each other are refused, telling which rows and actions would', async () => {
+  const before = store('a1>b1 a2', 'b1 b2>a2');
+  await change('b1', 'wait', ['Recipe a2']);
+  const circle = 'rows would wait for each other. Recipe b1 of Beta would wait for Recipe a2 of Alpha, Recipe a2 of Alpha for Recipe a1 of Alpha, and Recipe a1 of Alpha for Recipe b1 of Beta.';
+  assert.deepStrictEqual([errors, queue()], [[`The wait was not changed: ${circle}`], before]);
+  await change('b2', 'earlier');
+  assert.match(errors.join(), /^The action was not moved: rows would wait for each other\. Recipe b2 of Beta would wait for Recipe a2 of Alpha, .* for Recipe b2 of Beta\.$/);
+  assert.deepStrictEqual(queue(), before);
+});
+
+test('an action that has started or gone is changed no more, also where it does so while its change is asked for', async () => {
+  const before = store('a1:running a2', 'b1', { a2: { values: { 'answer text': 'one' } } });
+  for (const name of ['earlier', 'later', 'remove', 'variant', 'text', 'wait']) {
+    await change('a1', name);
+    assert.deepStrictEqual([shown, inputs, errors], [[], [], ['The action was not changed: the action is not waiting any more.']], name);
+  }
+  await change('nowhere', 'remove');
+  assert.deepStrictEqual(errors, ['The action was not changed: the action is no longer in the queue.']);
+  await change('a2', 'constructor');
+  assert.deepStrictEqual([errors, queue()], [[], before]);
+  meanwhile = () => store('a1:done a2:running', 'b1', { a2: { values: { 'answer text': 'one' } } });
+  await change('a2', 'text', [], ['two']);
+  meanwhile = undefined;
+  assert.deepStrictEqual(errors, ['The text was not changed: the action is not waiting any more.']);
+  assert.strictEqual(rowOf(ALPHA).actions[1].values['answer text'], 'one');
 });

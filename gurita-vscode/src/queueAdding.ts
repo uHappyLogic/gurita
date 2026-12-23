@@ -10,6 +10,7 @@
 // the window puts what was asked for into the queue as it stands by then.
 
 import * as vscode from 'vscode';
+import type { Harness } from './lineValues';
 import { settledRead } from './missionTree';
 import { askValues, readRecipeList, sessionRead } from './pane';
 import { Queue, QueueRow, QueuedRun, newQueueId } from './queue';
@@ -37,17 +38,17 @@ export const PICK_ROW_TITLE = 'Queue on a Mission or an Idea';
 export const NO_ROW_MESSAGE = 'Every mission and idea of the project has its row in the queue already, or none stands.';
 
 /** One entry of a QuickPick with the value it stands for. */
-interface Choice<T> extends vscode.QuickPickItem {
+export interface Choice<T> extends vscode.QuickPickItem {
   readonly value: T;
 }
 
 /** The value picked from `choices` in a QuickPick titled `title`, or undefined when it is dismissed. */
-async function pick<T>(title: string, placeHolder: string, choices: readonly Choice<T>[]): Promise<T | undefined> {
-  return (await vscode.window.showQuickPick(choices, { title, placeHolder }))?.value;
+export async function pick<T>(title: string, placeHolder: string, choices: readonly Choice<T>[]): Promise<T | undefined> {
+  return (await vscode.window.showQuickPick(choices, { title, placeHolder, matchOnDescription: true }))?.value;
 }
 
 /** Tells `message` in an error notification, and gives back undefined for the pick it stands in place of. */
-function refuse(message: string): undefined {
+export function refuse(message: string): undefined {
   void vscode.window.showErrorMessage(message);
   return undefined;
 }
@@ -151,6 +152,28 @@ function rememberedVariant({ workspaceState }: vscode.ExtensionContext, { kind, 
 }
 
 /**
+ * Asks which of the variants `offered` the action shown as `name` runs, `marked` told by `word`, and
+ * gives back the one picked, or undefined when the pick was dismissed or the variant cannot be
+ * queued, which is told with the reason.
+ */
+export async function pickVariant(
+  title: string,
+  name: string,
+  offered: readonly Variant[],
+  disabled: readonly Harness[],
+  marked: string | undefined,
+  word: string,
+): Promise<Variant | undefined> {
+  const variant = await pick(
+    title,
+    'The variant it runs, kept from now on',
+    offered.map((value) => ({ label: value.name, description: variantValues(value.lines), ...(value.name === marked ? { detail: word } : {}), value })),
+  );
+  const refusal = variant === undefined ? undefined : queueRefusal(name, variant, disabled);
+  return refusal === undefined ? variant : refuse(refusal);
+}
+
+/**
  * Asks what action to add to the row of `subject`, and for all it is queued with, as the module's
  * header states: the action, its id a fresh one, or undefined when a pick was dismissed or refused.
  */
@@ -192,21 +215,10 @@ export async function askAction(context: vscode.ExtensionContext, subject: RowSu
     return undefined;
   }
   const offered = offeredVariants(variants, disabled);
-  const standing = selectedElsewhere(selected);
-  const variant =
-    offered.length === 1
-      ? offered[0]
-      : await pick(
-          title,
-          'The variant it runs, kept from now on',
-          offered.map((value) => ({ label: value.name, description: variantValues(value.lines), ...(value === standing ? { detail: 'Selected' } : {}), value })),
-        );
+  // One offered alone is one the queue takes, since not every variant is refused.
+  const variant = offered.length === 1 ? offered[0] : await pickVariant(title, name, offered, disabled, selectedElsewhere(selected).name, 'Selected');
   if (variant === undefined) {
     return undefined;
-  }
-  const refusal = queueRefusal(name, variant, disabled);
-  if (refusal !== undefined) {
-    return refuse(refusal);
   }
   const typed = await askValues(context, action.typed);
   return typed === undefined ? undefined : queued({ kind: 'recipe', recipe: recipe.name, variant: variant.name }, { ...selected, ...typed });

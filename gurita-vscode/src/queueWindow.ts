@@ -14,14 +14,18 @@
 // run is also looked at every `RUN_POLL_MS`, since nothing tells of a new task in flight. The
 // window's controls pause the whole queue or resume it, and add a row or an action: what is added is
 // asked for first (`queueAdding.ts`), and put into the stored queue as it stands once all was given,
-// a new row with its first action.
+// a new row with its first action. A waiting action is moved, removed, given another variant or typed
+// text, and has its wait set or taken away from the buttons of its box, what a change needs being
+// asked for first too (`queueArranging.ts`). A change the queue refuses is told with its reason, the
+// rows and actions that would wait for each other named, and leaves the queue as it was.
 
 import * as vscode from 'vscode';
 import { onRunningPosted, onSessionRead, onStartingSelection, pageShell, recipeFiles, startLiveRead, webviewOptions } from './pane';
-import { Queue, QueueRow, keepQueue, newQueueId, storedQueue } from './queue';
+import { Queue, QueuePlace, QueueRow, keepQueue, newQueueId, placeOf, storedQueue } from './queue';
 import { askAction, askRow } from './queueAdding';
-import { PostedQueue, RowRunFacts, postedQueue, rowName } from './queueBoxes';
-import { Change, addAction, addRow } from './queueChanges';
+import { askOtherText, askOtherVariant, askWait } from './queueArranging';
+import { PostedQueue, RowRunFacts, postedQueue, refusalText, rowName } from './queueBoxes';
+import { Change, addAction, addRow, changeText, changeVariant, changeWait, moveAction, removeAction } from './queueChanges';
 import { Recipe, readRecipes } from './recipes';
 import { ideaRunNote, missionTaskInFlight, runNotes } from './runs';
 
@@ -40,8 +44,19 @@ export const QUEUE_ICON = 'list-ordered';
 /** How often, in milliseconds, the runs of the running actions are looked at afresh while the window is open. */
 export const RUN_POLL_MS = 1000;
 
-/** What the window's page posts; an action is added to the row of the id `row`, before its action of the id `before`, or at its end with none named. */
-type QueuePageMessage = { type?: 'ready' | 'setPaused' | 'addRow' | 'addAction'; paused?: unknown; row?: unknown; before?: unknown };
+/**
+ * What the window's page posts; an action is added to the row of the id `row`, before its action of
+ * the id `before`, or at its end with none named, and `changeAction` makes `change` to the waiting
+ * action of the id `action`.
+ */
+type QueuePageMessage = {
+  type?: 'ready' | 'setPaused' | 'addRow' | 'addAction' | 'changeAction';
+  paused?: unknown;
+  row?: unknown;
+  before?: unknown;
+  action?: unknown;
+  change?: unknown;
+};
 
 /** What the extension posts to the window's page. */
 export interface QueueMessage {
@@ -97,6 +112,8 @@ export function openQueue(context: vscode.ExtensionContext): void {
         void addNewRow(context);
       } else if (message?.type === 'addAction') {
         void addToRow(context, message.row, message.before);
+      } else if (message?.type === 'changeAction') {
+        void changeWaiting(context, message.action, message.change);
       }
     },
     undefined,
@@ -116,13 +133,20 @@ export function openQueue(context: vscode.ExtensionContext): void {
 
 /**
  * Makes `change` to the queue as it is stored now, keeps it, and draws the window from what is then
- * kept. A change refused, its row gone meanwhile, or a write that fails is told behind `failed`.
+ * kept. A change refused or a write that fails is told behind `failed`, `gone` standing for what
+ * the queue no longer holds.
  */
-async function changeQueue(context: vscode.ExtensionContext, failed: string, change: (queue: Queue) => Change): Promise<void> {
+async function changeQueue(
+  context: vscode.ExtensionContext,
+  failed: string,
+  change: (queue: Queue) => Change,
+  gone = 'its row is no longer in the queue.',
+): Promise<void> {
   try {
-    const changed = change(storedQueue(context.workspaceState));
+    const queue = storedQueue(context.workspaceState);
+    const changed = change(queue);
     if ('refusal' in changed) {
-      throw new Error('its row is no longer in the queue.');
+      throw new Error(refusalText(queue, changed.refusal, gone));
     }
     await keepQueue(context.workspaceState, changed.queue);
   } catch (error) {
@@ -151,6 +175,56 @@ async function addToRow(context: vscode.ExtensionContext, rowId: unknown, before
   const added = row === undefined ? undefined : await askAction(context, { kind: row.kind, path: row.path, title: rowName(row) });
   if (row !== undefined && added !== undefined) {
     await changeQueue(context, 'The action was not added', (queue) => addAction(queue, row.id, typeof before === 'string' ? before : undefined, added));
+  }
+}
+
+/** What is told of an action to change that the queue no longer holds. */
+const ACTION_GONE = 'the action is no longer in the queue.';
+
+/** Moves the action of the id `id` by `by` places in its row, from the place it has by then. */
+function move(context: vscode.ExtensionContext, { action: { id } }: QueuePlace, by: 1 | -1): Promise<void> {
+  const moved = (queue: Queue): Change => moveAction(queue, id, (placeOf(queue, id)?.row.actions.findIndex((each) => each.id === id) ?? 0) + by);
+  return changeQueue(context, 'The action was not moved', moved, ACTION_GONE);
+}
+
+/** Each change a waiting action's box offers, by the name its page posts, asking first for what it needs. */
+const CHANGES: Readonly<Record<string, (context: vscode.ExtensionContext, queue: Queue, place: QueuePlace) => Promise<void>>> = {
+  earlier: (context, _, place) => move(context, place, -1),
+  later: (context, _, place) => move(context, place, 1),
+  remove: (context, _, { action: { id } }) => changeQueue(context, 'The action was not removed', (queue) => removeAction(queue, id), ACTION_GONE),
+  variant: async (context, shown, place) => {
+    const variant = await askOtherVariant(context, shown, place);
+    if (variant !== undefined) {
+      await changeQueue(context, 'The variant was not changed', (queue) => changeVariant(queue, place.action.id, variant), ACTION_GONE);
+    }
+  },
+  text: async (context, _, place) => {
+    const typed = await askOtherText(context, place);
+    if (typed !== undefined) {
+      await changeQueue(context, 'The text was not changed', (queue) => changeText(queue, place.action.id, typed.name, typed.text), ACTION_GONE);
+    }
+  },
+  wait: async (context, shown, place) => {
+    const picked = await askWait(shown, place);
+    if (picked !== undefined) {
+      const gone = 'one of the two actions is no longer in the queue.';
+      await changeQueue(context, 'The wait was not changed', (queue) => changeWait(queue, place.action.id, picked.waitsFor), gone);
+    }
+  },
+};
+
+/** Makes the change named `change` to the action of the id `id`; one gone or started since the page was drawn is told, and nothing is asked for it. */
+async function changeWaiting(context: vscode.ExtensionContext, id: unknown, change: unknown): Promise<void> {
+  if (typeof id !== 'string' || typeof change !== 'string' || !Object.hasOwn(CHANGES, change)) {
+    return;
+  }
+  const queue = storedQueue(context.workspaceState);
+  const place = placeOf(queue, id);
+  if (place?.action.state === 'waiting') {
+    await CHANGES[change](context, queue, place);
+  } else {
+    const refusal: Change = { refusal: { reason: place === undefined ? 'notHeld' : 'started' } };
+    await changeQueue(context, 'The action was not changed', () => refusal, ACTION_GONE);
   }
 }
 

@@ -1,5 +1,7 @@
 import { test } from 'node:test';
 import * as assert from 'node:assert';
+import * as fs from 'node:fs';
+import * as path from 'node:path';
 import { FakeElement, FakeText, Page, loadScript, stylesheetRules } from './fakePage';
 
 // The queue's window's page script, run against the small stand-in for the DOM in `fakePage.ts`.
@@ -90,7 +92,7 @@ test('a wait is a mark drawn ahead of the box that waits, with an arrow towards 
   assert.deepStrictEqual(marks.map(text), ['↑Waits for Finish mission of Alpha', 'Waits for an action no longer in the queue']);
   assert.deepStrictEqual(marks.map((mark) => mark.has('over')), [false, true]);
   const step = marks[0].parentElement as FakeElement;
-  assert.deepStrictEqual(step.children.map((each) => (each as FakeElement).className), ['control queue-add', 'queue-wait', 'queue-box waiting']);
+  assert.deepStrictEqual(step.children.map((each) => (each as FakeElement).className), ['control queue-add', 'queue-wait', 'queue-action']);
   const before = page.posted.length;
   for (const mark of marks) {
     assert.ok(mark.all().every((each) => !['button', 'a', 'input', 'select'].includes(each.tagName) && each.getAttribute('tabindex') === undefined));
@@ -142,6 +144,61 @@ test('a button adds a row, and one stands at every place of a lane an action can
   page.activate(adds[0]);
   page.send({ type: 'queue', queue: { paused: false, lanes: LANES } });
   assert.ok(parts(page.root, 'queue-add')[0].focused, 'a redraw keeps the focus on it');
+});
+
+/** A lane of waiting boxes, each given the changes the extension posts for its place. */
+function waitingLane(...ids: string[]): unknown {
+  const boxes = ids.map((id, at) => ({
+    id,
+    name: `Action ${id}`,
+    state: 'waiting',
+    hover: id,
+    changes: { earlier: at > 0, later: at < ids.length - 1, variant: id !== 'plain', text: id === 'typed' },
+  }));
+  return { paused: false, lanes: [{ ...LANES[0], boxes }] };
+}
+
+test("a waiting action's box has a button for each change it takes, one that has started has none, and nothing can be dragged", () => {
+  const page = load(waitingLane('typed', 'plain'));
+  const groups = parts(page.root, 'queue-changes');
+  const buttons = groups.map((group) => parts(group, 'queue-change'));
+  assert.deepStrictEqual(buttons.map((each) => each.map(text)), [['←', '→', 'Variant', 'Text', 'Wait', '✕'], ['←', '→', 'Wait', '✕']]);
+  assert.deepStrictEqual(buttons[1].map((each) => each.getAttribute('aria-label')), [
+    'Move Action plain earlier in its row',
+    'Move Action plain later in its row',
+    'Set or remove what Action plain waits for',
+    'Remove Action plain from the queue',
+  ]);
+  assert.ok(buttons.flat().every((each) => each.tagName === 'button' && each.type === 'button' && !each.disabled && each.getAttribute('tabindex') === undefined), 'each is reached by keyboard');
+  buttons.flat().forEach((each) => each.click());
+  const change = (action: string, ...changes: string[]) => changes.map((each) => ({ type: 'changeAction', action, change: each }));
+  assert.deepStrictEqual(page.posted.slice(1), [...change('typed', 'later', 'variant', 'text', 'wait', 'remove'), ...change('plain', 'earlier', 'wait', 'remove')], 'a move past the end of the row posts nothing');
+
+  const started = load();
+  assert.strictEqual(parts(started.root, 'queue-changes').length, 6, 'the line keeps its space beneath every box');
+  assert.deepStrictEqual(parts(started.root, 'queue-change'), []);
+  const source = fs.readFileSync(path.join(__dirname, '..', '..', 'src', 'webview', 'queue.ts'), 'utf8');
+  assert.doesNotMatch(source, /draggable|dragstart|pointerdown|mousedown/);
+});
+
+test('the focus follows an action moved by keyboard, to the end of its row too, and goes to the lane once its action is removed', () => {
+  const page = load(waitingLane('a', 'b', 'c'));
+  const named = (focus: string) => page.root.querySelector(`[data-focus="${focus}"]`);
+  const later = named('later-b') as FakeElement;
+  page.activate(later);
+  later.click();
+  page.send({ type: 'queue', queue: waitingLane('a', 'c', 'b') });
+  const drawn = named('later-b') as FakeElement;
+  assert.deepStrictEqual([drawn.focused, drawn.scrolledTo, drawn.getAttribute('aria-disabled')], [true, true, 'true']);
+  page.activate(drawn);
+  page.send({ type: 'queue', queue: waitingLane('a', 'c', 'b') });
+  assert.deepStrictEqual([named('later-b')?.focused, named('later-b')?.scrolledTo], [true, false], 'a redraw nobody asked for scrolls to nothing');
+  page.activate(named('remove-c') as FakeElement);
+  page.send({ type: 'queue', queue: waitingLane('a', 'b') });
+  assert.strictEqual(named('track-row-a')?.focused, true);
+  page.activate(named('remove-a') as FakeElement);
+  page.send({ type: 'queue', queue: waitingLane() });
+  assert.strictEqual(named('add-last-row-a')?.focused, true, 'an emptied lane has its add button alone');
 });
 
 test('an empty queue and a row with no action each say so', () => {

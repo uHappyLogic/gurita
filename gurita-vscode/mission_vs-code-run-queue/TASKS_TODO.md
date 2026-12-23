@@ -1,11 +1,5 @@
 # TASKS TODO
 
-## Arrange Waiting Actions In The Window
-
-Give each waiting action's box small buttons or a menu, nothing in the window being draggable, that move it earlier or later in its row, remove it, change its variant in place and its typed text in the prefilled input panel, and set or remove what it waits for, the other end of a wait picked from a list that names its mission or idea beside the action; inserting another action before a waiting one stands already, as the add button ahead of its box. A change refused for making rows wait for each other tells the user which rows and actions would, the box of an action that runs offers no change, and every arrangement works by keyboard. Verified by page tests against the DOM stand-in and window tests against the `vscode` stub.
-
----
-
 ## Name Each Run's Start And End
 
 Have `runs.ts` tell a listener, on every project, of each run's start and end by its subject and whether the end counts as done: a finished run, an Auto-assign run that took at least one task, and a run made of one interactive line whose terminal the user closed count as done, while a closed terminal of any other run, a task run paused on request, and an Auto-assign run that took nothing count as stopped. The queue needs it because today's `ended` listener names neither the run nor its outcome and `RunReporting` is called only on a project connected to Discord. Verified by run tests against the `vscode` stub for each kind of end.

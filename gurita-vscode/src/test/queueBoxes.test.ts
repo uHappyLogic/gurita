@@ -3,7 +3,8 @@ import * as assert from 'node:assert';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import type { Queue, QueuedAction } from '../queue';
-import { QueueBox, QueueFacts, SUBJECT_LENGTH, postedQueue } from '../queueBoxes';
+import { QueueBox, QueueFacts, SUBJECT_LENGTH, postedQueue, refusalText } from '../queueBoxes';
+import { changeWait, moveAction } from '../queueChanges';
 import { parseShippedRecipes } from '../recipes';
 import { queueOf } from './shortQueue';
 
@@ -117,4 +118,33 @@ test('an action waiting for one of another row carries the mark of its wait, nam
   assert.strictEqual(boxes('a1>b1', 'b1:stopped')[0].wait?.over, false);
   assert.deepStrictEqual(boxes('a1>gone')[0].wait, { text: 'Waits for an action no longer in the queue', over: false });
   assert.strictEqual(boxes('a1:done>gone')[0].wait?.over, true);
+});
+
+test('the box of a waiting action alone says which changes it takes, and none offers a place ahead of a started one', () => {
+  const [lane] = postedQueue(queueOf('a1:done a2:running a3 a4 a5'), FACTS).lanes;
+  assert.deepStrictEqual(lane.boxes.map(({ changes }) => (changes === undefined ? undefined : [changes.earlier, changes.later])), [undefined, undefined, [false, true], [true, true], [true, false]]);
+  for (const state of ['running', 'done', 'stopped', 'skipped'] as const) {
+    assert.strictEqual(boxOf({ state }).changes, undefined, state);
+  }
+  const offers = (changes: Partial<QueuedAction>) => [boxOf(changes).changes?.variant, boxOf(changes).changes?.text];
+  assert.deepStrictEqual(offers({}), [true, false]);
+  assert.deepStrictEqual(offers({ run: { kind: 'autoAssign' } }), [false, false]);
+  assert.deepStrictEqual(offers({ values: { 'Short Title': 'T', 'Alternative Id': 'B' } }), [true, false], 'what was picked is no typed text');
+  assert.deepStrictEqual(offers({ values: { 'Short Title': 'T', note: '' } }), [true, true], 'a text left empty can be typed');
+});
+
+test('a refusal for a circle names every action of it with its row, its place where another there has its name', () => {
+  const told = (queue: Queue, change: ReturnType<typeof changeWait>) => ('refusal' in change ? refusalText(queue, change.refusal, 'gone') : 'not refused');
+  const two = queueOf('a1>b1', 'b1');
+  assert.strictEqual(told(two, changeWait(two, 'b1', 'a1')), 'rows would wait for each other. Recipe b1 of Mission 1 would wait for Recipe a1 of Mission 0, and Recipe a1 of Mission 0 for Recipe b1 of Mission 1.');
+  const plain = queueOf('a1 a2', 'b1>a2');
+  const run = { kind: 'recipe', recipe: 'Finish mission', variant: 'claude' } as const;
+  const alike: Queue = { ...plain, rows: [{ ...plain.rows[0], actions: plain.rows[0].actions.map((each) => ({ ...each, run })) }, plain.rows[1]] };
+  assert.strictEqual(
+    told(alike, changeWait(alike, 'a1', 'b1')),
+    'rows would wait for each other. Finish mission (action 1) of Mission 0 would wait for Recipe b1 of Mission 1, ' +
+      'Recipe b1 of Mission 1 for Finish mission (action 2) of Mission 0, and Finish mission (action 2) of Mission 0 for Finish mission (action 1) of Mission 0.',
+  );
+  assert.strictEqual(told(two, moveAction(two, 'a1', 3)), 'its row has no such place for it.');
+  assert.strictEqual(told(two, changeWait(two, 'nowhere', undefined)), 'gone');
 });

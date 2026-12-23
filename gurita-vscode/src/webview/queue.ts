@@ -10,7 +10,12 @@
 // row stands a mark drawn from that wait, with an arrow towards that row; it is no control and takes
 // no click. An action is added at any place of a lane by a button of its own there, one ahead of each
 // waiting action and one at the lane's end, none standing ahead of an action that has started; the
-// buttons post the place alone, and the extension asks for the rest. A redraw keeps the page's and each track's scroll position and the focus. Every value is
+// buttons post the place alone, and the extension asks for the rest. Beneath the box of a waiting
+// action stand the buttons that change it: earlier and later in its row, its variant and its typed
+// text where it has them, what it waits for, and its removal; one that has started has none, and
+// nothing on the page can be dragged. A move that is not possible is told by `aria-disabled` alone, so
+// its button keeps the focus when a move takes the action to the end of its row, and where a removed
+// action's button held the focus, its lane takes it. A redraw keeps the page's and each track's scroll position and the focus. Every value is
 // drawn as text, never as markup, since it comes from the workspace.
 
 interface VsCodeApi {
@@ -37,6 +42,7 @@ declare function acquireVsCodeApi(): VsCodeApi;
     started?: number;
     hover: string;
     wait?: WaitMark;
+    changes?: { earlier: boolean; later: boolean; variant: boolean; text: boolean };
   }
 
   interface Lane {
@@ -74,6 +80,8 @@ declare function acquireVsCodeApi(): VsCodeApi;
   let ticking: number | undefined;
   /** Each lane's track as drawn last, by its row's id. */
   let tracks = new Map<string, HTMLElement>();
+  /** The button the user moved an action with last, by its focus name, until the queue is drawn again. */
+  let moved: string | undefined;
 
   function element<K extends keyof HTMLElementTagNameMap>(tag: K, text?: string, className?: string): HTMLElementTagNameMap[K] {
     const node = document.createElement(tag);
@@ -159,6 +167,45 @@ declare function acquireVsCodeApi(): VsCodeApi;
     return node;
   }
 
+  /** The button of a waiting action's box that has the extension make `change` to it, idle where `possible` is false. */
+  function drawChange(lane: Lane, box: Box, change: string, label: string, told: string, possible = true): HTMLElement {
+    const node = element('button', label, 'control queue-change');
+    node.type = 'button';
+    node.title = told;
+    node.setAttribute('aria-label', told);
+    node.dataset.focus = `${change}-${box.id}`;
+    node.dataset.lane = lane.id;
+    if (!possible) {
+      node.setAttribute('aria-disabled', 'true');
+      return node;
+    }
+    node.addEventListener('click', () => {
+      moved = change === 'earlier' || change === 'later' ? node.dataset.focus : undefined;
+      vscode.postMessage({ type: 'changeAction', action: box.id, change });
+    });
+    return node;
+  }
+
+  /** The line of buttons beneath `box`, empty for an action that has started, so every box stands at one height. */
+  function drawChanges(lane: Lane, box: Box): HTMLElement {
+    const line = element('div', undefined, 'queue-changes');
+    const { changes } = box;
+    if (changes === undefined) {
+      return line;
+    }
+    line.setAttribute('role', 'group');
+    line.setAttribute('aria-label', `Change ${box.name}`);
+    line.append(
+      drawChange(lane, box, 'earlier', '←', `Move ${box.name} earlier in its row`, changes.earlier),
+      drawChange(lane, box, 'later', '→', `Move ${box.name} later in its row`, changes.later),
+      ...(changes.variant ? [drawChange(lane, box, 'variant', 'Variant', `Change the variant ${box.name} runs`)] : []),
+      ...(changes.text ? [drawChange(lane, box, 'text', 'Text', `Change the text typed for ${box.name}`)] : []),
+      drawChange(lane, box, 'wait', 'Wait', `Set or remove what ${box.name} waits for`),
+      drawChange(lane, box, 'remove', '✕', `Remove ${box.name} from the queue`),
+    );
+    return line;
+  }
+
   /** The button adding an action ahead of the waiting action `box` of `lane`. */
   function drawAddBefore(lane: Lane, box: Box): HTMLElement {
     const add = button('+', 'queue-add', `add-before-${box.id}`, { type: 'addAction', row: lane.id, before: box.id });
@@ -198,7 +245,9 @@ declare function acquireVsCodeApi(): VsCodeApi;
       if (box.wait !== undefined) {
         step.append(drawWait(box.wait));
       }
-      step.append(drawBox(box));
+      const action = element('div', undefined, 'queue-action');
+      action.append(drawBox(box), drawChanges(lane, box));
+      step.append(action);
       track.append(step);
     }
     const end = element('li', undefined, 'queue-end');
@@ -212,7 +261,7 @@ declare function acquireVsCodeApi(): VsCodeApi;
   function draw(queue: Queue): void {
     const scrolled = window.scrollY;
     const alongs = new Map([...tracks].map(([id, track]) => [id, track.scrollLeft]));
-    const focused = document.activeElement instanceof HTMLElement ? document.activeElement.dataset.focus : undefined;
+    const active = document.activeElement instanceof HTMLElement ? document.activeElement.dataset : undefined;
     clocks = [];
     tracks = new Map();
     const page = element('div', undefined, 'queue');
@@ -224,9 +273,17 @@ declare function acquireVsCodeApi(): VsCodeApi;
       track.scrollLeft = alongs.get(id) ?? 0;
     }
     window.scrollTo(0, scrolled);
-    if (focused !== undefined) {
-      root.querySelector<HTMLElement>(`[data-focus="${focused.replace(/["\\]/g, '\\$&')}"]`)?.focus({ preventScroll: true });
+    const named = (focus: string): HTMLElement | null => root.querySelector<HTMLElement>(`[data-focus="${focus.replace(/["\\]/g, '\\$&')}"]`);
+    if (active?.focus !== undefined) {
+      const lane = active.lane;
+      const held = named(active.focus) ?? (lane === undefined ? null : named(`track-${lane}`) ?? named(`add-last-${lane}`));
+      held?.focus({ preventScroll: true });
+      if (moved === active.focus) {
+        // The moved box may stand outside the part of the track that shows.
+        held?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+      }
     }
+    moved = undefined;
   }
 
   root.replaceChildren(element('p', READING_LINE, 'queue-reading'));

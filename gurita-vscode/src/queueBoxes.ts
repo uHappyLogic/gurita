@@ -5,11 +5,14 @@
 // decision's identifier, or the typed text's opening words), and one further line that follows the
 // state: the variant's name while the action waits, the clock with the task in flight while it runs,
 // and how it ended afterwards. The whole subject, the variant's lines as the recipes hold them now,
-// the whole typed text, and the wait in words stand in the box's hover text. This module imports
+// the whole typed text, and the wait in words stand in the box's hover text. A waiting action's box
+// also says which changes it offers, and no other box offers any. How an action is named to the user
+// beside its row, and why a change was refused, are worded here too. This module imports
 // nothing from `vscode`: the window hands it the recipes and what it knows of each row's run.
 
 import { AUTO_ASSIGN_ACTION } from './autoAssign';
 import { ActionState, Queue, QueuePlace, QueueRow, QueuedAction, QueuedEnd, QueuedRun, RowKind, countsAsDone, placeOf } from './queue';
+import type { Refusal } from './queueChanges';
 import { Recipe, buttonAction } from './recipes';
 
 /** The run going on a row's mission or idea: when it started, in whole seconds since the Unix epoch, and the task in flight during a task run. */
@@ -34,6 +37,16 @@ export interface WaitMark {
   readonly over: boolean;
 }
 
+/** The changes a waiting action's box offers beside its removal and its wait, which every one offers. */
+export interface BoxChanges {
+  /** Whether it can move one place earlier, and one place later, in its row. */
+  readonly earlier: boolean;
+  readonly later: boolean;
+  /** Whether it runs in a variant, and whether it holds a typed text. */
+  readonly variant: boolean;
+  readonly text: boolean;
+}
+
 /** One action as its box shows it. */
 export interface QueueBox {
   readonly id: string;
@@ -46,6 +59,8 @@ export interface QueueBox {
   readonly started?: number;
   readonly hover: string;
   readonly wait?: WaitMark;
+  /** Left out for an action that has started, which is fixed. */
+  readonly changes?: BoxChanges;
 }
 
 /** One row as its lane shows it. */
@@ -89,13 +104,18 @@ function shortened(text: string): string {
   return characters.length <= SUBJECT_LENGTH ? characters.join('') : `${characters.slice(0, SUBJECT_LENGTH - 1).join('').trimEnd()}…`;
 }
 
+/** The placeholder of the text typed for `action`, blank or not, or undefined for one that takes none; no action takes two. */
+export function typedName({ values }: QueuedAction): string | undefined {
+  return Object.keys(values).find((name) => !Object.hasOwn(SELECTED_VALUES, name));
+}
+
 /** The typed values of `action` holding more than blanks, each with its placeholder's name. */
 function typedValues({ values }: QueuedAction): [string, string][] {
   return Object.entries(values).filter(([name, value]) => !Object.hasOwn(SELECTED_VALUES, name) && value.trim() !== '');
 }
 
 /** The shortened subject of `action`, or undefined for one queued on nothing and with nothing typed. */
-function subjectOf(action: QueuedAction): string | undefined {
+export function subjectOf(action: QueuedAction): string | undefined {
   const { values } = action;
   const alternative = values['Alternative Id'];
   const title = values['Short Title'] ?? values['Decision Identifier'];
@@ -105,6 +125,40 @@ function subjectOf(action: QueuedAction): string | undefined {
   }
   const typed = typedValues(action)[0];
   return typed === undefined ? undefined : shortened(typed[1]);
+}
+
+/** The action at `place` with its row, as the user is told of it, its place in the row told where `queue` holds another of its name there. */
+export function placeName(queue: Queue, { row, action }: QueuePlace): string {
+  const name = actionName(action.run);
+  const actions = queue.rows.find((each) => each.id === row.id)?.actions ?? row.actions;
+  const alike = actions.filter((each) => actionName(each.run) === name).length > 1;
+  return `${name}${alike ? ` (action ${actions.findIndex((each) => each.id === action.id) + 1})` : ''} of ${rowName(row)}`;
+}
+
+/**
+ * Why a change of `queue` was refused, in words for the user, `gone` standing for one that named
+ * what the queue no longer holds. A circle names each of its actions with its row.
+ */
+export function refusalText(queue: Queue, refusal: Refusal, gone: string): string {
+  switch (refusal.reason) {
+    case 'notHeld':
+      return gone;
+    case 'started':
+      return 'the action is not waiting any more.';
+    case 'noPlace':
+      return 'its row has no such place for it.';
+    case 'sameRow':
+      return 'both actions stand in one row, which runs in its order already.';
+    case 'noVariant':
+      return 'the action runs in no variant.';
+    case 'noText':
+      return 'the action holds no such text.';
+    case 'circle': {
+      const names = refusal.circle.map((place) => placeName(queue, place));
+      const waits = names.map((name, at) => `${name}${at === 0 ? ' would wait' : ''} for ${names[(at + 1) % names.length]}`);
+      return `rows would wait for each other. ${waits.slice(0, -1).join(', ')}, and ${waits[waits.length - 1]}.`;
+    }
+  }
 }
 
 /** How a stopped run ended: the recipe line it stopped on, where one is known, with the skill that line runs. */
@@ -172,6 +226,20 @@ function hoverOf(action: QueuedAction, line: string | undefined, wait: WaitMark 
     .join('\n\n');
 }
 
+/** The changes the box of the action at `place` offers, or undefined for one that has started. */
+function changesOf({ row, action }: QueuePlace): BoxChanges | undefined {
+  if (action.state !== 'waiting') {
+    return undefined;
+  }
+  const at = row.actions.indexOf(action);
+  return {
+    earlier: at > 0 && row.actions[at - 1].state === 'waiting',
+    later: at < row.actions.length - 1,
+    variant: action.run.kind === 'recipe',
+    text: typedName(action) !== undefined,
+  };
+}
+
 /** The box of the action at `place`. */
 function boxOf(queue: Queue, place: QueuePlace, facts: QueueFacts): QueueBox {
   const { row, action } = place;
@@ -179,6 +247,7 @@ function boxOf(queue: Queue, place: QueuePlace, facts: QueueFacts): QueueBox {
   const subject = subjectOf(action);
   const line = lineOf(action, run);
   const wait = waitOf(queue, place);
+  const changes = changesOf(place);
   return {
     id: action.id,
     name: actionName(action.run),
@@ -188,6 +257,7 @@ function boxOf(queue: Queue, place: QueuePlace, facts: QueueFacts): QueueBox {
     ...(run === undefined ? {} : { started: run.started }),
     hover: hoverOf(action, line, wait, facts.recipes),
     ...(wait === undefined ? {} : { wait }),
+    ...(changes === undefined ? {} : { changes }),
   };
 }
 

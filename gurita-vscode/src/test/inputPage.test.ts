@@ -74,6 +74,14 @@ test('Run posts the text typed, line breaks included, Cancel posts the cancellat
   assert.deepStrictEqual(page.posted.slice(2), [{ type: 'cancel' }]);
 });
 
+test('a value posted as optional is run left empty too', () => {
+  const page = loadInput();
+  page.send({ type: 'input', prompt: 'A note', start: 'why', optional: true });
+  part(page, 'input-value').input('');
+  button(page, 'Run').click();
+  assert.deepStrictEqual(page.posted.slice(1), [{ type: 'run', value: '' }]);
+});
+
 test('the text typed is saved as it is typed and given back to the textarea when the panel is loaded again', () => {
   const page = loadInput();
   assert.deepStrictEqual(page.saved, [], 'nothing is saved before anything is typed');

@@ -3,7 +3,7 @@
 // with, the value's prompt, laying in the textarea the starting text that answer may carry, unless
 // a text was typed or cleared there before. Run posts the text typed, kept as typed, line breaks included, unless
 // nothing but blanks is typed, which is refused on the page with one line beneath the textarea and
-// posts nothing; Cancel posts the cancellation. The text typed is saved with `setState` as it is
+// posts nothing, save for a value the answer says is optional; Cancel posts the cancellation. The text typed is saved with `setState` as it is
 // typed and given back to the textarea on the next load, so a tab hidden and shown again holds it
 // still. Every value is drawn as text, never as markup.
 
@@ -48,6 +48,8 @@ declare function acquireVsCodeApi(): VsCodeApi;
   let edited = typeof saved?.value === 'string';
   value.value = typeof saved?.value === 'string' ? saved.value : '';
   value.setAttribute('aria-label', 'The value');
+  /** Whether the value may be left empty, as the extension's answer says. */
+  let optional = false;
   const refusal = element('p', '', 'input-refusal');
   value.addEventListener('input', () => {
     edited = true;
@@ -57,7 +59,7 @@ declare function acquireVsCodeApi(): VsCodeApi;
   const controls = element('div', undefined, 'controls');
   controls.append(
     button('Run', () => {
-      if (value.value.trim() === '') {
+      if (!optional && value.value.trim() === '') {
         refusal.textContent = REFUSAL;
         return;
       }
@@ -74,6 +76,7 @@ declare function acquireVsCodeApi(): VsCodeApi;
     const message = event.data;
     if (message?.type === 'input' && typeof message.prompt === 'string') {
       prompt.textContent = message.prompt;
+      optional = message.optional === true;
       if (!edited && typeof message.start === 'string') {
         value.value = message.start;
       }

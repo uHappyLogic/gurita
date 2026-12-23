@@ -3740,6 +3740,9 @@ export function pageShell(webview: vscode.Webview, scripts: vscode.Uri[], title:
   button.queue-add { flex: none; margin-right: 0.4em; padding: 0.1em 0.5em; }
   .queue-end { flex: none; margin-left: 0.6em; }
   .queue-end button.queue-add { margin-right: 0; }
+  .queue-changes { display: flex; gap: 0.25em; height: 1.9em; margin-top: 0.3em; font-size: 0.85em; }
+  button.queue-change { flex: none; padding: 0 0.45em; }
+  button.queue-change[aria-disabled="true"] { opacity: 0.5; cursor: default; }
   .queue-box { box-sizing: border-box; flex: none; width: 15em; height: 6.6em; padding: 0.4em 0.7em; line-height: 1.4; border: 1px solid var(--vscode-descriptionForeground); border-left-width: 4px; border-radius: 4px; }
   .queue-box > div { height: 1.4em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .queue-box-name { font-weight: 600; }
