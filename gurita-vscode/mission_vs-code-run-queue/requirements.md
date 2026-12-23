@@ -188,5 +188,9 @@ The queue never runs a stopped action again by itself; only the user sets its ro
 
 The actions on a mission that a queued Promote to mission is still to make stand further along the idea's own row, behind the promotion. The row stands for one piece of work: it carries the idea's name until the promotion lands, then goes on as the mission's row under the mission's name, with every action staying where it was placed. The mission never gets a second row, and another row can wait for any single action of this one.
 
+### Arranging by drag or controls
+
+Nothing in the queue's window can be dragged. Each box carries small buttons or a menu that move its action earlier or later in its row and set or remove what it waits for, the other end of a wait being picked from a list that names its mission or idea beside the action. The marks between rows are drawn by the window from the waits set and take no input themselves. Every arrangement therefore works by keyboard.
+
 ## Out of Scope
 
