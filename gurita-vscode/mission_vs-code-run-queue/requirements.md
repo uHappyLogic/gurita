@@ -128,5 +128,9 @@ The whole queue, its rows, actions, waits, and typed answers and inputs, is kept
 
 From the moment a task's session is reopened for the user, VS Code tells of it in several places. One notification names the mission and the task, with a button that brings the terminal forward. Until the task ends, the mission's side-bar row shows the bell in place of its spinner and counts in the view's badge, its page's status area says that the task waits, and its action in the queue's window is marked as waiting. The notification, the bell, and the page's line hold for every task run, started by hand or queued, on every project; the mark is the queue's own.
 
+### Remote Control without Discord
+
+A task session reopened for the user, in a queued run as in one started by hand, is started with Remote Control only on a project connected to Discord, as today. On any other project the extension adds nothing to the session's line, and the user handles the waiting task in its interactive session.
+
 ## Out of Scope
 
