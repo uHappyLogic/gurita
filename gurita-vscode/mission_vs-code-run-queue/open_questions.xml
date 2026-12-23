@@ -383,6 +383,46 @@
   </open-question>
   <open-question id="Buttons on a busy page">
     <question>Today a mission&apos;s or an idea&apos;s page disables its action buttons while a run of it goes, and a start on it is refused. Once there is a queue, what does an action button do while a run of that mission or idea goes or actions of it wait in the queue: stay disabled, add its action to the end of the row, or, while nothing is running, start at once ahead of what is queued?</question>
+    <alternative id="Disabled only during a run">
+      The buttons keep today&apos;s behaviour. While a run of the mission or idea goes, queued or started by hand, they are drawn disabled and a start is refused. While nothing of it runs, a click starts the action at once, ahead of whatever waits in the row. An action button never adds to the queue.
+      <advantage>A button keeps the single meaning it has now, start this, so neither the pages nor the refusal beneath them change, and an accidental second click still does nothing.</advantage>
+      <drawback>While a run goes, the page still holds back the answers and inputs the idea wants typed in one go, so the user has to add them somewhere else. Whether that works depends on which places actions can be queued from. A click in the short gap between two queued actions also slips in ahead of the next one.</drawback>
+    </alternative>
+    <alternative id="Disabled while the row holds anything">
+      The buttons are disabled while a run of the mission or idea goes and also while any action of it waits in the queue, whether or not something is running. They come back once its row is empty, and until then the row is changed only through the queue.
+      <advantage>Nothing started from a page can overtake or disturb a planned row, so the order the user lined up is the order that runs.</advantage>
+      <drawback>One action waiting behind another row, or held after a stop, locks the whole page for as long as it waits, possibly hours. Even an answer or a Discuss that would unblock the row cannot be started there. It depends on the queue offering every such action from another place.</drawback>
+    </alternative>
+    <alternative id="Always join the end of the row">
+      The buttons stay enabled. While a run of the mission or idea goes, or any action of it waits, a click adds the action to the end of its row, also when nothing is running. Only a mission or idea with no run and an empty row starts at once.
+      <advantage>One rule covers every busy state: clicks run in the order they were made and never overtake planned work. Several answers or inputs can be given in one go during a run.</advantage>
+      <drawback>An action needed before the waiting ones lands behind them: an answer clicked while Derive and complete tasks waits is recorded too late, since derive-tasks stops while an open question stands. While the row waits or is held, the page cannot start anything now, and an accidental second click queues a duplicate run. It also depends on pages being a place actions can be queued from.</drawback>
+    </alternative>
+    <alternative id="Join during a run, start when idle">
+      The buttons stay enabled. While a run of the mission or idea goes, a click adds the action to the end of its row. While nothing of it is running, a click starts the action at once, ahead of the actions that wait, which stay queued behind it.
+      <advantage>A click always does the most direct thing possible: it starts when the mission or idea is free, as today, and is kept rather than refused when it is not. Answers can be given in a row during a run, and a waiting or held row can still be helped along by hand.</advantage>
+      <drawback>The same button puts its action ahead of the waiting ones or behind them depending only on whether a run goes at that second, so a click just as a run ends can overtake the row unintended. During a run, an answer still lands behind a waiting Derive and complete tasks. It depends on pages being a place actions can be queued from.</drawback>
+    </alternative>
+    <alternative id="Go ahead of the waiting actions">
+      The buttons stay enabled, and a click means as soon as possible. While nothing of the mission or idea is running, the action starts at once. While a run goes, it is placed directly behind that run, ahead of the actions already waiting, and several clicked during one run keep the order of their clicks. The end of the row is reached only through the queue itself.
+      <advantage>Answers and inputs typed while a run goes are recorded before the planned Derive and complete tasks or Finish mission, which would stop on an open question, and the button&apos;s place in the order is the same whether or not a run goes.</advantage>
+      <drawback>Every page click overtakes the plan, so a workflow step meant to follow the row, such as another round of Approve picks and review again, goes in front of it and has to be moved. The user cannot build a row from left to right on the page. It depends on pages being a place actions can be queued from.</drawback>
+    </alternative>
+    <alternative id="Placed by the kind of action">
+      The buttons stay enabled and their place depends on what they do. Actions that feed the mission or idea (Answer, Answer with this alternative, Give input, New task, Discuss, and the Ask actions) go ahead of the waiting actions: at once while nothing is running, directly behind the run while one goes. Workflow actions (the reviews, Derive tasks, Complete tasks, Finish mission, Promote to mission, and Auto-assign) join the end of the row whenever anything runs or waits.
+      <advantage>Each action lands where it is normally wanted with no question asked: answers before the derivation that needs them, workflow steps in the order they were lined up.</advantage>
+      <drawback>Two rules stand side by side on one page, so the user must learn, or the button must tell, which applies. The project&apos;s and the user&apos;s own recipes fit neither kind without a further rule, and a feeding action clicked after a queued review still runs before it. It depends on pages being a place actions can be queued from.</drawback>
+    </alternative>
+    <alternative id="Ask whenever actions wait">
+      The buttons stay enabled. While actions of the mission or idea wait, a click asks where the action goes: ahead of them (started at once when nothing is running, directly behind the run when one goes) or at the end of the row. With a run going and nothing waiting, it joins the row without asking, and with neither it starts at once.
+      <advantage>The user decides the order exactly where it matters, so no click overtakes the plan or falls behind it by surprise.</advantage>
+      <drawback>Every click on a mission with waiting actions takes one more step, on top of the input panel an answer or input already opens, which weighs most when several answers are given in one go. It depends on pages being a place actions can be queued from.</drawback>
+    </alternative>
+    <alternative id="Join during a run, ask when idle">
+      The buttons stay enabled. While a run of the mission or idea goes, a click adds the action to the end of its row without asking. While nothing of it is running but actions wait, a click asks whether to start the action now, ahead of them, or to add it to the end.
+      <advantage>Lining up actions or answers during a run stays one click each, and the one case where a click could overtake the plan by starting a run at once is confirmed by the user.</advantage>
+      <drawback>An answer given during a run falls behind a waiting Derive and complete tasks without a word and has to be moved in the queue. The page also has three behaviours for one button: start, join, and ask. It depends on pages being a place actions can be queued from.</drawback>
+    </alternative>
   </open-question>
   <open-question id="Adding a series at once">
     <question>Carrying one idea to a finished mission takes four queued actions, Promote to mission, Review requirements, Derive and complete tasks, and Finish mission, and a series holds several ideas, each waiting for the one before it. Does the user add every one of these actions and waits singly, or can the whole flow be added in one step, and if so for one idea or mission at a time or for several in a given order?</question>
