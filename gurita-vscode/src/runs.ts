@@ -117,6 +117,11 @@
 // the session is told left once the chain names another line, the reopened task ends, or the run
 // ends, before the run's end is told. The page reads neither the progress file nor
 // `ended_on`: the mission's last run is noted exactly as for a run handed no progress file.
+// On every project, connected or not, the `runs` listener is told the start and the end of each run of
+// a mission or an idea by its subject, and at its end whether that counts as done (`SubjectRunEnd`).
+// The runs of `Derive and complete tasks` are told as one: its start as its chain starts, its end at
+// the run no other followed, done only where that is its finished task run. A run of neither is told
+// to no one.
 // Every chain and every Auto-assign run of a mission or an idea, on a project connected to Discord or
 // not, is handed `--session-file` after those, naming a session file of its own (`stepSessions.ts`),
 // made afresh outside the project and taken away once the run ends or its terminal closes, as a task
@@ -197,7 +202,7 @@ import {
 } from './desktop';
 import { ChainProgress, LastRun, ReopenedTask, RunEnd, RunHistory, readChainProgress, readEndedOn, readRemoteSessionId, readReopenedTask, readRunEnd } from './lastRun';
 import { buildLine, sessionEnvironment } from './placeholders';
-import { isHeadless, isRemoteControlLine } from './recipes';
+import { isHeadless, isInteractive, isRemoteControlLine } from './recipes';
 import { PauseRequest, pauseRequest, withPauseFile } from './pause';
 import { RunningRuns } from './running';
 import type { WorkflowStep } from './workflow';
@@ -487,6 +492,30 @@ function heldUnder(subject: RunSubject): { holding: Holding; path: string } {
   return typeof subject === 'string' ? { holding: missionHolding, path: subject } : { holding: ideaHolding, path: subject.idea };
 }
 
+/**
+ * What decides whether a run's end counts as done where its end file saying it finished does not:
+ * `assign`, an Auto-assign run started alone, done once it took a task, though it left others;
+ * `interactive`, a run made of one interactive line, done too once the user closed its terminal; and
+ * `step`, the chain or the Auto-assign step of `Derive and complete tasks`, never done where it is the
+ * run that action ended in, its tasks not completed.
+ */
+type DoneRule = 'assign' | 'interactive' | 'step';
+
+/** What is held of one run of a mission or an idea to tell its end by (`tellEnd`). */
+interface SubjectEntry {
+  /** The run as the `runs` listener is told it, the same object for every run following it. */
+  run: SubjectRun;
+  /** Left out where the end file alone decides. */
+  rule?: DoneRule;
+  /** Whether the Auto-assign run took a task, once its result was looked for; left out before that. */
+  took?: Promise<boolean>;
+  /** Set once another run follows this one, whose end is then the one told. */
+  followed?: true;
+}
+
+/** Each run of a mission or an idea by its terminal (`SubjectEntry`). */
+const subjectRuns = new WeakMap<vscode.Terminal, SubjectEntry>();
+
 /** What each run's starter asked to be called once that run's terminal closes, by the terminal. */
 const closers = new Map<vscode.Terminal, () => void>();
 
@@ -620,6 +649,43 @@ export interface RunListeners {
    * reported.
    */
   report?: RunReporting;
+  /**
+   * What is told the start and the end of every run of a mission or an idea, on every project. Left
+   * out, none is told.
+   */
+  runs?: SubjectRunListener;
+}
+
+/**
+ * A run of a mission or an idea as the `runs` listener is told it. The same object is handed at the
+ * run's start and at its end, so the two are matched by it: the end of a run whose terminal was
+ * closed can be told after the start of its subject's next run.
+ */
+export interface SubjectRun {
+  readonly subject: RunSubject;
+}
+
+/**
+ * How a run of a mission or an idea ended for what follows it: whether the end counts as done, and,
+ * where it does not, the recipe line it stopped on, the number of lines, and that line's skill, each
+ * left out where its end file holds none. Done are a finished run, an Auto-assign run that took at
+ * least one task, and a run made of one interactive line whose terminal the user closed. Every other
+ * end is not, a task run paused on request, a closed terminal of any other run, and `Derive and
+ * complete tasks` ended before its task run finished among them.
+ */
+export interface SubjectRunEnd extends Omit<RunEnd, 'outcome'> {
+  done: boolean;
+}
+
+/** What is told each run of a mission or an idea, by its subject. */
+export interface SubjectRunListener {
+  /** Called once a run's terminal is created and its note held, not for a run following another. */
+  started: (run: SubjectRun) => void;
+  /**
+   * Called once, last of all that a run's end leads to, its subject already released, so the
+   * subject's next run can start from here; not for a run another followed.
+   */
+  ended: (run: SubjectRun, end: SubjectRunEnd) => void;
 }
 
 /**
@@ -748,8 +814,8 @@ export function registerRuns(context: vscode.ExtensionContext, on: RunListeners)
  * Ends what the run of `terminal` still holds as its terminal closes: every file watch of the run
  * looks one last time, its pause request and session file are let go, and, when it held a note, a
  * mission's run or an idea's, its waiting, or a run of neither, the note is cleared, what the run's starter
- * asked to be called on its close is called, and then `ended`. A run whose note a run following it
- * took over holds none, so its close calls neither. A run that still held its mission's run at the
+ * asked to be called on its close is called, then `ended`, and last the `runs` listener (`tellEnd`). A
+ * run whose note a run following it took over holds none, so its close calls none of them. A run that still held its mission's run at the
  * close, its end signal not yet seen, is reported as the mission's last run (`reportClosed`): as its
  * end file says when it stood at that last look, a run whose terminal closed by itself as soon as it
  * finished included, and as stopped when none stood.
@@ -779,7 +845,52 @@ function closeRun(terminal: vscode.Terminal): void {
       }
     }
     listeners?.ended();
+    if (held !== undefined) {
+      void tellEnd(terminal, end, true);
+    }
   }
+}
+
+/**
+ * Tells the `runs` listener that the run of `terminal`, which held its mission or idea until now,
+ * ended as `end` says, its terminal closed when `closed` holds, and whether that counts as done
+ * (`SubjectRunEnd`). An Auto-assign run whose result was looked for is told once what it took is
+ * kept, and not at all when a run followed it by then; every other run is told before the call returns.
+ */
+async function tellEnd(terminal: vscode.Terminal, end: RunEnd, closed: boolean): Promise<void> {
+  const entry = subjectRuns.get(terminal);
+  if (entry === undefined) {
+    return;
+  }
+  const took = entry.took === undefined ? false : await entry.took;
+  if (entry.followed) {
+    return;
+  }
+  const { outcome, ...stoppedOn } = end;
+  const done = countsAsDone(entry.rule, outcome === 'finished', took, closed && closedByUser(terminal));
+  listeners?.runs?.ended(entry.run, done ? { done } : { done, ...stoppedOn });
+}
+
+/**
+ * Whether the end of a run under `rule` counts as done: `finished` as its end file says, `took` for an
+ * Auto-assign run that took a task, and `closed` for a terminal the user closed.
+ */
+function countsAsDone(rule: DoneRule | undefined, finished: boolean, took: boolean, closed: boolean): boolean {
+  switch (rule) {
+    case 'step':
+      return false;
+    case 'assign':
+      return took;
+    case 'interactive':
+      return finished || closed;
+    default:
+      return finished;
+  }
+}
+
+/** Whether the closed `terminal` was closed by the user, and not by its process ending or the extension disposing of it. */
+function closedByUser(terminal: vscode.Terminal): boolean {
+  return terminal.exitStatus !== undefined && terminal.exitStatus.reason === vscode.TerminalExitReason.User;
 }
 
 /**
@@ -883,8 +994,8 @@ function releaseRunFiles(terminal: vscode.Terminal): void {
  * whose run it still holds has the questions its action answered counted (`answeredSince`), and is then
  * released (`RunningRuns.release`), its terminal noted as waiting, the run noted as its last run,
  * ended as its end file says, with that count, the run's pause request and session file are let
- * go, and `ended` is called. An idea's run is released, noted, and told the same way, with no
- * count. A run that holds neither's run by then, taken over or closed, only has its session file
+ * go, and `ended` is called, and last the `runs` listener (`tellEnd`). An idea's run is released,
+ * noted, and told the same way, with no count. A run that holds neither's run by then, taken over or closed, only has its session file
  * let go, the run following it or its close having the rest.
  */
 async function endRun(terminal: vscode.Terminal): Promise<void> {
@@ -906,6 +1017,7 @@ async function endRun(terminal: vscode.Terminal): Promise<void> {
   listeners?.ended();
   notifyEnd(held, terminal, end);
   reportEnd(terminal, end);
+  void tellEnd(terminal, end, false);
 }
 
 /**
@@ -1130,9 +1242,12 @@ function launchChain(
   }
   const filled = lines.map((line) => buildLine(line, values));
   const finishing = finishedFile === undefined ? [] : ['--finished-file', finishedFile];
+  // A finished file is asked for only where more follows the lines, which a closed terminal leaves undone.
+  const interactive = finishedFile === undefined && lines.length === 1 && isInteractive(lines[0]);
   return launch(context, root, subject, recipe, [runnerFile(context), 'chain', ...finishing, '--', ...filled], sessionEnvironment(values), undefined, {
     variant,
     headless: lines.some((line) => isHeadless(line)),
+    ...(reported === 'chained' ? { rule: 'step' as const } : interactive ? { rule: 'interactive' as const } : {}),
     ...(reported === 'chained'
       ? { report: { chained: true, lines: filled } }
       : reported
@@ -1326,8 +1441,9 @@ function watchFile(terminal: vscode.Terminal, stands: () => boolean, settle: (st
  * goes the result file `stands` tells of is looked for as a chain's finished file is, and `settle`
  * is called exactly once, with whether it stood: as soon as it stands, or at the latest when the
  * terminal closes, the run's end signal waiting on the promise it gives back, when it gives one, so
- * a run that work starts following this one takes the mission's note over before it is released. A
- * run following another keeps that run's note, its action, variant, and start. A run following
+ * a run that work starts following this one takes the mission's note over before it is released.
+ * `settle` gives back whether the run took at least one task, and so whether its end counts as done
+ * (`SubjectRunEnd`), nothing given back or a failure counting as none taken. A run following another keeps that run's note, its action, variant, and start. A run following
  * none is told to the `report` listener on a connected project; a run following the chain of
  * `Derive and complete tasks` carries that chain's report on as its Auto-assign step. Returns the
  * run's terminal, or undefined when it did not start.
@@ -1339,14 +1455,28 @@ export function startAssignRun(
   recipe: string,
   args: readonly string[],
   stands: () => boolean,
-  settle: (stood: boolean) => unknown,
+  settle: (stood: boolean) => boolean | undefined | Promise<boolean>,
   follows?: vscode.Terminal,
 ): vscode.Terminal | undefined {
   if (refuseWhileRunning(mission, follows)) {
     return undefined;
   }
-  const terminal = launch(context, root, mission, recipe, [runnerFile(context), ...args], {}, undefined, { follows, headless: true, ...(follows === undefined ? { report: { assign: true } } : {}) });
-  watchFile(terminal, stands, settle);
+  const terminal = launch(context, root, mission, recipe, [runnerFile(context), ...args], {}, undefined, {
+    follows,
+    headless: true,
+    ...(follows === undefined ? { rule: 'assign', report: { assign: true } } : { rule: 'step' }),
+  });
+  watchFile(terminal, stands, (stood) => {
+    const settled = settle(stood);
+    const entry = subjectRuns.get(terminal);
+    if (entry !== undefined) {
+      entry.took = Promise.resolve(settled).then(
+        (took) => took === true,
+        () => false,
+      );
+    }
+    return settled;
+  });
   return terminal;
 }
 
@@ -1559,7 +1689,8 @@ function terminalIcon(context: vscode.ExtensionContext, subject: RunSubject | un
  * (`notifying`) when the `notice` listener reads a live mission at its path. A run started on an
  * idea is handled as a mission's is, its title read by the `ideaNotice` listener, but is noted with
  * no step and no HEAD. A run of neither is handed no end file, no progress file, and no session file
- * and is reported to no one, its end being its terminal's close.
+ * and is reported to no one, its end being its terminal's close. A run of a mission or an idea
+ * following none is told to the `runs` listener last, and its end by `about.rule` (`tellEnd`).
  */
 function launch(
   context: vscode.ExtensionContext,
@@ -1573,6 +1704,7 @@ function launch(
     variant?: string;
     follows?: vscode.Terminal;
     headless?: boolean;
+    rule?: DoneRule;
     report?: { tasks?: true; assign?: true; chained?: true; lines?: readonly string[] };
   } = {},
 ): vscode.Terminal {
@@ -1628,6 +1760,11 @@ function launch(
     if (title !== undefined) {
       notifying.set(terminal, title);
     }
+    const before = about.follows === undefined ? undefined : subjectRuns.get(about.follows);
+    if (before !== undefined) {
+      before.followed = true;
+    }
+    subjectRuns.set(terminal, { run: before?.run ?? { subject: subject as RunSubject }, ...(about.rule === undefined ? {} : { rule: about.rule }) });
     runNames.set(terminal, recipe);
     notes.set(terminal, followedNote ?? { recipe, ...(about.variant === undefined ? {} : { variant: about.variant }), started: Math.floor(Date.now() / 1000) });
   }
@@ -1694,6 +1831,10 @@ function launch(
   }
   if (carried !== undefined && part !== undefined) {
     listeners?.report?.partStarted?.(carried.run, part);
+  }
+  const told = subjectRuns.get(terminal);
+  if (told !== undefined && about.follows === undefined) {
+    listeners?.runs?.started(told.run);
   }
   return terminal;
 }

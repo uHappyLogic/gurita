@@ -2782,7 +2782,7 @@ function startMissionAutoAssign(
   const titles = remaining.map((task) => task.title);
   const briefs = new Map(remaining.map((task) => [task.title, task.brief]));
   let run: vscode.Terminal | undefined;
-  const settle = (stood: boolean): Promise<void> => {
+  const settle = (stood: boolean): Promise<boolean> => {
     let outcome: AutoAssignOutcome;
     try {
       outcome = stood ? readAutoAssignResult(result.read(), titles, handed) : noResultOutcome(titles, NO_RESULT_FILE);
@@ -2794,6 +2794,7 @@ function startMissionAutoAssign(
       if (kept !== undefined && run !== undefined) {
         kept(outcome, written, run);
       }
+      return written && tookSomething(outcome);
     });
   };
   run = startAssignRun(context, root, mission, AUTO_ASSIGN_ACTION, args, () => result.stands(), settle, follows);

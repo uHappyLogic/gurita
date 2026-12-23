@@ -4929,6 +4929,8 @@ test("Auto-assign is posted disabled while no task_assignment_guideline.md stand
   const home = process.env.HOME;
   const fakeHome = fs.mkdtempSync(path.join(os.tmpdir(), 'gurita-pane-home-'));
   process.env.HOME = fakeHome;
+  /** Whether each Auto-assign run's end was told as done. */
+  const ends: boolean[] = [];
   try {
     const root = project(AUTO_MISSION);
     const files = fs.mkdtempSync(path.join(os.tmpdir(), 'gurita-pane-recipes-'));
@@ -4940,9 +4942,11 @@ test("Auto-assign is posted disabled while no task_assignment_guideline.md stand
     workspace.folders = [{ uri: { fsPath: root } }];
     workspace.settings = { ownRecipesFile: path.join(files, 'recipes.md') };
     workspaceState.clear();
-    if (closeListeners.length === 0) {
-      runs.registerRuns(context, { started: () => {}, ended: () => pane.refreshMissions(context) });
-    }
+    runs.registerRuns(context, {
+      started: () => {},
+      ended: () => pane.refreshMissions(context),
+      runs: { started: () => {}, ended: ({ subject }, { done }) => void (subject === AUTO_MISSION && ends.push(done)) },
+    });
     const store = path.join(fakeHome, '.gurita', 'variants.json');
     fs.mkdirSync(path.dirname(store), { recursive: true });
     // The Auto-assign run's own three values, and Antigravity disabled, so it is handed Claude Code and Codex alone.
@@ -5092,6 +5096,9 @@ test("Auto-assign is posted disabled while no task_assignment_guideline.md stand
     assert.strictEqual(JSON.stringify(workspaceState.get(SAVED_PICKS_KEY)), picks, 'no pick was ever touched');
     assert.strictEqual(execFileSync('git', ['status', '--porcelain', '--ignored'], { cwd: root, encoding: 'utf8' }), '', "nothing is written into the project's tree");
 
+    await untilStored(() => ends.length === 4, 'the end of the last run is told once its outcome is kept');
+    assert.deepStrictEqual(ends, [true, true, false, false], 'a run that took every task or some is told as done, and one that took none or wrote no result is not');
+
     // A guideline gone since the page was posted, and a task list holding no task, start nothing and say why.
     fs.rmSync(path.join(root, 'task_assignment_guideline.md'));
     const before = created.length;
@@ -5110,6 +5117,7 @@ test("Auto-assign is posted disabled while no task_assignment_guideline.md stand
   } finally {
     workspaceState.delete(SAVED_PICKS_KEY);
     workspaceState.delete(KEPT_RESULTS_KEY);
+    runs.registerRuns(context, { started: () => {}, ended: () => pane.refreshMissions(context) });
     process.env.HOME = home;
   }
 });

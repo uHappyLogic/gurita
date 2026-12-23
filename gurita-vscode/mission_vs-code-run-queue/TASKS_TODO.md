@@ -1,11 +1,5 @@
 # TASKS TODO
 
-## Name Each Run's Start And End
-
-Have `runs.ts` tell a listener, on every project, of each run's start and end by its subject and whether the end counts as done: a finished run, an Auto-assign run that took at least one task, and a run made of one interactive line whose terminal the user closed count as done, while a closed terminal of any other run, a task run paused on request, and an Auto-assign run that took nothing count as stopped. The queue needs it because today's `ended` listener names neither the run nor its outcome and `RunReporting` is called only on a project connected to Discord. Verified by run tests against the `vscode` stub for each kind of end.
-
----
-
 ## Start Queued Actions As They Fall Due
 
 Add the queue's engine: it starts each due action as the run its button starts today, by the path of its mission or idea, with its typed values and with the kept variant's lines read from the recipes at that moment, every edit made in the Settings window by then included and a kept variant deleted or renamed meanwhile falling back on the recipe's default, then marks the action running and, from the run's end, done or stopped, keeping every change in the stored queue. The queue runs by default with no limit on its runs and no setting for one, so an added action whose waits are done starts at once and four queued idea reviews start together, while under a pause runs already going go on to their end and nothing new starts. Verified by tests against the `vscode` stub of actions on two rows starting together, following one another, and holding the row behind a stopped run.
