@@ -212,5 +212,9 @@ The queue runs by default, so an added action whose waits are done starts at onc
 
 Whenever the project is open again, after a reload, a restart, or a close alike, the queue goes on without being asked: once the extension has activated and read the project's missions and ideas, every waiting action whose waits are done starts as it would have before. A row whose run was cut off stays held, with the rows that depend on it, and a queue the user had paused stays paused.
 
+### Waits in a circle
+
+The queue never holds a circle of waits. Before it takes a new or changed wait, a move of an action within its row, or the waits that adding a series would set, it follows the order of the waiting actions and their waits through all rows. A change that would make rows wait for each other, directly or through further rows, is refused: the queue stays as it was, and the user is told which rows and actions would wait for each other. A wait on an action already done counts for nothing in this check.
+
 ## Out of Scope
 

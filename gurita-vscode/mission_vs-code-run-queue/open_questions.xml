@@ -1,35 +1,4 @@
 <open-questions>
-  <open-question id="Waits in a circle">
-    <question>In the queue the user can make an action of one idea&apos;s or mission&apos;s row wait for an action of another row, and can move actions within a row afterwards. Two rows can so come to wait for each other, directly or through further rows, and then neither ever starts. Does the queue refuse a wait or a move that would close such a circle, or allow it and mark the rows that block each other?</question>
-    <applied-principle>Hold it by construction</applied-principle>
-    <applied-principle>One rule for every member</applied-principle>
-    <recommendation option="Refuse waits and moves">A circle can never resolve by itself, so one check that refuses every change closing one, be it a wait, a move, or a series, keeps an unattended queue from standing still by its own arrangement, and tells the user at the very click that would cause it; the rare rearrangement that passes through a circle is made by lifting one wait while the queue is paused.</recommendation>
-    <alternative id="Refuse waits and moves">
-      The queue never holds a circle. Before it takes a new or changed wait, a move within a row, or the waits a series would add, it follows the order of the waiting actions and their waits through all rows. A change that would close a circle is not made: the queue stays as it was, and the user is told which rows and actions would wait for each other. A wait on an action already done counts for nothing in this check.
-      <advantage>A queue left to run unattended can never stand still because of its own arrangement, and the user learns of the mistake at the click that would make it, while they still know what they meant.</advantage>
-      <drawback>Actions move one place at a time by small controls, so a rearrangement whose end is sound but whose way there passes through a circle is refused midway. The user must first remove a wait, make the moves, and set the wait again, and with the queue running by default an action freed that way may start at once unless the queue is paused first.</drawback>
-    </alternative>
-    <alternative id="Refuse waits, mark moves">
-      The two changes are treated differently. A wait that would close a circle, set singly or added by a series, is refused, with the rows and actions named that would wait for each other. A move within a row is always made; where it closes a circle, the actions that block each other are marked at once in the queue&apos;s window, each naming what it waits for, and the marks go by themselves once a further change opens the circle.
-      <advantage>It stops the plain mistake, picking a wait that can never end, yet leaves the step-by-step moves free, so a row can be rearranged through a passing circle without taking its waits apart.</advantage>
-      <drawback>The same fault is met with two rules, and both the refusal and the mark have to be built and explained. A circle left behind by a move still blocks its rows for good, seen only by a user who looks at the window; whether they are told beyond it depends on how the queue tells of a held row.</drawback>
-    </alternative>
-    <alternative id="Allow and mark">
-      Every wait and every move is taken, those a series adds included. As soon as a circle stands, the queue marks each action in it as blocked and names the actions it is blocked by. Actions ahead of the circle and rows outside it go on as planned. The marks go by themselves once the user removes or changes a wait, or moves or removes an action, so that the circle is open.
-      <advantage>No arrangement is ever refused, so changes can be made in any order, and one mark covers every way a circle can come about. It is in line with the queue refusing no action for its place in a row.</advantage>
-      <drawback>A circle that never can resolve is accepted into the queue. If the user overlooks the mark and leaves, the blocked rows and all that wait for them do nothing until they are back; whether anything outside the queue&apos;s window tells of it depends on how the queue tells of a held row.</drawback>
-    </alternative>
-    <alternative id="Offer to drop a wait">
-      The queue never holds a circle, but a change that would close one is not simply turned down. The user is shown the rows and actions that would wait for each other and is offered the standing waits in the circle: choosing one removes it and makes the wanted change in the same step, and cancelling leaves the queue as it was. This holds for waits, for moves, and for the waits a series adds.
-      <advantage>A circle mostly means that an earlier wait is outdated, and here the user turns the order round in one step, with no moment in between in which a freed action could start unintended.</advantage>
-      <drawback>It adds a dialog and the most to build and test, for a case that should be rare. In a circle through several rows, or a series that closes more than one, the choice of which wait to drop is hard to judge, and a wrong choice lets an action start before the work it was meant to follow.</drawback>
-    </alternative>
-    <alternative id="Allow without a check">
-      The queue never looks for circles, now or later in this mission. Every wait and every move is taken, and each blocked action looks like any other waiting one: its box and the marks between rows show what it waits for, and the user finds the circle by following them.
-      <advantage>Nothing is built beyond what the window draws anyway, and with the few rows one user lines up, two rows pointing at each other can be seen by eye.</advantage>
-      <drawback>Nothing tells a circle from an ordinary long wait. The rows never start, the notification that the whole queue is done never comes, and the user may find out only hours later, harder still when the circle runs through several rows or part of a row is scrolled out of sight.</drawback>
-    </alternative>
-  </open-question>
   <open-question id="Wait on a skipped action">
     <question>The queue passes over some actions without running them: a review round once no question is left open, an action on a mission already finished or an idea already promoted, and an answer whose question no longer stands. When an action of another row waits for one that was passed over like this, does its wait end as if that action were done, or does it stay held until the user changes the wait?</question>
     <applied-principle>One rule for every member</applied-principle>
