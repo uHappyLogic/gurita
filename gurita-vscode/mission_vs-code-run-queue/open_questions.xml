@@ -1,1 +1,41 @@
-<open-questions/>
+<open-questions>
+  <open-question id="Waits in a circle">
+    <question>In the queue the user can make an action of one idea&apos;s or mission&apos;s row wait for an action of another row, and can move actions within a row afterwards. Two rows can so come to wait for each other, directly or through further rows, and then neither ever starts. Does the queue refuse a wait or a move that would close such a circle, or allow it and mark the rows that block each other?</question>
+  </open-question>
+  <open-question id="Wait on a skipped action">
+    <question>The queue passes over some actions without running them: a review round once no question is left open, an action on a mission already finished or an idea already promoted, and an answer whose question no longer stands. When an action of another row waits for one that was passed over like this, does its wait end as if that action were done, or does it stay held until the user changes the wait?</question>
+  </open-question>
+  <open-question id="Overlapping derivations at once">
+    <question>Two missions with overlapping scopes and no wait set between them can both reach Derive and complete tasks at about the same time. The scope reads as free for both, since a mission holds it only once its derived tasks are committed, so the later one stops at the end of its derivation and its row is held. Does the queue keep the second action waiting while a run that is about to take an overlapping scope is going, or start both and let the later one stop?</question>
+  </open-question>
+  <open-question id="Variant unfit at its start">
+    <question>A queued action keeps the name of its variant, but the variant&apos;s lines are read only when the action starts. By then an edit may have given it an interactive line or a last line for Claude Desktop, neither of which can be queued, or its whole recipe may be gone or left with no variant on an enabled harness. What does the queue do when the turn of such an action comes: hold the row with the cause, skip the action, or start it with another variant where one can run?</question>
+  </open-question>
+  <open-question id="Hand run on a held row">
+    <question>A queued run stopped and its row is held, and the user then starts a run on that same mission or idea by hand from its page, for example to finish the work that stopped. When that run finishes, does the row go on with its next action by itself, or does it stay held until the user chooses Run again, Count as done, or Remove on the stopped action?</question>
+  </open-question>
+  <open-question id="Page buttons while paused">
+    <question>While the user has paused the whole queue, nothing new in it starts. When the user then clicks an action button on the page of a mission or an idea with nothing running, does the action start at once as a run started by hand, or is it placed in the paused queue and started only once the queue is resumed?</question>
+  </open-question>
+  <open-question id="Telling of a held row">
+    <question>A row of the queue can be held without a run stopping at that moment, as when its run was cut off by a reload or its mission&apos;s directory was removed unfinished, and a row stays held after the stopped run&apos;s terminal, which today keeps the bell on the side-bar row, was closed. Beside the mark in the queue&apos;s window, how is the user told that a row is held and waits for them: by a notification, by the bell on its side-bar row for as long as it is held, by both, or by neither?</question>
+  </open-question>
+  <open-question id="Terminal of a queued run">
+    <question>Starting a run today brings its terminal to the front and gives it the keyboard focus. The queue starts runs by itself, possibly while the user is typing elsewhere in VS Code. Does the terminal of a run the queue starts come to the front with the focus as today, come to the front without taking the focus, or stay in the background until the user opens it?</question>
+  </open-question>
+  <open-question id="Window of a promoted mission">
+    <question>When a promotion started by hand makes a new mission, the extension opens that mission&apos;s window by itself. When the queue runs the promotion, possibly several in a series while the user works on something else, does the new mission&apos;s window still open by itself?</question>
+  </open-question>
+  <open-question id="Mission actions without a promotion">
+    <question>Actions on a mission that does not exist yet stand in its idea&apos;s row behind the queued Promote to mission that is to make it. What becomes of them when the user removes that promotion or moves it behind them: does the queue refuse the change, remove them together with the promotion, or leave them in place and hold the row when their turn comes with no mission made?</question>
+  </open-question>
+  <open-question id="Series on derived tasks">
+    <question>The step that adds a whole series to the queue gives each row the fixed flow Promote to mission, Review requirements, Derive and complete tasks, Finish mission, from the row&apos;s present step on. For a mission whose tasks are already derived but not all completed, does the flow begin with Complete tasks, which goes on with the standing list, or with Derive and complete tasks, which derives the list anew?</question>
+  </open-question>
+  <open-question id="Series on unpicked questions">
+    <question>The step that adds a whole series to the queue gives each row the fixed flow Promote to mission, Review requirements, Derive and complete tasks, Finish mission, from the row&apos;s present step on. A mission that was already reviewed but whose open questions still lack a recommended pick would stop at Derive and complete tasks. With which action does the flow begin for such a mission: Review requirements again, Approve picks and review again, or Derive and complete tasks all the same?</question>
+  </open-question>
+  <open-question id="Series on a row in use">
+    <question>The step that adds a whole series to the queue may be given an idea or a mission whose row already holds waiting actions, some of them the same as those of the flow it adds. Does it add the full flow behind them, add only the actions of the flow the row does not hold yet, or refuse such a row?</question>
+  </open-question>
+</open-questions>
