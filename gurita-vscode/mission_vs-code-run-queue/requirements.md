@@ -220,5 +220,9 @@ The queue never holds a circle of waits. Before it takes a new or changed wait, 
 
 An action the queue passed over without a run counts as done for every action of another row that waits for it, whatever the cause: a review round skipped after convergence, an action on a mission already finished or an idea already promoted, or an answer, chosen alternative, or input whose question no longer stands. The waiting action starts as soon as nothing else holds it, just as the skipped action's own row goes on.
 
+### Variant unfit at its start
+
+When the turn comes of an action whose kept variant can no longer be queued, the action starts with another variant of its recipe wherever one can be queued: the recipe's default where it fits, and otherwise the first one that does. This holds for a variant edited meanwhile to hold an interactive line or a last line for Claude Desktop as well as for one deleted, renamed, or put on a disabled harness, and the box names the variant that ran in place of the chosen one. Where no variant of the recipe can be queued, or the recipe itself is gone, the action stays waiting in its place with the cause shown and starts by itself once one can.
+
 ## Out of Scope
 
