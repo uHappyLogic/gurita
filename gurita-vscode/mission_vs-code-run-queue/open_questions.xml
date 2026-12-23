@@ -1,6 +1,41 @@
 <open-questions>
   <open-question id="Waits between rows">
     <question>The queue&apos;s window holds one row per idea or mission, and runs of missions that do not depend on each other may go side by side, but nothing in the project records that one mission or idea depends on another. What makes a queued action wait for another row: a wait the user sets, a wait the queue works out by itself, such as from two missions&apos; overlapping scopes, or both, and so what holds between two rows for which nothing was set?</question>
+    <alternative id="User-set waits only">
+      Only a wait the user sets makes an action wait for another row. The queue works out nothing by itself, and two rows for which nothing was set are independent and may run side by side.
+      <advantage>One rule explains the whole queue: every wait in the window is one the user put there. It covers ideas and missions alike, including an order that follows a plan rather than scopes, as the series of ideas in the idea document does.</advantage>
+      <drawback>A forgotten wait shows only when it does harm: of two missions with overlapping scopes, the later one&apos;s Derive and complete tasks meets the scope gate, possibly in the middle of an unattended queue. A long series also needs every one of its waits set. How much a forgotten wait costs depends on what the queue does when an action&apos;s scope is held at its turn.</drawback>
+    </alternative>
+    <alternative id="User-set waits with an overlap notice">
+      Only a wait the user sets makes an action wait, and rows with nothing set are independent. The queue compares the scopes of the missions in it and, where two overlap with no wait between them, says so in its window without adding a wait or holding anything.
+      <advantage>The user is told of the one conflict the project&apos;s data can show while still lining the work up, and the queue still never waits for a reason the user did not set.</advantage>
+      <drawback>The notice protects only a user who reads it and acts on it; left alone, the overlapping rows still start side by side. It says nothing about ideas, which have no scope until they are promoted.</drawback>
+    </alternative>
+    <alternative id="Waits from overlapping scopes only">
+      The queue works out every wait itself: where two missions&apos; scopes are the same directory or one contains the other, the row queued later waits for the one queued earlier. The user can set no wait, and all other rows, every idea&apos;s included, are independent.
+      <advantage>The user has nothing to set or forget, and the waits follow the same path comparison as the plugin&apos;s scope gate, so they match what would really stop a run.</advantage>
+      <drawback>An idea has no scope, so the queue cannot make the next idea&apos;s promotion wait for the mission before it: in a series, ideas would be promoted and reviewed before the work they build on exists. Two missions that depend on each other in disjoint scopes cannot be ordered at all.</drawback>
+    </alternative>
+    <alternative id="Both, overlap waits fixed">
+      The user sets waits between any rows, and the queue adds one itself wherever two missions&apos; scopes overlap, the row queued later waiting for the earlier one. The user cannot remove a wait the queue added. Rows with nothing set and no overlap, every idea&apos;s included, are independent.
+      <advantage>Two missions the scope gate keeps apart can never be planned side by side by mistake, while the user can still order ideas and missions whose dependency no scope shows.</advantage>
+      <drawback>The user cannot override a wait that is broader than needed. Preparing an overlapping mission is not gated, and the goal wants it done while another mission&apos;s tasks are completed, so this works only if a wait can hold single actions rather than whole rows. A series of ideas still needs its waits set by hand.</drawback>
+    </alternative>
+    <alternative id="Both, overlap waits removable">
+      The user sets waits between any rows, and where two missions&apos; scopes overlap the queue puts one in itself, the row queued later waiting for the earlier one. It stands as an ordinary wait that the user can change or remove. Rows with no wait left between them, every idea&apos;s included, are independent.
+      <advantage>The conflict the project&apos;s data can show is covered without the user doing anything, and the user keeps the last word over every wait in the window.</advantage>
+      <drawback>The queue must remember which of its waits the user removed so as not to add them again, and a removed one brings back the clash at the scope gate. Ideas get no wait of their own, so a series of them is protected only where the user set one.</drawback>
+    </alternative>
+    <alternative id="Each row waits for the row above">
+      A row added to the queue waits for the row above it unless the user says otherwise. The user removes that wait to let two rows run side by side, or points it at another row. Scopes are not looked at, so with nothing set the queue runs one row after another.
+      <advantage>A series of ideas and missions, the queue&apos;s main use, is in the right order with no wait set, and forgetting something costs time rather than causing a clash. It needs no knowledge of scopes, so it treats ideas and missions alike.</advantage>
+      <drawback>Independent work runs side by side only after the user frees it row by row, such as Review idea on four ideas, and one stuck row can hold unrelated ones below it. Nothing keeps the user from freeing two missions whose scopes overlap.</drawback>
+    </alternative>
+    <alternative id="Wait unless scopes are disjoint">
+      With nothing set, a row waits for the nearest row above it that the queue cannot tell is independent: two missions whose scopes do not overlap run side by side, while overlapping missions, and any pair with an idea in it, whose scope is unknown, run in the order of their rows. The user can add a wait or remove any the queue worked out.
+      <advantage>A series of ideas and overlapping missions is ordered with nothing set, and missions in separate directories still run side by side with nothing set.</advantage>
+      <drawback>It is the hardest rule to foresee: a row&apos;s waits depend on scopes the user may not have in mind, and they can change once a promotion gives an idea&apos;s work a scope. Disjoint scopes do not prove independence, so a dependency between two such missions still has to be set, and several ideas reviewed in one go run one by one until the user frees them.</drawback>
+    </alternative>
   </open-question>
   <open-question id="Ends of a wait">
     <question>The queue&apos;s window marks where one row, an idea&apos;s or a mission&apos;s, waits for another. Between what does such a wait hold: one whole row and another whole row, or one chosen action and one chosen action of the other row, so that a mission can be promoted and reviewed while another&apos;s tasks are completed and only its Derive and complete tasks waits for the other&apos;s Finish mission?</question>
