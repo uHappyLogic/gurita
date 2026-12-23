@@ -1,54 +1,4 @@
 <open-questions>
-  <open-question id="Finished work in the window">
-    <question>What becomes of an action in the queue&apos;s window once its run has finished, and of a row once all its actions have, its mission&apos;s directory perhaps removed by Finish mission: do they stay shown as done, and until when, or do they leave the window at once?</question>
-    <applied-principle>In sight, detail beside</applied-principle>
-    <recommendation option="Until the user clears them">A user back from a long unattended series finds every step that was done, in its order and with its row, a finished mission&apos;s included, and one control clears it all, whereas any rule by which done work leaves by itself hides a success nobody has seen yet or never clears for the user who keeps the queue busy.</recommendation>
-    <alternative id="Until the user clears them">
-      Finished actions and completed rows stay in place at full size, marked done, until the user removes them with a control that clears one completed row or everything done. Nothing done leaves by itself. A row whose mission&apos;s directory was removed keeps its noted title and path, and can open that finished mission&apos;s window.
-      <advantage>Nothing disappears unseen: however long the user was away, the window still shows every step that was done and in what order, until they have taken note of it.</advantage>
-      <drawback>Clearing becomes a chore, and until it is done the rows and boxes still to run are pushed to the right and down among done ones. Whether the done marks outlast a reload depends on where the queue is kept.</drawback>
-    </alternative>
-    <alternative id="Leave at once">
-      A finished action&apos;s box leaves the window the moment its run is counted as done, and a row leaves with its last action. The window holds only what is going, held, or waiting. How a run ended is read where it is today: the mission&apos;s or idea&apos;s page and the run&apos;s notification, and for a finished mission the side bar&apos;s Finished missions row.
-      <advantage>The window stays short and the next action always stands at the left end of its row, with nothing to clear, no done state to store, and no row whose mission&apos;s directory is gone.</advantage>
-      <drawback>The window cannot tell how far the queue has come: a user returning to a long series sees only what is left, and a page tells only a subject&apos;s last run, so the earlier steps of a row are to be read from the git log.</drawback>
-    </alternative>
-    <alternative id="Until the row is done">
-      A finished action stays in its place, marked done, as long as its row still holds an action that is not done. When the row&apos;s last action finishes, the whole row leaves the window by itself, whether or not its mission&apos;s directory still stands.
-      <advantage>Every row still at work shows its own progress, done steps beside coming ones, while completed rows clear themselves away and no row outlives its work.</advantage>
-      <drawback>A completed row vanishes just when it succeeded, so after a night&apos;s series the missions carried through are missing from the window, and a row of many rounds or answers pushes its going action to the right behind done boxes.</drawback>
-    </alternative>
-    <alternative id="Until the whole queue is done">
-      Finished actions and completed rows all stay in place, marked done, as long as any row holds work, and also after the last action has finished. They leave together, by themselves, when the user next adds an action to a queue that has nothing left to do. A row whose mission&apos;s directory was removed keeps the title and path the queue noted for it.
-      <advantage>One lined-up series reads as a whole from its first step to its last, with the marks between rows intact, and the user finds the full result on coming back without ever having to clear anything.</advantage>
-      <drawback>A queue that is topped up before it runs empty never clears, so done rows and boxes pile up for just the user who keeps it busy, and when it does clear the user has no say in it.</drawback>
-    </alternative>
-    <alternative id="Folded until cleared">
-      Finished actions stay until the user clears them, but folded: in a row still at work they shrink into one box at its left end that gives their count, and a completed row moves into a collapsed Finished section beneath the rows at work. A click unfolds either one. A row whose mission&apos;s directory was removed keeps its noted title and path there, and can open that finished mission&apos;s window.
-      <advantage>The work ahead stays in front, with each going action near the left end of its row, while the whole record of what the queue did is one click away.</advantage>
-      <drawback>It is the most to build and test in a plain DOM page: two folded forms, their unfolding, the clearing, and marks between rows whose far end is now folded or in another section.</drawback>
-    </alternative>
-    <alternative id="Until a fixed limit">
-      Finished actions and completed rows stay in place, marked done, and leave by themselves once they pass a limit set in the extension, either an age, such as a day after their end, or a count, such as the last few done boxes of a row and the last few completed rows.
-      <advantage>The user sees what was done lately, last night&apos;s series included, while the window&apos;s length stays bounded without any clearing by hand.</advantage>
-      <drawback>Any limit is arbitrary: a series longer than the count or older than the age shows with its beginning missing, and a user who does not know the limit cannot tell a step that left from one that was never queued.</drawback>
-    </alternative>
-    <alternative id="Only completed rows stay">
-      A finished action&apos;s box leaves at once, so a row at work holds only what is still to run. When its last action finishes, the row stays as a single line saying that the idea&apos;s or mission&apos;s queued work is done and when, until the user clears it. A row whose mission&apos;s directory was removed keeps its noted title and path, and can open that finished mission&apos;s window.
-      <advantage>It answers what a returning user asks first, which ideas and missions were carried through, at the cost of one short line each, and rows at work never fill with done boxes.</advantage>
-      <drawback>Within a row at work nothing shows what has already run, so the third of five equal review rounds looks like the first of three, and the done lines still have to be cleared by hand.</drawback>
-    </alternative>
-    <alternative id="Empty row while its subject lives">
-      A finished action&apos;s box leaves at once, but the row itself stays, empty if need be, as long as its mission is live or its idea stands. It leaves when that mission or idea is gone, so a mission&apos;s row goes as Finish mission removes the directory.
-      <advantage>The rows are a stable set of places to queue on: a mission whose actions have all run keeps its row, ready to take the next one, and the rows match what the side bar lists as live.</advantage>
-      <drawback>Empty rows of missions and ideas with nothing queued take up the window, while nothing done is shown at all and a mission carried through to its finish vanishes without a trace there.</drawback>
-    </alternative>
-    <alternative id="Full row while its subject lives">
-      Finished actions stay in their row, marked done, and the row stays after its last action, both as long as the mission is live or the idea stands. The whole row leaves by itself when that mission or idea is gone, so a mission&apos;s row goes as Finish mission removes the directory.
-      <advantage>Each row is the full course of what the queue ran on a live mission or idea, across several rounds of queueing, and its removal has a natural moment that needs neither clearing nor a limit.</advantage>
-      <drawback>The missions the queue carries to their finish, its main use, disappear from the window on success, while the done boxes of an idea or a mission left lying stay and grow for as long as it stands.</drawback>
-    </alternative>
-  </open-question>
   <open-question id="Interactive actions queued">
     <question>Discuss, New task, Ask in mission context, Ask in idea context, and Give input on a decision run as interactive sessions that end only when the user leaves them, and a project&apos;s own recipe may hold such a line too, while the queue is to wait for the user only where a task requires their presence. Can actions holding an interactive line be queued?</question>
     <applied-principle>Goal&apos;s wording is the bar</applied-principle>
@@ -692,7 +642,6 @@
     <question>A queued answer, chosen alternative, or idea input names its open question by Short Title, and an action before it in the row may have removed that question or replaced its alternatives, so that the run would stop without recording anything. What does the queue do with such an action and its typed text: skip it and go on, or hold the row, and is the text kept for the user?</question>
     <applied-principle>A person&apos;s own work survives</applied-principle>
     <applied-principle>Goal&apos;s wording is the bar</applied-principle>
-    <depends-on question="Finished work in the window" option="Until the user clears them"/>
     <recommendation option="Skip and keep the text">The queue may wait for the user only over a task, so the row goes on, and what the user typed stands nowhere else, so it stays with its box, marked as not recorded with the reason, until they have read it, used it again, or cleared it.</recommendation>
     <alternative id="Skip and keep the text">
       Just before the action would start, the queue looks its Short Title up in the mission&apos;s or idea&apos;s open questions, and for a chosen alternative its id too. Where either is missing, the action is passed over without a run and the row goes on. The action is marked as not recorded, with the question it named, the reason, and its typed text or chosen alternative, which the user can read, copy, or use for a new action until they dismiss it.

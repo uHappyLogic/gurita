@@ -104,5 +104,9 @@ A Queue icon stands beside the Settings gear everywhere that gear stands in a ti
 
 What can be started from a spot can be queued from it. An action can be added inside the queue's window, from every action button of a mission's page and an idea's window, their question cards included, and from the side bar's rows for what those rows start today, which is the promotion on an idea's row. A mission's side-bar row, which starts no action today, gets none to queue.
 
+### Finished work in the window
+
+Finished actions and completed rows stay in place in the queue's window at full size, marked done, until the user removes them with a control that clears one completed row or everything done. Nothing done leaves by itself. A row whose mission's directory was removed by its finish keeps its noted title and path, and can open that finished mission's window.
+
 ## Out of Scope
 
