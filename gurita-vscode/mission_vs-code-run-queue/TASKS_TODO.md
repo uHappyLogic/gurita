@@ -1,11 +1,5 @@
 # TASKS TODO
 
-## Keep The Queue In Workspace State
-
-Add a module importing nothing from `vscode` that holds the whole queue, its rows, one per idea or mission, each row's actions in their order with their state, kept variant name, and typed answers and inputs, the waits between actions, and whether the queue is paused, and keeps it in the extension's `workspaceState` under a key of its own, read back through a check of its form. Every later queue task builds on it, and nothing of it is written into the project's tree or the user's home. Verified by unit tests that a stored queue is read back whole and that a stored value not in form is passed over.
-
----
-
 ## Change Waiting Actions And Their Waits
 
 On the queue's model, let a waiting action be removed, moved within its row, have another inserted before it, have its variant and its typed text changed, and have what it waits for set, changed, or removed, a wait holding between two single chosen actions of different rows and standing only where the user set one, while an action that runs is fixed. A new or changed wait or a move that would make rows wait for each other, directly or through further rows, is refused with the queue left as it was and the rows and actions of the circle named, a wait on an action already done counting for nothing. Verified by unit tests of each change and of direct and indirect circles.

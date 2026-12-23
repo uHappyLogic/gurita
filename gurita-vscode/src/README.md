@@ -7,6 +7,7 @@ This folder holds the TypeScript of the VS Code extension: the extension host co
 - → `notes/extension.md` — The package, Node through nvm, and where the build and the use of the extension are told. Read it before changing a dependency, the build, or what the extension does.
 - → `notes/discord-bridge.md` — What the bridge keeps and how it is tested. Read it before changing a `discord*.ts` or its tests.
 - → `notes/idea-skills.md` — The form of an idea's document, which `ideaDocument.ts` parses and changes with. Read it before changing that parser.
+- **What is lost of the stored queue only holds work back.** `queue.ts` reads the queue from `workspaceState` so that a value not in form never lets an action start early: a row with one bad action is passed over whole, a wait naming an action the queue does not hold is kept and goes on holding, a pause not in form reads as paused, and ids are never used again. A field or state added to an action is added to its reader too, which drops every field it does not know and passes over a row holding a state it does not know. Reason: a queued action starts by itself, on the strength of what stands before it. Retired forms: none recorded.
 
 ## Commands
 

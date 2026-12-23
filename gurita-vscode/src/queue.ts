@@ -1,0 +1,186 @@
+// The run queue as it stands: the actions the user lined up on the project's ideas and missions, one
+// row per idea or mission, each row's actions going one after another in their order, and whether the
+// queue is paused. An action holds its state, what it runs (a recipe by its name in the variant
+// chosen as it was queued, or Auto-assign, which is no recipe), the values its run is filled with,
+// the question it was queued on and the typed text included, and, where the user set one, the one
+// action of another row it waits for. Rows and actions carry ids of their own that are never used
+// again, so a wait keeps naming the one action it was set on through every move.
+//
+// The whole queue is kept in the project's `workspaceState` under a key of its own (`QUEUE_KEY`),
+// beside the variant selections and the assignment stores, so it belongs to one machine's workspace
+// and survives a reload; nothing of it is written into the project's tree or the user's home. A
+// stored value is read back through a check of its form that can only hold work back, never let it
+// start early: a row with anything not in form is passed over whole, since its actions stand on one
+// another, a wait on an action the queue does not hold is kept, still waiting, and a pause not in
+// form reads as paused. This module imports nothing from `vscode`: the extension hands it its
+// `workspaceState` as a `WorkspaceStorage`.
+
+import { randomUUID } from 'node:crypto';
+import type { WorkspaceStorage } from './assignmentStores';
+
+/** The `workspaceState` key the queue is kept under. */
+export const QUEUE_KEY = 'gurita.queue';
+
+/** Every state an action of the queue can be in: `skipped` is one the queue passed over without a run. */
+export const ACTION_STATES = ['waiting', 'running', 'done', 'stopped', 'skipped'] as const;
+
+/** The state of one action of the queue. */
+export type ActionState = (typeof ACTION_STATES)[number];
+
+/** What an action runs: the recipe of that name, in the variant chosen as it was queued, or Auto-assign, which has neither. */
+export type QueuedRun = { readonly kind: 'recipe'; readonly recipe: string; readonly variant: string } | { readonly kind: 'autoAssign' };
+
+/** One action of a row. */
+export interface QueuedAction {
+  /** The action's own id, the one a wait names it by. */
+  readonly id: string;
+  readonly state: ActionState;
+  readonly run: QueuedRun;
+  /**
+   * The values its run is filled with beyond the path of its mission or idea, which its row holds,
+   * by placeholder name (`Short Title`, `answer text`), each exactly as typed, line breaks included.
+   */
+  readonly values: Readonly<Record<string, string>>;
+  /**
+   * The id of the action of another row it waits for, left out where the user set no wait. It may
+   * name an action the queue no longer holds, one the user removed, which holds this one until the
+   * wait is changed.
+   */
+  readonly waitsFor?: string;
+}
+
+/** What a row stands for: a live mission or an idea. */
+export type RowKind = 'mission' | 'idea';
+
+/** One row of the queue: its idea or mission, by path, with the title noted for it, and its actions in the order they run. */
+export interface QueueRow {
+  readonly id: string;
+  readonly kind: RowKind;
+  readonly path: string;
+  readonly title: string;
+  readonly actions: readonly QueuedAction[];
+}
+
+/** The whole queue: its rows from top to bottom, no two of one idea or mission, and whether it is paused. */
+export interface Queue {
+  readonly paused: boolean;
+  readonly rows: readonly QueueRow[];
+}
+
+/** The queue of a project nothing was queued on yet: no row, and not paused, since the queue runs by default. */
+export const EMPTY_QUEUE: Queue = { paused: false, rows: [] };
+
+/** A fresh id for a row or an action, one no other row or action ever held. */
+export function newQueueId(): string {
+  return randomUUID();
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function isFilled(value: unknown): value is string {
+  return typeof value === 'string' && value.trim() !== '';
+}
+
+/** What a stored action runs, or undefined when it is not in form. */
+function readRun(value: unknown): QueuedRun | undefined {
+  if (!isRecord(value)) {
+    return undefined;
+  }
+  if (value.kind === 'autoAssign') {
+    return { kind: 'autoAssign' };
+  }
+  return value.kind === 'recipe' && isFilled(value.recipe) && isFilled(value.variant)
+    ? { kind: 'recipe', recipe: value.recipe, variant: value.variant }
+    : undefined;
+}
+
+/** A stored action's values, every one a text, the empty one included, or undefined when they are not in form. */
+function readValues(value: unknown): Record<string, string> | undefined {
+  if (!isRecord(value)) {
+    return undefined;
+  }
+  const entries = Object.entries(value);
+  return entries.every((entry): entry is [string, string] => typeof entry[1] === 'string') ? Object.fromEntries(entries) : undefined;
+}
+
+/** The action a stored value holds, its known fields alone, or undefined when it is not in form. */
+function readAction(value: unknown): QueuedAction | undefined {
+  if (!isRecord(value) || !isFilled(value.id)) {
+    return undefined;
+  }
+  const state = ACTION_STATES.find((each) => each === value.state);
+  const run = readRun(value.run);
+  const values = readValues(value.values);
+  if (state === undefined || run === undefined || values === undefined || (value.waitsFor !== undefined && !isFilled(value.waitsFor))) {
+    return undefined;
+  }
+  return { id: value.id, state, run, values, ...(value.waitsFor === undefined ? {} : { waitsFor: value.waitsFor }) };
+}
+
+/**
+ * The row a stored value holds, its known fields alone, or undefined when it or any action of it is
+ * not in form, two actions of one id and a wait on an action of the row itself included.
+ */
+function readRow(value: unknown): QueueRow | undefined {
+  if (!isRecord(value) || !isFilled(value.id) || !isFilled(value.path) || typeof value.title !== 'string' || !Array.isArray(value.actions)) {
+    return undefined;
+  }
+  if (value.kind !== 'mission' && value.kind !== 'idea') {
+    return undefined;
+  }
+  const actions: QueuedAction[] = [];
+  for (const each of value.actions) {
+    const action = readAction(each);
+    if (action === undefined) {
+      return undefined;
+    }
+    actions.push(action);
+  }
+  const ids = new Set(actions.map((action) => action.id));
+  if (ids.size < actions.length || actions.some((action) => action.waitsFor !== undefined && ids.has(action.waitsFor))) {
+    return undefined;
+  }
+  return { id: value.id, kind: value.kind, path: value.path, title: value.title, actions };
+}
+
+/**
+ * The queue a stored value holds, as the module's header states: its rows in form in their order, a
+ * row passed over whole when anything in it is not in form, or when a row before it holds its id,
+ * its idea or mission, or the id of one of its actions; paused unless the value says it is not. A
+ * value holding no list of rows is the empty queue.
+ */
+export function readQueue(value: unknown): Queue {
+  if (!isRecord(value) || !Array.isArray(value.rows)) {
+    return EMPTY_QUEUE;
+  }
+  const rows: QueueRow[] = [];
+  const actions = new Set<string>();
+  for (const each of value.rows) {
+    const row = readRow(each);
+    if (
+      row === undefined ||
+      rows.some((kept) => kept.id === row.id || (kept.kind === row.kind && kept.path === row.path)) ||
+      row.actions.some((action) => actions.has(action.id))
+    ) {
+      continue;
+    }
+    rows.push(row);
+    row.actions.forEach((action) => actions.add(action.id));
+  }
+  return { paused: value.paused !== false, rows };
+}
+
+/** The queue `storage` holds. */
+export function storedQueue(storage: WorkspaceStorage): Queue {
+  return readQueue(storage.get(QUEUE_KEY));
+}
+
+/**
+ * Keeps `queue` in `storage`, whole, in place of the one it holds. The update is made before the
+ * call returns, so a read of `storage` right after it finds the new queue.
+ */
+export async function keepQueue(storage: WorkspaceStorage, queue: Queue): Promise<void> {
+  await storage.update(QUEUE_KEY, queue);
+}
