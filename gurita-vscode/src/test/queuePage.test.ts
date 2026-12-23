@@ -158,7 +158,7 @@ function waitingLane(...ids: string[]): unknown {
   return { paused: false, lanes: [{ ...LANES[0], boxes }] };
 }
 
-test("a waiting action's box has a button for each change it takes, one that has started has none, and nothing can be dragged", () => {
+test("a waiting action's box has a button for each change it takes, one that runs or is done has none, and nothing can be dragged", () => {
   const page = load(waitingLane('typed', 'plain'));
   const groups = parts(page.root, 'queue-changes');
   const buttons = groups.map((group) => parts(group, 'queue-change'));
@@ -176,9 +176,25 @@ test("a waiting action's box has a button for each change it takes, one that has
 
   const started = load();
   assert.strictEqual(parts(started.root, 'queue-changes').length, 6, 'the line keeps its space beneath every box');
-  assert.deepStrictEqual(parts(started.root, 'queue-change'), []);
+  assert.ok(parts(started.root, 'queue-change').every((each) => each.dataset.focus?.endsWith('-b1')), 'the stopped one alone has any');
   const source = fs.readFileSync(path.join(__dirname, '..', '..', 'src', 'webview', 'queue.ts'), 'utf8');
   assert.doesNotMatch(source, /draggable|dragstart|pointerdown|mousedown/);
+});
+
+test('the box of a stopped action offers three choices, each posted for it, and the focus goes to its lane as the choice is made', () => {
+  const page = load();
+  const [group] = parts(page.root, 'queue-changes').filter((each) => parts(each, 'queue-change').length > 0);
+  assert.strictEqual(group.getAttribute('aria-label'), 'Go on after Give input stopped');
+  const choices = parts(group, 'queue-change');
+  assert.deepStrictEqual(choices.map(text), ['Run again', 'Count as done', 'Remove']);
+  assert.ok(choices.every((each) => each.tagName === 'button' && !each.disabled && each.getAttribute('aria-disabled') === undefined));
+  choices.forEach((each) => each.click());
+  assert.deepStrictEqual(page.posted.slice(1), ['runAgain', 'countAsDone', 'remove'].map((change) => ({ type: 'changeAction', action: 'b1', change })));
+  page.activate(choices[1]);
+  const [input, ...others] = LANES[1].boxes;
+  page.send({ type: 'queue', queue: { paused: false, lanes: [LANES[0], { ...LANES[1], boxes: [{ ...input, state: 'done', line: 'Finished' }, ...others] }] } });
+  assert.deepStrictEqual(parts(page.root, 'queue-change'), [], 'none is left once it is done');
+  assert.strictEqual(page.root.querySelector('[data-focus="track-row-b"]')?.focused, true);
 });
 
 test('the focus follows an action moved by keyboard, to the end of its row too, and goes to the lane once its action is removed', () => {

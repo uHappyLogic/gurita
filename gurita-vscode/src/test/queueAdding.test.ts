@@ -447,6 +447,10 @@ test('an action that has started or gone is changed no more, also where it does 
     await change('a1', name);
     assert.deepStrictEqual([shown, inputs, errors], [[], [], ['The action was not changed: the action is not waiting any more.']], name);
   }
+  for (const name of ['runAgain', 'countAsDone']) {
+    await change('a1', name);
+    assert.deepStrictEqual(errors, ['The action was not changed: the action is not stopped any more.'], name);
+  }
   await change('nowhere', 'remove');
   assert.deepStrictEqual(errors, ['The action was not changed: the action is no longer in the queue.']);
   await change('a2', 'constructor');

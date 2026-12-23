@@ -1,11 +1,5 @@
 # TASKS TODO
 
-## Offer Three Choices On A Stopped Action
-
-The queue never runs a stopped action again by itself, and only the user sets its row going, from three choices on the stopped action's box: Run again, which starts it from its first line; Count as done, which marks it done, lets the row go on, and ends any wait another row has on it; and Remove, which takes it out and lets its own row go on, while a row that waited for it stays held until the user changes that wait. Verified by engine and page tests of each choice.
-
----
-
 ## Keep And Clear Finished Queue Work
 
 Finished actions and completed rows stay in place in the queue's window at full size, marked done, and nothing done leaves by itself: the user removes them with a control that clears one completed row or everything done. A row whose mission's directory was removed by its finish keeps its noted title and path and can open that finished mission's window. Verified by page and window tests of a done row kept, cleared, and opened.

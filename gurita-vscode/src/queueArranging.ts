@@ -2,7 +2,8 @@
 // window: the variant it runs, picked from those the queue offers for its recipe now, its typed
 // text, edited in the input panel opened on the text it holds, and the action of another row it
 // waits for, picked from a list naming each action's mission or idea beside it, or none. All of it
-// works by keyboard. As in `queueAdding.ts`, nothing here changes the queue: the window makes the
+// works by keyboard. Whether a stopped action can be run again in the variant it holds is told here
+// too, with nothing asked. As in `queueAdding.ts`, nothing here changes the queue: the window makes the
 // change on the queue as it stands once all was given. A pick dismissed or a panel closed changes
 // nothing.
 
@@ -14,7 +15,7 @@ import { ActionState, Queue, QueuePlace, countsAsDone } from './queue';
 import { rowActions } from './queueActions';
 import { Choice, pick, pickVariant, refuse } from './queueAdding';
 import { actionName, placeName, rowName, subjectOf, typedName } from './queueBoxes';
-import { offeredVariants } from './queueVariants';
+import { offeredVariants, queueRefusal } from './queueVariants';
 import { PANEL_VALUES, PROMPTS } from './typedValues';
 
 /** The entry that takes a wait away, and what is told when no other row holds an action to wait for. */
@@ -46,6 +47,20 @@ export async function askOtherVariant(context: vscode.ExtensionContext, queue: Q
   }
   const variant = await pickVariant(`Variant of ${placeName(queue, place)}`, name, offered, read.disabled, run.variant, 'Kept now');
   return variant?.name === run.variant ? undefined : variant?.name;
+}
+
+/**
+ * Why the stopped action at `place` cannot be run again, in words for the user, or undefined where it
+ * can: a run started by hand may stand there in a variant the queue does not take. A variant or
+ * a recipe the recipes hold no more refuses nothing, being met as the action starts.
+ */
+export function againRefusal(context: vscode.ExtensionContext, { action: { run } }: QueuePlace): string | undefined {
+  const read = run.kind === 'recipe' ? readRecipeList(context) : undefined;
+  if (run.kind !== 'recipe' || read === undefined || read.state === 'failed') {
+    return undefined;
+  }
+  const variant = read.recipes.find((each) => each.name === run.recipe)?.variants.find((each) => each.name === run.variant);
+  return variant === undefined ? undefined : queueRefusal(actionName(run), variant, read.disabled);
 }
 
 /** Asks for the typed text of the action at `place` in the input panel, opened on the one it holds, and gives it back with its placeholder's name. */

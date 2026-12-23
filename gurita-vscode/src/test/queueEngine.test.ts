@@ -702,12 +702,91 @@ test('a run by hand leaves a row held by a stopped action as it is, however it e
   }
 });
 
+/** Makes `change` to the action of the id `action`, as the button of its box in the queue's window does. */
+const choose = (action: string, change: string) => receivers.get('gurita.queue')?.({ type: 'changeAction', action, change });
+
+/** Lays a row whose first action stops on its second line, one more waiting in it, and a row waiting for the stopped one, and lets it stop. */
+async function stopFirst(): Promise<void> {
+  await begin(row(ALPHA, act('a1', ...REVIEW), act('a2', ...FINISH)), row(BETA, act('b1', ...FINISH, { waitsFor: 'a1' })));
+  await until(() => terminals.length === 1, 'the row started');
+  endRun(ALPHA, { outcome: 'stopped', line: 2, total: 4, skill: 'review-mission-requirements' });
+  await until(() => states().a1 === 'stopped', 'the stop is marked');
+  pane.refreshMissions(context);
+  await calm();
+  assert.deepStrictEqual([states(), terminals.length], [{ a1: 'stopped', a2: 'waiting', b1: 'waiting' }, 1], 'nothing runs it again by itself');
+}
+
+test('Run again starts a stopped action anew from its first line, and what it held goes on once it finished', async () => {
+  await stopFirst();
+  const first = handed(terminals[0]);
+  choose('a1', 'runAgain');
+  await until(() => terminals.length === 2, 'it started again');
+  assert.deepStrictEqual(handed(terminals[1]), first, 'as the whole run it was');
+  assert.deepStrictEqual(states(), { a1: 'running', a2: 'waiting', b1: 'waiting' });
+  assert.strictEqual(model.placeOf(queue(), 'a1')?.action.end, undefined, 'where it stopped before is forgotten');
+  endRun(ALPHA);
+  await until(() => states().a2 === 'running' && states().b1 === 'running', 'its row and the one waiting for it went on');
+  assert.deepStrictEqual([states().a1, errors], ['done', []]);
+});
+
+test('Count as done lets the row of a stopped action go on and ends the wait another row has on it, with no run', async () => {
+  await stopFirst();
+  choose('a1', 'countAsDone');
+  await until(() => states().a2 === 'running' && states().b1 === 'running', 'both rows went on');
+  assert.deepStrictEqual([states().a1, terminals.length, errors], ['done', 3, []]);
+});
+
+test('Remove lets the row of a stopped action go on, and a row that waited for it stays held until its wait is changed', async () => {
+  await stopFirst();
+  choose('a1', 'remove');
+  await until(() => states().a2 === 'running', 'its own row went on');
+  endRun(ALPHA);
+  await until(() => states().a2 === 'done', 'its own row is done');
+  await calm();
+  assert.deepStrictEqual([states(), terminals.length], [{ a2: 'done', b1: 'waiting' }, 2]);
+  picks = ['Wait for no other row'];
+  choose('b1', 'wait');
+  await until(() => states().b1 === 'running', 'the other row started once its wait was taken away');
+  assert.deepStrictEqual(errors, []);
+});
+
+test('under a pause an action to run again waits for the queue to be resumed, and behind a run by hand for its end', async () => {
+  await stopFirst();
+  setPaused(true);
+  choose('a1', 'runAgain');
+  await until(() => states().a1 === 'waiting', 'it waits');
+  await calm();
+  assert.strictEqual(terminals.length, 1);
+  setPaused(false);
+  await until(() => terminals.length === 2, 'it started');
+
+  await stopFirst();
+  byHand(ALPHA);
+  choose('a1', 'runAgain');
+  await until(() => rowStates(ALPHA).length === 3, 'the run by hand is taken in');
+  await calm();
+  assert.deepStrictEqual([rowStates(ALPHA), terminals.length], [['running', 'waiting', 'waiting'], 2]);
+  endRun(ALPHA);
+  await until(() => states().a1 === 'running', 'it started behind it');
+});
+
+test('a stopped run by hand in a variant the queue does not take is not run again, told with the reason, and is still counted as done', async () => {
+  const stopped = act('a1', 'discuss-in-mission-context', 'fable high', { state: 'stopped', values: { question: 'Why?' } });
+  await begin(row(ALPHA, stopped, act('a2', ...FINISH)));
+  choose('a1', 'runAgain');
+  await until(() => errors.length > 0, 'the refusal is told');
+  await calm();
+  assert.match(errors[0], /^The action was not run again: .+ cannot be queued in its variant fable high: it holds an interactive line/);
+  assert.deepStrictEqual([states(), terminals.length], [{ a1: 'stopped', a2: 'waiting' }, 0]);
+  choose('a1', 'countAsDone');
+  await until(() => states().a2 === 'running', 'the row went on');
+});
+
 test('a run by hand still going once the stopped action holds the row no more is part of the row from then on', async () => {
   await begin(row(ALPHA, act('a1', ...REVIEW, { state: 'stopped' }), act('a2', ...FINISH)));
   byHand(ALPHA);
   await calm();
-  stored.set(model.QUEUE_KEY, model.inState(queue(), 'a1', 'done'));
-  setPaused(false);
+  choose('a1', 'countAsDone');
   await until(() => rowStates(ALPHA).length === 3, 'the run was taken in');
   endRun(ALPHA, { outcome: 'stopped' });
   await until(() => rowStates(ALPHA)[1] === 'stopped', 'the stop is marked');

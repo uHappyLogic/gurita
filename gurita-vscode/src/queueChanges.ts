@@ -2,10 +2,13 @@
 // next that keeps nothing itself: an action is added at any place of a row, a row of its own made
 // for it where its idea or mission has none, and a waiting one is removed, moved within its row, given another before
 // it, given another variant or another typed text, and its wait on one action of another row is set,
-// changed, or removed. Only a waiting action is changed; one that runs or has ended is fixed, and no
-// waiting action is moved ahead of it. A wait stands only where the user set one: no change here
-// sets, moves, or drops a wait beside the one it was asked for, so a wait on a removed action stays,
-// holding its action until the user changes it.
+// changed, or removed. Only a waiting action is changed so; one that runs or has ended is fixed, and
+// no waiting action is moved ahead of it. A wait stands only where the user set one: no change here
+// sets, moves, or drops a wait of another action than the one it was asked for, so a wait on a
+// removed action stays, holding its action until the user changes it.
+//
+// A stopped action takes three changes of its own, the only ways its row goes on: it is run again
+// (`runAgain`), counted as done (`countAsDone`), or removed as a waiting one is (`removeAction`).
 //
 // A change that cannot be made is refused with its reason, and the queue it was asked of stands as
 // it was. Of the reasons, the circle is the queue's own rule: a wait or a move after which rows would
@@ -16,18 +19,19 @@
 // row while a run of its mission or idea goes is put directly behind that run (`addBehindRun`), and a
 // run started by hand is taken into the row of its mission or idea (`takeHandRun`). This module imports nothing from `vscode`.
 
-import { Queue, QueuePlace, QueueRow, QueuedAction, RowKind, countsAsDone, placeOf } from './queue';
+import { Queue, QueuePlace, QueueRow, QueuedAction, RowKind, countsAsDone, inState, placeOf } from './queue';
 
 /**
  * Why a change was refused: `notHeld`, the queue holds no action of an id it names; `started`, the
- * action to change is not waiting any more; `noPlace`, the row has no such place, or an action that
+ * action to change is not waiting any more; `notStopped`, the action to set going is not stopped any
+ * more; `noPlace`, the row has no such place, or an action that
  * is not waiting stands at or behind it; `sameRow`, the wait would be on an action of its own row;
  * `noVariant`, the action runs no recipe, or the variant has no name; `noText`, the action holds no
  * value of that name; and `circle`, rows would wait for each other, each action of `circle` waiting
  * for the next one and the last for the first, by a wait or by standing behind it in its row.
  */
 export type Refusal =
-  | { readonly reason: 'notHeld' | 'started' | 'noPlace' | 'sameRow' | 'noVariant' | 'noText' }
+  | { readonly reason: 'notHeld' | 'started' | 'notStopped' | 'noPlace' | 'sameRow' | 'noVariant' | 'noText' }
   | { readonly reason: 'circle'; readonly circle: readonly QueuePlace[] };
 
 /** What a change gives: the queue after it, or why it was refused. */
@@ -52,6 +56,15 @@ function onWaiting(queue: Queue, id: string, change: (place: QueuePlace) => Chan
     return refused('notHeld');
   }
   return place.action.state === 'waiting' ? change(place) : refused('started');
+}
+
+/** The change `change` makes to the action of the id `id`, refused when it is not a stopped one. */
+function onStopped(queue: Queue, id: string, change: (place: QueuePlace) => Change): Change {
+  const place = placeOf(queue, id);
+  if (place === undefined) {
+    return refused('notHeld');
+  }
+  return place.action.state === 'stopped' ? change(place) : refused('notStopped');
 }
 
 /** `queue` with `action` standing in the place of the one `place` names. */
@@ -104,15 +117,36 @@ function withoutCircle(queue: Queue, id: string): Change {
   return circle === undefined ? { queue } : { refusal: { reason: 'circle', circle } };
 }
 
-/** Takes the waiting action out of its row; an action of another row that waits for it keeps that wait. */
+/**
+ * Takes the waiting or stopped action out of its row, which goes on without it; an action of another
+ * row that waits for it keeps that wait, and is held by it until the user changes it.
+ */
 export function removeAction(queue: Queue, id: string): Change {
-  return onWaiting(queue, id, ({ row, action }) => ({
+  const without = ({ row, action }: QueuePlace): Change => ({
     queue: withActions(
       queue,
       row,
       row.actions.filter((each) => each !== action),
     ),
-  }));
+  });
+  return placeOf(queue, id)?.action.state === 'stopped' ? onStopped(queue, id, without) : onWaiting(queue, id, without);
+}
+
+/**
+ * Has the stopped action wait to be started anew, from its first line, in its place. The wait it had
+ * was over before its run started and is dropped, so it is held by nothing but a pause or a run
+ * going, also where the action it waited for was removed since, and closes no circle.
+ */
+export function runAgain(queue: Queue, id: string): Change {
+  return onStopped(queue, id, (place) => {
+    const { end: _, waitsFor: __, ...action } = place.action;
+    return { queue: replaced(queue, place, { ...action, state: 'waiting' }) };
+  });
+}
+
+/** Marks the stopped action done, so its row goes on and every wait another row has on it is over. */
+export function countAsDone(queue: Queue, id: string): Change {
+  return onStopped(queue, id, () => ({ queue: inState(queue, id, 'done') }));
 }
 
 /** Moves the waiting action to the place `to` of its row, counted from 0, behind every action that is not waiting. */

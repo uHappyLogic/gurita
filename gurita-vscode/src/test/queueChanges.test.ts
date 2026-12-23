@@ -3,7 +3,7 @@ import * as assert from 'node:assert';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { Queue, readQueue } from '../queue';
-import { Change, addAction, addBehindRun, addRow, changeText, changeVariant, changeWait, insertBefore, moveAction, removeAction, takeHandRun } from '../queueChanges';
+import { Change, addAction, addBehindRun, addRow, changeText, changeVariant, changeWait, countAsDone, insertBefore, moveAction, removeAction, runAgain, takeHandRun } from '../queueChanges';
 import { action, queueOf } from './shortQueue';
 
 // The changes of the queue's waiting actions: what each gives, what each refuses, and the circles of
@@ -134,7 +134,24 @@ test('a wait is set, changed, and removed, on one action of another row alone', 
   assert.strictEqual(refusal(set, (each) => changeWait(each, 'a2', 'gone')), 'notHeld');
 });
 
-test('an action that runs or has ended is fixed, and one the queue does not hold is not changed', () => {
+test('a stopped action is run again in its place, its end and the wait it is past dropped, counted as done, or removed with every wait on it kept', () => {
+  const plain = queueOf('a0:done a1:stopped>c1 a2', 'b1>a1', 'c1:done');
+  const queue: Queue = { ...plain, rows: [{ ...plain.rows[0], actions: plain.rows[0].actions.map((each) => (each.id === 'a1' ? { ...each, end: { line: 2, total: 4 } } : each)) }, ...plain.rows.slice(1)] };
+  assert.deepStrictEqual(after(queue, (each) => runAgain(each, 'a1')), queueOf('a0:done a1 a2', 'b1>a1', 'c1:done'));
+  assert.deepStrictEqual(after(queue, (each) => countAsDone(each, 'a1')), queueOf('a0:done a1:done>c1 a2', 'b1>a1', 'c1:done'));
+  assert.deepStrictEqual(after(queue, (each) => removeAction(each, 'a1')), queueOf('a0:done a2', 'b1>a1', 'c1:done'));
+});
+
+test('only a stopped action is run again or counted as done', () => {
+  for (const change of [runAgain, countAsDone]) {
+    for (const state of ['waiting', 'running', 'done', 'skipped']) {
+      assert.strictEqual(refusal(queueOf(`a1:${state} a2`), (queue) => change(queue, 'a1')), 'notStopped', `${change.name}: ${state}`);
+    }
+    assert.strictEqual(refusal(queueOf('b1'), (queue) => change(queue, 'a1')), 'notHeld');
+  }
+});
+
+test('an action that runs or has ended is fixed, a stopped one but for its removal, and one the queue does not hold is not changed', () => {
   const { id, run, values } = action('new');
   const changes: ((queue: Queue) => Change)[] = [
     (queue) => removeAction(queue, 'a1'),
@@ -145,8 +162,8 @@ test('an action that runs or has ended is fixed, and one the queue does not hold
     (queue) => changeWait(queue, 'a1', 'b1'),
     (queue) => changeWait(queue, 'a1', undefined),
   ];
-  for (const change of changes) {
-    for (const state of ['running', 'done', 'stopped', 'skipped']) {
+  for (const [at, change] of changes.entries()) {
+    for (const state of ['running', 'done', 'skipped', ...(at === 0 ? [] : ['stopped'])]) {
       assert.strictEqual(refusal(queueOf(`a1:${state} a2`, 'b1'), change), 'started', `${state}: ${change}`);
     }
     assert.strictEqual(refusal(queueOf('b1'), change), 'notHeld', String(change));

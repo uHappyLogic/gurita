@@ -6,7 +6,8 @@
 // state: the variant's name while the action waits, the clock with the task in flight while it runs,
 // and how it ended afterwards. The whole subject, the variant's lines as the recipes hold them now,
 // the whole typed text, and the wait in words stand in the box's hover text. A waiting action's box
-// also says which changes it offers, and no other box offers any. How an action is named to the user
+// also says which changes it offers, and no other box does: the three choices on a stopped action
+// follow from its state alone. How an action is named to the user
 // beside its row, and why a change was refused, are worded here too. This module imports
 // nothing from `vscode`: the window hands it the recipes and what it knows of each row's run.
 
@@ -145,6 +146,8 @@ export function refusalText(queue: Queue, refusal: Refusal, gone: string): strin
       return gone;
     case 'started':
       return 'the action is not waiting any more.';
+    case 'notStopped':
+      return 'the action is not stopped any more.';
     case 'noPlace':
       return 'its row has no such place for it.';
     case 'sameRow':

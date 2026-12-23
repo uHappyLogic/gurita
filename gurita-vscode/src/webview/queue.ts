@@ -12,8 +12,9 @@
 // waiting action and one at the lane's end, none standing ahead of an action that has started; the
 // buttons post the place alone, and the extension asks for the rest. Beneath the box of a waiting
 // action stand the buttons that change it: earlier and later in its row, its variant and its typed
-// text where it has them, what it waits for, and its removal; one that has started has none, and
-// nothing on the page can be dragged. A move that is not possible is told by `aria-disabled` alone, so
+// text where it has them, what it waits for, and its removal. Beneath the box of a stopped one stand
+// the three choices that alone set its row going: run it again, count it as done, or remove it. An
+// action that runs or is done has none, and nothing on the page can be dragged. A move that is not possible is told by `aria-disabled` alone, so
 // its button keeps the focus when a move takes the action to the end of its row, and where a removed
 // action's button held the focus, its lane takes it. A redraw keeps the page's and each track's scroll position and the focus. Every value is
 // drawn as text, never as markup, since it comes from the workspace.
@@ -167,7 +168,7 @@ declare function acquireVsCodeApi(): VsCodeApi;
     return node;
   }
 
-  /** The button of a waiting action's box that has the extension make `change` to it, idle where `possible` is false. */
+  /** The button of a waiting or stopped action's box that has the extension make `change` to it, idle where `possible` is false. */
   function drawChange(lane: Lane, box: Box, change: string, label: string, told: string, possible = true): HTMLElement {
     const node = element('button', label, 'control queue-change');
     node.type = 'button';
@@ -186,10 +187,20 @@ declare function acquireVsCodeApi(): VsCodeApi;
     return node;
   }
 
-  /** The line of buttons beneath `box`, empty for an action that has started, so every box stands at one height. */
+  /** The line of buttons beneath `box`, empty for an action that runs or is done, so every box stands at one height. */
   function drawChanges(lane: Lane, box: Box): HTMLElement {
     const line = element('div', undefined, 'queue-changes');
     const { changes } = box;
+    if (box.state === 'stopped') {
+      line.setAttribute('role', 'group');
+      line.setAttribute('aria-label', `Go on after ${box.name} stopped`);
+      line.append(
+        drawChange(lane, box, 'runAgain', 'Run again', `Run ${box.name} again from its first line`),
+        drawChange(lane, box, 'countAsDone', 'Count as done', `Count ${box.name} as done, which lets its row and the rows waiting for it go on`),
+        drawChange(lane, box, 'remove', 'Remove', `Remove ${box.name} from the queue, which lets its row go on; a row waiting for it stays held until its wait is changed`),
+      );
+      return line;
+    }
     if (changes === undefined) {
       return line;
     }
