@@ -599,6 +599,51 @@
   </open-question>
   <open-question id="Queue shown elsewhere">
     <question>Is what is queued on a mission or an idea shown outside the queue&apos;s own window too, such as on its page&apos;s status area or its side-bar row, and if so what is shown there?</question>
+    <alternative id="Queue window only">
+      Nothing queued is shown outside the queue&apos;s own window. The mission&apos;s page, the idea&apos;s window, and the side-bar rows tell what they tell today: the run going, how the last one ended, and whether the mission or the idea waits on the user.
+      <advantage>The queue has one place to be read, so no second drawing has to be built or kept in step with it, and the pages and rows stay as their users know them.</advantage>
+      <drawback>Between two of its queued runs a mission&apos;s row and page look idle, exactly as one with nothing lined up, so a user looking there can start or prepare by hand what already stands in the queue.</drawback>
+    </alternative>
+    <alternative id="Row hover text only">
+      The hover text of a mission&apos;s or an idea&apos;s side-bar row lists its queued actions in order, beside the facts it already spells out. The row&apos;s visible description and the pages show nothing of the queue.
+      <advantage>What is queued can be read from the side bar without opening any window, while the short description, `Derive · 3 Q · 2 T`, keeps the width it was made for.</advantage>
+      <drawback>Nothing visible says that there is anything to hover for, so a queued mission still looks like an idle one, and an open page says nothing at all.</drawback>
+    </alternative>
+    <alternative id="Count on the row">
+      A side-bar row with actions waiting carries one more short slot in its description, such as `Derive · 3 Q · 2 T · 4 queued`, and its hover text lists those actions in order. A row with none waiting is unchanged. The pages show nothing of the queue.
+      <advantage>One glance at the side bar tells which of all the missions and ideas have work lined up and how much, with no window open.</advantage>
+      <drawback>The description is kept short to fit a side bar of normal width, and a fourth slot is the first to be cut off in a narrow one. The page, where most actions are started, still does not tell what is already queued.</drawback>
+    </alternative>
+    <alternative id="Summary line on the page">
+      The page of a mission and the window of an idea carry one line at the status area while actions of it wait, naming the next queued action, how many stand behind it, and what it waits for when that is not the run going, such as `Next: Finish mission · 2 more queued`. The side-bar rows show nothing of the queue.
+      <advantage>The user reading a page sees, beside the run going or the last run&apos;s report, what comes next, in one line that takes little room.</advantage>
+      <drawback>It is seen only with that page open, so the side bar gives no overview, and it names the next action alone, so whether a certain answer is already queued has to be looked up in the queue&apos;s window. The status area, which holds messages about a run and nothing else today, takes on a second kind of message.</drawback>
+    </alternative>
+    <alternative id="Summary line and marks on the page">
+      The page carries the one-line summary at its status area, and beside it a mark such as `Queued` on each thing a waiting action belongs to: the question card or decision whose answer, alternative, or input is queued, and the button of a queued action. The side-bar rows show nothing of the queue.
+      <advantage>When several answers or inputs are given in one go, each card tells whether its own is already queued, at the very place where the user would otherwise give it twice.</advantage>
+      <drawback>Every kind of card and button on two page scripts needs a mark tied to the queue&apos;s content, which is much more to build and test than one line, and the side bar still gives no overview. How the mark on a button reads depends on what that button does while actions wait.</drawback>
+    </alternative>
+    <alternative id="Full list on the page">
+      The page of a mission and the window of an idea list all its waiting actions in order beneath the status area, each by its name and the question it concerns, with what the row waits for. The list is for reading, and the side-bar rows show nothing of the queue.
+      <advantage>Everything lined up on that mission or idea is read in one place on its own page, without going over to the queue&apos;s window.</advantage>
+      <drawback>It draws the queue window&apos;s row a second time, and with many answers or review rounds queued it grows and shrinks above the questions and tasks, moving the page&apos;s content, which the status area&apos;s kept space avoids today.</drawback>
+    </alternative>
+    <alternative id="Row count and page summary line">
+      The side-bar row carries the short count of waiting actions, listed in its hover text, and the page carries the one line at its status area naming the next action, how many stand behind it, and what it waits for.
+      <advantage>Both places the user looks at today say that work is lined up, each as briefly as it says everything else: the side bar how much on every mission and idea, the page what comes next.</advantage>
+      <drawback>Two further views have to be redrawn on every change of the queue, the row&apos;s description gets longer, and neither shows on a question&apos;s card that its own answer is already queued.</drawback>
+    </alternative>
+    <alternative id="Row count, page summary line, and marks">
+      The side-bar row carries the short count of waiting actions, listed in its hover text. The page carries the one-line summary at its status area and a `Queued` mark on each question card, decision, and button a waiting action belongs to.
+      <advantage>The queue is visible wherever a user could act on a mission or an idea by hand, from the overview in the side bar down to the single question, so nothing is queued or started twice unnoticed.</advantage>
+      <drawback>It is the widest change outside the queue&apos;s window, touching the rows, both page scripts, and their tests, and it adds the most to pages that are already full. How the mark on a button reads depends on what that button does while actions wait.</drawback>
+    </alternative>
+    <alternative id="Row count and full list on the page">
+      The side-bar row carries the short count of waiting actions, listed in its hover text, and the page lists all of its waiting actions in order beneath the status area, for reading only.
+      <advantage>The side bar gives the overview of all missions and ideas and each page the whole detail of its own, so the queue&apos;s window is needed only to arrange the work or to see how rows wait for each other.</advantage>
+      <drawback>The same list stands in three places, the queue&apos;s window, the page, and the hover text, all to be kept alike, and on the page a long one pushes the questions and tasks down.</drawback>
+    </alternative>
   </open-question>
   <open-question id="Interactive actions queued">
     <question>Discuss, New task, Ask in mission context, Ask in idea context, and Give input on a decision run as interactive sessions that end only when the user leaves them, and a project&apos;s own recipe may hold such a line too, while the queue is to wait for the user only where a task requires their presence. Can actions holding an interactive line be queued?</question>
