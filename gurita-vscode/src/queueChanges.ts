@@ -156,7 +156,7 @@ export function removeAction(queue: Queue, id: string): Change {
  */
 export function runAgain(queue: Queue, id: string): Change {
   return onStopped(queue, id, (place) => {
-    const { end: _, waitsFor: __, ...action } = place.action;
+    const { end: _, waitsFor: __, ranIn: ___, ...action } = place.action;
     return { queue: replaced(queue, place, { ...action, state: 'waiting' }) };
   });
 }

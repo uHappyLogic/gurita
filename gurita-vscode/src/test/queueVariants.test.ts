@@ -4,7 +4,7 @@ import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import type { LineForm, SwitchableHarness } from '../lineValues';
-import { offeredVariants, queueRefusal } from '../queueVariants';
+import { offeredVariants, queueRefusal, variantToStart } from '../queueVariants';
 import { Recipe, Variant, readRecipes } from '../recipes';
 import { replaceLineHarness, variantTarget } from '../variantEdits';
 
@@ -166,4 +166,25 @@ test('a chain whose last line was switched onto Claude Desktop is offered no mor
     assert.strictEqual(variants.length, 1);
     assert.deepStrictEqual(offeredVariants(variants), []);
     assert.match(queueRefusal('Derive tasks', variants[0]) ?? '', /goes to Claude Desktop/);
+  }));
+
+test('an action starts in its kept variant while that can be queued, else in the default, else in the first that can, else in none, told why', () =>
+  withFiles((files) => {
+    const recipe = files.recipe('Finish mission');
+    const start = (kept: string, disabled: SwitchableHarness[] = [], variants = recipe.variants, filled = ['path']) => {
+      const found = variantToStart(recipe, variants, kept, filled, disabled as never);
+      return 'cause' in found ? found.cause : found.variant.name;
+    };
+    assert.strictEqual(start('on codex'), 'on codex');
+    for (const kept of ['by hand', 'on desktop', 'gone']) {
+      assert.strictEqual(start(kept), 'opus high', kept);
+    }
+    assert.strictEqual(start('on codex', ['codex']), 'opus high');
+    assert.strictEqual(start('gone', ['claude']), 'on codex', 'the default does not fit');
+    assert.strictEqual(
+      start('on codex', ['claude', 'codex']),
+      'No variant of it can be queued now: opus high has a line on a disabled harness; by hand holds an interactive line; on desktop ends in Claude Desktop; on codex has a line on a disabled harness',
+    );
+    assert.match(start('opus high', [], recipe.variants, []), /opus high cannot run here/, 'its values fill not every placeholder');
+    assert.match(start('opus high', [], []), /opus high cannot run here/);
   }));

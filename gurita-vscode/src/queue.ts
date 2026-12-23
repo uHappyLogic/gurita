@@ -75,6 +75,8 @@ export interface QueuedAction {
   readonly waitsFor?: string;
   /** Where its run stopped, kept as the run ends and left out where that is not known; the box of a stopped action tells it. */
   readonly end?: QueuedEnd;
+  /** The name of the variant its run was started in, noted only where that is not the one it was queued in, which could not be queued any more; its box names it. */
+  readonly ranIn?: string;
   /** Why the queue passed it over without a run, kept as it is skipped; its box tells it. */
   readonly note?: string;
 }
@@ -121,11 +123,24 @@ export function placeOf(queue: Queue, id: string): QueuePlace | undefined {
 
 /**
  * `queue` with its action of the id `id` in `state`, its run ended as `end` says, or with no `end`
- * where that tells nothing; everything else in it stays as it stands.
+ * where that tells nothing; everything else in it stays as it stands, but for the variant its run was
+ * started in, which one set waiting again leaves behind.
  */
 export function inState(queue: Queue, id: string, state: ActionState, end: QueuedEnd = {}): Queue {
-  const marked = ({ end: _, ...action }: QueuedAction): QueuedAction => ({ ...action, state, ...(Object.keys(end).length === 0 ? {} : { end }) });
+  const marked = ({ end: _, ranIn, ...action }: QueuedAction): QueuedAction => ({
+    ...action,
+    state,
+    ...(ranIn === undefined || state === 'waiting' ? {} : { ranIn }),
+    ...(Object.keys(end).length === 0 ? {} : { end }),
+  });
   return { ...queue, rows: queue.rows.map((row) => ({ ...row, actions: row.actions.map((each) => (each.id === id ? marked(each) : each)) })) };
+}
+
+/** `queue` with its action of the id `id` running, in the variant named `ranIn` where that is another than the one it was queued in. */
+export function asRunning(queue: Queue, id: string, ranIn?: string): Queue {
+  const running = inState(queue, id, 'running');
+  const noted = (action: QueuedAction): QueuedAction => (action.id === id && ranIn !== undefined ? { ...action, ranIn } : action);
+  return { ...running, rows: running.rows.map((row) => ({ ...row, actions: row.actions.map(noted) })) };
 }
 
 /** `queue` with its action of the id `id` passed over without a run, for the reason `note`, and marked `state`. */
@@ -190,7 +205,7 @@ function readAction(value: unknown): QueuedAction | undefined {
   const state = ACTION_STATES.find((each) => each === value.state);
   const run = readRun(value.run);
   const values = readValues(value.values);
-  const texts = [value.waitsFor, value.note, value.alternative];
+  const texts = [value.waitsFor, value.note, value.alternative, value.ranIn];
   if (state === undefined || run === undefined || values === undefined || texts.some((each) => each !== undefined && !isFilled(each))) {
     return undefined;
   }
@@ -206,6 +221,7 @@ function readAction(value: unknown): QueuedAction | undefined {
     ...(isFilled(value.alternative) ? { alternative: value.alternative } : {}),
     ...(isFilled(value.waitsFor) ? { waitsFor: value.waitsFor } : {}),
     ...(end === undefined ? {} : { end }),
+    ...(isFilled(value.ranIn) ? { ranIn: value.ranIn } : {}),
     ...(isFilled(value.note) ? { note: value.note } : {}),
   };
 }

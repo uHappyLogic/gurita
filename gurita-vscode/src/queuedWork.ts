@@ -3,8 +3,10 @@
 // closes on, and the one line its page's status area carries, which names the next action, says how
 // many stand behind it, and names all it waits for. Only waiting actions are told, one that runs being
 // told by the row and the page already, so a mission or an idea with none waiting gives nothing here
-// and shows as if there were no queue. All of it is worked out from the stored queue alone, by the
-// same rule `queueDue.ts` starts actions by. This module imports nothing from `vscode`.
+// and shows as if there were no queue. All of it is worked out from the stored queue, by the same rule
+// `queueDue.ts` starts actions by, and from the causes for which the engine holds an action whose turn
+// came, which stand here, in memory alone, since the engine finds them again at each look. This module
+// imports nothing from `vscode`.
 
 import { Queue, QueueRow, QueuedAction, countsAsDone, placeOf } from './queue';
 import { actionName, placeName, subjectOf } from './queueBoxes';
@@ -17,6 +19,21 @@ export interface QueuedWork {
   readonly list: readonly string[];
   /** The line of its page's status area. */
   readonly line: string;
+}
+
+/** Why the engine holds each action whose turn came and that it cannot start for a cause of its own, by the action's id. */
+let heldFor: ReadonlyMap<string, string> = new Map();
+
+/** Takes the actions `causes` names as held, each for its cause, and no other one, and tells whether that changed anything. */
+export function setHeld(causes: ReadonlyMap<string, string>): boolean {
+  const same = causes.size === heldFor.size && [...causes].every(([id, cause]) => heldFor.get(id) === cause);
+  heldFor = causes;
+  return !same;
+}
+
+/** The cause the engine holds the action of the id `id` for, or undefined where it does not. */
+export function heldCause(id: string): string | undefined {
+  return heldFor.get(id);
 }
 
 /** `action` by its name, with its shortened subject where it has one. */
@@ -56,13 +73,16 @@ export function queuedWork(queue: Queue, subject: Pick<QueueRow, 'kind' | 'path'
   }
   const behind = waiting.length - 1;
   const waits = waitsOf(queue, row, waiting[0]);
+  const held = heldCause(waiting[0].id);
   return {
     count: `${waiting.length} queued`,
     list: [`Queued actions: ${waiting.length}`, ...waiting.map((each, at) => `${at + 1}. ${named(each)}`)],
     line: [
       `Next in the queue: ${named(waiting[0])}`,
       `${behind === 0 ? 'none' : behind} behind it`,
-      waits.length === 0 ? 'starts as soon as it can' : `waits for ${LIST.format(waits)}`,
+      ...(waits.length === 0 ? [] : [`waits for ${LIST.format(waits)}`]),
+      ...(held === undefined ? [] : [held]),
+      ...(waits.length === 0 && held === undefined ? ['starts as soon as it can'] : []),
     ].join(' · '),
   };
 }

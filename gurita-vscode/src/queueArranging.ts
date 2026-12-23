@@ -44,10 +44,11 @@ export async function askOtherVariant(context: vscode.ExtensionContext, queue: Q
 /**
  * Why the stopped action at `place` cannot be run again, in words for the user, or undefined where it
  * can: a run started by hand may stand there in a variant the queue does not take. A variant or
- * a recipe the recipes hold no more refuses nothing, being met as the action starts.
+ * a recipe the recipes hold no more refuses nothing, being met as the action starts, and neither does
+ * a variant the queue itself already ran another one in place of.
  */
-export function againRefusal(context: vscode.ExtensionContext, { action: { run } }: QueuePlace): string | undefined {
-  const read = run.kind === 'recipe' ? readRecipeList(context) : undefined;
+export function againRefusal(context: vscode.ExtensionContext, { action: { run, ranIn } }: QueuePlace): string | undefined {
+  const read = run.kind === 'recipe' && ranIn === undefined ? readRecipeList(context) : undefined;
   if (run.kind !== 'recipe' || read === undefined || read.state === 'failed') {
     return undefined;
   }

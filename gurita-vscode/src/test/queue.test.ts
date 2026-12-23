@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import * as assert from 'node:assert';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
-import { ACTION_STATES, EMPTY_QUEUE, QUEUE_KEY, Queue, keepQueue, newQueueId, readQueue, storedQueue } from '../queue';
+import { ACTION_STATES, EMPTY_QUEUE, QUEUE_KEY, Queue, asRunning, inState, keepQueue, newQueueId, placeOf, readQueue, storedQueue } from '../queue';
 
 // The run queue's model and its store in `workspaceState`: a kept queue read back whole, and a
 // stored value not in form passed over, so that what is lost of it can only hold work back.
@@ -17,7 +17,7 @@ const QUEUE: Queue = {
       path: 'pkg/mission_alpha/',
       title: 'Alpha',
       actions: [
-        { id: 'a1', state: 'done', run: { kind: 'recipe', recipe: 'Review requirements', variant: 'claude' }, values: {} },
+        { id: 'a1', state: 'done', run: { kind: 'recipe', recipe: 'Review requirements', variant: 'claude' }, values: {}, ranIn: 'codex' },
         { id: 'a2', state: 'skipped', run: { kind: 'recipe', recipe: 'Approve picks and review again', variant: 'claude' }, values: {}, note: 'Its mission is already finished' },
         {
           id: 'a5',
@@ -147,6 +147,7 @@ test('a row holding an action not in form is passed over whole, so nothing behin
     (action) => (action.end = { line: 1 }),
     (action) => (action.end = { skill: '' }),
     (action) => (action.note = ''),
+    (action) => (action.ranIn = ''),
     (action) => (action.alternative = ''),
   ];
   for (const each of breaks) {
@@ -198,4 +199,13 @@ test('each new id differs from every other', () => {
   const ids = Array.from({ length: 100 }, newQueueId);
   assert.strictEqual(new Set(ids).size, 100);
   assert.ok(ids.every((id) => id.trim() !== ''));
+});
+
+test('the variant an action ran in instead of its own is kept through its end, and left behind once it waits again', () => {
+  const noted = (queue: Queue) => placeOf(queue, 'a4')?.action.ranIn;
+  const running = asRunning(QUEUE, 'a4', 'claude');
+  assert.deepStrictEqual([placeOf(running, 'a4')?.action.state, noted(running)], ['running', 'claude']);
+  assert.strictEqual(noted(inState(running, 'a4', 'stopped', { line: 1, total: 2 })), 'claude');
+  assert.strictEqual(noted(inState(running, 'a4', 'waiting')), undefined);
+  assert.deepStrictEqual(asRunning(QUEUE, 'a4'), inState(QUEUE, 'a4', 'running'), 'none is noted where its own ran');
 });

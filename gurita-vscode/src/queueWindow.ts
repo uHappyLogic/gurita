@@ -26,10 +26,11 @@
 // there, as it opens and after each re-read (`lookForFinishes`). A change the queue refuses is told with its reason, the
 // rows and actions that would wait for each other named, and leaves the queue as it was. What a
 // change made due is started by the queue's engine (`queueEngine.ts`), which hears of each change
-// kept (`onQueueChanged`) and tells the window which actions it holds for a cause of their own
-// (`showHeld`), a cause kept in memory alone, since the engine finds it again. What shows the queue
+// kept (`onQueueChanged`) and tells which actions it holds for a cause of their own (`showHeld`), a
+// cause `queuedWork.ts` keeps in memory alone, since the engine finds it again. What shows the queue
 // outside this window, the side bar's rows and the missions' and ideas' pages, hears of every change
-// kept, the engine's own marks included, whether or not the window is open (`onQueueKept`).
+// kept, the engine's own marks included, and of each change of those causes, whether or not the window
+// is open (`onQueueKept`).
 
 import * as vscode from 'vscode';
 import { readFinishedMissions } from './finishedMissions';
@@ -40,6 +41,7 @@ import { askAction, askRow } from './queueAdding';
 import { againRefusal, askOtherText, askOtherVariant, askWait } from './queueArranging';
 import { PostedQueue, RowRunFacts, keptText, postedQueue, refusalText, rowName } from './queueBoxes';
 import { Change, addAction, addRow, changeText, changeVariant, changeWait, clearDone, clearRow, countAsDone, dismissAction, moveAction, removeAction, runAgain } from './queueChanges';
+import { heldCause, setHeld } from './queuedWork';
 import { Recipe, readRecipes } from './recipes';
 import { ideaRunNote, missionTaskInFlight, runNotes } from './runs';
 
@@ -90,15 +92,10 @@ let postedRuns = '';
 /** The missions gone from the live read that the project's record was found to hold as finished, by path. */
 const finishes = new Set<string>();
 
-/** Why the engine holds each action whose turn came and that it cannot start for a cause of its own, by the action's id. */
-let heldFor: ReadonlyMap<string, string> = new Map();
-
-/** Has the window show the actions that `causes` names as held, each for its cause, and no other one. */
+/** Has the actions that `causes` names shown as held, each for its cause, and no other one, wherever the queue shows. */
 export function showHeld(context: vscode.ExtensionContext, causes: ReadonlyMap<string, string>): void {
-  const same = causes.size === heldFor.size && [...causes].every(([id, cause]) => heldFor.get(id) === cause);
-  heldFor = causes;
-  if (!same) {
-    postQueue(context);
+  if (setHeld(causes)) {
+    queueKept(context);
   }
 }
 
@@ -118,7 +115,7 @@ export function onQueueChanged(listener: () => void): vscode.Disposable {
   };
 }
 
-/** What is called each time the stored queue was changed, by the user or by the engine. */
+/** What is called each time the stored queue, or what its actions are held for, was changed, by the user or by the engine. */
 const keptListeners: (() => void)[] = [];
 
 /** Calls `listener` each time a change of the stored queue is kept, whoever made it (`queueKept`), until the returned disposable is disposed. */
@@ -365,7 +362,7 @@ export function postQueue(context: vscode.ExtensionContext): void {
     return;
   }
   const queue = storedQueue(context.workspaceState);
-  const message: QueueMessage = { type: 'queue', queue: postedQueue(queue, { recipes: readRecipesNow(context), run: rowRun, finished: isFinished, held: (id) => heldFor.get(id) }) };
+  const message: QueueMessage = { type: 'queue', queue: postedQueue(queue, { recipes: readRecipesNow(context), run: rowRun, finished: isFinished, held: heldCause }) };
   postedRuns = runsOf(queue);
   // A window closed meanwhile has no page left to answer.
   void Promise.resolve(queuePanel.webview.postMessage(message)).catch(() => undefined);

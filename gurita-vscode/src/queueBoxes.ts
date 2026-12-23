@@ -5,7 +5,8 @@
 // decision's identifier, or the typed text's opening words), and one further line that follows the
 // state: the variant's name while the action waits, or the cause that keeps it from starting where its
 // turn came and the engine holds it for one, the clock with the task in flight while it runs, and how
-// it ended, or why it was passed over, afterwards. The whole subject, the variant's lines as the recipes hold them now,
+// it ended, or why it was passed over, afterwards; one started in another variant than the one chosen
+// for it names both there from its start on. The whole subject, the variant's lines as the recipes hold them now,
 // the whole typed text, and the wait in words stand in the box's hover text. A waiting action's box
 // also says which changes it offers, and no other box does: the three choices on a stopped action, and
 // those on one not recorded, follow from its state alone. A lane says whether its row is completed, whether the row can be
@@ -203,6 +204,13 @@ function stoppedLine(end: QueuedEnd | undefined): string {
 
 /** The line following the state of `action`, `run` the run known to go on its row and `held` the cause it is held for. */
 function lineOf(action: QueuedAction, run: RowRunFacts | undefined, held: string | undefined): string | undefined {
+  const { run: what, ranIn } = action;
+  const parts = [stateLine(action, run, held), what.kind === 'recipe' && ranIn !== undefined ? `in ${ranIn} instead of ${what.variant}` : undefined].filter((each) => each !== undefined);
+  return parts.length === 0 ? undefined : parts.join(' · ');
+}
+
+/** The part of that line that follows from the state alone, without the variant that ran in place of the chosen one. */
+function stateLine(action: QueuedAction, run: RowRunFacts | undefined, held: string | undefined): string | undefined {
   switch (action.state) {
     case 'waiting':
       return held ?? (action.run.kind === 'recipe' ? action.run.variant : undefined);
@@ -235,23 +243,24 @@ function waitOf(queue: Queue, { row, action }: QueuePlace): WaitMark | undefined
   };
 }
 
-/** The lines the variant of `run` holds now, or what keeps them from being shown. */
-function variantLines(run: QueuedRun, recipes: readonly Recipe[] | undefined): string[] {
+/** The lines the variant of `run`, or the one named `ranIn` that ran in its place, holds now, or what keeps them from being shown. */
+function variantLines(run: QueuedRun, ranIn: string | undefined, recipes: readonly Recipe[] | undefined): string[] {
   if (run.kind === 'autoAssign') {
     return [];
   }
-  const head = `Variant: ${run.variant}`;
+  const name = ranIn ?? run.variant;
+  const head = `Variant: ${name}`;
   if (recipes === undefined) {
     return [head, 'Its lines could not be read.'];
   }
-  const variant = recipes.find((each) => each.name === run.recipe)?.variants.find((each) => each.name === run.variant);
+  const variant = recipes.find((each) => each.name === run.recipe)?.variants.find((each) => each.name === name);
   return variant === undefined ? [head, 'The recipes hold no such variant now.'] : [head, ...variant.lines];
 }
 
 /** The whole hover text of the box of `action`, `told` how it ended or why it is held: its parts, each uncut, one beneath the other with a blank line between. */
 function hoverOf(action: QueuedAction, told: string | undefined, wait: WaitMark | undefined, recipes: readonly Recipe[] | undefined): string {
   const selected = Object.entries(SELECTED_VALUES).flatMap(([name, word]) => (action.values[name] === undefined ? [] : [`${word}: ${action.values[name]}`]));
-  const parts = [[actionName(action.run), ...selected, ...(told === undefined ? [] : [told])], variantLines(action.run, recipes), ...typedValues(action).map(([, value]) => [value]), action.alternative === undefined ? [] : [action.alternative], wait === undefined ? [] : [wait.text]];
+  const parts = [[actionName(action.run), ...selected, ...(told === undefined ? [] : [told])], variantLines(action.run, action.ranIn, recipes), ...typedValues(action).map(([, value]) => [value]), action.alternative === undefined ? [] : [action.alternative], wait === undefined ? [] : [wait.text]];
   return parts
     .filter((part) => part.length > 0)
     .map((part) => part.join('\n'))

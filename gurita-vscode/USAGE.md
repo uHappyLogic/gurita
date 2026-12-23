@@ -837,7 +837,8 @@ whether or not a run is going or has a report, so its showing and hiding moves n
 content.
 
 The status area holds run messages only: the headline and, while actions of the mission wait in the
-queue, one line beneath it naming the next one, how many stand behind it, and all it waits for. The
+queue, one line beneath it naming the next one, how many stand behind it, all it waits for, and what
+keeps it from starting where its turn has come. The
 notices of what would stop a run stand beneath it as
 their own bordered column, and Auto-assign's notice of its last run stays beneath the
 **Remaining tasks** heading (see Auto-assign below).
@@ -945,7 +946,7 @@ longer found stays open on the notice saying so.
   thinking below). Both stand there for every run of the idea, whichever button started it, and leave
   the moment it ends. Once the run ends the status area says how: `Finished`, or `Stopped` with the recipe line it stopped on and that line's
   skill. While actions on the idea wait in the queue, one line beneath names the next one, how many stand
-  behind it, and all it waits for, as on a mission's page.
+  behind it, all it waits for, and what keeps it from starting where its turn has come, as on a mission's page.
 - **Actions** lists three actions on the whole idea, the same at every moment:
   - **Review idea** runs one headless review pass, the `review-mission-idea` recipe.
   - **Ask in idea context** asks for a question about the idea, or something you hold about it, in the

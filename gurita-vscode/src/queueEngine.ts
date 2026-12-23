@@ -4,9 +4,11 @@
 // actions `dueActions` gives, from the top row to the bottom one, and starts every one whose mission
 // or idea has no run going, however many runs already go. An action is started as its button starts
 // it, through the same functions, by the path of its row and with the values it was queued with, in
-// its kept variant as the recipes hold it at that moment, or in the recipe's default where they hold
-// no variant of that name any more. One whose variant cannot be queued, or cannot be run there at
-// all, stays waiting and is looked at again the next time.
+// its kept variant as the recipes hold it at that moment, or, where that one is gone or can no longer
+// be queued, in another one of its recipe that can (`variantToStart` in `queueVariants.ts`), which is
+// noted with the action for its box to name. Where none can, or its recipe is gone, it stays waiting
+// with that cause shown, and is looked at again every `UNFIT_POLL_MS` until one can, since nothing
+// tells of a recipe file edited by hand.
 //
 // Just before an action would start, its mission or idea is looked at afresh (`queueSubject.ts`).
 // Where that one ended, the mission finished or the idea handed over, the action is passed over with
@@ -48,17 +50,29 @@ import * as vscode from 'vscode';
 import { AUTO_ASSIGN_ACTION } from './autoAssign';
 import { startOnIdea } from './ideaWindow';
 import { ClickBehindRun, missionAutoAssign, onClickBehindRun, onSessionRead, onStartingSelection, queuedPromotion, readRecipeList, runListed, sessionRead, sessionRoot, untilReadSettled } from './pane';
-import { ActionState, Queue, QueuePlace, QueueRow, QueuedEnd, inState, keepQueue, newQueueId, passedOver, storedQueue } from './queue';
+import { ActionState, Queue, QueuePlace, QueueRow, QueuedEnd, asRunning, inState, keepQueue, newQueueId, passedOver, storedQueue } from './queue';
 import { PATH_PLACEHOLDERS, actionKind, actionSubject, recipeAction } from './queueActions';
-import { placeName } from './queueBoxes';
+import { actionName, placeName } from './queueBoxes';
 import { NewAction, addBehindRun, goOnAsMission, takeHandRun } from './queueChanges';
 import { dueActions } from './queueDue';
 import { chosenAlternative } from './queueAdding';
 import { readOpenQuestion, readPromotion, readSubject } from './queueSubject';
-import { queueRefusal } from './queueVariants';
+import { variantToStart } from './queueVariants';
 import { changeQueue, onQueueChanged, postQueue, queueKept, showHeld } from './queueWindow';
-import { BUTTON_RECIPES, ONE_BLOCK_VARIANT, defaultVariant, variantEntry } from './recipes';
+import { BUTTON_RECIPES, ONE_BLOCK_VARIANT, variantEntry } from './recipes';
 import { RunSubject, SubjectRun, SubjectRunEnd, SubjectRunListener, runningIdeas, runningMissions } from './runs';
+
+/** How often, in milliseconds, an action whose recipe has no variant to be queued in is looked at afresh. */
+export const UNFIT_POLL_MS = 2000;
+
+/** Why a due action is not started, `unfit` where that is for want of a recipe or a variant it can be queued in. */
+interface Hold {
+  readonly cause: string;
+  readonly unfit?: true;
+}
+
+/** The timer looking again at the actions held as `unfit`, standing while there is one. */
+let unfitTimer: ReturnType<typeof setTimeout> | undefined;
 
 /** The id of the action each run belongs to, one the queue started or one started by hand and taken into its row. */
 const queuedRuns = new WeakMap<SubjectRun, string>();
@@ -92,6 +106,7 @@ export function registerQueueEngine(context: vscode.ExtensionContext): SubjectRu
     onSessionRead(look),
     onStartingSelection(look),
     onClickBehindRun((click) => void queueBehindRun(context, click)),
+    { dispose: () => clearTimeout(unfitTimer) },
   );
   return {
     quiet: () => starting !== undefined,
@@ -231,6 +246,7 @@ async function advance(context: vscode.ExtensionContext): Promise<void> {
   try {
     do {
       again = false;
+      clearTimeout(unfitTimer);
       const queue = storedQueue(context.workspaceState);
       if (dueActions(queue).length === 0) {
         if (!queue.paused) {
@@ -244,13 +260,19 @@ async function advance(context: vscode.ExtensionContext): Promise<void> {
         continue;
       }
       const held = new Map<string, string>();
+      let unfit = false;
       for (const { action } of dueActions(storedQueue(context.workspaceState))) {
-        const cause = await startDue(context, root, action.id);
-        if (cause !== undefined) {
-          held.set(action.id, cause);
+        const hold = await startDue(context, root, action.id);
+        if (hold !== undefined) {
+          held.set(action.id, hold.cause);
+          unfit ||= hold.unfit === true;
         }
       }
       showHeld(context, held);
+      if (unfit) {
+        unfitTimer = setTimeout(() => void advance(context), UNFIT_POLL_MS);
+        unfitTimer.unref?.();
+      }
     } while (again);
   } finally {
     advancing = false;
@@ -270,19 +292,20 @@ function freePlace(queue: Queue, id: string): QueuePlace | undefined {
 
 /**
  * Starts the action of the id `id`, in the project at `root`, where it is still due, nothing goes on
- * its mission or idea, that one still stands, with the question it records on, and its variant can run.
- * Where its mission or idea ended, or that question is gone, it is passed over instead, and where the
- * mission or idea is gone otherwise, or the mission is not made yet, or the questions cannot be read,
- * the cause it is held for is given back.
+ * its mission or idea, that one still stands, with the question it records on, and a variant of its
+ * recipe can be queued. Where its mission or idea ended, or that question is gone, it is passed over
+ * instead, and where the mission or idea is gone otherwise, or the mission is not made yet, or the
+ * questions cannot be read, or no variant can be queued, the cause it is held for is given back.
  */
-async function startDue(context: vscode.ExtensionContext, root: string, id: string): Promise<string | undefined> {
+async function startDue(context: vscode.ExtensionContext, root: string, id: string): Promise<Hold | undefined> {
   const found = freePlace(storedQueue(context.workspaceState), id);
   if (found === undefined) {
     return undefined;
   }
   const at = actionSubject(found.row, found.action.run);
   if (at === undefined) {
-    return actionKind(found.action.run) === 'mission' ? followPromotion(context, root, found.row.path) : undefined;
+    const cause = actionKind(found.action.run) === 'mission' ? await followPromotion(context, root, found.row.path) : undefined;
+    return cause === undefined ? undefined : { cause };
   }
   const subject = await readSubject(root, context.asAbsolutePath('bundled/missions.py'), at);
   // The user or a run may have changed the queue while the subject was read.
@@ -298,7 +321,7 @@ async function startDue(context: vscode.ExtensionContext, root: string, id: stri
     return undefined;
   }
   if (subject.state === 'held') {
-    return subject.cause;
+    return { cause: subject.cause };
   }
   const question = readOpenQuestion(root, at, place.action);
   if (question.state === 'gone') {
@@ -308,14 +331,14 @@ async function startDue(context: vscode.ExtensionContext, root: string, id: stri
     return undefined;
   }
   if (question.state === 'held') {
-    return question.cause;
+    return { cause: question.cause };
   }
   const start = startOf(context, root, place);
-  if (start === undefined) {
-    return undefined;
+  if (start === undefined || 'cause' in start) {
+    return start;
   }
   claiming = id;
-  const marked = await mark(context, id, 'running');
+  const marked = await keep(context, asRunning(storedQueue(context.workspaceState), id, start.ranIn));
   claiming = undefined;
   if (!marked || busy(place.row)) {
     if (marked) {
@@ -328,7 +351,7 @@ async function startDue(context: vscode.ExtensionContext, root: string, id: stri
   let refusal: string | undefined;
   starting = id;
   try {
-    refusal = start();
+    refusal = start.run();
   } catch (error) {
     refusal = error instanceof Error ? error.message : String(error);
   }
@@ -342,11 +365,12 @@ async function startDue(context: vscode.ExtensionContext, root: string, id: stri
 }
 
 /**
- * What starts the action at `place` as its button does, giving back the words a refusal is told in, or
- * undefined where it cannot be started now: the recipes cannot be read or no longer hold its recipe,
- * or neither its kept variant nor, that one gone, the recipe's default can be queued.
+ * What starts the action at `place` as its button does, `run` giving back the words a refusal is told
+ * in and `ranIn` naming the variant it starts in where that is not its kept one, or why it cannot be
+ * started now: the recipes cannot be read or no longer hold its recipe, or no variant of that one can
+ * be queued. Undefined for an action on a mission not made yet.
  */
-function startOf(context: vscode.ExtensionContext, root: string, { row, action }: QueuePlace): (() => string | undefined) | undefined {
+function startOf(context: vscode.ExtensionContext, root: string, { row, action }: QueuePlace): { run: () => string | undefined; ranIn?: string } | Hold | undefined {
   const { run, values } = action;
   const at = actionSubject(row, run);
   if (at === undefined) {
@@ -354,32 +378,40 @@ function startOf(context: vscode.ExtensionContext, root: string, { row, action }
   }
   const { kind, path } = at;
   if (run.kind === 'autoAssign') {
-    return () => missionAutoAssign(context, root, path);
+    return { run: () => missionAutoAssign(context, root, path) };
   }
   const read = readRecipeList(context, root);
   if (read.state === 'failed') {
-    return undefined;
+    return { cause: `The recipes could not be read: ${read.cause}`, unfit: true };
   }
-  const offered = recipeAction(read.recipes, run.recipe);
-  if (offered === undefined) {
-    return undefined;
+  const recipe = read.recipes.find((each) => each.name === run.recipe);
+  if (recipe === undefined) {
+    return { cause: `The recipes hold no variant of ${actionName(run)} any more`, unfit: true };
   }
-  const { name, recipe, variants } = offered;
-  const variant = variants.find((each) => each.name === run.variant) ?? variants.find((each) => each.name === defaultVariant(recipe).name);
-  if (variant === undefined || queueRefusal(name, variant, read.disabled) !== undefined) {
-    return undefined;
+  const filled = [PATH_PLACEHOLDERS[kind], ...Object.keys(values)];
+  const found = variantToStart(recipe, recipeAction(read.recipes, run.recipe)?.variants ?? [], run.variant, filled, read.disabled);
+  if ('cause' in found) {
+    return { cause: found.cause, unfit: true };
   }
+  const { variant } = found;
+  const ranIn = variant.name === run.variant ? {} : { ranIn: variant.name };
   if (kind === 'idea') {
-    return () => {
-      if (recipe.name === BUTTON_RECIPES.promoteIdea) {
-        queuedPromotion(path);
-      }
-      void startOnIdea(context, root, path, { name: recipe.name, variant: variant.name, lines: [...variant.lines] }, values);
-      return undefined;
+    return {
+      run: () => {
+        if (recipe.name === BUTTON_RECIPES.promoteIdea) {
+          queuedPromotion(path);
+        }
+        void startOnIdea(context, root, path, { name: recipe.name, variant: variant.name, lines: [...variant.lines] }, values);
+        return undefined;
+      },
+      ...ranIn,
     };
   }
-  const entry = variantEntry(recipe, variant, ['path', ...Object.keys(values)]);
-  return entry === undefined || entry.kind === 'unknown' ? undefined : () => runListed(context, root, path, entry, variant.name, values);
+  const entry = variantEntry(recipe, variant, filled);
+  if (entry === undefined || entry.kind === 'unknown') {
+    return { cause: `Its variant ${variant.name} cannot run here`, unfit: true };
+  }
+  return { run: () => runListed(context, root, path, entry, variant.name, values), ...ranIn };
 }
 
 /** Marks the action of the id `id` in the queue as it is stored now, and tells whether it could be kept. */

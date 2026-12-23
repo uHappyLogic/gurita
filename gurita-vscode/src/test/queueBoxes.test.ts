@@ -100,6 +100,17 @@ test("the line after the state is the variant's name while an action waits and h
   assert.strictEqual(boxOf({ state: 'stopped', end: { line: 2, total: 4, skill: 'derive-tasks' } }).line, 'On line 2 of 4: derive-tasks');
 });
 
+test('a box names the variant that ran in place of the chosen one behind what its state tells, and its hover text holds the lines that ran', () => {
+  const swapped: Partial<QueuedAction> = { run: { kind: 'recipe', recipe: 'Review requirements', variant: 'chosen' }, ranIn: 'quick' };
+  const line = (changes: Partial<QueuedAction>, facts?: QueueFacts) => boxOf({ ...swapped, ...changes }, facts).line;
+  assert.strictEqual(line({ state: 'running' }), 'in quick instead of chosen');
+  assert.strictEqual(line({ state: 'running' }, { ...FACTS, run: () => ({ started: 500, task: 'Build It' }) }), 'Build It · in quick instead of chosen');
+  assert.strictEqual(line({ state: 'done' }), 'Finished · in quick instead of chosen');
+  assert.strictEqual(line({ state: 'stopped', end: { line: 2, total: 4 } }), 'On line 2 of 4 · in quick instead of chosen');
+  const { hover } = boxOf({ ...swapped, state: 'done' });
+  assert.strictEqual(hover, ['Review requirements\nFinished · in quick instead of chosen', ['Variant: quick', ...RECIPES[0].variants[0].lines].join('\n')].join('\n\n'));
+});
+
 test('the box of an action not recorded tells the question, the reason, and the whole of what the user gave, and its lane is neither done nor cleared', () => {
   const run = (recipe: string) => ({ kind: 'recipe' as const, recipe, variant: 'default' });
   const text = ' On disk,\n\n  "always"\n';

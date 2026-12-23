@@ -3,7 +3,7 @@ import * as assert from 'node:assert';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import type { Queue } from '../queue';
-import { queuedWork } from '../queuedWork';
+import { heldCause, queuedWork, setHeld } from '../queuedWork';
 import { queueOf } from './shortQueue';
 
 // What a side-bar row and a page tell of the queue: the count, the list, and the line on the next action.
@@ -55,4 +55,15 @@ test('the line names everything the next action waits for: a run or a stopped ac
   for (const over of ['b1:done', 'b1:skipped']) {
     assert.strictEqual(waits(queueOf('a1:done a2:skipped a3>b1', over)), 'starts as soon as it can', 'what counts as done is waited for no more');
   }
+});
+
+test('the line names the cause the engine holds the next action for, and only that action\'s', () => {
+  assert.strictEqual(setHeld(new Map([['a1', 'No variant of it can be queued now']])), true);
+  assert.strictEqual(setHeld(new Map([['a1', 'No variant of it can be queued now']])), false, 'the same causes change nothing');
+  assert.strictEqual(heldCause('a1'), 'No variant of it can be queued now');
+  assert.strictEqual(first(queueOf('a1 a2'))?.line, 'Next in the queue: Recipe a1 · 1 behind it · No variant of it can be queued now');
+  assert.strictEqual(first({ ...queueOf('a1'), paused: true })?.line, 'Next in the queue: Recipe a1 · none behind it · waits for the queue to be resumed · No variant of it can be queued now');
+  assert.strictEqual(waits(queueOf('b1')), 'starts as soon as it can');
+  assert.strictEqual(setHeld(new Map()), true);
+  assert.strictEqual(waits(queueOf('a1')), 'starts as soon as it can');
 });

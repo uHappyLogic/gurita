@@ -153,7 +153,8 @@ const pane = require('../pane') as typeof import('../pane');
 const runs = require('../runs') as typeof import('../runs');
 const model = require('../queue') as typeof import('../queue');
 const { readRecipes } = require('../recipes') as typeof import('../recipes');
-const { deleteVariant, replaceLineValue } = require('../variantEdits') as typeof import('../variantEdits');
+const { setHarnessEnabled } = require('../harnessSettings') as typeof import('../harnessSettings');
+const { deleteVariant, pickDefault, replaceLineValue } = require('../variantEdits') as typeof import('../variantEdits');
 Module._load = load;
 
 const PACKAGE = path.join(__dirname, '..', '..');
@@ -492,14 +493,111 @@ test('an action never starts beside a run already going on its mission, nor is r
   await until(() => states().a1 === 'running', 'it started once the run ended');
 });
 
-test('a variant that cannot be queued and a recipe that is gone keep their action waiting, started once it can', async () => {
-  await begin(row(ALPHA, act('a1', 'discuss-in-mission-context', 'fable high', { values: { question: 'Why?' } })), row(BETA, act('b1', 'Weekly', 'default')));
-  await calm();
-  assert.deepStrictEqual([states(), terminals.length, errors], [{ a1: 'waiting', b1: 'waiting' }, 0, []]);
-  fs.writeFileSync(RECIPES, `${NIGHTLY}\n### Weekly\n\`\`\`\nclaude -p "/gurita:finish-mission --mission <path>";\n\`\`\`\n`);
-  pane.refreshMissions(context);
-  await until(() => states().b1 === 'running', 'the recipe came back');
-  fs.writeFileSync(RECIPES, NIGHTLY);
+/** A recipe `Weekly` of the variants `variants`, each a name with the one line it holds. */
+const weekly = (...variants: [string, string][]): string => `${NIGHTLY}\n### Weekly\n${variants.map(([name, line]) => `\n#### ${name}\n\`\`\`\n${line}\n\`\`\`\n`).join('')}`;
+const headless = (model: string): string => `claude -p "/gurita:finish-mission --mission <path>" --model "${model}" --effort high;`;
+const TALK = 'claude "/gurita:finish-mission --mission <path>" --model "opus" --effort high; # interactive';
+const DESK = 'claude-desktop "/gurita:finish-mission --mission <path>"; # interactive';
+const CODEX = "codex exec '$gurita:finish-mission --mission <path>' -m gpt-5.5 -c model_reasoning_effort=high;";
+/** The first box of the lane of `at`, as the queue's window was posted it last. */
+const firstBox = (at: string) => (posts.get('gurita.queue') as import('../queueWindow').QueueMessage).queue.lanes.find((each) => each.path === at)?.boxes[0];
+
+/** Runs `check` with `text` as the project's recipe file and `disabled` as the harnesses the Settings window disabled, both taken back after it. */
+async function withRecipes(text: string, disabled: ('claude' | 'codex')[], check: () => Promise<void>): Promise<void> {
+  fs.writeFileSync(RECIPES, text);
+  disabled.forEach((each) => setHarnessEnabled(STORE, each, false));
+  try {
+    await check();
+  } finally {
+    // Emptied first, so that nothing starts from what is put back.
+    await begin();
+    fs.writeFileSync(RECIPES, NIGHTLY);
+    fs.rmSync(STORE, { force: true });
+  }
+}
+
+test('an action whose kept variant can no longer be queued starts in the default where that fits, else in the first that does, and its box names both', async () => {
+  const cases: [string, string, ('claude' | 'codex')[], string, string][] = [
+    ['made interactive', weekly(['plain', headless('opus')], ['kept', TALK]), [], 'plain', 'opus'],
+    ['sent to Claude Desktop', weekly(['plain', headless('opus')], ['kept', DESK]), [], 'plain', 'opus'],
+    ['deleted or renamed', weekly(['plain', headless('opus')], ['renamed', headless('haiku')]), [], 'plain', 'opus'],
+    ['on a disabled harness', weekly(['plain', headless('opus')], ['kept', CODEX]), ['codex'], 'plain', 'opus'],
+    ['with an interactive default', weekly(['talk', TALK], ['kept', DESK], ['third', headless('sonnet')], ['fourth', headless('haiku')]), [], 'third', 'sonnet'],
+    ['with a default on a disabled harness', weekly(['other', CODEX], ['third', headless('sonnet')]), ['codex'], 'third', 'sonnet'],
+  ];
+  for (const [what, recipes, disabled, ran, model] of cases) {
+    await withRecipes(recipes, disabled, async () => {
+      await begin(row(ALPHA, act('a1', 'Weekly', 'kept')));
+      await until(() => terminals.length === 1, `${what}: another variant started`);
+      assert.match(linesOf(terminals[0])[0], new RegExp(`--model "${model}"`), what);
+      const [action] = queue().rows[0].actions;
+      assert.deepStrictEqual([action.state, action.ranIn, action.run], ['running', ran, { kind: 'recipe', recipe: 'Weekly', variant: 'kept' }], what);
+      assert.strictEqual(firstBox(ALPHA)?.line, `in ${ran} instead of kept`, what);
+      endRun(ALPHA);
+      await until(() => states().a1 === 'done', `${what}: it is done`);
+      assert.strictEqual(firstBox(ALPHA)?.line, `Finished · in ${ran} instead of kept`, what);
+      assert.deepStrictEqual(errors, [], what);
+    });
+  }
+});
+
+test("the default picked in the Settings window is the one an action falls back on, on an idea's action too, and one whose kept variant fits names no other", async () => {
+  await withRecipes(weekly(['plain', headless('opus')], ['picked', headless('sonnet')], ['kept', TALK]), [], async () => {
+    pickDefault(STORE, readRecipes(SHIPPED, undefined, undefined, RECIPES), 'Weekly', { name: 'picked', origin: 'project' });
+    await begin(row(ALPHA, act('a1', 'Weekly', 'kept')), row(BETA, act('b1', 'Weekly', 'plain')), row(IDEAS[0], act('i1', 'review-mission-idea', 'gone')));
+    await until(() => terminals.length === 3, 'all three started');
+    assert.match(linesOf(runOf(ALPHA))[0], /--model "sonnet"/);
+    assert.match(linesOf(runOf(BETA))[0], /--model "opus"/);
+    assert.deepStrictEqual(queue().rows.map((each) => each.actions[0].ranIn), ['picked', undefined, REVIEW_IDEA[1]]);
+  });
+});
+
+test('where no variant of the recipe can be queued the action waits in its place with the cause shown, and starts by itself once one can', async () => {
+  await withRecipes(weekly(['talk', TALK], ['desk', DESK], ['kept', CODEX]), ['codex'], async () => {
+    pane.openMissionWindow(context, ALPHA);
+    receivers.get('gurita.mission')?.({ type: 'ready' });
+    await begin(row(ALPHA, act('a1', 'Weekly', 'kept'), act('a2', ...FINISH)), row(BETA, act('b1', ...FINISH, { waitsFor: 'a1' })));
+    const cause = 'No variant of it can be queued now: talk holds an interactive line; desk ends in Claude Desktop; kept has a line on a disabled harness';
+    await until(() => firstBox(ALPHA)?.line === cause, 'the cause is shown');
+    await calm();
+    assert.deepStrictEqual([states(), terminals.length, errors, notices], [{ a1: 'waiting', a2: 'waiting', b1: 'waiting' }, 0, [], []]);
+    assert.strictEqual(posts.get('gurita.mission')?.queued, `Next in the queue: Weekly · 1 behind it · ${cause}`);
+    setHarnessEnabled(STORE, 'codex', true);
+    await pane.recipesChanged(context);
+    await until(() => states().a1 === 'running', 'it started once its harness was enabled');
+    assert.match(linesOf(terminals[0])[0], /^codex exec/);
+    assert.strictEqual(queue().rows[0].actions[0].ranIn, undefined, 'the chosen variant itself ran');
+  });
+});
+
+test('an action whose recipe is gone waits with that cause, and starts by itself once the recipe file holds it again, with nothing else telling of it', async () => {
+  await withRecipes(NIGHTLY, [], async () => {
+    await begin(row(ALPHA, act('a1', 'Weekly', 'kept')));
+    await until(() => firstBox(ALPHA)?.line === 'The recipes hold no variant of Weekly any more', 'the cause is shown');
+    assert.deepStrictEqual([states(), terminals.length, errors], [{ a1: 'waiting' }, 0, []]);
+    fs.writeFileSync(RECIPES, weekly(['back', headless('opus')]));
+    await until(() => states().a1 === 'running', 'it started once the recipe came back');
+    assert.strictEqual(queue().rows[0].actions[0].ranIn, 'back');
+  });
+});
+
+test('an action that stopped in another variant than the chosen one is run again, in the chosen one where that fits by then', async () => {
+  await withRecipes(weekly(['plain', headless('opus')], ['kept', TALK]), [], async () => {
+    await begin(row(ALPHA, act('a1', 'Weekly', 'kept')));
+    await until(() => terminals.length === 1, 'the default started');
+    endRun(ALPHA, { outcome: 'stopped', line: 1, total: 1 });
+    await until(() => states().a1 === 'stopped', 'it stopped');
+    assert.strictEqual(firstBox(ALPHA)?.line, 'On line 1 of 1 · in plain instead of kept');
+    receivers.get('gurita.queue')?.({ type: 'changeAction', action: 'a1', change: 'runAgain' });
+    await until(() => terminals.length === 2, 'it is run again in the default');
+    endRun(ALPHA, { outcome: 'stopped', line: 1, total: 1 });
+    await until(() => states().a1 === 'stopped', 'it stopped again');
+    fs.writeFileSync(RECIPES, weekly(['plain', headless('opus')], ['kept', headless('haiku')]));
+    receivers.get('gurita.queue')?.({ type: 'changeAction', action: 'a1', change: 'runAgain' });
+    await until(() => terminals.length === 3, 'it is run again in the chosen one');
+    assert.match(linesOf(terminals[2])[0], /--model "haiku"/);
+    assert.deepStrictEqual([queue().rows[0].actions[0].ranIn, errors], [undefined, []]);
+  });
 });
 
 test('nothing starts while the queue cannot be kept', async () => {

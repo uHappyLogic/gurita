@@ -1,11 +1,5 @@
 # TASKS TODO
 
-## Fall Back On A Variant That Fits
-
-When the turn comes of an action whose kept variant can no longer be queued, edited meanwhile to hold an interactive line or a last line for Claude Desktop, deleted, renamed, or put on a disabled harness, the action starts with another variant of its recipe wherever one can be queued, the recipe's default where it fits and otherwise the first one that does, and the box names the variant that ran in place of the chosen one. Where no variant of the recipe can be queued, or the recipe itself is gone, the action stays waiting in its place with the cause shown and starts by itself once one can. Verified by engine tests of each case.
-
----
-
 ## Hold Task Work Behind A Held Scope
 
 When the turn comes of an action that derives, adds, or completes tasks, told by the skills its lines run, the queue reads its mission's scope gate first, once, ahead of the whole action: while another started mission holds the scope the action is not started and stays waiting in its place for as long as the hold lasts, its box naming the holder, whether or not the holder's Finish mission is queued, and it starts by itself once the holder's finish commit has landed and the gate reads free. Reviews, alternatives, picks, answers, and Finish mission are never kept back by a held scope, and the gate is what keeps apart the task work of two overlapping missions with no wait set. Verified by engine tests with the gate's read stubbed.
