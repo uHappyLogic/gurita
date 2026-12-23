@@ -17,7 +17,8 @@
 // connected, and the answering of every click Discord sends over the bridge's connection, which
 // hears none while no bridge stands. The runs are registered with what hands a run of a mission a
 // progress file only where the project is connected as it starts, and holds what each tells for its
-// mission's post in Discord (`missionRunReports`).
+// mission's post in Discord (`missionRunReports`), and with the queue's engine, which starts the
+// queued actions as they fall due and is told each run's start and end (`queueEngine.ts`).
 
 import * as vscode from 'vscode';
 import { registerCommitDocuments } from './commitDocuments';
@@ -28,6 +29,7 @@ import { ideaRunEndNotice, redrawIdeaWindows, registerIdeaWindows } from './idea
 import { gitRunHistory } from './lastRun';
 import { registerMissionTree } from './missionTree';
 import { postPages, postRunning, recipeStage, refreshMissions, registerMissionWindows, runEndNotice, startLiveRead } from './pane';
+import { registerQueueEngine } from './queueEngine';
 import { registerQueueWindow } from './queueWindow';
 import { registerRuns } from './runs';
 import { registerSettingsWindow } from './settingsWindow';
@@ -109,6 +111,7 @@ export function activate(context: vscode.ExtensionContext): void {
     notice: runEndNotice(context),
     ideaNotice: ideaRunEndNotice(context),
     report: missionRunReports(context),
+    runs: registerQueueEngine(context),
   });
   connecting = bringUpWhereConnected(context);
 }

@@ -281,6 +281,7 @@ import { MissionDocuments, TaskPart, readMissionDocuments } from './documents';
 import { LiveMission, LiveRead, gitDirectories, holdStatement, projectRoot, readLive } from './live';
 import {
   BUTTON_RECIPES,
+  PageEntry,
   PageRecipe,
   PageVariantChoice,
   Recipe,
@@ -745,6 +746,9 @@ let settled = 0;
 
 /** What is called after every re-read the session's live read keeps, a full one or a burst's. */
 const readListeners: (() => void)[] = [];
+
+/** What waits for the latest full re-read started to settle (`untilReadSettled`). */
+const settling: (() => void)[] = [];
 
 /** What is called after every change to the variants remembered once per project. */
 const startingListeners: (() => void)[] = [];
@@ -1754,7 +1758,7 @@ async function answer(context: vscode.ExtensionContext): Promise<void> {
       current = undefined;
       failure = read.cause;
     }
-    settled = sequence;
+    settle(sequence);
     readKept();
     tellIdeasMade(made);
     for (const mission of defined) {
@@ -1763,8 +1767,26 @@ async function answer(context: vscode.ExtensionContext): Promise<void> {
     await Promise.all(shownWindows().map((each) => postAnswer(context, each)));
   } finally {
     if (sequence === reads) {
-      settled = sequence;
+      settle(sequence);
     }
+  }
+}
+
+/** Notes the latest full re-read, the one of the number `sequence`, as settled, and lets go what waited for it. */
+function settle(sequence: number): void {
+  settled = sequence;
+  settling.splice(0).forEach((go) => go());
+}
+
+/**
+ * Waits until no full re-read of the session's live read is under way, starting that read when
+ * nothing has: what it holds then is no older than the last run's end, which starts one, while
+ * `sessionRead` gives the earlier read for as long as a newer one goes.
+ */
+export async function untilReadSettled(context: vscode.ExtensionContext): Promise<void> {
+  startLiveRead(context);
+  while (reads !== settled) {
+    await new Promise<void>((resolve) => settling.push(resolve));
   }
 }
 
@@ -2466,27 +2488,34 @@ function runRecipe(context: vscode.ExtensionContext, win: MissionWindow, mission
   if (listed.kind === 'taskRun' && refuseWhileRunning(posted.mission)) {
     return;
   }
-  tell(runListed(context, posted.root, posted.mission, listed));
+  tell(runListed(context, posted.root, posted.mission, listed, selectedChoice(listed).name));
 }
 
 /**
- * Starts the runnable entry `listed` of a mission page's recipe list, for the mission at `mission`, in the
- * project at `root`, on the variant it stands on, as a click on its button does: the task run
+ * Starts the runnable entry `listed`, a recipe as its variant named `chosen` draws it, for the mission
+ * at `mission`, in the project at `root`, as a click on its button does and as the queue does at the
+ * action's turn (`queueEngine.ts`): the task run
  * (`missionTaskRun`), the chain of a variant ending in the task run followed by Auto-assign and the
- * task run (`startPrepareAndExecute`), or the chain of its lines (`startAction`), its path its one
- * value, its terminal standing once the call returns, or a one-line variant's send to Claude Desktop
+ * task run (`startPrepareAndExecute`), or the chain of its lines (`startAction`), filled with its path
+ * and, for a queued action, `values`, its terminal standing once the call returns, or a one-line variant's send to Claude Desktop
  * under way. Gives back the words a refusal is told in, the page's own, or undefined once it
  * started, a run holding the mission refusing it as `refuseWhileRunning` tells.
  */
-function runListed(context: vscode.ExtensionContext, root: string, mission: string, listed: Exclude<PageRecipe, { kind: 'unknown' }>): string | undefined {
-  const chosen = selectedChoice(listed).name;
+export function runListed(
+  context: vscode.ExtensionContext,
+  root: string,
+  mission: string,
+  listed: Exclude<PageEntry, { kind: 'unknown' }>,
+  chosen: string,
+  values: Readonly<Record<string, string>> = {},
+): string | undefined {
   if (listed.kind === 'taskRun') {
     return missionTaskRun(context, root, mission, listed.name, chosen);
   }
   if (listed.endsInTaskRun === true) {
     return startPrepareAndExecute(context, root, mission, listed.name, listed.lines, chosen);
   }
-  void startAction(context, root, mission, listed.name, listed.lines, { path: mission }, undefined, chosen);
+  void startAction(context, root, mission, listed.name, listed.lines, { path: mission, ...values }, undefined, chosen);
   return undefined;
 }
 
@@ -2717,7 +2746,7 @@ function runAutoAssign(context: vscode.ExtensionContext, win: MissionWindow, mis
  * so, `autoAssignNotStarted`'s, are given back; undefined once it started or a run holding the
  * mission refused it.
  */
-function missionAutoAssign(context: vscode.ExtensionContext, root: string, mission: string): string | undefined {
+export function missionAutoAssign(context: vscode.ExtensionContext, root: string, mission: string): string | undefined {
   const tasks = current?.documents.get(mission)?.tasks;
   if (tasks === undefined || tasks.state !== 'read') {
     return autoAssignNotStarted(mission, 'its task list could not be read.');

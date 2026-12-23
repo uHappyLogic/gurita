@@ -788,7 +788,7 @@ export type PageRecipe = PageEntry & PageChoices & { primary?: true };
  * or undefined when the page leaves the variant off: the task run draws its entry of its own kind,
  * and the variant that ends in the task run a runnable entry so marked.
  */
-function variantEntry(recipe: Recipe, runs: Variant, fillable: readonly string[]): PageEntry | undefined {
+export function variantEntry(recipe: Recipe, runs: Variant, fillable: readonly string[]): PageEntry | undefined {
   const description = recipe.description === undefined ? {} : { description: recipe.description };
   if (isTaskRun(recipe, runs)) {
     return { kind: 'taskRun', name: recipe.name, group: recipe.group, ...description };

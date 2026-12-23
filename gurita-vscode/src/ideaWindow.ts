@@ -342,7 +342,7 @@ function openHandedOver(context: vscode.ExtensionContext, win: IdeaWindow): void
  * `closed` called once its terminal closes, and tells whether a terminal was started.
  * A run of the idea going starts nothing and has its terminal brought forward.
  */
-function startOnIdea(
+export function startOnIdea(
   context: vscode.ExtensionContext,
   root: string | undefined,
   idea: string,

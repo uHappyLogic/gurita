@@ -17,7 +17,9 @@
 // a new row with its first action. A waiting action is moved, removed, given another variant or typed
 // text, and has its wait set or taken away from the buttons of its box, what a change needs being
 // asked for first too (`queueArranging.ts`). A change the queue refuses is told with its reason, the
-// rows and actions that would wait for each other named, and leaves the queue as it was.
+// rows and actions that would wait for each other named, and leaves the queue as it was. What a
+// change made due is started by the queue's engine (`queueEngine.ts`), which hears of each change
+// kept (`onQueueChanged`).
 
 import * as vscode from 'vscode';
 import { onRunningPosted, onSessionRead, onStartingSelection, pageShell, recipeFiles, startLiveRead, webviewOptions } from './pane';
@@ -72,6 +74,22 @@ let runTimer: ReturnType<typeof setInterval> | undefined;
 
 /** What the runs of the running actions were posted as last, as text to compare. */
 let postedRuns = '';
+
+/** What is called after each change the user made to the stored queue in the window. */
+const changeListeners: (() => void)[] = [];
+
+/** Calls `listener` after each change the user made to the queue in its window, once it is kept, until the returned disposable is disposed. */
+export function onQueueChanged(listener: () => void): vscode.Disposable {
+  changeListeners.push(listener);
+  return {
+    dispose(): void {
+      const index = changeListeners.indexOf(listener);
+      if (index >= 0) {
+        changeListeners.splice(index, 1);
+      }
+    },
+  };
+}
 
 /** Registers the Queue command and what has the open window drawn afresh. */
 export function registerQueueWindow(context: vscode.ExtensionContext): void {
@@ -151,8 +169,13 @@ async function changeQueue(
     await keepQueue(context.workspaceState, changed.queue);
   } catch (error) {
     void vscode.window.showErrorMessage(`${failed}: ${error instanceof Error ? error.message : String(error)}`);
+    postQueue(context);
+    return;
   }
   postQueue(context);
+  for (const listener of [...changeListeners]) {
+    listener();
+  }
 }
 
 /** Pauses the whole queue, or resumes it, in the stored queue. */

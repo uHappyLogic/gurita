@@ -1,0 +1,446 @@
+import { test } from 'node:test';
+import * as assert from 'node:assert';
+import { execFileSync } from 'node:child_process';
+import * as fs from 'node:fs';
+import * as os from 'node:os';
+import * as path from 'node:path';
+// The queue's engine against a stub of the `vscode` module standing in for the editor and a git
+// fixture holding missions and ideas: the activated extension starts the queued actions of the stored
+// queue as they fall due, each a terminal of the stub's, and marks them from the end files the tests
+// write as the runner does.
+const Module = require('node:module') as {
+  _load: (request: string, parent: unknown, isMain: boolean) => unknown;
+};
+
+const home = fs.mkdtempSync(path.join(os.tmpdir(), 'gurita-queue-engine-home-'));
+process.env.HOME = home;
+const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'gurita-queue-engine-')));
+process.on('exit', () => [home, root].forEach((each) => fs.rmSync(each, { recursive: true, force: true })));
+
+const disposable = { dispose(): void {} };
+
+interface StubTerminal {
+  name: string;
+  args: string[];
+  env: Record<string, string>;
+  exitStatus?: { code: number | undefined; reason: number };
+  show(): void;
+  dispose(): void;
+}
+/** The terminals created since the last test began, in order. */
+const terminals: StubTerminal[] = [];
+let closeTerminal: ((terminal: StubTerminal) => void) | undefined;
+/** What each window's page posts to the extension, by the window's view type. */
+const receivers = new Map<string, (message: unknown) => void>();
+const errors: string[] = [];
+const notices: string[] = [];
+/** The labels the next QuickPicks are answered with. */
+let picks: string[] = [];
+
+const stub = {
+  env: { remoteName: undefined },
+  TerminalExitReason: { Unknown: 0, Shutdown: 1, Process: 2, User: 3, Extension: 4 },
+  Uri: {
+    joinPath: (base: { fsPath: string }, ...parts: string[]) => ({ fsPath: [base.fsPath, ...parts].join('/') }),
+    file: (fsPath: string) => ({ fsPath }),
+  },
+  ViewColumn: { Active: -1 },
+  TreeItemCollapsibleState: { None: 0, Collapsed: 1, Expanded: 2 },
+  TreeItem: class {},
+  ThemeIcon: class {
+    constructor(readonly id: string) {}
+  },
+  ThemeColor: class {
+    constructor(readonly id: string) {}
+  },
+  EventEmitter: class {
+    readonly event = () => disposable;
+    fire(): void {}
+    dispose(): void {}
+  },
+  RelativePattern: class {},
+  commands: { registerCommand: () => disposable },
+  workspace: {
+    workspaceFolders: [{ uri: { fsPath: root } }],
+    getConfiguration: () => ({ get: (_: string, fallback?: unknown) => fallback }),
+    createFileSystemWatcher: () => ({ onDidCreate: () => disposable, onDidChange: () => disposable, onDidDelete: () => disposable, dispose(): void {} }),
+    registerTextDocumentContentProvider: () => disposable,
+  },
+  window: {
+    state: { focused: true },
+    createWebviewPanel(viewType: string): unknown {
+      return {
+        visible: true,
+        active: true,
+        reveal(): void {},
+        webview: {
+          html: '',
+          cspSource: 'stub-csp',
+          asWebviewUri: (uri: { fsPath: string }) => ({ toString: () => uri.fsPath }),
+          onDidReceiveMessage: (listener: (message: unknown) => void) => {
+            receivers.set(viewType, listener);
+            return disposable;
+          },
+          postMessage: () => Promise.resolve(true),
+        },
+        onDidChangeViewState: () => disposable,
+        onDidDispose: () => disposable,
+        dispose(): void {},
+      };
+    },
+    registerWebviewPanelSerializer: () => disposable,
+    createTreeView: () => ({ ...disposable, message: undefined }),
+    createTerminal(options: { name: string; shellArgs?: string[]; env?: Record<string, string> }): StubTerminal {
+      const terminal = { name: options.name, args: options.shellArgs ?? [], env: options.env ?? {}, show(): void {}, dispose(): void {} };
+      terminals.push(terminal);
+      return terminal;
+    },
+    onDidCloseTerminal: (listener: (terminal: StubTerminal) => void) => {
+      closeTerminal = listener;
+      return disposable;
+    },
+    showInformationMessage: (message: string) => {
+      notices.push(message);
+      return Promise.resolve(undefined);
+    },
+    showWarningMessage: () => Promise.resolve(undefined),
+    showQuickPick: (items: { label: string }[]) => {
+      const label = picks.shift();
+      return Promise.resolve(items.find((each) => each.label === label));
+    },
+    showErrorMessage: (message: string) => {
+      errors.push(message);
+      return Promise.resolve(undefined);
+    },
+  },
+};
+
+const load = Module._load;
+Module._load = (request, parent, isMain) => (request === 'vscode' ? stub : load(request, parent, isMain));
+const extension = require('../extension') as typeof import('../extension');
+const { openQueue } = require('../queueWindow') as typeof import('../queueWindow');
+const pane = require('../pane') as typeof import('../pane');
+const runs = require('../runs') as typeof import('../runs');
+const model = require('../queue') as typeof import('../queue');
+const { readRecipes } = require('../recipes') as typeof import('../recipes');
+const { deleteVariant, replaceLineValue } = require('../variantEdits') as typeof import('../variantEdits');
+Module._load = load;
+
+const PACKAGE = path.join(__dirname, '..', '..');
+const SHIPPED = path.join(PACKAGE, 'shipped_recipes.md');
+const PACKAGED: Record<string, string> = {
+  'bundled/missions.py': path.join(PACKAGE, '..', 'core', 'tools', 'missions.py'),
+  'bundled/shipped_recipes.md': SHIPPED,
+  'bundled/assign_prompt.md': path.join(PACKAGE, 'assign_prompt.md'),
+};
+const STORE = path.join(home, '.gurita', 'variants.json');
+const stored = new Map<string, unknown>();
+/** Whether the queue's writes fail. */
+let failing = false;
+const context = {
+  subscriptions: [],
+  extensionUri: { fsPath: '/extension' },
+  asAbsolutePath: (file: string) => PACKAGED[file] ?? `/extension/${file}`,
+  secrets: { get: () => Promise.resolve(undefined) },
+  workspaceState: {
+    keys: () => [...stored.keys()],
+    get: (key: string) => stored.get(key),
+    update: (key: string, value: unknown) => {
+      if (failing && key === model.QUEUE_KEY) {
+        return Promise.reject(new Error('the disk is full'));
+      }
+      stored.set(key, value);
+      return Promise.resolve();
+    },
+  },
+} as unknown as import('vscode').ExtensionContext;
+
+const ALPHA = 'mission_alpha/';
+const BETA = 'mission_beta/';
+const IDEAS = ['ideas/one/', 'ideas/two/', 'ideas/three/', 'ideas/four/'];
+
+const GUIDELINE = path.join(root, 'task_assignment_guideline.md');
+const RECIPES = path.join(root, 'gurita_recipes.md');
+const NIGHTLY = `### Nightly
+
+#### first
+\`\`\`
+claude -p "/gurita:finish-mission --mission <path>" --model "opus" --effort high;
+\`\`\`
+
+#### second
+\`\`\`
+claude -p "/gurita:finish-mission --mission <path>" --model "sonnet" --effort low;
+\`\`\`
+`;
+
+/** A task list of the tasks titled `titles`. */
+const taskList = (...titles: string[]): string => `# TASKS TODO\n${titles.map((title) => `\n## ${title}\n\nDo it.\n\n---\n`).join('')}`;
+
+for (const [file, text] of [
+  ['gurita_recipes.md', NIGHTLY],
+  ...[ALPHA, BETA].flatMap((mission) => [
+    [`${mission}requirements.md`, `# ${mission}\n\n## Goal\n\nA goal.\n`],
+    [`${mission}open_questions.xml`, '<open-questions>\n</open-questions>\n'],
+    [`${mission}TASKS_TODO.md`, taskList()],
+  ]),
+  ...IDEAS.map((idea) => [`${idea}idea.md`, `# ${idea}\n\n## Goal\n\nA goal.\n\n## Open questions\n\nNone.\n`]),
+]) {
+  fs.mkdirSync(path.dirname(path.join(root, file)), { recursive: true });
+  fs.writeFileSync(path.join(root, file), text);
+}
+const git = (...args: string[]) => execFileSync('git', ['-c', 'user.name=Test', '-c', 'user.email=test@example.com', ...args], { cwd: root, stdio: 'ignore' });
+git('init', '-q');
+git('add', '-A');
+git('commit', '-q', '-m', `Mission-definition: ${ALPHA}`);
+
+extension.activate(context);
+openQueue(context);
+
+type Action = import('../queue').QueuedAction;
+
+/** A waiting action running the recipe `recipe` in the variant `variant`, with `more` laid over it. */
+const act = (id: string, recipe: string, variant: string, more: Partial<Action> = {}): Action => ({ id, state: 'waiting', run: { kind: 'recipe', recipe, variant }, values: {}, ...more });
+const REVIEW = ['Review requirements', 'starting state, review, alternatives, picks'] as const;
+const FINISH = ['Finish mission', 'opus high'] as const;
+const REVIEW_IDEA = ['review-mission-idea', 'fable xhigh'] as const;
+const row = (at: string, ...actions: Action[]): import('../queue').QueueRow => ({ id: `row ${at}`, kind: at.startsWith('ideas/') ? 'idea' : 'mission', path: at, title: at, actions });
+
+const queue = () => model.storedQueue(context.workspaceState);
+/** The state of every action of the stored queue, by id. */
+const states = (): Record<string, string> => Object.fromEntries(queue().rows.flatMap((each) => each.actions.map(({ id, state }) => [id, state])));
+
+/** Waits until `condition` holds, failing with `what` after a few seconds. */
+async function until(condition: () => boolean, what: string): Promise<void> {
+  for (let attempt = 0; attempt < 400; attempt++) {
+    if (condition()) {
+      return;
+    }
+    await new Promise((resolve) => setTimeout(resolve, 20));
+  }
+  assert.fail(`timed out waiting until ${what}: ${JSON.stringify([states(), terminals.map((each) => each.name), errors])}`);
+}
+
+/** Waits long enough for a start the engine would make to have been made. */
+async function calm(): Promise<void> {
+  await pane.untilReadSettled(context);
+  await new Promise((resolve) => setTimeout(resolve, 60));
+}
+
+/** Clicks the window's control that pauses the queue, or resumes it. */
+const setPaused = (paused: boolean) => receivers.get('gurita.queue')?.({ type: 'setPaused', paused });
+
+/** Lays `rows` as the whole stored queue, paused, and resumes it from the window, every run of an earlier test closed. */
+async function begin(...rows: import('../queue').QueueRow[]): Promise<void> {
+  terminals.splice(0).forEach((terminal) => closeTerminal?.(terminal));
+  await calm();
+  terminals.length = errors.length = notices.length = 0;
+  stored.set(model.QUEUE_KEY, { paused: true, rows });
+  setPaused(false);
+}
+
+/** The run started for `at`, the latest one. */
+function runOf(at: string): StubTerminal {
+  const found = terminals.filter((each) => each.name.endsWith(`(${at})`)).at(-1);
+  assert.ok(found !== undefined, `a run of ${at} was started`);
+  return found;
+}
+const option = (terminal: StubTerminal, name: string) => terminal.args[terminal.args.indexOf(name) + 1];
+/** The runner's command and what it was handed, without the files made afresh for each run. */
+const handed = ({ name, args, env }: StubTerminal) => ({ name, env, args: args.filter((each) => !each.startsWith(os.tmpdir())) });
+const linesOf = ({ args }: StubTerminal) => args.slice(args.indexOf('--') + 1);
+
+/** Ends the run of `at` as the runner does, its end file saying `end`. */
+function endRun(at: string, end: object = { outcome: 'finished' }): void {
+  fs.writeFileSync(option(runOf(at), '--end-file'), JSON.stringify(end));
+}
+
+test('two rows with no wait between them start together, each as the run its button starts, and are marked running', async () => {
+  await begin(row(ALPHA, act('a1', ...REVIEW), act('a2', ...FINISH)), row(BETA, act('b1', ...REVIEW)));
+  await until(() => terminals.length === 2, 'both rows started');
+  assert.deepStrictEqual(states(), { a1: 'running', a2: 'waiting', b1: 'running' });
+  assert.deepStrictEqual(runs.runningMissions(), [ALPHA, BETA]);
+  const queued = handed(runOf(ALPHA));
+  assert.strictEqual(linesOf(runOf(ALPHA)).length, 4);
+  assert.strictEqual(queued.env.GURITA_PATH, ALPHA);
+  await calm();
+  assert.strictEqual(terminals.length, 2, 'nothing is started twice');
+
+  await begin();
+  pane.openMissionWindow(context, ALPHA);
+  receivers.get('gurita.mission')?.({ type: 'ready' });
+  await calm();
+  receivers.get('gurita.mission')?.({ type: 'runRecipe', mission: ALPHA, recipe: REVIEW[0], variant: REVIEW[1] });
+  await until(() => terminals.length === 1, 'the button started its run');
+  assert.deepStrictEqual(handed(terminals[0]), queued);
+});
+
+test('the actions of a row follow one another, the next taking what the one before it left', async () => {
+  await begin(row(ALPHA, act('a1', 'Derive tasks', 'answer, derive'), act('a2', 'Complete tasks', 'per-task assignment'), act('a3', ...FINISH)));
+  await until(() => terminals.length === 1, 'the first one started');
+  fs.writeFileSync(path.join(root, ALPHA, 'TASKS_TODO.md'), taskList('Build It'));
+  endRun(ALPHA);
+  await until(() => terminals.length === 2, 'the second one started');
+  assert.deepStrictEqual(states(), { a1: 'done', a2: 'running', a3: 'waiting' });
+  assert.strictEqual(terminals[1].args[1], 'loop');
+  assert.ok(terminals[1].args.some((each) => each.includes('Build It')), 'the task just derived is handed over');
+  fs.writeFileSync(path.join(root, ALPHA, 'TASKS_TODO.md'), taskList());
+  endRun(ALPHA);
+  await until(() => terminals.length === 3, 'the third one started');
+  endRun(ALPHA);
+  await until(() => states().a3 === 'done', 'the row is done');
+  assert.deepStrictEqual(states(), { a1: 'done', a2: 'done', a3: 'done' });
+  assert.deepStrictEqual(errors, []);
+});
+
+test('a stopped run holds its row and the rows waiting for it, with where it stopped, while others go on', async () => {
+  await begin(
+    row(ALPHA, act('a1', ...REVIEW), act('a2', ...FINISH)),
+    row(BETA, act('b1', ...FINISH, { waitsFor: 'a2' })),
+    row(IDEAS[0], act('i1', ...REVIEW_IDEA), act('i2', ...REVIEW_IDEA)),
+  );
+  await until(() => terminals.length === 2, 'the mission and the idea started');
+  endRun(ALPHA, { outcome: 'stopped', line: 2, total: 4, skill: 'review-mission-requirements' });
+  await until(() => states().a1 === 'stopped', 'the stop is marked');
+  assert.deepStrictEqual(model.placeOf(queue(), 'a1')?.action.end, { line: 2, total: 4, skill: 'review-mission-requirements' });
+  endRun(IDEAS[0]);
+  await until(() => states().i2 === 'running', 'the idea goes on');
+  await calm();
+  assert.deepStrictEqual(states(), { a1: 'stopped', a2: 'waiting', b1: 'waiting', i1: 'done', i2: 'running' });
+  assert.strictEqual(terminals.length, 3);
+});
+
+test('an action starts once the action of another row it waits for is done', async () => {
+  await begin(row(ALPHA, act('a1', ...FINISH)), row(BETA, act('b1', ...FINISH, { waitsFor: 'a1' })));
+  await until(() => terminals.length === 1, 'the first row started');
+  await calm();
+  assert.deepStrictEqual(states(), { a1: 'running', b1: 'waiting' });
+  endRun(ALPHA);
+  await until(() => states().b1 === 'running', 'the waiting row started');
+});
+
+test('four queued idea reviews start together, with no limit and no setting for one', async () => {
+  await begin(...IDEAS.map((idea, at) => row(idea, act(`i${at}`, ...REVIEW_IDEA))));
+  await until(() => terminals.length === 4, 'all four started');
+  assert.deepStrictEqual(runs.runningIdeas(), [...IDEAS].sort());
+  assert.deepStrictEqual(new Set(Object.values(states())), new Set(['running']));
+  assert.deepStrictEqual(terminals.map((each) => each.env.GURITA_IDEA_PATH), IDEAS);
+  const manifest = JSON.parse(fs.readFileSync(path.join(PACKAGE, 'package.json'), 'utf8'));
+  assert.ok(!Object.keys(manifest.contributes.configuration.properties).some((each) => /queue/i.test(each)));
+});
+
+test('an action added in the window starts at once, and one added under a pause stays waiting', async () => {
+  await begin();
+  picks = [BETA, 'Finish mission'];
+  receivers.get('gurita.queue')?.({ type: 'addRow' });
+  await until(() => Object.values(states())[0] === 'running', 'the added action started');
+  assert.deepStrictEqual(terminals.map((each) => each.name), [`Gurita: Finish mission (${BETA})`]);
+  setPaused(true);
+  picks = [ALPHA, 'Finish mission'];
+  receivers.get('gurita.queue')?.({ type: 'addRow' });
+  await until(() => queue().rows.length === 2, 'the second one is added');
+  await calm();
+  assert.deepStrictEqual([Object.values(states()), terminals.length], [['running', 'waiting'], 1]);
+});
+
+test('under a pause the runs going end as they do, nothing new starts, and resuming goes on', async () => {
+  await begin(row(ALPHA, act('a1', ...REVIEW), act('a2', ...FINISH)), row(BETA, act('b1', ...REVIEW)));
+  await until(() => terminals.length === 2, 'both rows started');
+  setPaused(true);
+  endRun(ALPHA);
+  await until(() => states().a1 === 'done', 'the end is marked under the pause');
+  await calm();
+  assert.deepStrictEqual(states(), { a1: 'done', a2: 'waiting', b1: 'running' });
+  assert.strictEqual(terminals.length, 2);
+  setPaused(false);
+  await until(() => states().a2 === 'running', 'the row went on');
+});
+
+test('a run is filled with the values the action was queued with, exactly as typed', async () => {
+  const values = { 'Short Title': 'Which cache', 'answer text': 'On disk.\n\nIt "lasts".' };
+  await begin(row(ALPHA, act('a1', 'answer-open-question', 'fable high', { values })));
+  await until(() => terminals.length === 1, 'the answer started');
+  assert.deepStrictEqual(terminals[0].env, { GURITA_PATH: ALPHA, GURITA_SHORT_TITLE: 'Which cache', GURITA_ANSWER_TEXT: 'On disk.\n\nIt "lasts".' });
+});
+
+test("the kept variant's lines are read as the action starts, and one deleted or renamed gives way to the recipe's default", async () => {
+  const base = () => readRecipes(SHIPPED, undefined, undefined, RECIPES);
+  const second = { name: 'second', origin: 'project' as const };
+  await begin(row(ALPHA, act('a1', ...REVIEW), act('a2', 'Nightly', 'second'), act('a3', 'Nightly', 'second')));
+  await until(() => terminals.length === 1, 'the row started');
+  replaceLineValue(STORE, base(), 'Nightly', second, 0, 'model', 'haiku');
+  endRun(ALPHA);
+  await until(() => terminals.length === 2, 'the edited variant started');
+  assert.match(linesOf(terminals[1])[0], /--model "haiku" --effort low/);
+  deleteVariant(STORE, base(), 'Nightly', second);
+  endRun(ALPHA);
+  await until(() => terminals.length === 3, 'the default started');
+  assert.match(linesOf(terminals[2])[0], /--model "opus" --effort high/);
+  fs.rmSync(STORE);
+});
+
+test('Auto-assign and the chain ending in the task run start as their buttons start them, and are done at their own ends', async () => {
+  fs.writeFileSync(path.join(root, ALPHA, 'TASKS_TODO.md'), taskList('Build It'));
+  fs.writeFileSync(GUIDELINE, 'Give it to anyone.\n');
+  await begin(row(ALPHA, act('a1', '', '', { run: { kind: 'autoAssign' } }), act('a2', 'Derive and complete tasks', 'answer, derive, assign, complete')));
+  await until(() => terminals.length === 1, 'Auto-assign started');
+  assert.strictEqual(terminals[0].args[1], 'assign');
+  endRun(ALPHA);
+  await until(() => states().a1 === 'stopped', 'a run that took nothing holds the row');
+  await calm();
+  assert.strictEqual(terminals.length, 1);
+
+  fs.rmSync(GUIDELINE);
+  await begin(row(ALPHA, act('a2', 'Derive and complete tasks', 'answer, derive, assign, complete'), act('a3', ...FINISH)));
+  await until(() => terminals.length === 1, 'the chain started');
+  fs.writeFileSync(option(terminals[0], '--finished-file'), '');
+  endRun(ALPHA);
+  await until(() => terminals.length === 2, 'the task run followed');
+  assert.strictEqual(terminals[1].args[1], 'loop');
+  assert.deepStrictEqual(states(), { a2: 'running', a3: 'waiting' }, 'the action still runs');
+  endRun(ALPHA);
+  await until(() => states().a3 === 'running', 'the next one started at the end of the task run');
+  assert.strictEqual(states().a2, 'done');
+});
+
+test('an action whose run could not be started is stopped, told as its button tells it', async () => {
+  await begin(row(ALPHA, act('a1', '', '', { run: { kind: 'autoAssign' } }), act('a2', ...FINISH)));
+  await until(() => states().a1 === 'stopped', 'the refusal is marked');
+  assert.deepStrictEqual(errors, [`Auto-assign of ${ALPHA} was not started: no task_assignment_guideline.md stands in the project root.`]);
+  await calm();
+  assert.deepStrictEqual([terminals.length, states().a2], [0, 'waiting']);
+});
+
+test('an action never starts beside a run already going on its mission, nor is refused for it', async () => {
+  await begin();
+  runs.startChain(context, root, ALPHA, 'By hand', ['echo one'], {});
+  stored.set(model.QUEUE_KEY, { paused: true, rows: [row(ALPHA, act('a1', ...FINISH))] });
+  setPaused(false);
+  await calm();
+  assert.deepStrictEqual([states(), terminals.length, notices], [{ a1: 'waiting' }, 1, []]);
+  endRun(ALPHA);
+  await until(() => states().a1 === 'running', 'it started once the run ended');
+});
+
+test('a variant that cannot be queued and a recipe that is gone keep their action waiting, started once it can', async () => {
+  await begin(row(ALPHA, act('a1', 'discuss-in-mission-context', 'fable high', { values: { question: 'Why?' } })), row(BETA, act('b1', 'Weekly', 'default')));
+  await calm();
+  assert.deepStrictEqual([states(), terminals.length, errors], [{ a1: 'waiting', b1: 'waiting' }, 0, []]);
+  fs.writeFileSync(RECIPES, `${NIGHTLY}\n### Weekly\n\`\`\`\nclaude -p "/gurita:finish-mission --mission <path>";\n\`\`\`\n`);
+  pane.refreshMissions(context);
+  await until(() => states().b1 === 'running', 'the recipe came back');
+  fs.writeFileSync(RECIPES, NIGHTLY);
+});
+
+test('nothing starts while the queue cannot be kept', async () => {
+  await begin(row(ALPHA, act('a1', ...REVIEW), act('a2', ...FINISH)), row(BETA, act('b1', ...FINISH, { waitsFor: 'a1' })));
+  await until(() => terminals.length === 1, 'the row started');
+  endRun(ALPHA);
+  await until(() => states().a1 === 'done' && states().a2 === 'running' && states().b1 === 'running', 'both went on');
+  stored.set(model.QUEUE_KEY, { paused: false, rows: [row(IDEAS[0], act('i1', ...REVIEW_IDEA))] });
+  failing = true;
+  pane.refreshMissions(context);
+  await until(() => errors.length > 0, 'the failure is told');
+  failing = false;
+  assert.deepStrictEqual([errors[0], states().i1, terminals.length], ['The queue could not be kept: the disk is full', 'waiting', 3]);
+});

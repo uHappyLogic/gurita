@@ -98,6 +98,15 @@ export function placeOf(queue: Queue, id: string): QueuePlace | undefined {
   return undefined;
 }
 
+/**
+ * `queue` with its action of the id `id` in `state`, its run ended as `end` says, or with no `end`
+ * where that tells nothing; everything else in it stays as it stands.
+ */
+export function inState(queue: Queue, id: string, state: ActionState, end: QueuedEnd = {}): Queue {
+  const marked = ({ end: _, ...action }: QueuedAction): QueuedAction => ({ ...action, state, ...(Object.keys(end).length === 0 ? {} : { end }) });
+  return { ...queue, rows: queue.rows.map((row) => ({ ...row, actions: row.actions.map((each) => (each.id === id ? marked(each) : each)) })) };
+}
+
 /** A fresh id for a row or an action, one no other row or action ever held. */
 export function newQueueId(): string {
   return randomUUID();
