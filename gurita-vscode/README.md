@@ -35,8 +35,8 @@ and promote it to a mission. Its open questions stand one card at a time, each w
 the button **Give input**, which each sample carries too, starting your input from that sample's text,
 and a tab beside them lists the decisions to be made
 during delivery as cards, each with its own **Give input**. While a run of the idea goes, the window
-names it, with **Show terminal** and **Show thinking** beside it, and holds back the buttons that would
-start another. Once the idea is handed over, its window stays to read, names the mission it became,
+names it, with **Show terminal** and **Show thinking** beside it, and queues what you click directly
+behind it. Once the idea is handed over, its window stays to read, names the mission it became,
 and opens from that mission's page with **Open idea**.
 
 ## A mission page

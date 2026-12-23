@@ -58,8 +58,12 @@
 // held under the idea's path, whether or not `idea.md` holds an uncommitted change. A promotion, from
 // the window or from the idea's row alike, has the window of the mission it makes open by itself as
 // the active editor while its terminal is open (`startOpeningRun` in `pane.ts`). While a run of the
-// idea goes the page draws every button disabled, its dropdown staying usable, and a click that reaches
-// the extension all the same asks nothing and starts nothing, and brings that run's terminal forward. The
+// idea goes a click, on the idea's row too, starts nothing: once its values are typed it is handed to
+// the queue, which places it directly behind that run (`placedBehindRun` in `pane.ts`) and starts a
+// promotion among them as any queued one, opening no window. Only a conversation, an action whose
+// selected variant holds an interactive line, cannot be placed there: its button is drawn disabled, its
+// dropdown staying usable, and a click that reaches the extension all the same asks nothing and
+// starts nothing, and brings that run's terminal forward. The
 // settings jump beside each button has the Settings window opened on that button's recipe, a run going
 // or not, since it starts nothing (`askSettings` in `pane.ts`). A
 // handed-over idea is posted no button, so no click on its window starts a run. Every open window is
@@ -79,6 +83,7 @@ import {
   THINKING_POLL_MS,
   askSettings,
   askValues,
+  clickAction,
   ideaButtons,
   onIdeaAsked,
   onIdeaMade,
@@ -86,7 +91,9 @@ import {
   onStartingSelection,
   openMissionWindow,
   pageShell,
+  placedBehindRun,
   postedRun,
+  queuedRun,
   rememberProjectVariant,
   savedPath,
   sessionRead,
@@ -96,7 +103,7 @@ import {
   webviewOptions,
 } from './pane';
 import { BUTTON_RECIPES } from './recipes';
-import { RunEndNotice, RunNote, bringRunTerminal, ideaLastRun, ideaRunNote, refuseWhileRunning, runningIdeas, startAction } from './runs';
+import { RunEndNotice, RunNote, bringRunTerminal, ideaLastRun, ideaRunNote, runningIdeas, startAction } from './runs';
 import { StartingOffer } from './startingRows';
 import { PostedRunThinking, RunThinking, openThinkingWindow, postedRunThinking, runningStepThinking, sameRunThinking } from './thinkingWindow';
 import { drawTab, ideaLook, storedLooks } from './tints';
@@ -353,14 +360,22 @@ export function startOnIdea(
   return startAction(context, root, { idea }, run.name, run.lines, { 'idea path': idea, ...values }, closed, run.variant);
 }
 
-/** Starts the promotion `run` of the idea at `idea`, from its row or its window, the window of the mission it makes opening by itself. */
-function startPromotion(context: vscode.ExtensionContext, root: string | undefined, idea: string, run: PostedButtonRun): Promise<void> {
-  return startOpeningRun((closed) => startOnIdea(context, root, idea, run, {}, closed));
+/**
+ * Starts the promotion `run` of the idea at `idea`, clicked on its row or in its window, the window of
+ * the mission it makes opening by itself; or, while a run of the idea goes, places it directly behind
+ * that run, to be started by the queue.
+ */
+async function startPromotion(context: vscode.ExtensionContext, root: string | undefined, idea: string, run: PostedButtonRun): Promise<void> {
+  const click = clickAction({ idea }, queuedRun(run), run.lines);
+  if (click === undefined || placedBehindRun(click)) {
+    return;
+  }
+  await startOpeningRun((closed) => startOnIdea(context, root, idea, run, {}, closed));
 }
 
 /**
- * Promotes the idea at `idea` from its row in the side-bar view, at once and with nothing asked, on the
- * variant `offer`, what the row was drawn with, stands on; an offer with no variant tells why in an
+ * Promotes the idea at `idea` from its row in the side-bar view, at once, or directly behind the run of
+ * the idea that goes, and with nothing asked, on the variant `offer`, what the row was drawn with, stands on; an offer with no variant tells why in an
  * error notification.
  */
 export async function promoteIdea(context: vscode.ExtensionContext, idea: string, offer: StartingOffer): Promise<void> {
@@ -389,8 +404,10 @@ function samplesOf(posted: PostedIdea, title: unknown): string[] {
  * Runs the button `button` of the window `win`, clicked while standing on the variant named `variant`
  * and, for one on an open question or a decision, on the name `on`: its typed input asked for, the
  * input panel opening on `sample` where the click was made beneath that sample of the question, and its
- * run started. A button, a variant, a name, or a sample of that question the latest answer did not post, a run of the idea already
- * going, and an input panel cancelled or closed start nothing.
+ * run started, or, while a run of the idea goes, its action placed directly behind that run
+ * (`placedBehindRun` in `pane.ts`), a conversation refused before anything is asked. A button, a
+ * variant, a name, or a sample of that question the latest answer did not post, and an input panel
+ * cancelled or closed start nothing.
  */
 async function runButton(context: vscode.ExtensionContext, win: IdeaWindow, button: unknown, variant: unknown, on: unknown, sample: unknown): Promise<void> {
   const { idea, posted, posts } = win;
@@ -412,9 +429,6 @@ async function runButton(context: vscode.ExtensionContext, win: IdeaWindow, butt
     }
     starts['idea input'] = sample;
   }
-  if (refuseWhileRunning({ idea })) {
-    return;
-  }
   const run = postedRun(posts[button as IdeaAction], variant);
   if (run === undefined) {
     return;
@@ -424,8 +438,9 @@ async function runButton(context: vscode.ExtensionContext, win: IdeaWindow, butt
     await startPromotion(context, root, idea, run);
     return;
   }
-  const answers = await askValues(context, typed, starts);
-  if (answers !== undefined) {
+  const click = clickAction({ idea }, queuedRun(run), run.lines);
+  const answers = click === undefined ? undefined : await askValues(context, typed, starts);
+  if (click !== undefined && answers !== undefined && !placedBehindRun(click, { ...values, ...answers })) {
     await startOnIdea(context, root, idea, run, { ...values, ...answers });
   }
 }

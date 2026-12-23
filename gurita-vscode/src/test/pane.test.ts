@@ -581,6 +581,10 @@ async function windowPosted(
   assert.fail(`no ${type} message was posted to the window of ${mission}`);
 }
 
+/** What each click made while a run of its mission went asked the queue to place behind that run, in order. */
+const placedClicks: unknown[] = [];
+pane.onClickBehindRun(({ subject, run, values }) => placedClicks.push({ subject, run, values }));
+
 /** Delivers `message` to the extension as the page of the window of `mission` posts it, whatever mission it names. */
 function sendFrom(mission: string, message: unknown): void {
   const target = openWindow(mission);
@@ -1192,13 +1196,14 @@ test("a mission's window becoming the active editor while its run is going bring
     sendFrom(UPSILON, { type: 'showTerminal', mission: PHI });
     assert.deepStrictEqual(run.shows, [undefined, true, true, true, true, undefined], 'a click naming another mission does nothing');
 
-    // A click for the mission whose run is going is refused with the notification and the terminal shown.
+    // A click for the mission whose run is going is placed behind it, nothing started, told, or shown.
     await windowPosted(UPSILON, 'page', 0);
-    notifications.length = 0;
+    notifications.length = placedClicks.length = 0;
     send({ type: 'runRecipe', mission: UPSILON, recipe: 'Review requirements', variant: 'Claude Code' });
-    assert.strictEqual(created.length, count + 1, 'the refused click starts nothing');
-    assert.deepStrictEqual(notifications, [runs.ALREADY_RUNNING]);
-    assert.deepStrictEqual(run.shows, [undefined, true, true, true, true, undefined, undefined], 'the refusal shows the terminal as before');
+    assert.strictEqual(created.length, count + 1, 'the click starts nothing');
+    assert.deepStrictEqual(placedClicks, [{ subject: UPSILON, run: { kind: 'recipe', recipe: 'Review requirements', variant: 'Claude Code' }, values: {} }]);
+    assert.deepStrictEqual(notifications, []);
+    assert.deepStrictEqual(run.shows, [undefined, true, true, true, true, undefined], 'and the terminal stays where it is');
   } finally {
     process.env.HOME = home;
   }
@@ -2128,6 +2133,7 @@ type PostedButton =
       lines: string[];
       variants: { name: string; own: boolean; isDefault?: true }[];
       selected: number;
+      conversation?: true;
     }
   | { state: 'disabled'; cause: string };
 
@@ -2163,6 +2169,7 @@ test("every fixed-name button on a mission's page is posted with the variants it
       lines: [BUTTON_LINES[key]],
       variants: own !== undefined ? [{ name: 'default', own: false, isDefault: true }, { name: own, own: true }] : [{ name: 'default', own: false, isDefault: true }],
       selected: 0,
+      ...(BUTTON_LINES[key].includes('# interactive') ? { conversation: true as const } : {}),
     });
     const initial: Record<string, PostedButton> = {
       discussQuestion: shipped('discussQuestion', 'default'),
@@ -2278,8 +2285,9 @@ test('the Ask in mission context button asks for a required question, refusing a
         lines: [BUTTON_LINES.askMission],
         variants: [{ name: 'default', own: false, isDefault: true }, { name: 'Sonnet', own: true }],
         selected: 0,
+        conversation: true,
       },
-      'the button is posted with its dropdown offering the shipped and the own variant, standing on the shipped default',
+      'the button is posted with its dropdown offering the shipped and the own variant, standing on the shipped default, marked a conversation',
     );
 
     // The Settings window lists its recipe as a fixed-name button recipe.
@@ -4097,9 +4105,11 @@ test("a click on Complete tasks starts the task run: one runner loop for the mis
     await windowPosted(TASK_RUN_MISSION, 'page', from);
     assert.strictEqual(created.length, count + 1, 'nothing is started for the changed pick');
     assert.deepStrictEqual(withoutPauseFile(run.args), [RUNNER, 'loop', '--close-when-finished', ...handed], 'and the run keeps what it was handed');
+    placedClicks.length = 0;
     send({ type: 'runRecipe', mission: TASK_RUN_MISSION, recipe: 'Complete tasks', variant: 'per-task assignment' });
     assert.strictEqual(created.length, count + 1, 'a second click while the run is going starts nothing');
-    assert.deepStrictEqual(notifications, [runs.ALREADY_RUNNING]);
+    assert.deepStrictEqual(placedClicks, [{ subject: TASK_RUN_MISSION, run: { kind: 'recipe', recipe: 'Complete tasks', variant: 'per-task assignment' }, values: {} }], 'and is placed behind it');
+    assert.deepStrictEqual(notifications, []);
     for (const listener of [...closeListeners]) {
       listener(run);
     }
@@ -5016,9 +5026,11 @@ test("Auto-assign is posted disabled while no task_assignment_guideline.md stand
     assert.ok(!first.file.startsWith(root), 'the result file stands outside the project');
     assert.ok(fs.existsSync(path.dirname(first.file)) && !fs.existsSync(first.file), "in a directory of the extension's own, not yet written");
     assert.deepStrictEqual(runs.runningMissions().filter((each) => each === AUTO_MISSION), [AUTO_MISSION], "held as the mission's run");
+    placedClicks.length = 0;
     send({ type: 'autoAssign', mission: AUTO_MISSION });
     assert.strictEqual(created.filter((each) => each.name === first.run.name).length, 1, 'a second click while the run goes starts nothing');
-    assert.deepStrictEqual(notifications, [runs.ALREADY_RUNNING]);
+    assert.deepStrictEqual(placedClicks, [{ subject: AUTO_MISSION, run: { kind: 'autoAssign' }, values: {} }], 'and is placed behind it');
+    assert.deepStrictEqual(notifications, []);
 
     // Taken in full, read as soon as the file stands, before the terminal closes: every entry is kept, an earlier result replaced, the pick left standing over its result.
     let from = openWindow(AUTO_MISSION).posts.length;
@@ -5269,7 +5281,7 @@ test("Derive and complete tasks runs its two headless lines as a chain with a fi
     assert.strictEqual(created.length, count + 2, 'a click while the task run goes starts nothing');
     close(loop);
     assert.ok(!runs.runningMissions().includes(PREPARE_MISSION));
-    assert.deepStrictEqual(notifications, [runs.ALREADY_RUNNING]);
+    assert.deepStrictEqual(notifications, []);
 
     // A chain that stopped, its finished file never written, leads to nothing more.
     await reset();
@@ -6315,7 +6327,7 @@ function closeTerminal(terminal: StubTerminal): void {
   }
 }
 
-test("a click the mission page or the side-bar view refuses starts nothing and is told in an error notification: a run of the mission already going, the task run of a task list that does not read, Auto-assign once its guideline is gone, and a row whose every variant runs on a disabled harness, for the cause it is drawn disabled for", async () => {
+test("a click the mission page or the side-bar view refuses starts nothing and is told in a notification: a conversation while a run of the mission goes, the task run of a task list that does not read, Auto-assign once its guideline is gone, and a row whose every variant runs on a disabled harness, for the cause it is drawn disabled for", async () => {
   const home = process.env.HOME;
   const fakeHome = fs.mkdtempSync(path.join(os.tmpdir(), 'gurita-pane-home-'));
   process.env.HOME = fakeHome;
@@ -6356,7 +6368,11 @@ test("a click the mission page or the side-bar view refuses starts nothing and i
     }
     const run = created[going];
     assert.ok(run !== undefined, 'the first click starts the run');
-    assert.deepStrictEqual(await told(() => send(review)), [runs.ALREADY_RUNNING]);
+    const { askMission } = postedButtons(await windowPosted(REFUSED_QUESTIONS, 'page', 0, (message) => postedButtons(message).askMission?.state === 'offered'));
+    assert.ok(askMission.state === 'offered' && askMission.conversation === true);
+    const boxes = inputBoxes.length;
+    assert.deepStrictEqual(await told(() => send({ type: 'askButton', mission: REFUSED_QUESTIONS, variant: askMission.variants[askMission.selected].name })), [runs.ALREADY_RUNNING]);
+    assert.strictEqual(inputBoxes.length, boxes, 'nothing is asked for it');
     closeTerminal(run);
 
     await pageAfter({ type: 'refresh' }, REFUSED_UNREAD);

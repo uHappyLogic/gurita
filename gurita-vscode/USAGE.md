@@ -270,7 +270,8 @@ read, with no mission live too, and not while they cannot be read.
   read changes nothing on the row, which shows neither.
 - While the idea is not handed over, its row offers the promotion to a mission as two inline icon
   actions, shown as you point at the row and offered in its context menu too. **Promote to Mission**
-  runs the `promote-mission-idea-to-delivery` recipe on the idea at once, asking nothing. **Choose
+  runs the `promote-mission-idea-to-delivery` recipe on the idea at once, asking nothing, or, while a
+  run of the idea goes, queues it directly behind that run. **Choose
   Promotion Variant** opens a QuickPick of that recipe's variants, as **Choose Variant** does on the
   **New idea** row, and starts no run; the pick is remembered once per project, so every
   idea's row and window stands on it. The row's hover text names the variant a click runs, such as
@@ -713,18 +714,23 @@ placeholders included, before you click, but for **Complete tasks** on its shipp
 runs no line of its own and says in its hover text what it starts (see Complete tasks and the task
 run below), while **Derive and complete tasks** on its shipped variant adds beneath its lines what
 follows them (see Derive and complete tasks below). While a run started for a mission is going, until its
-end (see When a run ends below), that mission's page shows it: every action button on the page (the recipe
-buttons, the buttons on the question card and its alternatives,
-**New task**, **Ask in mission context**, and **Auto-assign**) is disabled, the workflow diagram's filled block, the one the running recipe declares while it declares one, pulses, and beneath the diagram the
+end (see When a run ends below), that mission's page shows it: the button of a conversation, an action
+whose selected variant holds an interactive line, is disabled, the workflow diagram's filled block, the one the running recipe declares while it declares one, pulses, and beneath the diagram the
 status area names the run, as described below. **Pause execution** is
-the one action enabled while a run goes, and only while that run is the task run (see Pausing the
-task run below). The recipe dropdowns
+enabled only while that run is the task run (see Pausing the
+task run below). Every other action button, the recipe
+buttons, the buttons on the question card and its alternatives, and **Auto-assign** among them, stays
+enabled, and a click on one means as soon as possible: the action is queued directly behind the run,
+ahead of the actions already waiting in the mission's row of the queue, and several clicked during one
+run keep the order of their clicks. What it needs typed is asked for at the click, as ever. With no run
+going a click starts its action at once, ahead of what is queued, also while the queue is paused. The recipe dropdowns
 and the dropdowns beside the buttons that run a recipe by its fixed name, the gear beside each button, **Show goal** and
 **Hide goal**, **Open idea**, the status area's **Show terminal**, **Show completed tasks** and **Hide completed tasks**, each completed task's **Open commit** link, each remaining task's pick control and its **Remove pick**, every task's **Show thinking** button (see Showing a task's thinking below), the status area's own once the running step has a session to open (see Showing the running step's thinking below), the **Open questions** and **Tasks** headers, the question view's **First**, **Previous**, and **Next**, and every other
 mission's window stay enabled, and the page is drawn this way again whenever it is redrawn, after
-the window was hidden and shown included. Should a click still reach the extension for that
-mission, it starts nothing: a notification says a chain is already running and the run's terminal
-is shown.
+the window was hidden and shown included. Should a click on a conversation still reach the extension
+for that mission, it starts nothing: a notification says a chain is already running and the run's
+terminal is shown. An action whose last line goes to Claude Desktop cannot be queued either, and a
+click on one that holds no interactive line tells so.
 
 **When a run ends.** A run ends for the page the moment the runner says so, not when its terminal
 closes. Every run the extension starts for a mission, every recipe chain, the task run,
@@ -735,7 +741,7 @@ the extension's own, made afresh under the system's temporary directory with a n
 more when its terminal closes, and the moment it stands, finished or stopped, the page shows the
 run ended: the status area's clock stops and its headline says what the run did (see The last
 run's report below), the workflow diagram stops pulsing
-and fills the step the mission's documents and review commits choose, and every action button is
+and fills the step the mission's documents and review commits choose, and a conversation's button is
 enabled again, while the run's terminal may still wait for a keypress so you can read its report.
 That holds for a stopped run and for a finished one alike, a finished run with
 `gurita.autoCloseFinishedRuns` off included. The live missions are re-read at once, and the file's
@@ -976,11 +982,11 @@ every variant is on a disabled harness is drawn disabled, and one whose recipe c
 name alone, its click telling why. A run starts whether or not the idea's `idea.md` holds an
 uncommitted change.
 
-While a run of the idea goes, whichever button started it, headless or interactive, the page draws
-all of these buttons disabled, as a mission's page does its own: **Review idea**, **Ask in idea
-context**, **Promote to mission**, **Give input** on the question's card and on every
-decision's, and **Give input from this sample** beneath each sample. They are enabled again the
-moment the run ends. Everything else stays usable meanwhile:
+While a run of the idea goes, whichever button started it, headless or interactive, a click on one of
+these buttons queues its action directly behind that run, as on a mission's page: ahead of the actions
+already waiting in the idea's row of the queue, in the order of the clicks. Only the button of a
+conversation, as shipped **Ask in idea context** and a decision's **Give input**, is drawn disabled, and
+enabled again the moment the run ends. Everything else stays usable meanwhile:
 the buttons' dropdowns, the gear beside each button, **Show goal**, **Open idea.md**, the two sub tabs, **First**, **Previous**, **Next**, and the arrow keys, and **Show
 terminal**.
 
@@ -1026,9 +1032,10 @@ the idea's path as a mission's run is held under the mission's: those of the ide
 promotion from the idea's row. A run that opens a new idea, **New idea**'s, has
 no idea to belong to when it starts, so it belongs to nothing.
 
-- **One run at a time.** While a run of the idea goes, a second start on it starts nothing and sends
-  nothing to Claude Desktop: a notification says `A run is already going for this idea.` and the going
-  run's terminal comes forward. Another idea's runs, and any mission's, go beside it.
+- **One run at a time.** While a run of the idea goes, a second click on it, in its window or for the
+  promotion on its row, queues its action directly behind that run. A conversation cannot be queued, so
+  it starts nothing and sends nothing to Claude Desktop: a notification says
+  `A run is already going for this idea.` and the going run's terminal comes forward. Another idea's runs, and any mission's, go beside it.
 - **When it ends.** The run is handed an end file (see The end file under The runner), and the idea is
   released the moment that file stands, finished or stopped, its terminal still open or not. A
   terminal closed before the file stands ends the run too, as stopped. Start another run of the idea
@@ -1166,8 +1173,7 @@ It is drawn disabled while no
 `task_assignment_guideline.md` stands in the project root, its hover text then saying so and its
 note reading
 `Disabled: no task_assignment_guideline.md stands in the project root to follow; write it from the Settings window first.`
-(the Settings window writes the guideline with you, see Task assignment guideline below), and while a
-run of the mission is going, as every action button is. Whether the guideline stands is read
+(the Settings window writes the guideline with you, see Task assignment guideline below). Whether the guideline stands is read
 afresh each time the page is drawn, and every mission window is drawn again when the Settings
 window's guideline run ends.
 
@@ -1276,9 +1282,8 @@ with `--close-when-finished` after `loop` while `gurita.autoCloseFinishedRuns` i
 - **A task with nothing to fall to stops the run.** A task showing `Unassigned` is handed no group,
   and the default none while it is passed over, so the run stops before that task, saying it has no
   assignment.
-- **One run at a time.** While the run goes the page draws its action buttons disabled, as for any
-  run, but for **Pause execution** (see Pausing the task run below), and a click that still reaches
-  the extension starts nothing.
+- **One run at a time.** While the run goes a click on another action, but for **Pause execution**
+  (see Pausing the task run below), queues it directly behind the run, as for any run.
 - **Nothing to hand.** A task list that does not read, or settings that cannot be read, start
   nothing and are told in one error notification, `The task run of <path> was not started: <cause>`.
 
@@ -4280,8 +4285,8 @@ nothing; nothing runs in its place.
 A chain whose last line opens with `claude-desktop`, such as `Review requirements` or `Derive tasks`
 once its last line is picked onto it in the harness dropdown, runs its earlier lines first, as an
 ordinary run in a terminal of its own: the runner is handed those lines alone, never the Desktop
-word, the run is tracked until it ends (see When a run ends above), the mission's page drawing
-every action button disabled meanwhile as for any run, and the live missions are re-read at its end
+word, the run is tracked until it ends (see When a run ends above), a click on the mission's page
+meanwhile queued behind it as for any run, and the live missions are re-read at its end
 and once the terminal closes. The
 extension passes the runner `--finished-file` naming a file of its own (see The finished file
 above), looks for that file every 200 milliseconds while the run goes, and looks once more when the
@@ -4304,7 +4309,7 @@ above); the session Claude Desktop opens is not.
   example `The action "Derive tasks" could not be sent to Claude Desktop: <cause>`, and nothing
   runs in its place; the run ends as any does, at its end file. The same notification, with
   nothing started, is shown when the extension cannot make the finished file's directory.
-- A click on such a chain is refused while a run of its mission is going, as any click is.
+- A click on such a chain is refused while a run of its mission is going, since it cannot be queued.
 
 ### An over-long prompt
 

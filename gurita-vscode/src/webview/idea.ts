@@ -40,9 +40,10 @@
 // carries a settings jump as a mission page's buttons do, a gear alone directly after its dropdown, or
 // after the button where it has none: a control of its own, never disabled, whose click posts the
 // button, so the extension opens the Settings window on that button's recipe. While
-// a run of the idea goes, whichever button started it, every one of these buttons is drawn disabled, as
-// a mission's page draws its own, while their dropdowns and every other control of the page stay
-// usable. A handed-over idea's page draws none of these buttons.
+// a run of the idea goes, whichever button started it, a click is posted as ever and queued by the
+// extension directly behind that run, and only a button posted as a conversation, its selected variant
+// holding an interactive line, is drawn disabled, as a mission's page draws its own, while its dropdown
+// and every other control of the page stay usable. A handed-over idea's page draws none of these buttons.
 //
 // Below stand two panes behind one row of two headers, Open questions and Decisions to be made during
 // delivery, each carrying its count, or its bare name while its part did not read, with only the
@@ -97,7 +98,7 @@ declare function acquireVsCodeApi(): VsCodeApi;
   }
 
   type ButtonEntry =
-    | { state: 'offered'; lines: string[]; variants: VariantChoice[]; selected: number }
+    | { state: 'offered'; lines: string[]; variants: VariantChoice[]; selected: number; conversation?: true }
     | { state: 'disabled'; cause: string };
 
   type IdeaAction = 'reviewIdea' | 'askIdea' | 'promoteIdea' | 'inputIdeaQuestion' | 'inputIdeaDecision';
@@ -382,8 +383,8 @@ declare function acquireVsCodeApi(): VsCodeApi;
   /**
    * The button `key` labelled `label` with the dropdown of its variants and then its settings jump beside it: its name and the
    * selected variant's, whose lines are its hover text, beneath both names in full in the Actions
-   * list; `hover`, with the cause where it is drawn disabled for one, while it offers none. While a run of the idea goes the button is drawn disabled
-   * too, its dropdown staying usable. The default's entry in the dropdown is marked `(default)` after its
+   * list; `hover`, with the cause where it is drawn disabled for one, while it offers none. While a run of the idea goes the button of a
+   * conversation is drawn disabled too, its dropdown staying usable. The default's entry in the dropdown is marked `(default)` after its
    * name, the button showing the bare one. `on` is the Short Title or the identifier it is drawn on.
    * A button drawn on several cards at once is given `repeated`, what its click does before it is
    * posted, and takes `on` into the keys the focus is kept under, so a redraw returns it to its own card.
@@ -399,7 +400,7 @@ declare function acquireVsCodeApi(): VsCodeApi;
       repeated?.();
       vscode.postMessage({ type: 'runButton', idea: idea.path, button: key, variant, on, sample: sample?.text });
     });
-    node.disabled = idea.run !== undefined || entry?.state === 'disabled';
+    node.disabled = entry?.state === 'disabled' || (idea.run !== undefined && entry?.state === 'offered' && entry.conversation === true);
     node.append(element('span', label, 'recipe-name'));
     const item = element('span', undefined, 'recipe-entry');
     const jump = settingsJump(idea, key, settled, `settings-${focus}`);

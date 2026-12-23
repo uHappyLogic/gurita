@@ -12,8 +12,9 @@
 // wait for each other, directly or through further rows, is refused with the actions of the circle,
 // each with its row, for the user to be told.
 //
-// One change here is not asked for by the user in the queue: a run they started by hand is taken
-// into the row of its mission or idea (`takeHandRun`). This module imports nothing from `vscode`.
+// Two changes here are not asked for in the queue's window: an action clicked on a page or a side-bar
+// row while a run of its mission or idea goes is put directly behind that run (`addBehindRun`), and a
+// run started by hand is taken into the row of its mission or idea (`takeHandRun`). This module imports nothing from `vscode`.
 
 import { Queue, QueuePlace, QueueRow, QueuedAction, RowKind, countsAsDone, placeOf } from './queue';
 
@@ -159,6 +160,18 @@ export function addRow(queue: Queue, row: Omit<QueueRow, 'actions'>, added: NewA
   return held === undefined
     ? addAction({ ...queue, rows: [...queue.rows, { ...row, actions: [] }] }, row.id, undefined, added)
     : addAction(queue, held.id, undefined, added);
+}
+
+/**
+ * Puts `added`, an action clicked while a run of the idea or mission `row` stands for goes, directly
+ * behind that run: ahead of every action waiting in that one's row but the first ones that `ahead`
+ * names, those clicked before it during the same run. Where it has no row, one is made for it as
+ * `addRow` does. A stopped action holding the row stays ahead of it, and so holds it too.
+ */
+export function addBehindRun(queue: Queue, row: Omit<QueueRow, 'actions'>, added: NewAction, ahead: readonly string[]): Change {
+  const held = queue.rows.find((each) => each.kind === row.kind && each.path === row.path);
+  const next = held?.actions.find((each) => each.state === 'waiting' && !ahead.includes(each.id));
+  return next === undefined ? addRow(queue, row, added) : insertBefore(queue, next.id, added);
 }
 
 /** Has the waiting action run its recipe in the variant named `variant`. */

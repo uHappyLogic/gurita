@@ -736,7 +736,7 @@ test('a click naming a question, a sample, a decision, a variant, or a button no
   assert.strictEqual(terminals.length, before);
 });
 
-test('the window is posted its run as it starts and how it ended, a second click while it goes asking and starting nothing and showing its terminal', async () => {
+test('the window is posted its run as it starts and how it ended, a click on a conversation while it goes asking and starting nothing and showing its terminal', async () => {
   const panel = ofIdea('A guide');
   const terminal = await clicked(panel, { button: 'reviewIdea' });
   const { run } = postedIdea(panel);
@@ -826,7 +826,39 @@ test("Show thinking is posted disabled with its cause until the running step's t
   }
 });
 
-test("every button's run is posted as going, which disables the page's buttons, with what Show thinking does, an interactive one saying its session is open in the terminal", async () => {
+test('a click while a run of the idea goes asks for its values and is queued directly behind that run, a promotion from its row too, opening no window', async () => {
+  const { storedQueue } = require('../queue') as typeof import('../queue');
+  const { promoteIdea } = require('../ideaWindow') as typeof import('../ideaWindow');
+  const { promotionOffer } = require('../pane') as typeof import('../pane');
+  const panel = ofIdea('A guide');
+  const terminal = await clicked(panel, { button: 'reviewIdea' });
+  const before = terminals.length;
+  notices.length = 0;
+  const queued = () => storedQueue(context.workspaceState).rows.map(({ kind, path: at, title, actions }) => [kind, at, title, actions.map(({ state, run, values }) => [state, run.kind === 'recipe' ? [run.recipe, run.variant] : run.kind, values])]);
+  const count = () => storedQueue(context.workspaceState).rows[0]?.actions.length ?? 0;
+
+  typed.push('A maintainer,\nnew to it.');
+  panel.receive({ type: 'runButton', idea: GUIDE, button: 'inputIdeaQuestion', variant: SHIPPED_VARIANTS.inputIdeaQuestion, on: 'Who it is for', sample: 'A maintainer' });
+  await until(() => count() === 2, 'the input is queued behind the run');
+  panel.receive({ type: 'runButton', idea: GUIDE, button: 'reviewIdea', variant: SHIPPED_VARIANTS.reviewIdea });
+  await until(() => count() === 3, 'the review is queued');
+  await promoteIdea(context, GUIDE, promotionOffer(context));
+  await until(() => count() === 4, 'the promotion is queued');
+  assert.deepStrictEqual(queued(), [
+    ['idea', GUIDE, 'A guide', [
+      ['running', ['review-mission-idea', SHIPPED_VARIANTS.reviewIdea], {}],
+      ['waiting', ['discuss-mission-idea-open-question-with-input', SHIPPED_VARIANTS.inputIdeaQuestion], { 'Short Title': 'Who it is for', 'idea input': 'A maintainer,\nnew to it.' }],
+      ['waiting', ['review-mission-idea', SHIPPED_VARIANTS.reviewIdea], {}],
+      ['waiting', ['promote-mission-idea-to-delivery', SHIPPED_VARIANTS.promoteIdea], {}],
+    ]],
+  ]);
+  assert.deepStrictEqual([terminals.length, notices.length], [before, 0], 'nothing is started and nothing told');
+  // Emptied before the run ends, so the later tests find no queue going on.
+  await context.workspaceState.update('gurita.queue', undefined);
+  await end(terminal, GUIDE, 'finished');
+});
+
+test("every button's run is posted as going, with what Show thinking does, an interactive one saying its session is open in the terminal", async () => {
   const panel = ofIdea('A guide');
   const headless = thinkingWindow.sessionNotReported('step');
   const cases: [Record<string, unknown>, string][] = [

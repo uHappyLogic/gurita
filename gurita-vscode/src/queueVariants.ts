@@ -11,7 +11,7 @@
 
 import { desktopLine } from './desktop';
 import type { Harness } from './lineValues';
-import { Variant, isInteractive, onDisabledHarness } from './recipes';
+import { Variant, isConversation, onDisabledHarness } from './recipes';
 
 /**
  * The variants of `variants` the queue offers for an action, in their order: every one but those
@@ -27,12 +27,12 @@ export function offeredVariants(variants: readonly Variant[], disabled: readonly
  * undefined when it can. A variant `offeredVariants` leaves out is refused too, since it may be the
  * one selected for the action outside the queue.
  */
-export function queueRefusal(action: string, variant: Variant, disabled: readonly Harness[] = []): string | undefined {
+export function queueRefusal(action: string, variant: { readonly name: string; readonly lines: readonly string[] }, disabled: readonly Harness[] = []): string | undefined {
   const refused = `${action} cannot be queued in its variant ${variant.name}`;
   if (desktopLine(variant.lines) !== undefined) {
     return `${refused}: its last line goes to Claude Desktop, and the queue would never learn of its end. Choose another variant, or start it by hand.`;
   }
-  if (variant.lines.some(isInteractive)) {
+  if (isConversation(variant.lines)) {
     return `${refused}: it holds an interactive line, which needs you in its session. Start it by hand.`;
   }
   if (onDisabledHarness(variant, disabled)) {

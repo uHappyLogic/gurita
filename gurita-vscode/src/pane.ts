@@ -181,9 +181,11 @@
 // its earlier lines finished in their tracked run. The discuss button always asks for an optional discussion note,
 // the one value a box accepts empty: a note typed is carried after the Short Title as
 // `<Short Title>. <note>`, an empty one leaves the line as if it held no note, and Escape starts
-// nothing. While a chain started for a mission is running, from its start until its terminal
-// closes, that mission's page draws every action button on it disabled, its recipe buttons, its
-// question card's buttons, and its New task, Ask in mission context, and Auto-assign buttons, pulses its
+// nothing. While a run started for a mission goes, a click on one of its page's action buttons, or
+// one whose values are typed only then, starts nothing: it is handed to the queue, which places it
+// directly behind that run (`placedBehindRun`). Only a conversation, an action whose selected variant
+// holds an interactive line, cannot be placed there, so the page draws its button disabled meanwhile,
+// told by the `conversation` its entry is posted with. The page also pulses its
 // workflow diagram's filled block, and shows beneath the diagram its status area, whose headline
 // names the action the run was started as, the variant the click ran, and the clock since the
 // action started, out of the run's note posted with the running missions (`runNotes` in `runs.ts`),
@@ -197,7 +199,7 @@
 // its two pane headers and every other mission's window stay enabled. A run's start, its end at its end file, and its terminal's close post every shown window its page afresh from the
 // session's live read (`postPages`), so the block the running recipe declares is filled, and its
 // recipes listed, from the run's start, and the step the documents and the review commits choose
-// is back from its end. The one exception is the page's Pause execution button, posted with the page and the
+// is back from its end. The page's Pause execution button is posted with the page and the
 // running missions as enabled only while the mission's held run is a task run (`taskRunMissions` in
 // `runs.ts`), the one `Complete tasks` starts or the last step of `Derive and complete tasks`, never
 // its chain or its Auto-assign step: a click writes the pause-request file that run's runner `loop`
@@ -223,7 +225,8 @@
 // extension posts the
 // paths of the missions with a running runner to every open window when a run starts, when it ends,
 // when its terminal closes, and with every redraw, so a hidden window shown again draws them too; a click
-// that still reaches the extension for such a mission is refused as before. Each time a mission's
+// on a conversation that still reaches the extension for such a mission is refused, and that run's
+// terminal shown. Each time a mission's
 // window becomes the active editor while that mission's run is going, whether opened afresh by a
 // click on its row, revealed by one, or reached through its editor tab or keyboard navigation
 // between editors, read from the panel's view-state change, that run's terminal is brought
@@ -286,7 +289,9 @@ import {
   PageVariantChoice,
   Recipe,
   TASK_RUN_RECIPE,
+  buttonAction,
   buttonRecipe,
+  isConversation,
   markPrimary,
   ownRecipesFile,
   pageRecipes,
@@ -333,17 +338,21 @@ import {
 import { IdeasRead, missionIdea, readIdeas } from './ideas';
 import { OPTIONAL_PLACEHOLDERS } from './placeholders';
 import { askInPanel } from './inputPanel';
+import type { QueuedRun } from './queue';
+import { queueRefusal } from './queueVariants';
 import { bridgeState, onBridgeState } from './discordBridge';
 import { GatewayState } from './discordGateway';
 import {
   PostedLastRun,
   PostedRun,
   RunEndNotice,
+  RunSubject,
   bringRunTerminal,
   lastRunReports,
   missionTaskInFlight,
   pausingMissions,
   refuseWhileRunning,
+  runningIdeas,
   runningMissions,
   runNotes,
   runningStage,
@@ -545,6 +554,8 @@ export type FixedButtonEntry =
       variants: PageVariantChoice[];
       /** The index in `variants` of the variant selected, the one the button runs. */
       selected: number;
+      /** Set while that variant holds an interactive line (`isConversation`): the button is drawn disabled while a run goes. */
+      conversation?: true;
     }
   | { state: 'disabled'; cause: string };
 
@@ -943,6 +954,86 @@ export function askSettings(target: AskedSettings): void {
   for (const listener of [...settingsAskedListeners]) {
     listener(target);
   }
+}
+
+/** A click on an action's button, noted as it is made (`clickAction`), before anything is asked for it. */
+export interface ActionClick {
+  readonly subject: RunSubject;
+  /** What the action runs, as the queue would hold it. */
+  readonly run: QueuedRun;
+  /** The lines of the variant clicked, none for the task run and Auto-assign. */
+  readonly lines: readonly string[];
+  /** The click's place among all clicks of the session: a later click has a higher one, whichever of them has its values typed first. */
+  readonly order: number;
+}
+
+/** A click made while a run of its mission or idea goes, with the values it was given beside its path, for the queue to place directly behind that run. */
+export type ClickBehindRun = ActionClick & { readonly values: Readonly<Record<string, string>> };
+
+/** What is called with each click to place behind a run. */
+const clickListeners: ((click: ClickBehindRun) => void)[] = [];
+
+/** How many clicks were noted so far. */
+let clicks = 0;
+
+/** Calls `listener` with each click on an action to place directly behind the run going on its mission or idea, until the returned disposable is disposed. */
+export function onClickBehindRun(listener: (click: ClickBehindRun) => void): vscode.Disposable {
+  clickListeners.push(listener);
+  return {
+    dispose(): void {
+      const index = clickListeners.indexOf(listener);
+      if (index >= 0) {
+        clickListeners.splice(index, 1);
+      }
+    },
+  };
+}
+
+/**
+ * Notes the click on the action `run`, in a variant of `lines`, on the mission or the idea `subject`,
+ * or gives back undefined, the click refused, where a run of `subject` goes and the action cannot be
+ * queued behind it: a conversation as `refuseWhileRunning` tells it, its button being drawn disabled
+ * then, and any other in the queue's own words.
+ */
+export function clickAction(subject: RunSubject, run: QueuedRun, lines: readonly string[] = []): ActionClick | undefined {
+  const click: ActionClick = { subject, run, lines, order: (clicks += 1) };
+  return refusedBehindRun(click) ? undefined : click;
+}
+
+/** Whether a run of `subject` goes, whoever started it. */
+function runGoing(subject: RunSubject): boolean {
+  return typeof subject === 'string' ? runningMissions().includes(subject) : runningIdeas().includes(subject.idea);
+}
+
+/** Whether a run goes that the action `click` was made on cannot be queued behind, which is then told. */
+function refusedBehindRun({ subject, run, lines }: ActionClick): boolean {
+  if (!runGoing(subject)) {
+    return false;
+  }
+  if (isConversation(lines)) {
+    return refuseWhileRunning(subject);
+  }
+  const refusal = run.kind === 'recipe' ? queueRefusal(buttonAction(run.recipe) ?? run.recipe, { name: run.variant, lines }) : undefined;
+  tell(refusal);
+  return refusal !== undefined;
+}
+
+/**
+ * Whether the click `click`, all its values given, is not to start a run now: while a run of its
+ * mission or idea goes, also one that started since the click, it is handed to the queue, which
+ * places it directly behind that run, or refused as `clickAction` refuses it. With none going it
+ * gives back false, and whoever took the click starts the run at once.
+ */
+export function placedBehindRun(click: ActionClick, values: Readonly<Record<string, string>> = {}): boolean {
+  if (!runGoing(click.subject)) {
+    return false;
+  }
+  if (!refusedBehindRun(click)) {
+    for (const listener of [...clickListeners]) {
+      listener({ ...click, values });
+    }
+  }
+  return true;
 }
 
 /** Tells every listener of each idea of `ideas`, made by a New idea run. */
@@ -1982,6 +2073,7 @@ function fixedButton(read: RecipeRead, key: FixedButton, remembered: string | un
         lines,
         variants: variantChoices(found.recipe, found.variants),
         selected: found.selected,
+        ...(isConversation(lines) ? { conversation: true as const } : {}),
       },
       post: { state: 'offered', recipe: found.recipe.name, lines, variants: found.variants.map((variant) => variant.name), selected: found.selected },
     };
@@ -2476,7 +2568,8 @@ function postedEntry(win: MissionWindow, mission: unknown, recipe: string, varia
  * its one value; when that variant is the task run, the task run of that mission
  * (`missionTaskRun`); and when it ends in the task run, its chain followed by Auto-assign and
  * the task run (`startPrepareAndExecute`), all through `runListed`, a refusal it gives back told in
- * an error notification. A mission the window does not show, or a recipe or variant the latest
+ * an error notification. While a run of the mission goes, the click is placed directly behind it
+ * instead (`placedBehindRun`). A mission the window does not show, or a recipe or variant the latest
  * answer did not list so on its page, starts nothing.
  */
 function runRecipe(context: vscode.ExtensionContext, win: MissionWindow, mission: string, recipe: string, variant: unknown): void {
@@ -2485,10 +2578,12 @@ function runRecipe(context: vscode.ExtensionContext, win: MissionWindow, mission
   if (posted === undefined || listed === undefined || listed.kind === 'unknown') {
     return;
   }
-  if (listed.kind === 'taskRun' && refuseWhileRunning(posted.mission)) {
+  const { name } = selectedChoice(listed);
+  const click = clickAction(posted.mission, { kind: 'recipe', recipe: listed.name, variant: name }, listed.kind === 'runnable' ? listed.lines : []);
+  if (click === undefined || placedBehindRun(click)) {
     return;
   }
-  tell(runListed(context, posted.root, posted.mission, listed, selectedChoice(listed).name));
+  tell(runListed(context, posted.root, posted.mission, listed, name));
 }
 
 /**
@@ -2713,7 +2808,8 @@ export function autoAssignNotKept(mission: string, cause: string): string {
 
 /**
  * Starts the Auto-assign run of the mission window `win`'s mission, as its page's Auto-assign button
- * posts it for the mission at `mission`, unless a run for that mission is going: the remaining tasks
+ * posts it for the mission at `mission`, or, while a run for that mission goes, places it directly
+ * behind that run (`placedBehindRun`): the remaining tasks
  * as the session's live read holds them, the text of `task_assignment_guideline.md` in the project
  * root, read now, and the enabled CLI harnesses with their model and effort lists, read afresh
  * (`enabledHarnesses`), fill the bundled assigning prompt, its line is composed headless from the
@@ -2732,7 +2828,8 @@ function runAutoAssign(context: vscode.ExtensionContext, win: MissionWindow, mis
   if (posted === undefined || !posted.autoAssign) {
     return;
   }
-  if (refuseWhileRunning(posted.mission)) {
+  const click = clickAction(posted.mission, { kind: 'autoAssign' });
+  if (click === undefined || placedBehindRun(click)) {
     return;
   }
   tell(missionAutoAssign(context, posted.root, posted.mission));
@@ -3020,6 +3117,11 @@ export function postedRun(post: ButtonPost | undefined, variant: unknown): Poste
   return { name: post.recipe, variant: post.variants[post.selected], lines: [...post.lines] };
 }
 
+/** What a fixed-name button's click runs, as the queue holds it. */
+export function queuedRun({ name, variant }: PostedButtonRun): QueuedRun {
+  return { kind: 'recipe', recipe: name, variant };
+}
+
 /**
  * Asks for each of `names` in the order given, and returns the values by placeholder name, or
  * undefined when the person dismisses a box or cancels or closes a panel. A long value, one of
@@ -3071,9 +3173,11 @@ function shown(posted: Posted, question: string, alternative?: string): boolean 
  * `win`, as the latest answer posted them to it: the Short Title from the card, the answer text,
  * for the answer button, typed into the input panel, and the optional discussion note, for the
  * discuss button, typed into an input box, the lines those of the variant named `variant` the latest answer posted the button
- * standing on. A question the latest answer did not show, a mission the window does not show, a
- * variant it did not post the button standing on, a mission with a running chain, a box
- * dismissed with Escape, or a panel cancelled or closed starts nothing.
+ * standing on. While a run of the mission goes, once the values are typed, the action is placed
+ * directly behind it instead, a conversation refused before anything is asked (`clickAction`,
+ * `placedBehindRun`). A question the latest answer did not show, a mission the window does not show, a
+ * variant it did not post the button standing on, a box dismissed with Escape, or a panel cancelled
+ * or closed starts nothing.
  */
 async function runQuestionButton(
   context: vscode.ExtensionContext,
@@ -3088,16 +3192,14 @@ async function runQuestionButton(
   if (spec === undefined || posted === undefined || !shown(posted, question)) {
     return;
   }
-  if (refuseWhileRunning(mission)) {
-    return;
-  }
   const recipe = postedButton(posted.buttons, button, variant);
-  if (recipe === undefined) {
+  const click = recipe === undefined ? undefined : clickAction(mission, queuedRun(recipe), recipe.lines);
+  if (recipe === undefined || click === undefined) {
     return;
   }
   const root = posted.root;
   const typed = await askValues(context, spec.typed);
-  if (typed === undefined) {
+  if (typed === undefined || placedBehindRun(click, { 'Short Title': question, ...typed })) {
     return;
   }
   await startAction(context, root, mission, recipe.name, recipe.lines, { path: mission, 'Short Title': question, ...typed }, undefined, recipe.variant);
@@ -3107,7 +3209,7 @@ async function runQuestionButton(
  * Runs the answer-with-alternative button of the alternative `alternative` on the card of the
  * question `question`, the Short Title and the Alternative Id both from the card clicked, the
  * lines those of the variant named `variant` the latest answer posted that alternative's own
- * dropdown standing on.
+ * dropdown standing on, or, while a run of the mission goes, places the action directly behind it.
  */
 function runAlternativeButton(
   context: vscode.ExtensionContext,
@@ -3121,11 +3223,9 @@ function runAlternativeButton(
   if (posted === undefined || !shown(posted, question, alternative)) {
     return;
   }
-  if (refuseWhileRunning(mission)) {
-    return;
-  }
   const recipe = postedRun(posted.alternatives.get(question)?.get(alternative), variant);
-  if (recipe === undefined) {
+  const click = recipe === undefined ? undefined : clickAction(mission, queuedRun(recipe), recipe.lines);
+  if (recipe === undefined || click === undefined || placedBehindRun(click, { 'Short Title': question, 'Alternative Id': alternative })) {
     return;
   }
   void startAction(
@@ -3145,10 +3245,10 @@ function runAlternativeButton(
  * `win`, New task or Ask in mission context, as the latest answer posted it to the window: the
  * value it has typed, the issue description, asked for in the input panel, or the question, asked
  * for in an input box, either refusing an empty entry, the mission's path from the page, the lines
- * those of the variant named `variant` the latest answer posted the button standing on. A mission
- * the window does not show, a variant the latest answer did not post the button standing on, a
- * mission with a running chain, a panel cancelled or closed, or a box dismissed with Escape starts
- * nothing.
+ * those of the variant named `variant` the latest answer posted the button standing on. While a run
+ * of the mission goes, the action is placed directly behind it as a question card's is. A mission
+ * the window does not show, a variant the latest answer did not post the button standing on, a panel
+ * cancelled or closed, or a box dismissed with Escape starts nothing.
  */
 async function runMissionAction(
   context: vscode.ExtensionContext,
@@ -3161,16 +3261,14 @@ async function runMissionAction(
   if (posted === undefined) {
     return;
   }
-  if (refuseWhileRunning(mission)) {
-    return;
-  }
   const recipe = postedButton(posted.buttons, button, variant);
-  if (recipe === undefined) {
+  const click = recipe === undefined ? undefined : clickAction(mission, queuedRun(recipe), recipe.lines);
+  if (recipe === undefined || click === undefined) {
     return;
   }
   const root = posted.root;
   const typed = await askValues(context, MISSION_ACTIONS[button].typed);
-  if (typed === undefined) {
+  if (typed === undefined || placedBehindRun(click, typed)) {
     return;
   }
   await startAction(context, root, mission, recipe.name, recipe.lines, { path: mission, ...typed }, undefined, recipe.variant);

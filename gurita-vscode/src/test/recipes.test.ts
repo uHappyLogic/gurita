@@ -712,6 +712,7 @@ test('a mission page draws the task run as an entry of its own kind, its dropdow
         group: 'shipped',
         description,
         lines: ['claude "/gurita:complete-all-tasks --mission <path>" --model "opus" --effort high; # interactive'],
+        conversation: true,
         variants: choices,
         selected: 2,
       },
@@ -1266,12 +1267,13 @@ test('a page lists the recipes it can fill, in the merged order, each by its def
       'claude -p "/gurita:review-mission-requirements --mission <path>" --model "fable";',
       'claude "/gurita:recommend-all-open-questions --mission <path>" --model "fable"; # interactive',
     ],
+    conversation: true,
     variants: [
       { name: 'default', own: false, isDefault: true },
       { name: 'default', own: true },
     ],
     selected: 0,
-  });
+  }, 'an entry holding an interactive line, one of several, is marked a conversation');
   assert.deepStrictEqual(listed[3], {
     kind: 'runnable',
     name: 'Variants',

@@ -5,9 +5,9 @@
 // until its end: the end signal the runner writes, at which the mission is released and its
 // terminal noted apart as waiting, or its terminal's close, whichever comes first. A waiting
 // terminal stays noted until it closes, and is held for no mission. The mission windows draw the
-// held missions' pages as running, every action button on them disabled and the workflow diagram's
-// filled block pulsing, the diagram filling the noted step, and a click that still reaches the
-// extension for a held mission is refused. The runs started on an existing idea are held the same way,
+// held missions' pages as running, the button of a conversation disabled and the workflow diagram's
+// filled block pulsing, the diagram filling the noted step, and a click on any other action of a held
+// mission is placed behind its run in the queue. The runs started on an existing idea are held the same way,
 // in a second instance of this note, the idea's path standing wherever a mission's does here and no
 // step noted (`runs.ts`). This module imports nothing from `vscode`, so the
 // terminal and the step are any values.

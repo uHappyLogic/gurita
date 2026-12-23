@@ -1180,8 +1180,8 @@ export function setPause(mission: string, pause: boolean): boolean {
 /**
  * Whether the mission or the idea `subject` has a running runner other than the run of `follows`, the
  * terminal of the run a run about to start follows, when given. When it has, shows the notification
- * and reveals that run's terminal: the fallback for a click that reaches the extension although the
- * page draws its action buttons disabled.
+ * and reveals that run's terminal: the fallback for a click on a conversation, which cannot be queued
+ * behind that run, that reaches the extension although the page draws its button disabled.
  */
 export function refuseWhileRunning(subject: RunSubject, follows?: vscode.Terminal): boolean {
   const { holding, path: held } = heldUnder(subject);

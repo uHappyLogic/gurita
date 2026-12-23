@@ -1907,8 +1907,22 @@ test("an idea's row promotes the idea at once, asking nothing, on the variant ch
   assert.ok(run.options.shellArgs?.some((arg) => arg.startsWith('agy -p "/gurita:promote-mission-idea-to-delivery')));
   assert.deepStrictEqual([inputPrompts.length, quickPicks.length, notices.length], [asked, picks + 1, 0], 'no question is asked');
   assert.strictEqual(ideaItem('Fresh idea').iconPath?.id, missionTree.RUNNING_ICON);
-  closeTerminal?.(run);
+
+  // Clicked again while that run goes, the promotion is queued directly behind it, on the variant the row stands on by then.
   stored.delete(selections.PROJECT_SELECTIONS_KEY);
+  await commands.get(missionTree.PROMOTE_IDEA_COMMAND)?.(ideaElement('Fresh idea'));
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  const { QUEUE_KEY, readQueue } = require('../queue') as typeof import('../queue');
+  assert.deepStrictEqual(
+    readQueue(stored.get(QUEUE_KEY)).rows.map(({ kind, path: at, title, actions }) => [kind, at, title, actions.map(({ state, run: queued }) => [state, queued])]),
+    [['idea', FRESH, 'Fresh idea', [
+      ['running', { kind: 'recipe', recipe: 'promote-mission-idea-to-delivery', variant: 'quick' }],
+      ['waiting', { kind: 'recipe', recipe: 'promote-mission-idea-to-delivery', variant: 'sonnet medium' }],
+    ]]],
+  );
+  assert.deepStrictEqual([terminals.length, notices.length], [before + 1, 0]);
+  stored.delete(QUEUE_KEY);
+  closeTerminal?.(run);
 });
 
 test("a handed-over idea's row holds no control that starts a run, every other idea's row the promotion inline and in its context menu", async () => {

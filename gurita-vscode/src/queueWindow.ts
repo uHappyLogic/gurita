@@ -75,10 +75,10 @@ let runTimer: ReturnType<typeof setInterval> | undefined;
 /** What the runs of the running actions were posted as last, as text to compare. */
 let postedRuns = '';
 
-/** What is called after each change the user made to the stored queue in the window. */
+/** What is called after each change the user made to the stored queue, in the window or by a click behind a run. */
 const changeListeners: (() => void)[] = [];
 
-/** Calls `listener` after each change the user made to the queue in its window, once it is kept, until the returned disposable is disposed. */
+/** Calls `listener` after each change the user made to the queue (`changeQueue`), once it is kept, until the returned disposable is disposed. */
 export function onQueueChanged(listener: () => void): vscode.Disposable {
   changeListeners.push(listener);
   return {
@@ -154,7 +154,7 @@ export function openQueue(context: vscode.ExtensionContext): void {
  * kept. A change refused or a write that fails is told behind `failed`, `gone` standing for what
  * the queue no longer holds.
  */
-async function changeQueue(
+export async function changeQueue(
   context: vscode.ExtensionContext,
   failed: string,
   change: (queue: Queue) => Change,

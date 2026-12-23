@@ -1,11 +1,5 @@
 # TASKS TODO
 
-## Queue From Page Buttons And Side Bar
-
-Keep the action buttons of a mission's page and an idea's window, their question cards included, enabled while a run of that mission or idea goes, a click meaning as soon as possible: with nothing of it running the action starts at once, ahead of what is queued, and while a run goes it is placed directly behind that run, ahead of the actions already waiting, several clicked during one run keeping the order of their clicks, where today the click is refused. Only the button of a conversation, an action holding an interactive line, stays disabled while a run goes, the promotion on an idea's side-bar row can be queued as from its window, a mission's side-bar row gets nothing to queue, and the end of a row is reached only through the queue's window. Verified by page, window, and tree tests against the DOM stand-in and the `vscode` stub.
-
----
-
 ## Show Queued Work Outside The Window
 
 Show what is queued on a mission or an idea in two places outside the queue's window, so its state reads where the user already looks: its side-bar row carries a short count of the waiting actions, which its hover text lists, and its page carries one line at the status area naming the next action, how many stand behind it, and what it waits for. A mission or an idea with nothing queued looks exactly as before. Verified by tree tests against the `vscode` stub and page tests against the DOM stand-in.

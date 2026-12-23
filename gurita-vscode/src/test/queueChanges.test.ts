@@ -3,7 +3,7 @@ import * as assert from 'node:assert';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { Queue, readQueue } from '../queue';
-import { Change, addAction, addRow, changeText, changeVariant, changeWait, insertBefore, moveAction, removeAction, takeHandRun } from '../queueChanges';
+import { Change, addAction, addBehindRun, addRow, changeText, changeVariant, changeWait, insertBefore, moveAction, removeAction, takeHandRun } from '../queueChanges';
 import { action, queueOf } from './shortQueue';
 
 // The changes of the queue's waiting actions: what each gives, what each refuses, and the circles of
@@ -87,6 +87,20 @@ test('a row is added beneath the others with its first action, and an idea or a 
   const row = (at: number) => ({ id: 'row-1', kind: 'mission' as const, path: `mission_${at}/`, title: `Mission ${at}` });
   assert.deepStrictEqual(after(queueOf('a1'), (queue) => addRow(queue, row(1), { id, run, values })), queueOf('a1', 'new'));
   assert.deepStrictEqual(after(queueOf('a1'), (queue) => addRow(queue, row(0), { id, run, values })), queueOf('a1 new'));
+});
+
+test('an action clicked during a run goes directly behind it, ahead of what waits there but what was clicked before it, a row made where there is none', () => {
+  const { id, run, values } = action('new');
+  const row = (at: number) => ({ id: `row-${at}`, kind: 'mission' as const, path: `mission_${at}/`, title: `Mission ${at}` });
+  const placed = (actions: string, ...ahead: string[]) => after(queueOf(actions, 'b1'), (queue) => addBehindRun(queue, row(0), { id, run, values }, ahead));
+  assert.deepStrictEqual(placed('a1:done a2:running a3>b1 a4'), queueOf('a1:done a2:running new a3>b1 a4', 'b1'));
+  assert.deepStrictEqual(placed('a1:running c1 c2 a3', 'c1', 'c2'), queueOf('a1:running c1 c2 new a3', 'b1'));
+  assert.deepStrictEqual(placed('a1:running c1 c2 a3', 'c1'), queueOf('a1:running c1 new c2 a3', 'b1'), 'one clicked later but placed sooner stays behind');
+  assert.deepStrictEqual(placed('a1:running a3 c1', 'c1'), queueOf('a1:running new a3 c1', 'b1'), 'one the user moved back holds nothing ahead');
+  assert.deepStrictEqual(placed('a1:running c1', 'c1', 'gone'), queueOf('a1:running c1 new', 'b1'));
+  assert.deepStrictEqual(placed('a1:running'), queueOf('a1:running new', 'b1'));
+  assert.deepStrictEqual(placed('a1:stopped a2'), queueOf('a1:stopped new a2', 'b1'), 'a stopped action holds it as it holds the row');
+  assert.deepStrictEqual(after(queueOf('a1'), (queue) => addBehindRun(queue, row(1), { id, run, values }, [])), queueOf('a1', 'new'));
 });
 
 test('the variant of a waiting action is changed, and refused on Auto-assign and for a variant with no name', () => {

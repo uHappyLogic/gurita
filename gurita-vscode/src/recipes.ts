@@ -408,6 +408,11 @@ export function isInteractive(line: string): boolean {
   return INTERACTIVE_MARK.test(line);
 }
 
+/** Whether an action of `lines` is a conversation: it holds an interactive line, so it needs the user in its session and cannot be queued. */
+export function isConversation(lines: readonly string[]): boolean {
+  return lines.some(isInteractive);
+}
+
 /**
  * Whether a chain line is one the runner starts for Remote Control on a connected project's run, as
  * its `with_remote_control` decides: an interactive line whose command, its first word, is `claude`.
@@ -756,6 +761,8 @@ export type PageEntry =
        * chain and, once they all finished, Auto-assign and the task run.
        */
       endsInTaskRun?: true;
+      /** Set on a variant holding an interactive line (`isConversation`), whose button is drawn disabled while a run of the mission goes. */
+      conversation?: true;
     }
   | {
       /** The task run (`isTaskRun`): a click starts it, composed from each remaining task's assignment, and runs no line. */
@@ -808,11 +815,12 @@ export function variantEntry(recipe: Recipe, runs: Variant, fillable: readonly s
     return undefined;
   }
   const ending = endsInTaskRun(recipe, runs) ? { endsInTaskRun: true as const } : {};
-  return { kind: 'runnable', name: recipe.name, group: recipe.group, ...description, lines: [...runs.lines], ...ending };
+  const conversation = isConversation(runs.lines) ? { conversation: true as const } : {};
+  return { kind: 'runnable', name: recipe.name, group: recipe.group, ...description, lines: [...runs.lines], ...ending, ...conversation };
 }
 
 /** Whether at least one of the variant's lines runs on one of the harnesses `disabled` names. */
-export function onDisabledHarness(variant: Variant, disabled: readonly Harness[]): boolean {
+export function onDisabledHarness(variant: { readonly lines: readonly string[] }, disabled: readonly Harness[]): boolean {
   return disabled.length > 0 && variant.lines.some((line) => {
     const harness = readLine(line)?.harness;
     return harness !== undefined && disabled.includes(harness);

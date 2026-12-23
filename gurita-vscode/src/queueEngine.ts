@@ -21,26 +21,35 @@
 // back and holds what a queued run would. It is taken in at its start, or, where nothing waited in
 // the row by then, as soon as something does. While a stopped action holds the row it is not, and one
 // that ends meanwhile leaves no trace there.
+//
+// An action clicked on a page or an idea's side-bar row while a run of its mission or idea goes comes
+// here too (`onClickBehindRun` in `pane.ts`) and is put into that one's row directly behind the run,
+// ahead of what waits there (`addBehindRun`), several clicked during one run in the order of their
+// clicks, also where the first one's text was typed last. Which ones those are is kept in memory
+// until the next run on it starts, since a run going ends with the editor.
 
 import * as vscode from 'vscode';
 import { AUTO_ASSIGN_ACTION } from './autoAssign';
 import { startOnIdea } from './ideaWindow';
-import { missionAutoAssign, onSessionRead, onStartingSelection, readRecipeList, runListed, sessionRoot, untilReadSettled } from './pane';
+import { ClickBehindRun, missionAutoAssign, onClickBehindRun, onSessionRead, onStartingSelection, readRecipeList, runListed, sessionRead, sessionRoot, untilReadSettled } from './pane';
 import { ActionState, Queue, QueuePlace, QueueRow, QueuedEnd, inState, keepQueue, newQueueId, storedQueue } from './queue';
 import { PATH_PLACEHOLDERS, rowActions } from './queueActions';
 import { placeName } from './queueBoxes';
-import { NewAction, takeHandRun } from './queueChanges';
+import { NewAction, addBehindRun, takeHandRun } from './queueChanges';
 import { dueActions } from './queueDue';
 import { queueRefusal } from './queueVariants';
-import { onQueueChanged, postQueue } from './queueWindow';
+import { changeQueue, onQueueChanged, postQueue } from './queueWindow';
 import { ONE_BLOCK_VARIANT, defaultVariant, variantEntry } from './recipes';
-import { SubjectRun, SubjectRunEnd, SubjectRunListener, runningIdeas, runningMissions } from './runs';
+import { RunSubject, SubjectRun, SubjectRunEnd, SubjectRunListener, runningIdeas, runningMissions } from './runs';
 
 /** The id of the action each run belongs to, one the queue started or one started by hand and taken into its row. */
 const queuedRuns = new WeakMap<SubjectRun, string>();
 
 /** The runs started by hand that are going, taken into a row or not. */
 const handRuns = new Set<SubjectRun>();
+
+/** The actions clicked while the run now going on a mission or an idea goes, each its id and its click's place among all clicks, by `subjectKey`. */
+const clickedBehind = new Map<string, { id: string; order: number }[]>();
 
 /** The id of the action being marked running, whose start a run started by hand can still get ahead of. */
 let claiming: string | undefined;
@@ -58,10 +67,16 @@ export function registerQueueEngine(context: vscode.ExtensionContext): SubjectRu
     void takeHandRuns(context);
     void advance(context);
   };
-  context.subscriptions.push(onQueueChanged(look), onSessionRead(look), onStartingSelection(look));
+  context.subscriptions.push(
+    onQueueChanged(look),
+    onSessionRead(look),
+    onStartingSelection(look),
+    onClickBehindRun((click) => void queueBehindRun(context, click)),
+  );
   return {
     quiet: () => starting !== undefined,
     started: (run) => {
+      clickedBehind.delete(subjectKey(run.subject));
       if (starting !== undefined) {
         queuedRuns.set(run, starting);
         starting = undefined;
@@ -72,6 +87,38 @@ export function registerQueueEngine(context: vscode.ExtensionContext): SubjectRu
     },
     ended: (run, end) => void runEnded(context, run, end),
   };
+}
+
+/** What a row standing for the mission or the idea `subject` holds of it: its kind and its path. */
+function rowOf(subject: RunSubject): Pick<QueueRow, 'kind' | 'path'> {
+  return typeof subject === 'string' ? { kind: 'mission', path: subject } : { kind: 'idea', path: subject.idea };
+}
+
+/** The mission or the idea `subject` as one key, told apart by its kind. */
+function subjectKey(subject: RunSubject): string {
+  const { kind, path } = rowOf(subject);
+  return `${kind} ${path}`;
+}
+
+/** The title of the mission or the idea at `path` as the session's live read holds it, else its path. */
+function titleOf({ kind, path }: Pick<QueueRow, 'kind' | 'path'>): string {
+  const read = sessionRead();
+  if (read.state !== 'read') {
+    return path;
+  }
+  const ideas = read.ideas.state === 'read' ? read.ideas.ideas : [];
+  return (kind === 'mission' ? read.missions.find(({ mission }) => mission.path === path)?.mission.title : ideas.find((idea) => idea.path === path)?.title) ?? path;
+}
+
+/** Puts the action clicked as `click` directly behind the run going on its mission or idea, in the order of the clicks made during that run. */
+async function queueBehindRun(context: vscode.ExtensionContext, { subject, run, values, order }: ClickBehindRun): Promise<void> {
+  const key = subjectKey(subject);
+  const clicked = clickedBehind.get(key) ?? [];
+  const added: NewAction = { id: newQueueId(), run, values };
+  clickedBehind.set(key, [...clicked, { id: added.id, order }]);
+  const ahead = clicked.filter((each) => each.order < order).map((each) => each.id);
+  const at = rowOf(subject);
+  await changeQueue(context, 'The action was not queued', (queue) => addBehindRun(queue, { id: newQueueId(), ...at, title: titleOf(at) }, added, ahead));
 }
 
 /** Marks the action `run` belongs to, where it has one, as `end` says, and starts what that end, or the mission or idea now free, made due. */
@@ -88,8 +135,7 @@ async function runEnded(context: vscode.ExtensionContext, run: SubjectRun, { don
 async function takeHandRuns(context: vscode.ExtensionContext): Promise<void> {
   for (const run of [...handRuns]) {
     const queue = storedQueue(context.workspaceState);
-    const { subject } = run;
-    const { kind, path } = typeof subject === 'string' ? ({ kind: 'mission', path: subject } as const) : ({ kind: 'idea', path: subject.idea } as const);
+    const { kind, path } = rowOf(run.subject);
     // An action being marked running reads as started, though this run may yet go ahead of it.
     const claimed = queue.rows.some((row) => row.kind === kind && row.path === path && row.actions.some((each) => each.id === claiming));
     if (!handRuns.has(run) || queuedRuns.has(run) || claimed) {

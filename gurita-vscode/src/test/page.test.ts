@@ -138,10 +138,11 @@ function filledBlock(page: Page): FakeElement {
   return found[0];
 }
 
-function assertRunning(page: Page): void {
+/** Checks that the page is drawn running, its action buttons enabled but for those labelled in `conversations`. */
+function assertRunning(page: Page, conversations: string[] = []): void {
   eachPane(page, (pane) => {
     for (const text of ACTIONS[pane]) {
-      assert.strictEqual(named(page, text).disabled, true, `${text} is disabled`);
+      assert.strictEqual(named(page, text).disabled, conversations.includes(text), `${text} is ${conversations.includes(text) ? 'disabled' : 'enabled'}`);
     }
     for (const text of STAYING[pane]) {
       assert.strictEqual(named(page, text).disabled, false, `${text} stays enabled`);
@@ -170,10 +171,49 @@ test('the page posts a ready message on load', () => {
   assert.deepStrictEqual(page.posted, [{ type: 'ready' }]);
 });
 
-test("a running mission's page disables its action buttons and pulses its filled block", () => {
+test("a running mission's page keeps its action buttons enabled, a click posting as with none going, and pulses its filled block", () => {
   const page = loadPage();
-  page.send(alphaPage([ALPHA]));
+  page.send(liveButtons(fixedButtons('opus', 'high')));
+  /** What a click on every action button posts, each on the pane it is first drawn with. */
+  const posts = (): unknown[] => {
+    const from = page.posted.length;
+    paneHeader(page, 'questions').click();
+    ACTIONS.questions.forEach((label) => named(page, label).click());
+    return page.posted.slice(from);
+  };
+  const idle = posts();
+  assert.strictEqual(idle.length, ACTIONS.questions.length);
+  page.send(liveButtons(fixedButtons('opus', 'high'), [ALPHA]));
   assertRunning(page);
+  assert.deepStrictEqual(posts(), idle);
+});
+
+test('the button of a conversation alone is disabled while a run of its mission goes, following the variant selected, its dropdown staying enabled', () => {
+  const page = loadPage();
+  const conversation = (entries: Record<string, unknown>, ...keys: string[]) =>
+    Object.fromEntries(Object.entries(entries).map(([key, entry]) => [key, keys.includes(key) ? { ...(entry as object), conversation: true } : entry]));
+  const all = fixedButtons('opus', 'high');
+  const some = conversation(all, 'discussTask', 'askMission', 'discussQuestion', 'answerWithAlternative');
+  page.send(liveButtons(some));
+  assertIdle(page);
+  page.send(liveButtons(some, [ALPHA]));
+  assertRunning(page, ['New task', 'Ask in mission context', 'Discuss', 'Answer with this alternative']);
+  assert.ok(page.root.all().filter((each) => each.tagName === 'select').every((each) => !each.disabled));
+  page.send(liveButtons(all, [ALPHA]));
+  assertRunning(page);
+  page.send(liveButtons(some, [BETA]));
+  assertIdle(page);
+
+  const own = (more: object, running: string[]) =>
+    pageOf(mission(ALPHA, 'Alpha', { recipes: { state: 'read', recipes: [{ ...(runnable('Talk', 'own', ['claude "x"; # interactive'], [{ name: 'default', own: true }]) as object), ...more }] } }), running);
+  for (const [more, running, disabled] of [
+    [{ conversation: true }, [ALPHA], true],
+    [{ conversation: true }, [], false],
+    [{}, [ALPHA], false],
+  ] as const) {
+    page.send(own(more, [...running]));
+    assert.strictEqual(named(page, 'Talk').disabled, disabled);
+  }
 });
 
 test('a page draws its one mission with no tab row, no refresh control, and no button of a starting row', () => {
@@ -776,7 +816,7 @@ test("the button's label and hover text follow the selected variant, and a click
   assert.deepStrictEqual(page.posted[page.posted.length - 1], { type: 'runRecipe', mission: ALPHA, recipe: 'Complete tasks', variant: 'Antigravity' });
 });
 
-test('Complete tasks posted as the task run is drawn as a recipe button on per-task assignment with its description beside it, a hover text saying what it starts, and a click posting its variant, drawn disabled while a run goes', () => {
+test('Complete tasks posted as the task run is drawn as a recipe button on per-task assignment with its description beside it, a hover text saying what it starts, and a click posting its variant, enabled while a run goes too', () => {
   const page = loadPage();
   const description = 'Complete every remaining task one by one, each in a session of its own under its assignment, committing each with its verified bar.';
   const taskRun = (variants: Choice[] = [{ name: 'per-task assignment', own: false }], selected = 0): unknown => ({
@@ -824,7 +864,7 @@ test('Complete tasks posted as the task run is drawn as a recipe button on per-t
   assert.deepStrictEqual(options(recipeEntries(page)[0].dropdown as FakeElement), [['per-task assignment', '0', true], ['Project chain (project)', '1', false]]);
 
   page.send(live(taskRun(), [ALPHA]));
-  assert.strictEqual(named(page, 'Complete tasks').disabled, true, 'drawn disabled while a run of the mission goes, as every action button is');
+  assert.strictEqual(named(page, 'Complete tasks').disabled, false, 'enabled while a run of the mission goes, as every action but a conversation is');
 });
 
 test('Derive and complete tasks posted as ending in the task run is drawn as any recipe button, its hover text its lines followed by what follows them, and a click posting its variant', () => {
@@ -860,7 +900,7 @@ test('Derive and complete tasks posted as ending in the task run is drawn as any
   page.send(entry(false));
   assert.strictEqual(named(page, 'Derive and complete tasks').title, ['Derive and complete tasks', 'answer, derive, assign, complete', ...lines].join('\n'), 'a variant posted with no mark shows nothing after its lines');
   page.send(entry(true, [ALPHA]));
-  assert.strictEqual(named(page, 'Derive and complete tasks').disabled, true, 'drawn disabled while a run of the mission goes');
+  assert.strictEqual(named(page, 'Derive and complete tasks').disabled, false, 'enabled while a run of the mission goes');
 });
 
 test('no dropdown stands beside a fixed-name button posted with nothing, and the recipe dropdowns stay enabled while a run goes', () => {
@@ -1584,7 +1624,7 @@ test('a dropdown beside each fixed-name button offers its variants and stands on
   named(page, 'Discuss').click();
   assert.deepStrictEqual(page.posted.slice(count), [{ type: 'questionButton', button: 'discussQuestion', mission: ALPHA, question: 'Pane Layout', variant: 'Fable' }]);
 
-  // While a run goes the buttons are disabled and every dropdown stays enabled.
+  // While a run goes the buttons and every dropdown stay enabled.
   page.send(liveButtons(offered(1), [ALPHA], twoAlternatives));
   assertRunning(page);
   eachPane(page, () => {
@@ -2701,7 +2741,6 @@ test('a pick posts the mission, the title, the kind, and the value, a pick of th
   const [harness, model, effort] = pickDropdowns(pickControlOf(items[3]) as FakeElement);
   assert.ok([harness, model, effort].every((each) => !each.disabled), 'the dropdowns stay enabled while a run is going');
   assert.ok(!named(page, 'Remove pick').disabled, 'and Remove pick');
-  assert.ok(named(page, 'New task').disabled, 'while the action buttons are disabled');
   page.posted.length = 0;
   harness.change('codex');
   model.change('sonnet');
@@ -3138,13 +3177,13 @@ test('the four mission-wide actions each stand on a row of their own in the Acti
     assert.deepStrictEqual(page.posted.slice(-1), [{ type: 'autoAssign', mission: ALPHA }]);
   }
 
-  // A run for the mission disables every button of the three rows with either pane shown.
+  // A run for the mission leaves every button of the rows enabled with either pane shown.
   const page = loadPage();
   page.send(liveWith('questions', [ALPHA]));
   eachPane(page, () => {
     assertMissionRows(page, recipeNames(page));
     for (const label of MISSION_ACTIONS) {
-      assert.strictEqual(named(page, label).disabled, true);
+      assert.strictEqual(named(page, label).disabled, false);
     }
   });
   page.send(liveWith('questions'));
@@ -3250,7 +3289,7 @@ function autoAssignPage(autoAssign: unknown, running: string[] = [], remaining?:
   );
 }
 
-test('the Auto-assign button stands on the last of the mission-wide rows, its label alone with no count and no dropdown beside it, enabled while the guideline stands and disabled, its hover saying why, while none stands or none is posted, and while a run goes', () => {
+test('the Auto-assign button stands on the last of the mission-wide rows, its label alone with no count and no dropdown beside it, enabled while the guideline stands and disabled, its hover saying why, while none stands or none is posted', () => {
   const page = loadPage();
   page.send(autoAssignPage({ guideline: true }));
   const rows = missionRows(page);
@@ -3284,11 +3323,9 @@ test('the Auto-assign button stands on the last of the mission-wide rows, its la
   }
 
   page.send(autoAssignPage({ guideline: true }, [ALPHA]));
-  assert.strictEqual(named(page, 'Auto-assign').disabled, true, 'disabled while a run of the mission goes');
-  page.send({ type: 'running', missions: [] });
-  assert.strictEqual(named(page, 'Auto-assign').disabled, false, 'and enabled again once its terminal closes');
-  page.send({ type: 'running', missions: [BETA] });
-  assert.strictEqual(named(page, 'Auto-assign').disabled, false, "another mission's run leaves it enabled");
+  assert.strictEqual(named(page, 'Auto-assign').disabled, false, 'enabled while a run of the mission goes');
+  page.send(autoAssignPage({ guideline: false }, [ALPHA]));
+  assert.strictEqual(named(page, 'Auto-assign').disabled, true, 'and disabled then too with no guideline');
 });
 
 /**
@@ -4201,7 +4238,6 @@ test("the title row draws Open idea after Show goal only on a mission whose idea
   assert.deepStrictEqual(page.posted[page.posted.length - 1], { type: 'openIdea', mission: ALPHA });
 
   page.send({ type: 'running', missions: [ALPHA] });
-  assert.strictEqual(named(page, 'New task').disabled, true, 'the run blocks the page');
   assert.strictEqual(drawn(page)[0].disabled, false, 'the control stays enabled');
   page.send(posted('ideas/alpha/', [ALPHA]));
   assert.strictEqual(drawn(page)[0].disabled, false, 'also on a page posted while the run goes');

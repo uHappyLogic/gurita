@@ -193,9 +193,10 @@
 // shown the view stays at the same place in the list, clamped to its last card. A part drawn from
 // a file that did not read is replaced by that file's notice alone. While a chain started for the
 // mission is running, as the extension posts when a run starts, when it ends, and with
-// every redraw, the page draws every action button on it disabled, its recipe buttons,
-// its question card's buttons, and its New task, Ask in mission context, and Auto-assign buttons, the
-// Pause execution button alone enabled while the run is a task run, its
+// every redraw, the page's action buttons stay enabled, a click on one posted as ever and queued by the
+// extension directly behind that run, but for those of the entries posted as a conversation, whose
+// selected variant holds an interactive line and which are drawn disabled until the run ends; the
+// Pause execution button is enabled while the run is a task run, the
 // workflow diagram's filled block pulses, and the status area beneath the diagram shows its
 // headline, the one place the page holds run messages: `Running`, the action the run was started
 // as, the variant the click ran where it ran one, and the clock since the action started, ticking
@@ -441,7 +442,7 @@ declare function acquireVsCodeApi(): VsCodeApi;
    */
   type PageRecipe = PageChoices & { primary?: true } &
     (
-      | { kind: 'runnable'; name: string; group: RecipeGroup; description?: string; lines: string[]; endsInTaskRun?: true }
+      | { kind: 'runnable'; name: string; group: RecipeGroup; description?: string; lines: string[]; endsInTaskRun?: true; conversation?: true }
       | { kind: 'taskRun'; name: string; group: RecipeGroup; description?: string }
       | { kind: 'unknown'; name: string; group: RecipeGroup; description?: string; lines: string[]; placeholders: string[]; file: string }
     );
@@ -453,11 +454,12 @@ declare function acquireVsCodeApi(): VsCodeApi;
 
   /**
    * What a fixed-name button runs, as the extension posts it: the variants its dropdown offers and
-   * the one selected, with that variant's lines; or no variant, every one it could
+   * the one selected, with that variant's lines and, set where it holds an interactive line, its mark
+   * as a conversation; or no variant, every one it could
    * run having a line on a disabled harness, the button drawn disabled.
    */
   type FixedButtonEntry =
-    | { state: 'offered'; lines: string[]; variants: PageVariantChoice[]; selected: number }
+    | { state: 'offered'; lines: string[]; variants: PageVariantChoice[]; selected: number; conversation?: true }
     | { state: 'disabled'; cause: string };
 
   /** What each fixed-name button runs, by the button; a button whose recipe cannot be read or run is left out. */
@@ -784,10 +786,10 @@ declare function acquireVsCodeApi(): VsCodeApi;
     return node;
   }
 
-  /** An action button of a mission's page, drawn disabled while a chain started for it is running. */
-  function action(text: string, className: string, busy: boolean, onClick: () => void): HTMLButtonElement {
+  /** An action button of a mission's page, drawn disabled while `disabled` holds. */
+  function action(text: string, className: string, disabled: boolean, onClick: () => void): HTMLButtonElement {
     const node = button(text, className, onClick);
-    node.disabled = busy;
+    node.disabled = disabled;
     return node;
   }
 
@@ -798,19 +800,20 @@ declare function acquireVsCodeApi(): VsCodeApi;
    * hover text when nothing is posted, its recipe not read or not one it can run; and its name
    * alone, drawn disabled, with the cause beneath `hover` in its hover text, when it offers no
    * variant, every one it could run having a line on a disabled harness. A click hands `onClick`
-   * the selected variant's name, none while nothing is posted. Drawn disabled while `busy` too,
-   * when given.
+   * the selected variant's name, none while nothing is posted. While `busy`, a run of the mission
+   * going, the button of a conversation is drawn disabled too, and a click on any other is queued by
+   * the extension behind that run.
    */
   function fixedButton(
     entry: FixedButtonEntry | undefined,
     label: string,
     hover: string,
     className: string,
-    busy: boolean | undefined,
+    busy: boolean,
     onClick: (variant: string | undefined) => void,
   ): HTMLButtonElement {
     const variant = entry?.state === 'offered' ? entry.variants[entry.selected]?.name : undefined;
-    const node = busy === undefined ? button('', className, () => onClick(variant)) : action('', className, busy, () => onClick(variant));
+    const node = action('', className, busy && entry?.state === 'offered' && entry.conversation === true, () => onClick(variant));
     node.append(element('span', label, 'recipe-name'));
     if (entry?.state === 'offered') {
       appendVariantName(node, entry.variants[entry.selected]);
@@ -864,7 +867,7 @@ declare function acquireVsCodeApi(): VsCodeApi;
     label: string,
     hover: string,
     className: string,
-    busy: boolean | undefined,
+    busy: boolean,
     mission: string,
     onClick: (variant: string | undefined) => void,
   ): HTMLElement {
@@ -1578,7 +1581,7 @@ declare function acquireVsCodeApi(): VsCodeApi;
     const guideline = mission.autoAssign?.guideline === true;
     const row = element('div', undefined, 'recipe-row mission-action');
     row.append(
-      buttonEntry(autoAssignButton(mission, busy), undefined, settingsJump(mission.path, AUTO_ASSIGN_LABEL, { button: 'autoAssign' }, 'auto-assign-settings')),
+      buttonEntry(autoAssignButton(mission), undefined, settingsJump(mission.path, AUTO_ASSIGN_LABEL, { button: 'autoAssign' }, 'auto-assign-settings')),
       element('span', guideline ? AUTO_ASSIGN_NOTE : AUTO_ASSIGN_NO_GUIDELINE_NOTE, 'recipe-description mission-action-note'),
     );
     rows.push(row);
@@ -1588,11 +1591,11 @@ declare function acquireVsCodeApi(): VsCodeApi;
   /**
    * The Auto-assign button: its label alone, carrying no count, its click posting the page's
    * mission, drawn disabled while no `task_assignment_guideline.md` stands in the project root, as
-   * the extension posts it, its hover text then saying so, and while a run for the mission is going.
+   * the extension posts it, its hover text then saying so.
    */
-  function autoAssignButton(mission: Mission, busy: boolean): HTMLButtonElement {
+  function autoAssignButton(mission: Mission): HTMLButtonElement {
     const guideline = mission.autoAssign?.guideline === true;
-    const node = action(AUTO_ASSIGN_LABEL, 'action', busy || !guideline, () => vscode.postMessage({ type: 'autoAssign', mission: mission.path }));
+    const node = action(AUTO_ASSIGN_LABEL, 'action', !guideline, () => vscode.postMessage({ type: 'autoAssign', mission: mission.path }));
     node.title = guideline ? AUTO_ASSIGN_HOVER : AUTO_ASSIGN_NO_GUIDELINE_HOVER;
     node.dataset.focus = 'auto-assign';
     return node;
@@ -2067,10 +2070,12 @@ declare function acquireVsCodeApi(): VsCodeApi;
    * with both names in full and then the variant's lines as written in its hover text, followed, for
    * the variant that ends in the task run, by what follows them, or, for the task run, which runs no
    * line of its own, by what it starts in place of the lines. It is drawn primary when the extension marks it so, the one button
-   * the step the diagram fills offers, and secondary otherwise, as every other push button is.
+   * the step the diagram fills offers, and secondary otherwise, as every other push button is. While
+   * `busy`, a run of the mission going, it is drawn disabled where its variant is a conversation.
    */
   function recipeButton(recipe: Extract<PageRecipe, { kind: 'runnable' | 'taskRun' }>, busy: boolean, onClick: () => void): HTMLButtonElement {
-    const node = action('', recipe.primary === true ? 'recipe primary' : 'recipe', busy, onClick);
+    const held = busy && recipe.kind === 'runnable' && recipe.conversation === true;
+    const node = action('', recipe.primary === true ? 'recipe primary' : 'recipe', held, onClick);
     node.append(element('span', recipe.name, 'recipe-name'));
     appendVariantName(node, recipe.variants[recipe.selected]);
     if (recipe.kind === 'taskRun') {

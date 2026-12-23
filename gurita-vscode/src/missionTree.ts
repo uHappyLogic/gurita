@@ -86,7 +86,8 @@
 // clipboard, trailing slash included, the form `--idea` takes. While the idea is not
 // handed over, its row's `contextValue` gives it two inline icon actions, also in its context menu, each
 // a hidden command run with the row: Promote to Mission starts the promotion of the idea at once, asking
-// nothing, on the variant the row was drawn with, held under the idea's path, and Choose Promotion
+// nothing, on the variant the row was drawn with, held under the idea's path, or, while a run of the
+// idea goes, has it queued directly behind that run as the idea's window does, and Choose Promotion
 // Variant offers that recipe's variants in a QuickPick as the starting row's action does. A promotion is
 // started from an idea's row or window alone. A
 // handed-over idea's row, told apart by a `contextValue` of its own, carries no control that starts a run.
