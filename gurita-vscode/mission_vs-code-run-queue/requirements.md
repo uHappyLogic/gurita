@@ -84,5 +84,9 @@ The queue sets no limit on how many of its runs go at the same time. Every row w
 
 A run started by hand on a row's mission or idea counts as part of that row from its start, whichever action it is and whether it began before or after the waiting actions were queued. The row's next action starts once that run has finished, and an end that would hold the row for a queued run holds it here too, so nothing queued builds on a step that failed.
 
+### Reach of a stopped run
+
+A stopped run holds every action behind it in its own row, and every action of another row that waits for the stopped action or for a held one, on through further waits. Actions that depend on none of these start as planned. The rule has no exception by kind of action.
+
 ## Out of Scope
 
