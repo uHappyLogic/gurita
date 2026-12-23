@@ -734,6 +734,41 @@
   </open-question>
   <open-question id="Where the queue is kept">
     <question>Where is the queue kept, its typed answers and inputs included: in the extension&apos;s own storage for the project on this machine, as its variant selections and task picks are, in a file in the user&apos;s home, or in a file in the project&apos;s tree, where the extension itself writes nothing today?</question>
+    <alternative id="Workspace state">
+      The whole queue, its rows, actions, waits, and typed answers and inputs, is kept in the extension&apos;s `workspaceState`, under a key of its own and read back through a check of its form. It belongs to the open workspace on this machine and is reached only by the extension.
+      <advantage>It is how the extension already keeps variant selections, task picks, auto-assign results, and task sessions, so the queue survives a reload with the existing pattern, no new file, and nothing written into the project&apos;s tree.</advantage>
+      <drawback>Only the extension inside that one workspace can read it: the runner or any other process cannot, the user cannot open or rescue a long typed answer outside the extension, and the same project opened as another workspace, from another path, or in another editor shows an empty queue. It is a poor fit if a queued run is to go on without the editor.</drawback>
+    </alternative>
+    <alternative id="File in the extension&apos;s storage folder">
+      The whole queue, typed text included, is kept as a JSON file in the storage folder VS Code gives the extension for the open workspace (`storageUri`), on this machine and outside the project&apos;s tree. The extension writes it beside itself and renames it into place, as the runner does with its progress and sessions files.
+      <advantage>It keeps the per-workspace, per-machine reach of the extension&apos;s other state while being a real file, so its writes are under the extension&apos;s control, long typed text is no burden on the editor&apos;s state store, and the runner can be handed its path.</advantage>
+      <drawback>It adds a second kind of per-project storage, which the extension uses nowhere today, with its own reading, writing, and fault handling, while the file lies in a folder the user will hardly find and is still tied to one workspace in one editor. Its gain over `workspaceState` depends largely on whether anything outside the editor has to read the queue.</drawback>
+    </alternative>
+    <alternative id="File in the user&apos;s home">
+      The whole queue, typed text included, is kept in a file per project under `~/.gurita/`, named or keyed by the project root&apos;s path, beside `variants.json` and the user&apos;s own recipes.
+      <advantage>The queue belongs to the project&apos;s path and not to one editor&apos;s workspace: every window and every editor the extension runs in finds the same queue, the runner can read it, and the user has a known place to look up, back up, or rescue what they typed.</advantage>
+      <drawback>Two windows or editors open on the same project would both read and start the one queue, so it needs a lock or an owner that no store of the extension has today. It also puts per-project state into a folder that so far holds per-user settings, where files of moved or deleted projects stay behind.</drawback>
+    </alternative>
+    <alternative id="Untracked file in the project">
+      The whole queue, typed text included, is kept in a file within the project&apos;s directory that git is told to ignore, so it lies with the project on this machine and never enters a commit.
+      <advantage>The queue stands next to the ideas and missions it names and moves with the directory, and the user, the runner, and any agent session in the project can open and read it.</advantage>
+      <drawback>It ends the extension&apos;s standing promise that it writes nothing into the project&apos;s tree, and it needs an ignore entry in every project, without which the file shows as an uncommitted change. Sessions working in the tree can also read, change, or delete it, `git clean -x` removes it, and two windows on the project need a lock.</drawback>
+    </alternative>
+    <alternative id="Tracked file in the project">
+      The whole queue, typed text included, is kept in a file within the project&apos;s tree that git tracks, as `gurita_recipes.md` is, so that it is committed with the project.
+      <advantage>The plan of work is part of the project: it reaches the user&apos;s other machines and other people through git, and its changes can be reviewed and restored from the history.</advantage>
+      <drawback>The queue changes at every start and end of an action, so the tree is uncommitted nearly all the time, or the extension must itself commit into the branch and index its runs are committing to. Unsent answers enter the history, two clones can start the same work or conflict over the file, and the promise that the extension writes nothing into the tree ends.</drawback>
+    </alternative>
+    <alternative id="Order kept, typed text in memory">
+      The rows, actions, and waits are kept in the extension&apos;s `workspaceState`, but typed answers, inputs, and other values are held in memory alone. After a reload an action that had such text stands in its place without it and needs it typed again before it can run.
+      <advantage>The lined-up work survives a reload while typed text stays stored nowhere, as today, so no answer the user has not yet sent is left lying on disk.</advantage>
+      <drawback>It loses exactly what is most laborious to make again: giving several answers or inputs in one go is a named use of the queue, and one reload drops them all. Those rows then wait for the user, whom the queue is otherwise not to wait for.</drawback>
+    </alternative>
+    <alternative id="Kept nowhere">
+      The queue, typed text included, lives in the extension&apos;s memory alone, as the going runs and their last reports do, and is gone once the window is reloaded or closed.
+      <advantage>It is the least to build: there is no stored form to check or migrate, no stale queue to reconcile with what happened to the project meanwhile, and no typed text on disk.</advantage>
+      <drawback>Any reload, restart, or crash, an extension update&apos;s reload included, drops the whole line of work and every typed answer, which weighs heavily on a queue meant to carry a series of ideas through to finished missions over many hours. It is viable only if the queue need not come back when the editor does.</drawback>
+    </alternative>
   </open-question>
   <open-question id="Run cut off by a reload">
     <question>A run&apos;s terminal does not come back after the editor is reloaded, restarted, or closed, and the extension then knows nothing of the run. What becomes of a queued run that was going at that moment: is it made to outlive the editor, or is its action afterwards counted as stopped, run again from its start, or judged done or not by the commits it left?</question>
