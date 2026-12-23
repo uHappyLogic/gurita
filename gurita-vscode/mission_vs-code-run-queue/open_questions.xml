@@ -956,6 +956,41 @@
   </open-question>
   <open-question id="Remote Control without Discord">
     <question>The user is to handle a task that needs them through its interactive session or through Remote Control, but today the reopened session is started with Remote Control only on a project connected to Discord. Does a queued task run start such a session with Remote Control on every project, or does that stay with the Discord connection?</question>
+    <alternative id="Stay with Discord">
+      Nothing changes: a task session reopened for the user, in a queued run as in one started by hand, is started with Remote Control only on a project connected to Discord. On any other project the extension adds nothing to the session&apos;s line.
+      <advantage>It costs no work, keeps the recorded rule in notes/discord-bridge.md that a project not connected runs as before the bridge, and opens no session to the network that the user did not ask for. A user who wants it anyway can turn on Claude Code&apos;s own user-level setting that starts sessions with Remote Control, or turn it on inside the session while at the machine.</advantage>
+      <drawback>On a project without Discord the goal&apos;s second way of handling a task is missing unless the user knows to set it up in Claude Code beforehand, so a queue left running stands at a waiting task until they are back at the machine.</drawback>
+    </alternative>
+    <alternative id="Always, queued task runs only">
+      On every project, a task run the queue started reopens a stopped Claude Code task session with Remote Control, under the session name used today, with no setting. A task run started by hand, and every other interactive session, gets it only on a project connected to Discord, as today.
+      <advantage>Every queued task can be handled from claude.ai/code or the Claude app without setting anything up in the extension, through the runner&apos;s existing option, and runs outside the queue stay exactly as they are.</advantage>
+      <drawback>The same waiting task can be reached from away or not depending on how its run was started, which the user has to know. The session is open to the user&apos;s Claude account without having been asked for, and only Claude Code&apos;s own disableRemoteControl setting, which turns it off for all sessions, takes it back.</drawback>
+    </alternative>
+    <alternative id="Always, every task run">
+      On every project, every task run, started by the queue or by hand, reopens a stopped Claude Code task session with Remote Control, with no setting. The interactive lines of recipes get it only on a project connected to Discord, as today.
+      <advantage>A task that needs the user is reached the same way whatever started its run, including a run started by hand that queued actions wait behind, and the start of a task run needs no knowledge of the queue.</advantage>
+      <drawback>It changes task runs outside the queue on projects that never opted into anything, opening their reopened sessions to the user&apos;s Claude account, with Claude Code&apos;s own disableRemoteControl setting, which covers all sessions, as the only way out.</drawback>
+    </alternative>
+    <alternative id="Always, every interactive session">
+      On every project, every interactive Claude Code session that a connected project starts with Remote Control today gets it without Discord too, with no setting: a task session reopened for the user and each interactive line of a run on a mission or an existing idea, such as Discuss, queued or started by hand.
+      <advantage>One rule holds for all runs and projects: Remote Control no longer depends on Discord at all, so any session that waits for the user can be carried on from away.</advantage>
+      <drawback>It reaches furthest beyond the goal, which speaks only of tasks that need the user: discussions the user opens and sits in front of are put on the network as well, unasked, and the lines of every unconnected project&apos;s interactive runs change.</drawback>
+    </alternative>
+    <alternative id="Setting, queued task runs only">
+      A choice in the extension, off until the user turns it on, makes the task runs the queue starts reopen a stopped Claude Code task session with Remote Control on a project without Discord. Runs started by hand are untouched by it, and a connected project behaves as today.
+      <advantage>The user can handle queued tasks from away without Discord, no session is opened to the network without their say, and nothing changes for anyone who does not use the queue.</advantage>
+      <drawback>A user who has not found the setting learns of it only when a task already waits and they are away, too late for that session. It also adds a setting to build and document that covers one kind of run only, leaving the same waiting task out of reach when its run was started by hand.</drawback>
+    </alternative>
+    <alternative id="Setting, every task run">
+      A choice in the extension, off until the user turns it on, makes every task run, started by the queue or by hand, reopen a stopped Claude Code task session with Remote Control on a project without Discord. The interactive lines of recipes and connected projects behave as today.
+      <advantage>One choice made once covers every task that needs the user, whatever started its run, and a project where it was not made runs exactly as before.</advantage>
+      <drawback>Out of the box the queue still offers only the terminal on a project without Discord, and the setting must be found before the user goes away. It also reaches runs outside the queue, and largely repeats at a narrower scope the setting Claude Code itself has.</drawback>
+    </alternative>
+    <alternative id="Setting, every interactive session">
+      A choice in the extension, off until the user turns it on, starts with Remote Control, on a project without Discord, every interactive Claude Code session a connected project starts with it today: reopened task sessions and the interactive lines of runs on a mission or an existing idea, queued or started by hand.
+      <advantage>It makes Remote Control a feature of its own beside Discord, with one switch for all the sessions the user may want to carry on from away and no change until it is used.</advantage>
+      <drawback>It comes close to doubling the user-level setting Claude Code already has for starting sessions with Remote Control, goes past the tasks the goal names, and leaves the queue without Remote Control until the setting is found.</drawback>
+    </alternative>
   </open-question>
   <open-question id="Rows beside a waiting task">
     <question>The queue does not wait for the user except where a task requires their presence. While a task of one row waits for the user that way, do the rows that do not wait for that row go on starting their actions, or does the whole queue start nothing new until the user has handled the task?</question>
