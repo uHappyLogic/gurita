@@ -96,5 +96,9 @@ When a queued round of Approve picks and review again finishes and leaves no ope
 
 The queue offers every action of a row's idea or mission at any place in the row, in one plain list in the recipes' own order, whatever step the mission stands at and whatever is queued before it. Nothing is refused, sorted, or marked for not fitting the step: the extension makes no forecast of where a row will lead, and the skills' own stops guard the order.
 
+### Opening the queue window
+
+A Queue icon stands beside the Settings gear everywhere that gear stands in a title bar: in the side-bar view's, and in the editor title bar of every mission's and every idea's window. A Command Palette command opens the same single window. The window never opens by itself, also not when an action is queued.
+
 ## Out of Scope
 

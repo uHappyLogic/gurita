@@ -1,49 +1,4 @@
 <open-questions>
-  <open-question id="Opening the queue window">
-    <question>The queue gets a window of its own in the Gurita extension, whose Settings window is opened today by a title-bar gear in the side bar and by a Command Palette command. From where is the queue&apos;s window opened, and does it ever open by itself, such as when an action is queued?</question>
-    <applied-principle>Counterpart&apos;s form for parallels</applied-principle>
-    <recommendation option="Side bar and page title bars, never by itself">The Settings window is the extension&apos;s other single window, and its gear stands in exactly these title bars, so the queue is one click away from every page whose actions it holds, with nothing new to learn and no tab covering the page the user is working on.</recommendation>
-    <alternative id="Side bar and page title bars, never by itself">
-      The Queue icon stands beside the Settings gear everywhere that gear stands in a title bar: in the side-bar view&apos;s and in the editor title bar of every mission&apos;s and every idea&apos;s window. The palette command does the same. The window never opens by itself.
-      <advantage>The queue is one click away from every page whose actions it holds, with the side bar closed too, and it follows exactly where the Settings gear already stands, so there is one habit to learn.</advantage>
-      <drawback>Every mission and idea window carries one more title-bar icon, also for a user who never queues, and nothing leads a user to the window after an action was queued elsewhere unless the place it was queued from says so.</drawback>
-    </alternative>
-    <alternative id="Side bar only, never by itself">
-      A Queue icon stands in the side-bar view&apos;s title bar beside Refresh and Settings, and a Command Palette command, Gurita: Queue, does the same: each opens the one queue window or brings it forward. The window never opens by itself.
-      <advantage>It is the smallest addition and follows the entry points the side bar already gives the Settings window, and no tab ever appears that the user did not ask for.</advantage>
-      <drawback>From a mission&apos;s or an idea&apos;s page, where the user decides what to run next, the queue is reached only by going to the side bar or the palette, and by default VS Code shows a view&apos;s title-bar icons only while the view is hovered or focused, so the icon is easy to miss.</drawback>
-    </alternative>
-    <alternative id="Side bar only, opens on queueing">
-      The same Queue icon in the side-bar view&apos;s title bar and the same palette command, and the window also opens by itself when an action is queued from outside it while it is not open. It then opens without taking the keyboard focus, and a window already open stays where it is.
-      <advantage>The first queued action shows the user where it went and how it stands among the rest, so the queue is found without knowing its icon.</advantage>
-      <drawback>The new tab comes in front of the page the user is queueing from, and again after every time they close it, which interrupts giving several answers in a row. It matters only if actions can be queued from outside the queue&apos;s window at all.</drawback>
-    </alternative>
-    <alternative id="Side bar and page title bars, opens on queueing">
-      The Queue icon stands in the side-bar view&apos;s title bar and in the editor title bar of every mission&apos;s and every idea&apos;s window, with the palette command beside them, and the window also opens by itself, without taking the keyboard focus, when an action is queued from outside it while it is not open.
-      <advantage>It covers both ways to the window: one click from any page at any time, and an immediate sight of the queue for the user who has just added to it.</advantage>
-      <drawback>With the icon already on the page, the self-opening tab mostly repeats what one click gives, yet still covers that page whenever an action is queued with the window closed. That half matters only if actions can be queued from outside the queue&apos;s window.</drawback>
-    </alternative>
-    <alternative id="Row in the side bar, never by itself">
-      A Queue row stands in the side-bar tree itself, beside the New idea, Ideas, and Finished missions rows, in place of a title-bar icon. A click on it, or the palette command, opens the window or brings it forward. The window never opens by itself.
-      <advantage>A labelled row is always in sight while the view is shown, and it opens a window by a click on a row, as missions and ideas do.</advantage>
-      <drawback>It takes a permanent line in the tree on every project, queue used or not, and it is out of reach while the side bar shows another view or is closed, when only the palette is left.</drawback>
-    </alternative>
-    <alternative id="Row in the side bar, opens on queueing">
-      A Queue row in the side-bar tree and the palette command open the window, and it also opens by itself, without taking the keyboard focus, when an action is queued from outside it while it is not open.
-      <advantage>The user who queues from a page sees the queue at once without the side bar, and the labelled row brings the window back later.</advantage>
-      <drawback>It carries both costs: a permanent line in the tree, and a tab that covers the page being worked on whenever an action is queued with the window closed. The second half matters only if actions can be queued from outside the queue&apos;s window.</drawback>
-    </alternative>
-    <alternative id="Status bar item, never by itself">
-      An item in VS Code&apos;s status bar opens the window or brings it forward, beside the Queue icon in the side-bar view&apos;s title bar and the palette command. The window never opens by itself.
-      <advantage>The queue is one click away from anywhere in the editor, also while the user works in code with neither the side bar nor a Gurita page in sight, which suits a queue that runs long beside other work.</advantage>
-      <drawback>It is the extension&apos;s first status bar item, a new kind of surface to build, test, and document, and it takes room in a bar shared with every other extension. Whether it stands on a project without missions or with an empty queue has to be settled too.</drawback>
-    </alternative>
-    <alternative id="Status bar item, opens on queueing">
-      The status bar item, the side-bar title-bar icon, and the palette command open the window, and it also opens by itself, without taking the keyboard focus, when an action is queued from outside it while it is not open.
-      <advantage>The queue shows itself when it is first used and stays reachable from anywhere in the editor after its tab is closed.</advantage>
-      <drawback>It is the most to build and the most present in the editor: a new status bar surface, and a tab that covers the page being worked on whenever an action is queued with the window closed. The second half matters only if actions can be queued from outside the queue&apos;s window.</drawback>
-    </alternative>
-  </open-question>
   <open-question id="Places to queue from">
     <question>Where can the user add an action to the queue: only inside the queue&apos;s own window, or also where actions are started today, on a mission&apos;s page, an idea&apos;s window, their question cards, and the side bar&apos;s rows?</question>
     <applied-principle>One rule for every member</applied-principle>
