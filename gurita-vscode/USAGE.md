@@ -156,7 +156,8 @@ offers) is hidden from the Command Palette.
 - Its description is the next workflow step's short name followed by the counts of its open
   questions and its remaining tasks, each count with one letter, `Q` for questions and `T` for
   tasks, in a compact form such as `Derive · 3 Q · 2 T`, short enough to fit a side bar of
-  normal width. The step is one of **First review round**, **Additional review round**,
+  normal width, and, while actions of the mission wait in the queue, by their count, as in
+  `Derive · 3 Q · 2 T · 2 queued`. The step is one of **First review round**, **Additional review round**,
   **Derive tasks**, **Execute tasks**, and **Finish**, shown as `Review`, `Review 2+`, `Derive`,
   `Execute`, and `Finish`, and chosen as a mission window's workflow diagram chooses its
   filled block: while a run the extension started for the mission goes, the step the running
@@ -188,7 +189,7 @@ offers) is hidden from the Command Palette.
   badge.
 - Its hover text spells out all five facts in full beside the mission's path: the title, the
   next step under its full name, the number of open questions, the number of remaining tasks,
-  and whether a run is going. Beneath the path, on a line of its own, it names the directory the
+  and whether a run is going, then, while any wait, the mission's queued actions in their order. Beneath the path, on a line of its own, it names the directory the
   mission holds, the parent of the mission's path, the same statement the mission page shows
   beneath its title (see The mission windows below): `Holds gurita-vscode/` for a started
   mission, `Will hold gurita-vscode/ once started` for one only defined, and `the project root`
@@ -253,7 +254,8 @@ read, with no mission live too, and not while they cannot be read.
 - Its description tells the idea's state: `No review recorded` while git holds no `Idea-review:`
   commit naming the idea, whatever questions stand in it; the count of its open questions, such as
   `3 Q`, once it was reviewed and while any stand; `Reviewed` once it was reviewed and none stands;
-  and `Handed over` on an idea promoted to a mission, for as long as its row stays. Whether the idea
+  and `Handed over` on an idea promoted to a mission, for as long as its row stays. While actions on
+  the idea wait in the queue their count follows, such as `Reviewed · 2 queued`. Whether the idea
   changed after its last review is not told.
 - Its icon spins while a run started on the idea goes, and is a bell with a dot (`bell-dot`) while
   the idea waits on you: a run of it stopped, none is going, and the stopped run's terminal is still
@@ -261,7 +263,7 @@ read, with no mission live too, and not while they cannot be read.
   questions stand (see Each mission's and idea's icon below). All three are drawn in the idea's colour
   (see Each mission's and idea's colour below). An idea that waits counts in the view's badge.
 - Its hover text gives the title, the path, the state in words, the number of open questions, and
-  whether a run is going. For an idea with no review recorded it adds that a review pass that found
+  whether a run is going, then, while any wait, the idea's queued actions in their order. For an idea with no review recorded it adds that a review pass that found
   nothing to raise or list leaves no record.
 - What could not be read shows as `?` in its own slot, with the cause in the hover text. Open
   questions that depart from the form read `? · ? Q` on a reviewed idea, whose state rests on them,
@@ -787,7 +789,7 @@ itself the moment its end file stood, before the extension looked for the file, 
 that close.
 
 Beneath the workflow diagram stands the mission page's status area, the one place the page holds
-messages about a run, and nothing else moves into it. While a run started for the mission goes,
+messages about a run, one going, ended, or waiting in the queue, and nothing else moves into it. While a run started for the mission goes,
 its headline, drawn in a bordered row with a thick left edge in the theme's focus colour, reads
 `Running`, then the name of the action you started, then the name of the variant the click ran
 (left out for **Auto-assign**, which runs no variant), then a clock counting, each second, the time
@@ -834,7 +836,9 @@ content scrolling beneath it, on the editor's own background. Its space is kept 
 whether or not a run is going or has a report, so its showing and hiding moves none of the page's
 content.
 
-The status area holds run messages only. The notices of what would stop a run stand beneath it as
+The status area holds run messages only: the headline and, while actions of the mission wait in the
+queue, one line beneath it naming the next one, how many stand behind it, and all it waits for. The
+notices of what would stop a run stand beneath it as
 their own bordered column, and Auto-assign's notice of its last run stays beneath the
 **Remaining tasks** heading (see Auto-assign below).
 
@@ -940,7 +944,8 @@ longer found stays open on the notice saying so.
   disabled, its hover text saying why, while that step has none to open (see Showing the running step's
   thinking below). Both stand there for every run of the idea, whichever button started it, and leave
   the moment it ends. Once the run ends the status area says how: `Finished`, or `Stopped` with the recipe line it stopped on and that line's
-  skill.
+  skill. While actions on the idea wait in the queue, one line beneath names the next one, how many stand
+  behind it, and all it waits for, as on a mission's page.
 - **Actions** lists three actions on the whole idea, the same at every moment:
   - **Review idea** runs one headless review pass, the `review-mission-idea` recipe.
   - **Ask in idea context** asks for a question about the idea, or something you hold about it, in the

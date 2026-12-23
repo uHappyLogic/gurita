@@ -10,10 +10,12 @@
 // step or count that could not be read is replaced, on its own, by the one fixed placeholder in
 // its slot, never by a zero count, the facts that did read drawn as usual, and the tooltip names
 // the cause of each: the file that is missing or does not parse, with its path, or for the step a
-// failed git read. This module imports nothing from `vscode`.
+// failed git read. While actions of the mission wait in the queue, the description closes on their
+// count, such as `2 queued`, and the tooltip on their list (`queuedWork.ts`). This module imports nothing from `vscode`.
 
 import { DocumentNotice, MissionDocuments } from './documents';
 import { LiveMission, holdStatement } from './live';
+import type { QueuedWork } from './queuedWork';
 import { MissionWorkflow, WorkflowStep } from './workflow';
 
 /**
@@ -101,9 +103,9 @@ export interface MissionRow {
   path: string;
   /** The mission's title. */
   label: string;
-  /** The step's short name and the two counts with their letters, each slot unread shown as the placeholder. */
+  /** The step's short name and the two counts with their letters, each slot unread shown as the placeholder, and the count of the queued actions while any wait. */
   description: string;
-  /** The title, the path, the directory it holds, and the five facts spelled out in full, each unread one with its cause. */
+  /** The title, the path, the directory it holds, and the five facts spelled out in full, each unread one with its cause, and the queued actions while any wait. */
   tooltip: string;
   /** Whether the mission's run is going. */
   running: boolean;
@@ -138,9 +140,10 @@ export function stepCause(documents: MissionDocuments): string {
  * The row of the live mission `mission`, its documents `documents` and what its workflow draws
  * `workflow` as the session's live read holds them, and `run` whether its run is going, as a bare
  * boolean, or that with whether its last run stopped and whether its mission files hold an
- * uncommitted change, from which its state follows (`missionWaits`).
+ * uncommitted change, from which its state follows (`missionWaits`); `queued` is what the queue holds
+ * waiting for it, if anything.
  */
-export function missionRow(mission: LiveMission, documents: MissionDocuments, workflow: MissionWorkflow, run: boolean | RowRun): MissionRow {
+export function missionRow(mission: LiveMission, documents: MissionDocuments, workflow: MissionWorkflow, run: boolean | RowRun, queued?: QueuedWork): MissionRow {
   const facts: RowRun = typeof run === 'boolean' ? { running: run } : run;
   const running = facts.running;
   const state: RowState = running ? 'running' : missionWaits(documents, workflow, facts) ? 'waiting' : 'idle';
@@ -153,6 +156,7 @@ export function missionRow(mission: LiveMission, documents: MissionDocuments, wo
     step ?? UNREAD,
     `${questions ?? UNREAD} ${QUESTIONS_MARK}`,
     `${tasks ?? UNREAD} ${TASKS_MARK}`,
+    ...(queued === undefined ? [] : [queued.count]),
   ].join(SLOT_SEPARATOR);
 
   const tooltip = [
@@ -163,6 +167,7 @@ export function missionRow(mission: LiveMission, documents: MissionDocuments, wo
     `Open questions: ${documents.questions.state === 'read' ? questions : `not read (${noticeCause(documents.questions.notice)})`}`,
     `Remaining tasks: ${documents.tasks.state === 'read' ? tasks : `not read (${noticeCause(documents.tasks.notice)})`}`,
     `Run: ${running ? 'going' : 'not going'}`,
+    ...(queued?.list ?? []),
   ].join('\n');
 
   return { path: mission.path, label: mission.title, description, tooltip, running, state };

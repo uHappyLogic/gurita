@@ -45,6 +45,14 @@ test('a row reads its label from the title and its description from the short st
   );
 });
 
+test('what waits in the queue closes the description and the hover text, every slot before it as without', () => {
+  const read = documents(QUESTIONS_MISSING, { state: 'read', remaining: [task('One')] });
+  const [bare, row] = [undefined, { count: '1 queued', list: ['Queued actions: 1', '1. Finish mission'], line: '' }].map((queued) =>
+    missionRow(MISSION, read, { defaultPane: 'questions' }, false, queued),
+  );
+  assert.deepStrictEqual(row, { ...bare, description: '? · ? Q · 1 T · 1 queued', tooltip: `${bare.tooltip}\nQueued actions: 1\n1. Finish mission` });
+});
+
 test('a count of one and a count of none take the same letter, a count of none staying a zero, and a going run is spelled out in the tooltip', () => {
   const read = documents({ state: 'read', questions: [question('A')] }, { state: 'read', remaining: [] });
   const row = missionRow(MISSION, read, { step: 'first-review', defaultPane: 'questions' }, true);

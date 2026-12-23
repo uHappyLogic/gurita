@@ -1910,8 +1910,12 @@ test("an idea's row promotes the idea at once, asking nothing, on the variant ch
 
   // Clicked again while that run goes, the promotion is queued directly behind it, on the variant the row stands on by then.
   stored.delete(selections.PROJECT_SELECTIONS_KEY);
+  const unqueued = ideaItem('Fresh idea');
+  const drawn = redraws;
   await commands.get(missionTree.PROMOTE_IDEA_COMMAND)?.(ideaElement('Fresh idea'));
   await new Promise((resolve) => setTimeout(resolve, 20));
+  assert.ok(redraws > drawn, "a change of the queue redraws the tree, the queue's window never opened");
+  assert.strictEqual(ideaItem('Fresh idea').description, `${unqueued.description} · 1 queued`);
   const { QUEUE_KEY, readQueue } = require('../queue') as typeof import('../queue');
   assert.deepStrictEqual(
     readQueue(stored.get(QUEUE_KEY)).rows.map(({ kind, path: at, title, actions }) => [kind, at, title, actions.map(({ state, run: queued }) => [state, queued])]),
@@ -1923,6 +1927,40 @@ test("an idea's row promotes the idea at once, asking nothing, on the variant ch
   assert.deepStrictEqual([terminals.length, notices.length], [before + 1, 0]);
   stored.delete(QUEUE_KEY);
   closeTerminal?.(run);
+});
+
+test("a mission's and an idea's row closes on the count of its waiting actions, listed in its hover text, and a row with none waiting is drawn as with no queue", () => {
+  const { QUEUE_KEY } = require('../queue') as typeof import('../queue');
+  const drawn = () => [...items(), ...ideaItems()].map(({ label, description, tooltip }) => ({ label, description, tooltip }));
+  const action = (id: string, state: string, recipe: string, values = {}) => ({ id, state, run: { kind: 'recipe', recipe, variant: 'default' }, values });
+  stored.delete(QUEUE_KEY);
+  const before = drawn();
+  stored.set(QUEUE_KEY, {
+    paused: true,
+    rows: [
+      {
+        id: 'a',
+        kind: 'mission',
+        path: ALPHA,
+        title: 'Alpha mission',
+        actions: [action('a1', 'done', 'Review requirements'), action('a2', 'waiting', 'answer-open-question', { 'Short Title': 'Scope', 'answer text': 'All' }), action('a3', 'waiting', 'Finish mission')],
+      },
+      { id: 'b', kind: 'mission', path: BETA, title: 'Beta mission', actions: [action('b1', 'done', 'Finish mission')] },
+      { id: 'i', kind: 'idea', path: 'ideas/b-open/', title: 'Open idea', actions: [action('i1', 'waiting', 'review-mission-idea')] },
+    ],
+  });
+  const queued: Record<string, [string, string]> = {
+    'Alpha mission': [' · 2 queued', '\nQueued actions: 2\n1. Answer (Scope)\n2. Finish mission'],
+    'Open idea': [' · 1 queued', '\nQueued actions: 1\n1. Review idea'],
+  };
+  assert.deepStrictEqual(
+    drawn(),
+    before.map((each) => {
+      const [count, list] = queued[each.label] ?? [];
+      return count === undefined ? each : { ...each, description: `${each.description}${count}`, tooltip: `${each.tooltip}${list}` };
+    }),
+  );
+  stored.delete(QUEUE_KEY);
 });
 
 test("a handed-over idea's row holds no control that starts a run, every other idea's row the promotion inline and in its context menu", async () => {

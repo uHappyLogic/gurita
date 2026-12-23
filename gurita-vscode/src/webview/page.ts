@@ -215,6 +215,8 @@
 // top edge of the window once the page is scrolled past it, over an opaque background, and is drawn
 // on every page, kept out of sight while no run is going and no last run is posted, so its space is
 // reserved whether or not it shows and a run starting or ending moves none of the page's content.
+// While actions on the mission wait in the queue, one line beneath the headline tells of them as the
+// extension posts it, cut where the window is narrower and whole in its hover text.
 // Beneath the status area stand
 // the notices of what would stop a run before it is started, as the extension posts them with the
 // mission, each drawn only while its condition holds and nothing drawn while neither does: one while
@@ -473,7 +475,7 @@ declare function acquireVsCodeApi(): VsCodeApi;
   }
 
   type WindowMessage =
-    | { type: 'page'; mission: Mission; running: string[]; taskRuns?: string[]; pausing?: string[]; runs?: RunNote[]; lastRuns?: LastRun[]; runThinking?: RunThinking; discord?: DiscordState }
+    | { type: 'page'; mission: Mission; running: string[]; taskRuns?: string[]; pausing?: string[]; runs?: RunNote[]; lastRuns?: LastRun[]; runThinking?: RunThinking; queued?: string; discord?: DiscordState }
     | { type: 'liveFailure'; cause: string }
     | { type: 'notLive'; path: string }
     | { type: 'running'; missions: string[]; taskRuns?: string[]; pausing?: string[]; runs?: RunNote[]; lastRuns?: LastRun[]; runThinking?: RunThinking }
@@ -717,6 +719,8 @@ declare function acquireVsCodeApi(): VsCodeApi;
   let lastRuns = new Map<string, LastRun>();
   /** What the status area's Show thinking button does, as last posted; undefined while no run of the window's mission goes. */
   let runThinking: RunThinking | undefined;
+  /** The status area's line on what waits in the queue for the window's mission, as last posted with its page; undefined while nothing does. */
+  let queued: string | undefined;
   /** The state of the project's Discord bridge the extension last posted, none while it posts none. */
   let discord: DiscordState | undefined;
   /** The title row of the page as last drawn and the connection mark standing in it, so a posted state is drawn there in place. */
@@ -1210,7 +1214,8 @@ declare function acquireVsCodeApi(): VsCodeApi;
    * headline says it under the `ended` class (`drawEnded`). The headline is drawn on every page
    * whether or not a run is going, so its space is always reserved, kept out of sight and out of the
    * accessibility tree under the `idle` class while no run goes and no last run is posted, a run
-   * going or ending moving none of the page's content.
+   * going or ending moving none of the page's content. Beneath the headline stands the line on what
+   * waits in the queue for the mission (`queued`), while anything does.
    */
   function drawStatusArea(mission: Mission, busy: boolean, run: RunNote | undefined, last?: LastRun): HTMLElement {
     const area = element('section', undefined, 'status-area');
@@ -1243,6 +1248,11 @@ declare function acquireVsCodeApi(): VsCodeApi;
       headline.append(element('span', RUNNING_WORD, 'status-state'));
     }
     area.append(headline);
+    if (queued !== undefined) {
+      const line = element('p', queued, 'status-queued');
+      line.title = queued;
+      area.append(line);
+    }
     return area;
   }
 
@@ -2311,6 +2321,7 @@ declare function acquireVsCodeApi(): VsCodeApi;
       runs = new Map((message.runs ?? []).map((run) => [run.mission, run]));
       lastRuns = new Map((message.lastRuns ?? []).map((run) => [run.mission, run]));
       runThinking = message.runThinking;
+      queued = message.queued;
       discord = message.discord;
       drawn = 'page';
       draw();

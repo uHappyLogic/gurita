@@ -338,7 +338,8 @@ import {
 import { IdeasRead, missionIdea, readIdeas } from './ideas';
 import { OPTIONAL_PLACEHOLDERS } from './placeholders';
 import { askInPanel } from './inputPanel';
-import type { QueuedRun } from './queue';
+import { QueuedRun, storedQueue } from './queue';
+import { queuedWork } from './queuedWork';
 import { queueRefusal } from './queueVariants';
 import { bridgeState, onBridgeState } from './discordBridge';
 import { GatewayState } from './discordGateway';
@@ -630,6 +631,8 @@ type WindowMessage =
       lastRuns: PostedLastRun[];
       /** What the status area's Show thinking button does while the mission's run goes; left out while none does. */
       runThinking?: PostedRunThinking;
+      /** The status area's line on what waits in the queue for the mission (`queuedWork.ts`); left out while nothing does. */
+      queued?: string;
       /** The state of the project's Discord bridge, which the title row's connection mark draws; left out while no bridge stands or it has told nothing yet. */
       discord?: GatewayState;
     }
@@ -2227,6 +2230,7 @@ function publish(context: vscode.ExtensionContext, shown: Current, win: MissionW
   thinkingContext = context;
   watchThinking();
   const discord = bridgeState();
+  const queued = queuedWork(storedQueue(context.workspaceState), { kind: 'mission', path: mission.path })?.line;
   return {
     type: 'page',
     mission: page,
@@ -2236,6 +2240,7 @@ function publish(context: vscode.ExtensionContext, shown: Current, win: MissionW
     runs: runNotes(),
     lastRuns: lastRunReports(),
     ...(runThinking === undefined ? {} : { runThinking: postedRunThinking(runThinking) }),
+    ...(queued === undefined ? {} : { queued }),
     ...(discord === undefined ? {} : { discord }),
   };
 }
@@ -3630,6 +3635,7 @@ export function pageShell(webview: vscode.Webview, scripts: vscode.Uri[], title:
   .status-headline.ended.stopped { border-color: var(--vscode-editorWarning-foreground); }
   .status-headline.ended.stopped .status-state { color: var(--vscode-editorWarning-foreground); }
   .status-headline .status-separator, .status-headline .status-line { color: var(--vscode-descriptionForeground); }
+  .status-queued { margin: 0; padding: 0.2em 0.8em 0.3em; color: var(--vscode-descriptionForeground); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .run-controls .pause-pending { flex: 1 1 auto; min-width: 0; margin: 0; font-style: italic; color: var(--vscode-descriptionForeground); }
   .notice { border-left: 3px solid var(--vscode-inputValidation-warningBorder); padding: 0.2em 0.8em; }
   .stops { display: flex; flex-direction: column; gap: 0.4em; margin: 0 0 0.5em; }

@@ -1897,6 +1897,28 @@ test("the stylesheet sticks the status area to the top edge over an opaque backg
   }
 });
 
+test("the line on the queue stands beneath the status area's headline, whole in its hover text, through a run's start and end, and a page posted with none is drawn as ever", () => {
+  const LINE = 'Next in the queue: Finish mission · none behind it · waits for the running Review requirements';
+  const page = loadPage();
+  page.send(alphaPage([]));
+  const bare = renderedText(page.root);
+  const { parts } = statusArea(page);
+  const lines = () => page.root.all().filter((each) => each.has('status-queued'));
+  assert.deepStrictEqual(lines(), []);
+  page.send({ ...(alphaPage([]) as object), queued: LINE });
+  const { area, headline, parts: queued } = statusArea(page);
+  assert.deepStrictEqual(area.children, [headline, lines()[0]], 'the line stands in the status area, beneath the headline');
+  assert.deepStrictEqual([lines().length, lines()[0].textContent, lines()[0].title], [1, LINE, LINE]);
+  assert.strictEqual(headline.has('idle'), true, 'the headline stays as it was');
+  assert.deepStrictEqual(queued, parts, 'no other part is added to the page');
+  page.send({ type: 'running', missions: [ALPHA] });
+  page.send({ type: 'running', missions: [] });
+  assert.strictEqual(lines()[0].textContent, LINE, 'a post of the running missions alone keeps it');
+  page.send(alphaPage([]));
+  assert.strictEqual(renderedText(page.root), bare);
+  assert.deepStrictEqual(lines(), []);
+});
+
 /** What Alpha's last run did as the extension posts it. */
 function alphaLast(report: Record<string, unknown>): unknown {
   return { mission: ALPHA, ...report };

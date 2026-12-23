@@ -38,7 +38,7 @@ import { placeName } from './queueBoxes';
 import { NewAction, addBehindRun, takeHandRun } from './queueChanges';
 import { dueActions } from './queueDue';
 import { queueRefusal } from './queueVariants';
-import { changeQueue, onQueueChanged, postQueue } from './queueWindow';
+import { changeQueue, onQueueChanged, postQueue, queueKept } from './queueWindow';
 import { ONE_BLOCK_VARIANT, defaultVariant, variantEntry } from './recipes';
 import { RunSubject, SubjectRun, SubjectRunEnd, SubjectRunListener, runningIdeas, runningMissions } from './runs';
 
@@ -272,15 +272,15 @@ function mark(context: vscode.ExtensionContext, id: string, state: ActionState, 
   return keep(context, inState(storedQueue(context.workspaceState), id, state, end));
 }
 
-/** Keeps `queue`, draws the window from what is then kept, and tells whether it could be kept, a failure told to the user. */
+/** Keeps `queue`, draws it afresh wherever it shows from what is then kept, and tells whether it could be kept, a failure told to the user. */
 async function keep(context: vscode.ExtensionContext, queue: Queue): Promise<boolean> {
-  let kept = true;
   try {
     await keepQueue(context.workspaceState, queue);
   } catch (error) {
-    kept = false;
     void vscode.window.showErrorMessage(`The queue could not be kept: ${error instanceof Error ? error.message : String(error)}`);
+    postQueue(context);
+    return false;
   }
-  postQueue(context);
-  return kept;
+  queueKept(context);
+  return true;
 }

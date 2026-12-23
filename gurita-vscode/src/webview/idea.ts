@@ -23,7 +23,8 @@
 // then in its Show thinking window, and until then disabled, its hover text the cause the extension
 // posts; both leave with the run. Once none goes it says how the last run ended, Finished or Stopped,
 // the latter with the recipe line it stopped on and that line's skill; and with neither its space is
-// kept empty.
+// kept empty. While actions on the idea wait in the queue, one line beneath the headline tells of them
+// as the extension posts it, cut where the window is narrower and whole in its hover text.
 //
 // While the idea was not handed over, an Actions list follows, the same at every moment: Review idea,
 // Ask in idea context, and Promote to mission, each a button of one fixed-name recipe with the arrow-only
@@ -117,6 +118,7 @@ declare function acquireVsCodeApi(): VsCodeApi;
     run?: { recipe: string; variant?: string; started: number };
     lastRun?: { outcome: 'finished' | 'stopped'; line?: number; total?: number; skill?: string };
     runThinking?: RunThinking;
+    queued?: string;
   }
 
   /** What the Show thinking button does while a run of the idea goes: opens the running session, or stands disabled for `cause`. */
@@ -330,7 +332,7 @@ declare function acquireVsCodeApi(): VsCodeApi;
     }
   }
 
-  /** The status area: the run going, else how the last one ended, else its empty space. */
+  /** The status area: the run going, else how the last one ended, else its empty space; beneath it, the line on what waits in the queue while anything does. */
   function drawStatus(idea: Idea): HTMLElement {
     const { run, lastRun: last, runThinking } = idea;
     const area = element('section', undefined, 'status-area');
@@ -363,6 +365,11 @@ declare function acquireVsCodeApi(): VsCodeApi;
       headline.append(element('span', RUNNING_WORD, 'status-state'));
     }
     area.append(headline);
+    if (idea.queued !== undefined) {
+      const queued = element('p', idea.queued, 'status-queued');
+      queued.title = idea.queued;
+      area.append(queued);
+    }
     return area;
   }
 

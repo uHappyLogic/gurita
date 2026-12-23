@@ -1,11 +1,5 @@
 # TASKS TODO
 
-## Show Queued Work Outside The Window
-
-Show what is queued on a mission or an idea in two places outside the queue's window, so its state reads where the user already looks: its side-bar row carries a short count of the waiting actions, which its hover text lists, and its page carries one line at the status area naming the next action, how many stand behind it, and what it waits for. A mission or an idea with nothing queued looks exactly as before. Verified by tree tests against the `vscode` stub and page tests against the DOM stand-in.
-
----
-
 ## Offer Three Choices On A Stopped Action
 
 The queue never runs a stopped action again by itself, and only the user sets its row going, from three choices on the stopped action's box: Run again, which starts it from its first line; Count as done, which marks it done, lets the row go on, and ends any wait another row has on it; and Remove, which takes it out and lets its own row go on, while a row that waited for it stays held until the user changes that wait. Verified by engine and page tests of each choice.

@@ -67,7 +67,7 @@
 // settings jump beside each button has the Settings window opened on that button's recipe, a run going
 // or not, since it starts nothing (`askSettings` in `pane.ts`). A
 // handed-over idea is posted no button, so no click on its window starts a run. Every open window is
-// answered again at each run's start and end and whenever what a button runs may have changed.
+// answered again at each run's start and end, each time a change of the queue is kept, and whenever what a button runs may have changed.
 
 import * as path from 'node:path';
 import * as vscode from 'vscode';
@@ -102,6 +102,8 @@ import {
   startOpeningRun,
   webviewOptions,
 } from './pane';
+import { storedQueue } from './queue';
+import { queuedWork } from './queuedWork';
 import { BUTTON_RECIPES } from './recipes';
 import { RunEndNotice, RunNote, bringRunTerminal, ideaLastRun, ideaRunNote, runningIdeas, startAction } from './runs';
 import { StartingOffer } from './startingRows';
@@ -154,6 +156,8 @@ export interface PostedIdea {
   /** The run of the idea that goes, or, with none going, how its last one ended. */
   run?: RunNote;
   lastRun?: RunEnd;
+  /** The status area's line on what waits in the queue for the idea (`queuedWork.ts`); left out while nothing does. */
+  queued?: string;
   /** What the status area's Show thinking button does while a run of the idea goes; left out while none does. */
   runThinking?: PostedRunThinking;
 }
@@ -195,10 +199,10 @@ function ideaRunThinking(idea: string): RunThinking | undefined {
 
 /**
  * What the window of the idea at `idea` is answered with from the session's live read as it stands, its
- * buttons running what `buttons` holds and its Show thinking button doing `thinking`, undefined while
- * its first read is under way.
+ * buttons running what `buttons` holds, its Show thinking button doing `thinking`, and its status area
+ * telling `queued` of the queue, undefined while its first read is under way.
  */
-function ideaAnswer(idea: string, buttons: IdeaButtons, thinking: RunThinking | undefined): IdeaMessage | undefined {
+function ideaAnswer(idea: string, buttons: IdeaButtons, thinking: RunThinking | undefined, queued: string | undefined): IdeaMessage | undefined {
   const read = sessionRead();
   if (read.state === 'pending') {
     return undefined;
@@ -225,6 +229,9 @@ function ideaAnswer(idea: string, buttons: IdeaButtons, thinking: RunThinking | 
   if (posted.run === undefined) {
     posted.lastRun = ideaLastRun(idea);
   }
+  if (queued !== undefined) {
+    posted.queued = queued;
+  }
   if (thinking !== undefined) {
     posted.runThinking = postedRunThinking(thinking);
   }
@@ -234,7 +241,7 @@ function ideaAnswer(idea: string, buttons: IdeaButtons, thinking: RunThinking | 
 /** Answers the window `win` from the session's live read, noting the idea, the buttons, and what Show thinking does as what its latest answer drew. */
 function answerWindow(context: vscode.ExtensionContext, win: IdeaWindow, buttons: IdeaButtons): void {
   const thinking = ideaRunThinking(win.idea);
-  const answer = ideaAnswer(win.idea, buttons, thinking);
+  const answer = ideaAnswer(win.idea, buttons, thinking, queuedWork(storedQueue(context.workspaceState), { kind: 'idea', path: win.idea })?.line);
   if (answer === undefined) {
     return;
   }

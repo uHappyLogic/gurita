@@ -537,6 +537,19 @@ test("the page draws the idea's run running, its clock ticking, and then how it 
   assert.strictEqual(text(part(page, 'status-headline')), 'Finished');
 });
 
+test("the line on the queue stands beneath the status area's headline, whole in its hover text, and goes once nothing waits", () => {
+  const LINE = 'Next in the queue: Promote to mission · 1 behind it · starts as soon as it can';
+  const page = load();
+  const bare = text(page.root);
+  assert.deepStrictEqual(parts(page, 'status-queued'), []);
+  page.send(answer({ queued: LINE }));
+  assert.deepStrictEqual(part(page, 'status-area').children, [part(page, 'status-headline'), part(page, 'status-queued')]);
+  assert.deepStrictEqual([text(part(page, 'status-queued')), part(page, 'status-queued').title], [LINE, LINE]);
+  page.send(answer());
+  assert.strictEqual(text(page.root), bare);
+  assert.deepStrictEqual(parts(page, 'status-queued'), []);
+});
+
 test('the button of a conversation alone is disabled while a run of the idea goes, every other button and control staying usable, and enabled again once it ends', () => {
   const run = { recipe: 'discuss-in-mission-idea-context', variant: 'default', started: 988 };
   const starting = (page: Page) => parts(page, 'action').map((each) => [text(each.children[0]), each.disabled]);

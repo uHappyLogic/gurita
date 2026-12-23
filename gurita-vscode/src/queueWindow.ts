@@ -9,7 +9,7 @@
 // `out/webview/queue.js`, which posts a ready message on every load and draws the queue it is
 // answered with: the one `workspaceState` holds, as `queueBoxes.ts` words it for the page, with the
 // recipes read afresh. The queue is posted again while the window is open by `postQueue`, which every
-// change of the stored queue calls once it is kept, and after a run's start or end, a re-read of the
+// change of the stored queue has called once it is kept (`queueKept`), and after a run's start or end, a re-read of the
 // session's live read, and an edit of the recipes in the Settings window. While an action runs, its
 // run is also looked at every `RUN_POLL_MS`, since nothing tells of a new task in flight. The
 // window's controls pause the whole queue or resume it, and add a row or an action: what is added is
@@ -19,7 +19,9 @@
 // asked for first too (`queueArranging.ts`). A change the queue refuses is told with its reason, the
 // rows and actions that would wait for each other named, and leaves the queue as it was. What a
 // change made due is started by the queue's engine (`queueEngine.ts`), which hears of each change
-// kept (`onQueueChanged`).
+// kept (`onQueueChanged`). What shows the queue
+// outside this window, the side bar's rows and the missions' and ideas' pages, hears of every change
+// kept, the engine's own marks included, whether or not the window is open (`onQueueKept`).
 
 import * as vscode from 'vscode';
 import { onRunningPosted, onSessionRead, onStartingSelection, pageShell, recipeFiles, startLiveRead, webviewOptions } from './pane';
@@ -89,6 +91,30 @@ export function onQueueChanged(listener: () => void): vscode.Disposable {
       }
     },
   };
+}
+
+/** What is called each time the stored queue was changed, by the user or by the engine. */
+const keptListeners: (() => void)[] = [];
+
+/** Calls `listener` each time a change of the stored queue is kept, whoever made it (`queueKept`), until the returned disposable is disposed. */
+export function onQueueKept(listener: () => void): vscode.Disposable {
+  keptListeners.push(listener);
+  return {
+    dispose(): void {
+      const index = keptListeners.indexOf(listener);
+      if (index >= 0) {
+        keptListeners.splice(index, 1);
+      }
+    },
+  };
+}
+
+/** Draws the queue afresh wherever it shows, in its window and outside it, which whatever changes the stored queue calls once `keepQueue` kept it. */
+export function queueKept(context: vscode.ExtensionContext): void {
+  postQueue(context);
+  for (const listener of [...keptListeners]) {
+    listener();
+  }
 }
 
 /** Registers the Queue command and what has the open window drawn afresh. */
@@ -172,7 +198,7 @@ export async function changeQueue(
     postQueue(context);
     return;
   }
-  postQueue(context);
+  queueKept(context);
   for (const listener of [...changeListeners]) {
     listener();
   }

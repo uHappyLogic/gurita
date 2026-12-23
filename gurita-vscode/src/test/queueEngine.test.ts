@@ -37,6 +37,8 @@ const terminals: StubTerminal[] = [];
 let closeTerminal: ((terminal: StubTerminal) => void) | undefined;
 /** What each window's page posts to the extension, by the window's view type. */
 const receivers = new Map<string, (message: unknown) => void>();
+/** What was posted to each window's page last, by the window's view type. */
+const posts = new Map<string, any>();
 /** Tells each window that it became the active editor, by the window's view type. */
 const activations = new Map<string, () => void>();
 const errors: string[] = [];
@@ -89,7 +91,10 @@ const stub = {
             receivers.set(viewType, listener);
             return disposable;
           },
-          postMessage: () => Promise.resolve(true),
+          postMessage: (message: unknown) => {
+            posts.set(viewType, message);
+            return Promise.resolve(true);
+          },
         },
         onDidChangeViewState: (listener: (event: unknown) => void) => {
           activations.set(viewType, () => listener({ webviewPanel: panel }));
@@ -896,4 +901,35 @@ test('a click during a run on an action ending in Claude Desktop, no conversatio
   assert.strictEqual(pane.placedBehindRun(idle), true, 'nor is it placed behind a run that started since the click');
   assert.deepStrictEqual([errors.length, notices, queue().rows], [2, [], []]);
   assert.match(errors[0], /^Nightly cannot be queued in its variant desk: its last line goes to Claude Desktop/);
+});
+
+test("the open pages of a mission and an idea are posted what waits for them at every change of the queue, the engine's own marks included, and nothing once none waits", async () => {
+  const mission = () => posts.get('gurita.mission')?.queued;
+  const idea = () => posts.get('gurita.idea')?.idea?.queued;
+  await begin();
+  pane.openMissionWindow(context, ALPHA);
+  openIdeaWindow(context, IDEAS[0]);
+  receivers.get('gurita.mission')?.({ type: 'ready' });
+  receivers.get('gurita.idea')?.({ type: 'ready' });
+  await calm();
+  assert.strictEqual(posts.get('gurita.mission')?.type, 'page');
+  assert.strictEqual(posts.get('gurita.idea')?.type, 'idea');
+  assert.deepStrictEqual(['queued' in posts.get('gurita.mission'), 'queued' in posts.get('gurita.idea').idea], [false, false]);
+
+  await begin(row(ALPHA, act('a1', ...REVIEW), act('a2', ...FINISH)), row(IDEAS[0], act('i1', ...REVIEW_IDEA, { waitsFor: 'a2' })));
+  await until(() => terminals.length === 1, 'the first action started');
+  await calm();
+  assert.strictEqual(mission(), 'Next in the queue: Finish mission · none behind it · waits for the running Review requirements');
+  assert.strictEqual(idea(), `Next in the queue: Review idea · none behind it · waits for Finish mission of ${ALPHA}`);
+
+  setPaused(true);
+  await calm();
+  assert.ok(mission().endsWith(' · waits for the running Review requirements and the queue to be resumed'), mission());
+  setPaused(false);
+  endRun(ALPHA);
+  await until(() => states().a2 === 'running', 'the second action started');
+  await calm();
+  assert.strictEqual(mission(), undefined, 'nothing waits for the mission any more');
+  assert.strictEqual(idea(), `Next in the queue: Review idea · none behind it · waits for the running Finish mission of ${ALPHA}`);
+  await begin();
 });

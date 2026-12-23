@@ -11,7 +11,8 @@
 // in the order `missions.py live` prints them. Each
 // row is drawn from the session's live read as `missionRows.ts` lays it out: its label the
 // mission's title, its description the next workflow step's name and the two counts, its tooltip
-// the five facts spelled out in full beside the mission's path and the directory it holds, and its icon a spinning
+// the five facts spelled out in full beside the mission's path and the directory it holds, both closing on
+// what waits in the queue for the mission while anything does (`queuedWork.ts`), an idea's row alike, and its icon a spinning
 // `ThemeIcon` while the mission's run is going, a bell while the mission waits on the user, as
 // `missionWaits` in `missionRows.ts` decides from its documents, the uncommitted changes in its
 // mission files, and whether its last run stopped with its terminal still open
@@ -32,7 +33,7 @@
 // nothing; with no mission live, or while the read fails, it opens no QuickPick and says so in a
 // notification instead. The view's first resolution, its first `getChildren` call, starts the
 // session's live read when no Gurita command has started it yet, and the tree is redrawn on every
-// re-read the session keeps and at every run's start and end. Until the read settles, and while it
+// re-read the session keeps, at every run's start and end, and each time a change of the queue is kept. Until the read settles, and while it
 // fails, the tree holds no mission row. Each state in which it holds no mission row is shown through the
 // view's own `message`: `No mission is live.` with no mission live, and the failure line followed by
 // the cause as the read gave it while the read fails; a read with missions clears it. The
@@ -133,6 +134,8 @@ import {
   startingOffers,
   startingOffersDrawn,
 } from './pane';
+import { EMPTY_QUEUE, Queue, storedQueue } from './queue';
+import { queuedWork } from './queuedWork';
 import { runningIdeas, runningMissions, stoppedIdeas, stoppedMissions } from './runs';
 import { PLUGIN_NOTICE_LABEL, pluginNotice } from './pluginNotice';
 import { SETTINGS_COMMAND, onHarnessCheck, refreshSettings, sessionHarnessCheck, startHarnessCheck } from './settingsWindow';
@@ -458,31 +461,28 @@ export interface MissionTree {
 /**
  * The rows of the session's live read as it stands: one per live mission, none until it reads, each
  * with whether its run is going, whether its last run stopped with its terminal still open, and
- * whether its mission files hold an uncommitted change.
+ * whether its mission files hold an uncommitted change, and with what waits for it in `queue`.
  */
-export function missionRows(): MissionRow[] {
+export function missionRows(queue: Queue = EMPTY_QUEUE): MissionRow[] {
   const read = sessionRead();
   if (read.state !== 'read') {
     return [];
   }
   const running = new Set(runningMissions());
   const stopped = new Set(stoppedMissions());
-  return read.missions.map(({ mission, documents, workflow, stops }) =>
-    missionRow(mission, documents, workflow, {
-      running: running.has(mission.path),
-      stopped: stopped.has(mission.path),
-      changed: (stops?.changes?.length ?? 0) > 0,
-    }),
-  );
+  return read.missions.map(({ mission, documents, workflow, stops }) => {
+    const run = { running: running.has(mission.path), stopped: stopped.has(mission.path), changed: (stops?.changes?.length ?? 0) > 0 };
+    return missionRow(mission, documents, workflow, run, queuedWork(queue, { kind: 'mission', path: mission.path }));
+  });
 }
 
 /**
  * The rows of the project's ideas as the session's live read holds them: one per idea that is not
  * hidden, as `ideaHidden` decides, none until it reads or while `ideas/` cannot be read, each with
  * whether a run of it is going and whether its last run stopped with its terminal still open, and,
- * `promotion` given, what its promotion's control runs.
+ * `promotion` given, what its promotion's control runs, and with what waits for it in `queue`.
  */
-export function ideaRows(promotion?: StartingOffer): IdeaRow[] {
+export function ideaRows(promotion?: StartingOffer, queue: Queue = EMPTY_QUEUE): IdeaRow[] {
   const read = sessionRead();
   if (read.state !== 'read' || read.ideas.state !== 'read') {
     return [];
@@ -492,7 +492,7 @@ export function ideaRows(promotion?: StartingOffer): IdeaRow[] {
   const live = new Set(read.missions.map(({ mission }) => mission.path));
   return read.ideas.ideas.flatMap((idea) => {
     const run = { running: running.has(idea.path), stopped: stopped.has(idea.path) };
-    return ideaHidden(idea, live, run) ? [] : [ideaRow(idea, run, promotion)];
+    return ideaHidden(idea, live, run) ? [] : [ideaRow(idea, run, promotion, queuedWork(queue, { kind: 'idea', path: idea.path }))];
   });
 }
 
@@ -506,7 +506,7 @@ export function ideasChildren(context: vscode.ExtensionContext): TreeRow[] {
     return [{ kind: 'ideasNote', label: IDEAS_FAILURE_LABEL, tooltip: read.ideas.cause }];
   }
   const promotion = promotionOffer(context);
-  const rows = ideaRows(promotion);
+  const rows = ideaRows(promotion, storedQueue(context.workspaceState));
   return rows.length === 0 ? [{ kind: 'ideasNote', label: NO_IDEA_LABEL }] : rows.map((row): TreeRow => ({ kind: 'idea', row, promotion }));
 }
 
@@ -716,7 +716,7 @@ function treeItem(element: TreeRow, kept: KeptLooks): vscode.TreeItem {
 
 /**
  * Creates the side-bar view's tree, its rows and its message redrawn on every re-read the session's live read keeps, and
- * returns it so the run listeners can redraw it at every run's start and end.
+ * returns it so the run listeners can redraw it at every run's start and end, and the queue's at every change kept.
  */
 export function registerMissionTree(context: vscode.ExtensionContext): MissionTree {
   const changed = new vscode.EventEmitter<void>();
@@ -738,7 +738,7 @@ export function registerMissionTree(context: vscode.ExtensionContext): MissionTr
       return [
         ...(drawnNotice === undefined ? [] : [{ kind: 'notice', tooltip: drawnNotice } as TreeRow]),
         ...startingRows(context, bootstrapStands()).map((row): TreeRow => ({ kind: 'starting', row })),
-        ...missionRows().map((row): TreeRow => ({ kind: 'mission', row })),
+        ...missionRows(storedQueue(context.workspaceState)).map((row): TreeRow => ({ kind: 'mission', row })),
         ...(sessionRoot() === undefined ? [] : [{ kind: 'ideasGroup' } as TreeRow, { kind: 'finishedGroup' } as TreeRow]),
       ];
     },

@@ -19,6 +19,7 @@
 // progress file only where the project is connected as it starts, and holds what each tells for its
 // mission's post in Discord (`missionRunReports`), and with the queue's engine, which starts the
 // queued actions as they fall due and is told each run's start and end (`queueEngine.ts`).
+// Every change of the queue kept draws the side bar and the shown pages afresh, which tell what waits in it.
 
 import * as vscode from 'vscode';
 import { registerCommitDocuments } from './commitDocuments';
@@ -30,7 +31,7 @@ import { gitRunHistory } from './lastRun';
 import { registerMissionTree } from './missionTree';
 import { postPages, postRunning, recipeStage, refreshMissions, registerMissionWindows, runEndNotice, startLiveRead } from './pane';
 import { registerQueueEngine } from './queueEngine';
-import { registerQueueWindow } from './queueWindow';
+import { onQueueKept, registerQueueWindow } from './queueWindow';
 import { registerRuns } from './runs';
 import { registerSettingsWindow } from './settingsWindow';
 
@@ -113,6 +114,13 @@ export function activate(context: vscode.ExtensionContext): void {
     report: missionRunReports(context),
     runs: registerQueueEngine(context),
   });
+  context.subscriptions.push(
+    onQueueKept(() => {
+      postPages(context);
+      redrawIdeaWindows(context);
+      tree.redraw();
+    }),
+  );
   connecting = bringUpWhereConnected(context);
 }
 

@@ -17,11 +17,13 @@
 // no other place for a sentence beside a control; the idea's window shows the same line beside its
 // own. The status an idea's window states beside its path is worded here too (`ideaStatus`), out of
 // the same states. Which ideas have no row is decided here as well (`ideaHidden`): one handed over as
-// a mission that is live, once no run of it goes and none that stopped holds its terminal open. This
-// module imports nothing from `vscode`.
+// a mission that is live, once no run of it goes and none that stopped holds its terminal open. While
+// actions of the idea wait in the queue, the description closes on their count and the tooltip on
+// their list, as a mission's row does (`queuedWork.ts`). This module imports nothing from `vscode`.
 
 import { Idea, IdeaState } from './ideas';
 import { QUESTIONS_MARK, RowState, SLOT_SEPARATOR, UNREAD } from './missionRows';
+import type { QueuedWork } from './queuedWork';
 import { DISABLED_DESCRIPTION, REFUSED_DESCRIPTION, StartingOffer, variantValues } from './startingRows';
 
 /** What the extension's in-memory note of an idea's runs says of it. */
@@ -41,9 +43,9 @@ export interface IdeaRow {
   path: string;
   /** The idea's title, or its path where it has none. */
   label: string;
-  /** The idea's state, and the open questions' placeholder while they do not read. */
+  /** The idea's state, the open questions' placeholder while they do not read, and the count of the queued actions while any wait. */
   description: string;
-  /** The title, the path, the state, the open questions, the promotion, and the run spelled out, each unread one with its cause. */
+  /** The title, the path, the state, the open questions, the promotion, and the run spelled out, each unread one with its cause, and the queued actions while any wait. */
   tooltip: string;
   /** What its icon shows: running, waiting on the user, or idle. */
   state: RowState;
@@ -142,13 +144,14 @@ function promotionLine(promotion: StartingOffer): string {
 
 /**
  * The row of the idea `idea` as the session's live read holds it, `run` what is known of its runs and
- * `promotion`, when given, what the promotion's control on the row runs.
+ * `promotion`, when given, what the promotion's control on the row runs, and `queued` what the queue
+ * holds waiting for it, if anything.
  */
-export function ideaRow(idea: Idea, run: IdeaRowRun, promotion?: StartingOffer): IdeaRow {
+export function ideaRow(idea: Idea, run: IdeaRowRun, promotion?: StartingOffer, queued?: QueuedWork): IdeaRow {
   const { questions } = idea.document;
   const promotable = idea.document.handover === undefined;
   const notice = promotionNotice(idea);
-  const description = [shortState(idea.state), ...(questions.state === 'failed' ? [`${UNREAD} ${QUESTIONS_MARK}`] : [])].join(SLOT_SEPARATOR);
+  const description = [shortState(idea.state), ...(questions.state === 'failed' ? [`${UNREAD} ${QUESTIONS_MARK}`] : []), ...(queued === undefined ? [] : [queued.count])].join(SLOT_SEPARATOR);
   const tooltip = [
     ...(idea.title === idea.path ? [] : [idea.title]),
     idea.path,
@@ -156,6 +159,7 @@ export function ideaRow(idea: Idea, run: IdeaRowRun, promotion?: StartingOffer):
     `Open questions: ${questions.state === 'read' ? questions.content.length : `not read (${questions.message})`}`,
     ...(promotable && promotion !== undefined ? [promotionLine(promotion), ...(notice === undefined ? [] : [notice])] : []),
     `Run: ${run.running ? 'going' : 'not going'}`,
+    ...(queued?.list ?? []),
   ].join('\n');
   return { path: idea.path, label: idea.title, description, tooltip, state: run.running ? 'running' : run.stopped ? 'waiting' : 'idle', promotable };
 }
