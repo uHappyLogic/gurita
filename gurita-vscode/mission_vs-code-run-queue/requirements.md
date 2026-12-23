@@ -240,5 +240,9 @@ A run the queue starts never shows its terminal by itself: the terminal panel, t
 
 A promotion the queue runs never opens the new mission's window. The mission appears as its side-bar row and as its row in the queue, and the user opens its window when they want it, from the side bar or from Open mission on the handed-over idea's page. Only a promotion started by hand opens the window by itself.
 
+### Mission actions without a promotion
+
+The user may remove a queued Promote to mission or move it behind the mission actions that stand after it in the idea's row. Both changes are allowed and touch only the action the user changed. The mission actions stay in place, and when the turn of one comes with no mission made, the row is held with that cause until the user puts a promotion ahead of it, promotes the idea by hand, or removes the action.
+
 ## Out of Scope
 
