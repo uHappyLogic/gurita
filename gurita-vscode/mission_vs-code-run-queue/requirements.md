@@ -124,5 +124,9 @@ A queued action keeps the name of the variant chosen as it was queued, whatever 
 
 The whole queue, its rows, actions, waits, and typed answers and inputs, is kept in the extension's `workspaceState`, under a key of its own and read back through a check of its form. It belongs to the open workspace on this machine and is reached only by the extension; nothing of it is written into the project's tree or the user's home.
 
+### Telling of a waiting task
+
+From the moment a task's session is reopened for the user, VS Code tells of it in several places. One notification names the mission and the task, with a button that brings the terminal forward. Until the task ends, the mission's side-bar row shows the bell in place of its spinner and counts in the view's badge, its page's status area says that the task waits, and its action in the queue's window is marked as waiting. The notification, the bell, and the page's line hold for every task run, started by hand or queued, on every project; the mark is the queue's own.
+
 ## Out of Scope
 
