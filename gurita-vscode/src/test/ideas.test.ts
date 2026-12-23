@@ -4,7 +4,7 @@ import { execFileSync } from 'node:child_process';
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
-import { Idea, findIdeas, missionIdea, parseReviewed, readIdeas, readReviewed } from '../ideas';
+import { Idea, findIdeas, missionIdea, parseReviewed, readIdeas, readRemovedHandover, readReviewed } from '../ideas';
 
 const GUIDE = 'ideas/getting-started-guide/';
 
@@ -198,4 +198,21 @@ test('an uncommitted change is read as the document stands and told by nothing',
   commit(root, `Idea-change: ${GUIDE}`);
   assert.deepStrictEqual(await ideasOf(root), [dirty], 'committing the same text changes nothing in the read');
   assert.deepStrictEqual(Object.keys(dirty).sort(), ['document', 'path', 'state', 'title']);
+});
+
+test('an idea gone from the work tree had been handed over exactly when the last document git holds of it carries the mark, its removal committed or not', async () => {
+  const marked = 'Handed over as `mission_guide/`.\n';
+  const root = project({ 'ideas/handed/idea.md': idea('# Handed'), 'ideas/dropped/idea.md': idea('# Dropped', TWO_QUESTIONS) });
+  commit(root, 'Two ideas');
+  write(root, { 'ideas/handed/idea.md': idea('# Handed', marked) });
+  commit(root, 'Handed over');
+  const read = (at: string) => readRemovedHandover(root, at);
+  const [handed, dropped] = [{ state: 'read', handedOver: true }, { state: 'read', handedOver: false }];
+  fs.rmSync(path.join(root, 'ideas'), { recursive: true });
+  assert.deepStrictEqual([await read('ideas/handed/'), await read('ideas/dropped/')], [handed, dropped], 'the removal is not committed yet');
+  commit(root, 'Both removed');
+  commit(root, 'Something later');
+  assert.deepStrictEqual([await read('ideas/handed/'), await read('ideas/dropped/')], [handed, dropped]);
+  assert.deepStrictEqual(await read('ideas/never/'), dropped, 'git never held it');
+  assert.strictEqual((await readRemovedHandover(root, 'ideas/handed/', path.join(root, 'no-git'))).state, 'failed');
 });

@@ -3,8 +3,9 @@
 // Every box carries the same few parts, so all take one shape: the action's name, its state, its
 // shortened subject where it has one (the question's Short Title with the alternative's id, a
 // decision's identifier, or the typed text's opening words), and one further line that follows the
-// state: the variant's name while the action waits, the clock with the task in flight while it runs,
-// and how it ended afterwards. The whole subject, the variant's lines as the recipes hold them now,
+// state: the variant's name while the action waits, or the cause that keeps it from starting where its
+// turn came and the engine holds it for one, the clock with the task in flight while it runs, and how
+// it ended, or why it was passed over, afterwards. The whole subject, the variant's lines as the recipes hold them now,
 // the whole typed text, and the wait in words stand in the box's hover text. A waiting action's box
 // also says which changes it offers, and no other box does: the three choices on a stopped action
 // follow from its state alone. A lane says whether its row is completed, whether the row can be
@@ -31,6 +32,8 @@ export interface QueueFacts {
   run(row: QueueRow): RowRunFacts | undefined;
   /** Whether `row`'s mission was removed by its finish, so that it has a finished mission's window. */
   finished(row: QueueRow): boolean;
+  /** Why the engine holds the waiting action of the id `id` though its turn came, undefined where it does not. */
+  held(id: string): string | undefined;
 }
 
 /** The mark ahead of an action that waits for one of another row: its words, where that row stands, and whether the wait is over. */
@@ -185,11 +188,11 @@ function stoppedLine(end: QueuedEnd | undefined): string {
   return `On line ${end.line} of ${end.total}${end.skill === undefined ? '' : `: ${end.skill}`}`;
 }
 
-/** The line following the state of `action`, `run` the run known to go on its row. */
-function lineOf(action: QueuedAction, run: RowRunFacts | undefined): string | undefined {
+/** The line following the state of `action`, `run` the run known to go on its row and `held` the cause it is held for. */
+function lineOf(action: QueuedAction, run: RowRunFacts | undefined, held: string | undefined): string | undefined {
   switch (action.state) {
     case 'waiting':
-      return action.run.kind === 'recipe' ? action.run.variant : undefined;
+      return held ?? (action.run.kind === 'recipe' ? action.run.variant : undefined);
     case 'running':
       return run?.task;
     case 'done':
@@ -197,7 +200,7 @@ function lineOf(action: QueuedAction, run: RowRunFacts | undefined): string | un
     case 'stopped':
       return stoppedLine(action.end);
     case 'skipped':
-      return 'Passed over without a run';
+      return action.note ?? 'Passed over without a run';
   }
 }
 
@@ -231,11 +234,10 @@ function variantLines(run: QueuedRun, recipes: readonly Recipe[] | undefined): s
   return variant === undefined ? [head, 'The recipes hold no such variant now.'] : [head, ...variant.lines];
 }
 
-/** The whole hover text of the box of `action`: its parts, each uncut, one beneath the other with a blank line between. */
-function hoverOf(action: QueuedAction, line: string | undefined, wait: WaitMark | undefined, recipes: readonly Recipe[] | undefined): string {
+/** The whole hover text of the box of `action`, `told` how it ended or why it is held: its parts, each uncut, one beneath the other with a blank line between. */
+function hoverOf(action: QueuedAction, told: string | undefined, wait: WaitMark | undefined, recipes: readonly Recipe[] | undefined): string {
   const selected = Object.entries(SELECTED_VALUES).flatMap(([name, word]) => (action.values[name] === undefined ? [] : [`${word}: ${action.values[name]}`]));
-  const ended = action.state === 'waiting' || line === undefined ? [] : [line];
-  const parts = [[actionName(action.run), ...selected, ...ended], variantLines(action.run, recipes), ...typedValues(action).map(([, value]) => [value]), wait === undefined ? [] : [wait.text]];
+  const parts = [[actionName(action.run), ...selected, ...(told === undefined ? [] : [told])], variantLines(action.run, recipes), ...typedValues(action).map(([, value]) => [value]), wait === undefined ? [] : [wait.text]];
   return parts
     .filter((part) => part.length > 0)
     .map((part) => part.join('\n'))
@@ -261,7 +263,8 @@ function boxOf(queue: Queue, place: QueuePlace, facts: QueueFacts): QueueBox {
   const { row, action } = place;
   const run = action.state === 'running' ? facts.run(row) : undefined;
   const subject = subjectOf(action);
-  const line = lineOf(action, run);
+  const held = action.state === 'waiting' ? facts.held(action.id) : undefined;
+  const line = lineOf(action, run, held);
   const wait = waitOf(queue, place);
   const changes = changesOf(place);
   return {
@@ -271,7 +274,7 @@ function boxOf(queue: Queue, place: QueuePlace, facts: QueueFacts): QueueBox {
     ...(subject === undefined ? {} : { subject }),
     ...(line === undefined ? {} : { line }),
     ...(run === undefined ? {} : { started: run.started }),
-    hover: hoverOf(action, line, wait, facts.recipes),
+    hover: hoverOf(action, action.state === 'waiting' ? held : line, wait, facts.recipes),
     ...(wait === undefined ? {} : { wait }),
     ...(changes === undefined ? {} : { changes }),
   };

@@ -27,7 +27,7 @@ const RECIPES = parseShippedRecipes(
   'recipes.md',
 );
 
-const FACTS: QueueFacts = { recipes: RECIPES, run: () => undefined, finished: () => false };
+const FACTS: QueueFacts = { recipes: RECIPES, run: () => undefined, finished: () => false, held: () => undefined };
 
 /** The box a queue holding `changes`' one action draws, with the facts `facts`. */
 function boxOf(changes: Partial<QueuedAction>, facts: QueueFacts = FACTS): QueueBox {
@@ -92,9 +92,21 @@ test("the line after the state is the variant's name while an action waits and h
   assert.strictEqual(boxOf({ run: { kind: 'autoAssign' } }).line, undefined, 'Auto-assign has no variant');
   assert.strictEqual(boxOf({ state: 'done' }).line, 'Finished');
   assert.strictEqual(boxOf({ state: 'skipped' }).line, 'Passed over without a run');
+  const skipped = boxOf({ state: 'skipped', note: 'Its mission is already finished' });
+  assert.strictEqual(skipped.line, 'Its mission is already finished');
+  assert.match(skipped.hover, /^Review requirements\nIts mission is already finished\n/);
   assert.strictEqual(boxOf({ state: 'stopped' }).line, 'Ended before it was done');
   assert.strictEqual(boxOf({ state: 'stopped', end: { line: 2, total: 4 } }).line, 'On line 2 of 4');
   assert.strictEqual(boxOf({ state: 'stopped', end: { line: 2, total: 4, skill: 'derive-tasks' } }).line, 'On line 2 of 4: derive-tasks');
+});
+
+test('a waiting action the engine holds tells the cause in the place of its variant, whole in the hover text, and one in another state does not', () => {
+  const facts: QueueFacts = { ...FACTS, held: (id) => (id === 'a1' ? 'Its mission was removed' : undefined) };
+  const held = boxOf({}, facts);
+  assert.deepStrictEqual([held.state, held.line], ['waiting', 'Its mission was removed']);
+  assert.match(held.hover, /^Review requirements\nIts mission was removed\n\nVariant: quick\n/);
+  assert.strictEqual(boxOf({ id: 'a2' }, facts).line, 'quick');
+  assert.strictEqual(boxOf({ state: 'done' }, facts).line, 'Finished');
 });
 
 test("a running action's box carries its run's start and task in flight, and no other box does", () => {

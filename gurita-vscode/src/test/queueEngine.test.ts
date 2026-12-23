@@ -1068,3 +1068,113 @@ test("a row whose mission was removed by its finish keeps its title and path and
   const { mission } = posts.get('gurita.finishedMission') as import('../finishedWindow').FinishedMessage;
   assert.deepStrictEqual([mission.path, mission.title, mission.summary.state === 'read' && mission.summary.summary.summary], [finished, 'The noted title', '- It was built.']);
 });
+
+const HANDED_OVER = '# An idea\n\n## Goal\n\nA goal.\n\n## Open questions\n\nHanded over as `mission_made/`.\n';
+const { MISSION_FINISHED, MISSION_REMOVED, IDEA_HANDED_OVER, IDEA_REMOVED } = require('../queueSubject') as typeof import('../queueSubject');
+
+/** Defines a mission at `at`, as ALPHA stands, or an idea, and has the live read hold it. */
+async function define(at: string, idea?: string): Promise<void> {
+  if (idea === undefined) {
+    fs.cpSync(path.join(root, ALPHA), path.join(root, at), { recursive: true });
+  } else {
+    fs.mkdirSync(path.join(root, at), { recursive: true });
+    fs.writeFileSync(path.join(root, at, 'idea.md'), idea);
+  }
+  git('add', at);
+  git('commit', '-q', '-m', `Define ${at}`);
+  pane.refreshMissions(context);
+  await calm();
+}
+
+/** Removes the mission or idea at `at` in a commit of the message `message`, which the live read is not told of. */
+function removeAt(at: string, message: string): void {
+  git('rm', '-r', '-q', at);
+  git('commit', '-q', '-m', message);
+}
+
+/** The state and the note of each action of the row of `at`. */
+const notes = (at: string) => queue().rows.find((each) => each.path === at)?.actions.map(({ state, note }) => [state, note]);
+
+test('the actions on a mission finished meanwhile are passed over with a note, whatever their variant, and what waits for them goes on', async () => {
+  const at = 'mission_epsilon/';
+  // The runs of the test before are closed first, since the end of one has the missions read again.
+  await begin();
+  await define(at);
+  removeAt(at, `Mission-finish: ${at}\n\nEpsilon\n\n- It was built.`);
+  await begin(row(at, act('e1', ...REVIEW), act('e2', 'Weekly', 'gone'), act('e3', ...FINISH)), row(BETA, act('b1', ...FINISH, { waitsFor: 'e2' })));
+  assert.ok((pane.sessionRead() as { missions: { mission: { path: string } }[] }).missions.some(({ mission }) => mission.path === at), 'the live read still holds the mission');
+  await until(() => states().b1 === 'running', 'the row waiting for a skipped action started');
+  await until(() => states().e3 === 'skipped', 'the whole row is passed over');
+  assert.deepStrictEqual(notes(at), Array(3).fill(['skipped', MISSION_FINISHED]));
+  assert.deepStrictEqual([laneOf(at)?.boxes[0].line, laneOf(at)?.completed], [MISSION_FINISHED, true]);
+  assert.deepStrictEqual([terminals.map((each) => each.name), errors], [[`Gurita: Finish mission (${BETA})`], []]);
+});
+
+test('the actions on an idea handed over are passed over with a note, while its document stands and once the finish of its mission removed it', async () => {
+  const [standing, removed] = ['ideas/handed/', 'ideas/finished/'];
+  await define(standing, HANDED_OVER);
+  await define(removed, HANDED_OVER);
+  removeAt(removed, 'Mission-finish: mission_made/');
+  await begin(row(standing, act('h1', ...REVIEW_IDEA)), row(removed, act('f1', ...REVIEW_IDEA), act('f2', ...REVIEW_IDEA)), row(BETA, act('b1', ...REVIEW, { waitsFor: 'f2' })));
+  await until(() => states().b1 === 'running', 'the row waiting for one of them started');
+  assert.deepStrictEqual([notes(standing), notes(removed)], [[['skipped', IDEA_HANDED_OVER]], Array(2).fill(['skipped', IDEA_HANDED_OVER])]);
+  assert.strictEqual(terminals.length, 1);
+  removeAt(standing, 'Tidy up');
+});
+
+test('a mission or an idea removed without its finish or a handover holds its row and what waits for it, with the cause, until it stands again or the action is removed', async () => {
+  const [mission, idea] = ['mission_zeta/', 'ideas/dropped/'];
+  await define(mission);
+  await define(idea, '# Dropped\n\n## Goal\n\nA goal.\n');
+  removeAt(mission, 'Drop the mission');
+  removeAt(idea, 'Drop the idea');
+  await begin(row(mission, act('z1', ...REVIEW), act('z2', ...FINISH)), row(idea, act('d1', ...REVIEW_IDEA)), row(BETA, act('b1', ...FINISH, { waitsFor: 'z2' })), row(ALPHA, act('a1', ...REVIEW)));
+  await until(() => laneOf(mission)?.boxes[0].line === MISSION_REMOVED && laneOf(idea)?.boxes[0].line === IDEA_REMOVED, 'both causes are shown');
+  await until(() => states().a1 === 'running', 'a row that depends on neither starts');
+  await calm();
+  assert.deepStrictEqual(states(), { z1: 'waiting', z2: 'waiting', d1: 'waiting', b1: 'waiting', a1: 'running' });
+  assert.deepStrictEqual([laneOf(mission)?.boxes[0].hover.includes(MISSION_REMOVED), laneOf(mission)?.boxes[1].line], [true, FINISH[1]], 'the first action alone tells the cause');
+  assert.deepStrictEqual([terminals.length, errors], [1, []]);
+
+  git('revert', '--no-edit', 'HEAD~1');
+  pane.refreshMissions(context);
+  await until(() => states().z1 === 'running', 'the mission stands again, and its row goes on');
+  assert.notStrictEqual(laneOf(mission)?.boxes[0].line, MISSION_REMOVED);
+  choose('d1', 'remove');
+  await until(() => laneOf(idea)?.boxes.length === 0, 'the action on the idea is removed');
+  await begin();
+  removeAt(mission, 'Drop the mission again');
+});
+
+test("an action whose mission is gone, and whose finish cannot be read, stays waiting with the tool's word on it", async () => {
+  const at = 'mission_eta/';
+  await begin();
+  const tool = PACKAGED['bundled/missions.py'];
+  await define(at);
+  removeAt(at, `Mission-finish: ${at}\n\nEta\n\n- It was built.`);
+  PACKAGED['bundled/missions.py'] = path.join(root, 'no-tool.py');
+  try {
+    // Nothing is re-read here, so the live read stands as the working tool gave it.
+    await begin(row(at, act('t1', ...REVIEW)));
+    await until(() => laneOf(at)?.boxes[0].line?.startsWith('Its mission is gone, and whether it was finished could not be read: ') === true, 'the cause is shown');
+    assert.deepStrictEqual([states(), terminals.length], [{ t1: 'waiting' }, 0]);
+  } finally {
+    PACKAGED['bundled/missions.py'] = tool;
+  }
+  pane.refreshMissions(context);
+  await until(() => states().t1 === 'skipped', 'it is passed over once the finish could be read');
+});
+
+test('on a mission that stands an action starts whatever step the mission has reached', async () => {
+  fs.writeFileSync(path.join(root, ALPHA, 'open_questions.xml'), QUESTIONS);
+  fs.writeFileSync(path.join(root, ALPHA, 'TASKS_TODO.md'), taskList('Build It'));
+  pane.refreshMissions(context);
+  await begin(row(ALPHA, act('a1', ...FINISH), act('a2', 'Derive tasks', 'answer, derive'), act('a3', ...REVIEW)));
+  for (const id of ['a1', 'a2', 'a3']) {
+    await until(() => states()[id] === 'running', `${id} started`);
+    endRun(ALPHA);
+  }
+  await until(() => states().a3 === 'done', 'the row is done');
+  fs.writeFileSync(path.join(root, ALPHA, 'open_questions.xml'), '<open-questions>\n</open-questions>\n');
+  fs.writeFileSync(path.join(root, ALPHA, 'TASKS_TODO.md'), taskList());
+});

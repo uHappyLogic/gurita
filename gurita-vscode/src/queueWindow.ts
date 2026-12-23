@@ -24,7 +24,8 @@
 // there, as it opens and after each re-read (`lookForFinishes`). A change the queue refuses is told with its reason, the
 // rows and actions that would wait for each other named, and leaves the queue as it was. What a
 // change made due is started by the queue's engine (`queueEngine.ts`), which hears of each change
-// kept (`onQueueChanged`). What shows the queue
+// kept (`onQueueChanged`) and tells the window which actions it holds for a cause of their own
+// (`showHeld`), a cause kept in memory alone, since the engine finds it again. What shows the queue
 // outside this window, the side bar's rows and the missions' and ideas' pages, hears of every change
 // kept, the engine's own marks included, whether or not the window is open (`onQueueKept`).
 
@@ -86,6 +87,18 @@ let postedRuns = '';
 
 /** The missions gone from the live read that the project's record was found to hold as finished, by path. */
 const finishes = new Set<string>();
+
+/** Why the engine holds each action whose turn came and that it cannot start for a cause of its own, by the action's id. */
+let heldFor: ReadonlyMap<string, string> = new Map();
+
+/** Has the window show the actions that `causes` names as held, each for its cause, and no other one. */
+export function showHeld(context: vscode.ExtensionContext, causes: ReadonlyMap<string, string>): void {
+  const same = causes.size === heldFor.size && [...causes].every(([id, cause]) => heldFor.get(id) === cause);
+  heldFor = causes;
+  if (!same) {
+    postQueue(context);
+  }
+}
 
 /** What is called after each change the user made to the stored queue, in the window or by a click behind a run. */
 const changeListeners: (() => void)[] = [];
@@ -331,7 +344,7 @@ export function postQueue(context: vscode.ExtensionContext): void {
     return;
   }
   const queue = storedQueue(context.workspaceState);
-  const message: QueueMessage = { type: 'queue', queue: postedQueue(queue, { recipes: readRecipesNow(context), run: rowRun, finished: isFinished }) };
+  const message: QueueMessage = { type: 'queue', queue: postedQueue(queue, { recipes: readRecipesNow(context), run: rowRun, finished: isFinished, held: (id) => heldFor.get(id) }) };
   postedRuns = runsOf(queue);
   // A window closed meanwhile has no page left to answer.
   void Promise.resolve(queuePanel.webview.postMessage(message)).catch(() => undefined);

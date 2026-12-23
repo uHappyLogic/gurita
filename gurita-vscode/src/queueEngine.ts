@@ -8,6 +8,12 @@
 // no variant of that name any more. One whose variant cannot be queued, or cannot be run there at
 // all, stays waiting and is looked at again the next time.
 //
+// Just before an action would start, its mission or idea is looked at afresh (`queueSubject.ts`).
+// Where that one ended, the mission finished or the idea handed over, the action is passed over with
+// a note and its row goes on; where it was removed without that, or how it ended cannot be read, the
+// action stays waiting, and so holds its row, with the cause shown in its box until it stands again
+// or the user removes the action. One that stands is started on whatever step it has reached.
+//
 // Nothing is started before the re-read a run's end sets off has settled, since the task run and
 // Auto-assign take their tasks from the session's live read. An action is marked running in the
 // stored queue before its run starts, so none is ever started twice, and done or stopped from its
@@ -32,13 +38,14 @@ import * as vscode from 'vscode';
 import { AUTO_ASSIGN_ACTION } from './autoAssign';
 import { startOnIdea } from './ideaWindow';
 import { ClickBehindRun, missionAutoAssign, onClickBehindRun, onSessionRead, onStartingSelection, readRecipeList, runListed, sessionRead, sessionRoot, untilReadSettled } from './pane';
-import { ActionState, Queue, QueuePlace, QueueRow, QueuedEnd, inState, keepQueue, newQueueId, storedQueue } from './queue';
+import { ActionState, Queue, QueuePlace, QueueRow, QueuedEnd, inState, keepQueue, newQueueId, passedOver, storedQueue } from './queue';
 import { PATH_PLACEHOLDERS, rowActions } from './queueActions';
 import { placeName } from './queueBoxes';
 import { NewAction, addBehindRun, takeHandRun } from './queueChanges';
 import { dueActions } from './queueDue';
+import { readSubject } from './queueSubject';
 import { queueRefusal } from './queueVariants';
-import { changeQueue, onQueueChanged, postQueue, queueKept } from './queueWindow';
+import { changeQueue, onQueueChanged, postQueue, queueKept, showHeld } from './queueWindow';
 import { ONE_BLOCK_VARIANT, defaultVariant, variantEntry } from './recipes';
 import { RunSubject, SubjectRun, SubjectRunEnd, SubjectRunListener, runningIdeas, runningMissions } from './runs';
 
@@ -174,7 +181,11 @@ async function advance(context: vscode.ExtensionContext): Promise<void> {
   try {
     do {
       again = false;
-      if (dueActions(storedQueue(context.workspaceState)).length === 0) {
+      const queue = storedQueue(context.workspaceState);
+      if (dueActions(queue).length === 0) {
+        if (!queue.paused) {
+          showHeld(context, new Map());
+        }
         continue;
       }
       await untilReadSettled(context);
@@ -182,9 +193,14 @@ async function advance(context: vscode.ExtensionContext): Promise<void> {
       if (root === undefined) {
         continue;
       }
+      const held = new Map<string, string>();
       for (const { action } of dueActions(storedQueue(context.workspaceState))) {
-        await startDue(context, root, action.id);
+        const cause = await startDue(context, root, action.id);
+        if (cause !== undefined) {
+          held.set(action.id, cause);
+        }
       }
+      showHeld(context, held);
     } while (again);
   } finally {
     advancing = false;
@@ -196,16 +212,41 @@ function busy({ kind, path }: QueueRow): boolean {
   return (kind === 'mission' ? runningMissions() : runningIdeas()).includes(path);
 }
 
-/** Starts the action of the id `id`, in the project at `root`, where it is still due, nothing goes on its mission or idea, and its variant can run. */
-async function startDue(context: vscode.ExtensionContext, root: string, id: string): Promise<void> {
-  const queue = storedQueue(context.workspaceState);
+/** The place of the action of the id `id` in `queue`, where it is due and nothing goes on its mission or idea. */
+function freePlace(queue: Queue, id: string): QueuePlace | undefined {
   const place = dueActions(queue).find(({ action }) => action.id === id);
-  if (place === undefined || busy(place.row)) {
-    return;
+  return place === undefined || busy(place.row) ? undefined : place;
+}
+
+/**
+ * Starts the action of the id `id`, in the project at `root`, where it is still due, nothing goes on
+ * its mission or idea, that one still stands, and its variant can run. Where its mission or idea ended
+ * it is passed over instead, and where that one is gone otherwise, the cause it is held for is given back.
+ */
+async function startDue(context: vscode.ExtensionContext, root: string, id: string): Promise<string | undefined> {
+  const found = freePlace(storedQueue(context.workspaceState), id);
+  if (found === undefined) {
+    return undefined;
+  }
+  const subject = await readSubject(root, context.asAbsolutePath('bundled/missions.py'), found.row);
+  // The user or a run may have changed the queue while the subject was read.
+  const queue = storedQueue(context.workspaceState);
+  const place = freePlace(queue, id);
+  if (place === undefined) {
+    return undefined;
+  }
+  if (subject.state === 'ended') {
+    if (await keep(context, passedOver(queue, id, subject.note))) {
+      again = true;
+    }
+    return undefined;
+  }
+  if (subject.state === 'held') {
+    return subject.cause;
   }
   const start = startOf(context, root, place);
   if (start === undefined) {
-    return;
+    return undefined;
   }
   claiming = id;
   const marked = await mark(context, id, 'running');
@@ -216,7 +257,7 @@ async function startDue(context: vscode.ExtensionContext, root: string, id: stri
       await mark(context, id, 'waiting');
     }
     await takeHandRuns(context);
-    return;
+    return undefined;
   }
   let refusal: string | undefined;
   starting = id;
@@ -231,6 +272,7 @@ async function startDue(context: vscode.ExtensionContext, root: string, id: stri
     void vscode.window.showErrorMessage(refusal ?? `${placeName(queue, place)} was not started.`);
     await mark(context, id, 'stopped');
   }
+  return undefined;
 }
 
 /**

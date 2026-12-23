@@ -59,6 +59,8 @@ export interface QueuedAction {
   readonly waitsFor?: string;
   /** Where its run stopped, kept as the run ends and left out where that is not known; the box of a stopped action tells it. */
   readonly end?: QueuedEnd;
+  /** Why the queue passed it over without a run, kept as it is skipped; its box tells it. */
+  readonly note?: string;
 }
 
 /** What a row stands for: a live mission or an idea. */
@@ -106,6 +108,12 @@ export function placeOf(queue: Queue, id: string): QueuePlace | undefined {
 export function inState(queue: Queue, id: string, state: ActionState, end: QueuedEnd = {}): Queue {
   const marked = ({ end: _, ...action }: QueuedAction): QueuedAction => ({ ...action, state, ...(Object.keys(end).length === 0 ? {} : { end }) });
   return { ...queue, rows: queue.rows.map((row) => ({ ...row, actions: row.actions.map((each) => (each.id === id ? marked(each) : each)) })) };
+}
+
+/** `queue` with its action of the id `id` passed over without a run, for the reason `note`. */
+export function passedOver(queue: Queue, id: string, note: string): Queue {
+  const skipped = (action: QueuedAction): QueuedAction => ({ ...action, state: 'skipped', note });
+  return { ...queue, rows: queue.rows.map((row) => ({ ...row, actions: row.actions.map((each) => (each.id === id ? skipped(each) : each)) })) };
 }
 
 /** A fresh id for a row or an action, one no other row or action ever held. */
@@ -164,14 +172,22 @@ function readAction(value: unknown): QueuedAction | undefined {
   const state = ACTION_STATES.find((each) => each === value.state);
   const run = readRun(value.run);
   const values = readValues(value.values);
-  if (state === undefined || run === undefined || values === undefined || (value.waitsFor !== undefined && !isFilled(value.waitsFor))) {
+  if (state === undefined || run === undefined || values === undefined || (value.waitsFor !== undefined && !isFilled(value.waitsFor)) || (value.note !== undefined && !isFilled(value.note))) {
     return undefined;
   }
   const end = value.end === undefined ? undefined : readEnd(value.end);
   if (value.end !== undefined && end === undefined) {
     return undefined;
   }
-  return { id: value.id, state, run, values, ...(value.waitsFor === undefined ? {} : { waitsFor: value.waitsFor }), ...(end === undefined ? {} : { end }) };
+  return {
+    id: value.id,
+    state,
+    run,
+    values,
+    ...(value.waitsFor === undefined ? {} : { waitsFor: value.waitsFor }),
+    ...(end === undefined ? {} : { end }),
+    ...(value.note === undefined ? {} : { note: value.note }),
+  };
 }
 
 /**

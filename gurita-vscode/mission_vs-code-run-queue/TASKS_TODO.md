@@ -1,11 +1,5 @@
 # TASKS TODO
 
-## Check A Queued Action's Subject First
-
-Before each start the queue reads afresh whether the action still has its mission or idea and, if not, how that subject ended: where the mission has its `Mission-finish:` commit or the idea was handed over, the action is skipped with a note and the row goes on, and where the mission or the idea was removed without that, the row is held with the cause. On a subject that still stands the action always starts, whatever step the mission has reached, since the skills' own stops guard the order. Verified by engine tests of each of the three cases.
-
----
-
 ## Carry A Promoted Idea's Row On
 
 Let the actions on a mission that a queued Promote to mission is still to make be queued further along the idea's own row, behind the promotion: the row carries the idea's name until the promotion lands, then goes on as the mission's row under the mission's name, the mission found by the idea's `Handed over as` mark, with every action where it was placed, the mission never getting a second row and another row able to wait for any single action of this one. A promotion the queue runs never opens the new mission's window, only one started by hand doing so, and the user may remove the promotion or move it behind the mission actions: when the turn of a mission action comes with no mission made, the row is held with that cause until the user puts a promotion ahead of it, promotes the idea by hand, or removes the action. Verified by engine and window tests against the `vscode` stub.

@@ -21,7 +21,7 @@
 import { execFile } from 'node:child_process';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
-import { IDEA_NAME, IdeaDocument, readIdeaDocument } from './ideaDocument';
+import { IDEA_NAME, IdeaDocument, parseIdeaDocument, readIdeaDocument } from './ideaDocument';
 
 /** The directory at the top level of the work tree whose own directories are the ideas. */
 export const IDEAS_DIRECTORY = 'ideas';
@@ -127,6 +127,34 @@ export async function readReviewed(root: string, git = 'git'): Promise<ReviewedR
     return { state: 'read', paths: new Set() };
   }
   return { state: 'failed', cause: log.cause };
+}
+
+/** Whether an idea gone from the work tree had been handed over, or the cause that could not be read. */
+export type RemovedHandoverRead = { state: 'read'; handedOver: boolean } | { state: 'failed'; cause: string };
+
+/**
+ * Whether the idea at `ideaPath`, whose document no longer stands in the work tree of the project at
+ * `root`, had been handed over: told by the mark in the last document git holds of it, the one at
+ * `HEAD` where its removal is not committed, else the one its removal's commit took away. An idea git
+ * never held had not.
+ */
+export async function readRemovedHandover(root: string, ideaPath: string, git = 'git'): Promise<RemovedHandoverRead> {
+  const file = `${ideaPath}${IDEA_NAME}`;
+  const marked = (text: string): RemovedHandoverRead => ({ state: 'read', handedOver: parseIdeaDocument(text).handover !== undefined });
+  const held = await runGit(git, ['show', `HEAD:${file}`], root);
+  if ('stdout' in held) {
+    return marked(held.stdout);
+  }
+  const removal = await runGit(git, ['log', '-1', '--no-show-signature', '--no-renames', '--diff-filter=D', '--format=%H', '--', `:(literal)${file}`], root);
+  if ('cause' in removal) {
+    return { state: 'failed', cause: removal.cause };
+  }
+  const commit = removal.stdout.trim();
+  if (commit === '') {
+    return { state: 'read', handedOver: false };
+  }
+  const last = await runGit(git, ['show', `${commit}^:${file}`], root);
+  return 'stdout' in last ? marked(last.stdout) : { state: 'failed', cause: last.cause };
 }
 
 /** The state of the idea at `ideaPath` whose document reads as `document`, against the reviews git holds. */
