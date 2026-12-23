@@ -152,5 +152,9 @@ The listing, `gurita-vscode/README.md`, gets a section on the queue with a fourt
 
 Only a wait the user sets makes an action wait for another row. The queue works out no wait between rows by itself, from overlapping scopes or anything else, and two rows for which nothing was set are independent and may run side by side. Task work of two overlapping missions with no wait set is still kept apart by the scope gate the queue reads when such an action's turn comes.
 
+### Ends that count as done
+
+The queue goes on to the next action after a finished run, after an Auto-assign run that took at least one task, and after a run made of one interactive line whose terminal the user closed. A closed terminal of any other run, a task run paused on request, and an Auto-assign run that took nothing hold the row as a stopped run does.
+
 ## Out of Scope
 
