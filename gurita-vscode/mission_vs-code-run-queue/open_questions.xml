@@ -215,6 +215,41 @@
   </open-question>
   <open-question id="Rounds after convergence">
     <question>Several rounds of Approve picks and review again can be queued on one mission, one after another. When an earlier round leaves no open question standing, does the queue still run the rounds behind it, each a chain of four sessions with little or nothing to do, or skip them and go on with the next different action?</question>
+    <alternative id="Run every queued round">
+      The queue never looks at the mission&apos;s open questions. Each queued round of Approve picks and review again runs its whole chain of four sessions, also when none stands, and the queue then goes on with the action behind the last round.
+      <advantage>The user gets exactly the rounds they lined up, and no new rule or read is needed: the skills already end on a no-op line when they have nothing to do, which lets the chain go on. The review session in each round also still gets another look at the requirements and may surface a gap the one before it missed.</advantage>
+      <drawback>On a mission with no open question, the answer session has nothing to record, and unless the review raises something the alternatives and picks sessions have nothing to work on either. Each surplus round thus spends up to four sessions, by default on costly models at high effort, and delays the row&apos;s next action.</drawback>
+    </alternative>
+    <alternative id="Skip rounds directly behind a converged one">
+      When a queued round finishes and leaves no open question standing, the rounds directly behind it are skipped, up to the row&apos;s next different action. The first round of such a group always runs, and so does a round queued behind a different action, whatever the open questions.
+      <advantage>It cuts only the rounds that would repeat a review just made on the same requirements. A round the user placed on purpose, such as on a mission with nothing open or behind an action that changed its requirements, still runs.</advantage>
+      <drawback>One review that raises nothing ends the reviewing, though a second pass might still find a gap, or commits of another mission may have changed the project meanwhile. A round queued right behind a Review requirements that left nothing open still runs in full.</drawback>
+    </alternative>
+    <alternative id="Skip any round with nothing open">
+      As each round&apos;s turn comes, the queue reads the mission&apos;s open_questions.xml and skips the round when no question stands in it, whatever ran before: an earlier round, a Review requirements, a run started by hand, or nothing at all.
+      <advantage>One rule read from the live document covers every way a mission can reach that state, needs no memory of what the previous run was, and spends no session on a round that has no pick to approve.</advantage>
+      <drawback>It also drops a round the user wanted for its review alone, which a mission&apos;s page offers today with no question open, for example after the goal or the requirements were changed. The user then has to queue Review requirements instead, or start the round by hand.</drawback>
+    </alternative>
+    <alternative id="Skip after a confirming round">
+      When a queued round leaves no open question standing, the next queued round still runs in full. Only when that one leaves none either are the remaining rounds directly behind it skipped and the row goes on with its next different action.
+      <advantage>One empty review is not taken as proof that the requirements are complete. A second, fresh session confirms it before tasks are derived, while a long line of surplus rounds is still cut short.</advantage>
+      <drawback>It costs up to four sessions of mostly idle work on nearly every mission that converges early, saves nothing when only two rounds were queued and the first converged, and is a harder rule to explain in the window than running or skipping.</drawback>
+    </alternative>
+    <alternative id="Shorten the round to its review">
+      Every queued round runs, but one whose turn comes with no open question standing starts with its review session, leaving out the answer session, and goes on to the alternatives and picks sessions only when that review raised a question.
+      <advantage>It keeps the one session of a round that can still find something and drops those that have nothing to do, so the user gets every review they asked for at about a quarter of the sessions.</advantage>
+      <drawback>The queue has to know what each line of the recipe does and run part of a chain, which the runner does not do today. The lines can be edited and a variant may be the user&apos;s own, so the recognition can fail and must then fall back to the full round. A review session is still spent on each surplus round.</drawback>
+    </alternative>
+    <alternative id="One repeating entry with a limit">
+      The user queues no separate rounds but one entry that repeats Approve picks and review again until a round leaves no open question standing, or until a number of rounds the user sets has run. The queue then goes on with the next action, and no surplus round is left to run or skip.
+      <advantage>It says what the user means by several rounds, review until nothing is left open but at most so many times. The row stays short, and there are no skipped boxes to explain.</advantage>
+      <drawback>It adds a kind of entry unlike every other queued action, with a limit to set and a count of rounds to show, and one box then stands for several runs, any of which may stop. Reviewing ends at the first round that leaves nothing open, and nothing can be placed between two of its rounds.</drawback>
+    </alternative>
+    <alternative id="User&apos;s choice on each round">
+      Each queued round carries a setting, made in the queue, that says whether it runs always or only while an open question stands as its turn comes, and the queue follows it.
+      <advantage>Both wishes are met without the queue guessing: rounds queued as a reserve fall away once nothing is open, and a round wanted as a fresh look at the requirements runs regardless.</advantage>
+      <drawback>It puts a decision and a control on every round for a narrow case, still needs a default that most users will never change, and gives this one action a setting no other action has.</drawback>
+    </alternative>
   </open-question>
   <open-question id="Actions offered ahead">
     <question>A mission&apos;s page lists a workflow action only while it fits the mission&apos;s present step, so Finish mission is not offered while tasks remain, yet the queue must take it behind Derive and complete tasks. Which actions does the queue let the user line up on a row: any action in any order, or only those that fit the step the row&apos;s earlier queued actions will have led to?</question>
