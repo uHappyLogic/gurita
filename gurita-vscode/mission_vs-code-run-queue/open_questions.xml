@@ -882,6 +882,46 @@
   </open-question>
   <open-question id="Interactive actions queued">
     <question>Discuss, New task, Ask in mission context, Ask in idea context, and Give input on a decision run as interactive sessions that end only when the user leaves them, and a project&apos;s own recipe may hold such a line too, while the queue is to wait for the user only where a task requires their presence. Can actions holding an interactive line be queued?</question>
+    <alternative id="Headless lines only">
+      No. An action can be queued only in a variant without an interactive line, and one whose chosen variant holds such a line, a project&apos;s own recipe included, is refused with the reason and started by hand as today. The test reads the variant&apos;s lines, not the action&apos;s name, so an action whose line the user has switched to a headless form in the Settings window can be queued.
+      <advantage>Every queued action then ends by itself on a fixed line the runner checks, so nothing but a task needing the user can make the queue wait, exactly as the goal states, and `isInteractive` in `src/recipes.ts` already makes the test.</advantage>
+      <drawback>As shipped, inputs on several of an idea&apos;s decisions cannot be lined up, though the goal names several inputs on one idea in one go, unless the user first makes a headless variant; user variants ending in an interactive line, such as one deriving tasks in an attended session, are barred too.</drawback>
+    </alternative>
+    <alternative id="Headless lines and headless decision input">
+      Only headless lines can be queued, but Give input on a decision gets a headless form that the queue runs in place of its interactive line, while its button on the page keeps opening a session. Discuss, New task, both Ask actions, and every other variant holding an interactive line are refused.
+      <advantage>Inputs on an idea&apos;s decisions can be lined up like those on its open questions with nobody present: `discuss-in-mission-idea-context` already writes a fact stated outright in a headless run and ends on `Idea changed.`, which the runner reads as a success.</advantage>
+      <drawback>Where the typed input is itself a decision, a likely case on an entry of that list, the skill only prints its challenge and writes nothing, so the run stops after its retry with the input unrecorded; the same action also behaves differently from the queue than from its button.</drawback>
+    </alternative>
+    <alternative id="Workflow sessions, no conversations">
+      The actions that carry a mission or an idea forward, the workflow recipes, the project&apos;s and the user&apos;s own recipes, answers, inputs on questions, reviews, and promotion, can be queued in any variant, interactive lines included. Discuss, New task, both Ask actions, and Give input on a decision cannot. A queued interactive line opens its session when its turn comes, and its row goes on once the user leaves it.
+      <advantage>A user who set a workflow step to run attended, as a chain ending in an interactive derivation or picks pass does, can still queue the whole flow in that variant, while conversations, which move no workflow step, stay out.</advantage>
+      <drawback>The queue then waits for the user at a point that is no task, against the goal&apos;s one exception, and since the runner reports a chain ending in an interactive line as finished however the session went, the next action starts even where the user left before the work was committed.</drawback>
+    </alternative>
+    <alternative id="Workflow sessions and headless decision input">
+      The workflow recipes, own recipes, answers, inputs on questions, reviews, and promotion can be queued in any variant, an interactive line opening its session at its turn and holding its row until the user leaves it. Give input on a decision can be queued too, run in a headless form of its line. Discuss, New task, and both Ask actions cannot be queued.
+      <advantage>It takes in every use the goal names, inputs on decisions included, and every workflow variant the user has made, and leaves out only the actions that are a conversation by nature.</advantage>
+      <drawback>It carries two rules to explain and build: attended workflow lines still make the queue wait outside a task and count as finished whatever was done in them, and an input that is itself a decision ends in a challenge with nothing recorded.</drawback>
+    </alternative>
+    <alternative id="Workflow sessions closed on their commit">
+      The workflow recipes, own recipes, answers, inputs on questions, reviews, and promotion can be queued in any variant, and Discuss, New task, both Ask actions, and Give input on a decision cannot. A queued interactive line opens its session at its turn, and the runner closes it at the end of the turn after which the line&apos;s commit stands, going on by itself; a session left without that commit counts as stopped.
+      <advantage>An attended workflow step behaves as a task that needs the user does today: the user handles it and the queue goes on with nothing to close, and never past a step whose work did not land.</advantage>
+      <drawback>The runner judges only tasks this way, by the fixed `Task-completion:` subject, so chains need a new end rule with a commit to expect for each skill; an own recipe&apos;s line with no known commit cannot be judged, and the queue still waits for the user outside a task.</drawback>
+    </alternative>
+    <alternative id="Every action, held until left">
+      Yes, all of them, conversations and own recipes included. When its turn comes the session opens in its terminal, with the question, note, issue, or input typed when it was queued, and the actions behind it in the row wait until the user leaves the session.
+      <advantage>There is one rule for every action and nothing to refuse, using the run&apos;s end as the extension knows it today, and a user can deliberately place a discussion between two steps, such as before the tasks are derived.</advantage>
+      <drawback>A session opened while the user is away holds its row, and every row waiting for it, for as long as nobody comes, which the goal rules out except for a task, and leaving it counts as finished whether or not anything was recorded.</drawback>
+    </alternative>
+    <alternative id="Every action, closed on its commit">
+      Yes, all of them. A session opens when its turn comes, and the runner closes it at the end of the turn after which the action&apos;s commit stands, such as a recorded answer, added tasks, or a changed idea, so the row goes on by itself. A session that commits nothing, as a plain question in an Ask action does, holds the row until the user leaves it.
+      <advantage>Where the first turn already does the work, as an outright fact given on a decision does, the session needs nobody and the queue passes straight on, while an input that draws a challenge stays open for the user&apos;s reply instead of being lost.</advantage>
+      <drawback>A conversation is closed on its first commit although the user may have more to say or a second task to add, chains need an end rule the runner has only for tasks, and a session that waits for a reply or commits nothing still holds the queue outside a task.</drawback>
+    </alternative>
+    <alternative id="Every action, opened by the user">
+      Yes, all of them, but an action holding an interactive line is a stop the user sets on purpose: when its turn comes its row rests there and starts nothing until the user opens it with a click, and goes on once the user leaves the session.
+      <advantage>No unattended session opens and sits idle, and each one starts on the project as it stands when the user is ready, so a planned talk between two steps is visible as the user&apos;s own turn.</advantage>
+      <drawback>The user must start the action by hand, which the queue is meant to spare, and the row waits for the user where no task needs them, against the goal; a chain with headless lines ahead of its interactive one does not even begin them until the click.</drawback>
+    </alternative>
   </open-question>
   <open-question id="Claude Desktop variants queued">
     <question>A variant whose last line is sent to Claude Desktop opens a session there whose end the extension never learns of, so the queue cannot tell when such an action is done. Can such a variant be queued, and if so when does the queue go on to the action behind it?</question>
