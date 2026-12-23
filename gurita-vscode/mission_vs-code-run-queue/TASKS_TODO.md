@@ -1,11 +1,5 @@
 # TASKS TODO
 
-## Keep And Clear Finished Queue Work
-
-Finished actions and completed rows stay in place in the queue's window at full size, marked done, and nothing done leaves by itself: the user removes them with a control that clears one completed row or everything done. A row whose mission's directory was removed by its finish keeps its noted title and path and can open that finished mission's window. Verified by page and window tests of a done row kept, cleared, and opened.
-
----
-
 ## Check A Queued Action's Subject First
 
 Before each start the queue reads afresh whether the action still has its mission or idea and, if not, how that subject ended: where the mission has its `Mission-finish:` commit or the idea was handed over, the action is skipped with a note and the row goes on, and where the mission or the idea was removed without that, the row is held with the cause. On a subject that still stands the action always starts, whatever step the mission has reached, since the skills' own stops guard the order. Verified by engine tests of each of the three cases.

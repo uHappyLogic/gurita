@@ -17,7 +17,11 @@
 // a new row with its first action. A waiting action is moved, removed, given another variant or typed
 // text, and has its wait set or taken away from the buttons of its box, what a change needs being
 // asked for first too (`queueArranging.ts`). A stopped action is run again, counted as done, or
-// removed from the buttons of its box, which alone set its row going. A change the queue refuses is told with its reason, the
+// removed from the buttons of its box, which alone set its row going. What is done stays where it
+// stands until the user clears one completed row or everything done. A row whose mission is gone
+// from the live read and stands finished in the project's record opens that finished mission's
+// window; the record is read while the queue's window is open and holds such a row not yet found
+// there, as it opens and after each re-read (`lookForFinishes`). A change the queue refuses is told with its reason, the
 // rows and actions that would wait for each other named, and leaves the queue as it was. What a
 // change made due is started by the queue's engine (`queueEngine.ts`), which hears of each change
 // kept (`onQueueChanged`). What shows the queue
@@ -25,12 +29,14 @@
 // kept, the engine's own marks included, whether or not the window is open (`onQueueKept`).
 
 import * as vscode from 'vscode';
-import { onRunningPosted, onSessionRead, onStartingSelection, pageShell, recipeFiles, startLiveRead, webviewOptions } from './pane';
+import { readFinishedMissions } from './finishedMissions';
+import { openFinishedWindow } from './finishedWindow';
+import { onRunningPosted, onSessionRead, onStartingSelection, pageShell, recipeFiles, sessionRead, sessionRoot, startLiveRead, webviewOptions } from './pane';
 import { Queue, QueuePlace, QueueRow, keepQueue, newQueueId, placeOf, storedQueue } from './queue';
 import { askAction, askRow } from './queueAdding';
 import { againRefusal, askOtherText, askOtherVariant, askWait } from './queueArranging';
 import { PostedQueue, RowRunFacts, postedQueue, refusalText, rowName } from './queueBoxes';
-import { Change, addAction, addRow, changeText, changeVariant, changeWait, countAsDone, moveAction, removeAction, runAgain } from './queueChanges';
+import { Change, addAction, addRow, changeText, changeVariant, changeWait, clearDone, clearRow, countAsDone, moveAction, removeAction, runAgain } from './queueChanges';
 import { Recipe, readRecipes } from './recipes';
 import { ideaRunNote, missionTaskInFlight, runNotes } from './runs';
 
@@ -51,11 +57,11 @@ export const RUN_POLL_MS = 1000;
 
 /**
  * What the window's page posts; an action is added to the row of the id `row`, before its action of
- * the id `before`, or at its end with none named, and `changeAction` makes `change` to the waiting or
- * stopped action of the id `action`.
+ * the id `before`, or at its end with none named, `changeAction` makes `change` to the waiting or
+ * stopped action of the id `action`, and `clearRow` and `openFinished` are asked for the row of the id `row`.
  */
 type QueuePageMessage = {
-  type?: 'ready' | 'setPaused' | 'addRow' | 'addAction' | 'changeAction';
+  type?: 'ready' | 'setPaused' | 'addRow' | 'addAction' | 'changeAction' | 'clearRow' | 'clearDone' | 'openFinished';
   paused?: unknown;
   row?: unknown;
   before?: unknown;
@@ -77,6 +83,9 @@ let runTimer: ReturnType<typeof setInterval> | undefined;
 
 /** What the runs of the running actions were posted as last, as text to compare. */
 let postedRuns = '';
+
+/** The missions gone from the live read that the project's record was found to hold as finished, by path. */
+const finishes = new Set<string>();
 
 /** What is called after each change the user made to the stored queue, in the window or by a click behind a run. */
 const changeListeners: (() => void)[] = [];
@@ -124,7 +133,10 @@ export function registerQueueWindow(context: vscode.ExtensionContext): void {
   context.subscriptions.push(
     vscode.commands.registerCommand(QUEUE_COMMAND, () => openQueue(context)),
     onRunningPosted(redraw),
-    onSessionRead(redraw),
+    onSessionRead(() => {
+      redraw();
+      void lookForFinishes(context);
+    }),
     onStartingSelection(redraw),
     { dispose: stopWatching },
   );
@@ -151,6 +163,7 @@ export function openQueue(context: vscode.ExtensionContext): void {
       }
       if (message?.type === 'ready') {
         postQueue(context);
+        void lookForFinishes(context);
       } else if (message?.type === 'setPaused' && typeof message.paused === 'boolean') {
         void setPaused(context, message.paused);
       } else if (message?.type === 'addRow') {
@@ -159,6 +172,13 @@ export function openQueue(context: vscode.ExtensionContext): void {
         void addToRow(context, message.row, message.before);
       } else if (message?.type === 'changeAction') {
         void changeOne(context, message.action, message.change);
+      } else if (message?.type === 'clearRow' && typeof message.row === 'string') {
+        const row = message.row;
+        void changeQueue(context, 'The row was not cleared', (queue) => clearRow(queue, row), 'it is no longer in the queue.');
+      } else if (message?.type === 'clearDone') {
+        void changeQueue(context, 'What is done was not cleared', clearDone);
+      } else if (message?.type === 'openFinished') {
+        openFinished(context, message.row);
       }
     },
     undefined,
@@ -311,11 +331,50 @@ export function postQueue(context: vscode.ExtensionContext): void {
     return;
   }
   const queue = storedQueue(context.workspaceState);
-  const message: QueueMessage = { type: 'queue', queue: postedQueue(queue, { recipes: readRecipesNow(context), run: rowRun }) };
+  const message: QueueMessage = { type: 'queue', queue: postedQueue(queue, { recipes: readRecipesNow(context), run: rowRun, finished: isFinished }) };
   postedRuns = runsOf(queue);
   // A window closed meanwhile has no page left to answer.
   void Promise.resolve(queuePanel.webview.postMessage(message)).catch(() => undefined);
   watchRuns(context, queue);
+}
+
+/** Whether `row` stands for a mission the session's live read no longer holds. */
+function isGone({ kind, path }: QueueRow): boolean {
+  const read = sessionRead();
+  return kind === 'mission' && read.state === 'read' && !read.missions.some(({ mission }) => mission.path === path);
+}
+
+/** Whether `row`'s mission was removed by its finish, as far as the project's record was read. */
+function isFinished(row: QueueRow): boolean {
+  return finishes.has(row.path) && isGone(row);
+}
+
+/**
+ * Reads the project's record for the finishes of the rows whose mission is gone and not known to be
+ * finished, and draws the open window afresh where it holds one; a record that cannot be read is
+ * read again after the next re-read.
+ */
+async function lookForFinishes(context: vscode.ExtensionContext): Promise<void> {
+  const root = sessionRoot();
+  const sought = storedQueue(context.workspaceState).rows.filter((row) => isGone(row) && !finishes.has(row.path));
+  if (queuePanel === undefined || root === undefined || sought.length === 0) {
+    return;
+  }
+  const read = await readFinishedMissions(root, context.asAbsolutePath('bundled/missions.py'));
+  const found = read.state === 'read' ? sought.filter((row) => read.missions.some(({ path }) => path === row.path)) : [];
+  if (found.length > 0) {
+    found.forEach((row) => finishes.add(row.path));
+    postQueue(context);
+  }
+}
+
+/** Opens the window of the finished mission the row of the id `rowId` stands for, under the title noted for the row. */
+function openFinished(context: vscode.ExtensionContext, rowId: unknown): void {
+  const row = storedQueue(context.workspaceState).rows.find((each) => each.id === rowId);
+  const root = sessionRoot();
+  if (row !== undefined && root !== undefined && isFinished(row)) {
+    openFinishedWindow(context, root, row.path, rowName(row));
+  }
 }
 
 /** The merged recipes read afresh, undefined when they cannot be read. */

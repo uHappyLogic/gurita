@@ -7,7 +7,8 @@
 // and how it ended afterwards. The whole subject, the variant's lines as the recipes hold them now,
 // the whole typed text, and the wait in words stand in the box's hover text. A waiting action's box
 // also says which changes it offers, and no other box does: the three choices on a stopped action
-// follow from its state alone. How an action is named to the user
+// follow from its state alone. A lane says whether its row is completed, whether the row can be
+// cleared, and whether its mission is finished, whose window it then opens. How an action is named to the user
 // beside its row, and why a change was refused, are worded here too. This module imports
 // nothing from `vscode`: the window hands it the recipes and what it knows of each row's run.
 
@@ -28,6 +29,8 @@ export interface QueueFacts {
   readonly recipes: readonly Recipe[] | undefined;
   /** The run going on `row`'s mission or idea, undefined while none is known. */
   run(row: QueueRow): RowRunFacts | undefined;
+  /** Whether `row`'s mission was removed by its finish, so that it has a finished mission's window. */
+  finished(row: QueueRow): boolean;
 }
 
 /** The mark ahead of an action that waits for one of another row: its words, where that row stands, and whether the wait is over. */
@@ -70,12 +73,20 @@ export interface QueueLane {
   readonly kind: RowKind;
   readonly title: string;
   readonly path: string;
+  /** Whether it holds actions and every one of them is done. */
+  readonly completed: boolean;
+  /** Whether it can be cleared: it is completed, or holds no action at all. */
+  readonly clearable: boolean;
+  /** Whether it can open the window of its finished mission. */
+  readonly finished: boolean;
   readonly boxes: readonly QueueBox[];
 }
 
 /** The whole queue as its window's page is posted it. */
 export interface PostedQueue {
   readonly paused: boolean;
+  /** Whether clearing everything done would take anything out. */
+  readonly clearable: boolean;
   readonly lanes: readonly QueueLane[];
 }
 
@@ -148,6 +159,8 @@ export function refusalText(queue: Queue, refusal: Refusal, gone: string): strin
       return 'the action is not waiting any more.';
     case 'notStopped':
       return 'the action is not stopped any more.';
+    case 'notDone':
+      return 'it holds an action still to be done.';
     case 'noPlace':
       return 'its row has no such place for it.';
     case 'sameRow':
@@ -264,16 +277,26 @@ function boxOf(queue: Queue, place: QueuePlace, facts: QueueFacts): QueueBox {
   };
 }
 
+/** The lane of `row`. */
+function laneOf(queue: Queue, row: QueueRow, facts: QueueFacts): QueueLane {
+  const clearable = row.actions.every((each) => countsAsDone(each.state));
+  return {
+    id: row.id,
+    kind: row.kind,
+    title: rowName(row),
+    path: row.path,
+    completed: clearable && row.actions.length > 0,
+    clearable,
+    finished: facts.finished(row),
+    boxes: row.actions.map((action) => boxOf(queue, { row, action }, facts)),
+  };
+}
+
 /** `queue` as its window's page is posted it, its rows and their actions in their order. */
 export function postedQueue(queue: Queue, facts: QueueFacts): PostedQueue {
   return {
     paused: queue.paused,
-    lanes: queue.rows.map((row) => ({
-      id: row.id,
-      kind: row.kind,
-      title: rowName(row),
-      path: row.path,
-      boxes: row.actions.map((action) => boxOf(queue, { row, action }, facts)),
-    })),
+    clearable: queue.rows.some((row) => row.actions.length === 0 || row.actions.some((each) => countsAsDone(each.state))),
+    lanes: queue.rows.map((row) => laneOf(queue, row, facts)),
   };
 }

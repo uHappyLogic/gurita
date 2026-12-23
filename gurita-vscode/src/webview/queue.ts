@@ -1,7 +1,10 @@
 // The queue's window's page script. On every load it posts a ready message and draws the queue the
 // extension answers with, and each one posted after it: at the top the control that pauses the
-// whole queue or resumes it and the one that adds a row, beside the line saying whether the queue is
-// paused, and beneath it one lane per row, naming its mission or idea with its path. A lane holds its actions as boxes from left to
+// whole queue or resumes it, the one that adds a row, and the one that clears everything done, beside
+// the line saying whether the queue is paused, and beneath it one lane per row, naming its mission or
+// idea with its path. What is done stays in its place at full size: a lane whose every action is done
+// is marked done and has a button that clears it, as an emptied one has, and one whose mission is
+// finished has a button that opens that mission's window. A lane holds its actions as boxes from left to
 // right in the order they run, with no time scale, on a track of its own that scrolls along its
 // length, by keyboard too. Every box has one fixed shape, whatever it holds: the action's name, its
 // state in words, its shortened subject, and the line following the state, a running action's a clock
@@ -16,7 +19,8 @@
 // the three choices that alone set its row going: run it again, count it as done, or remove it. An
 // action that runs or is done has none, and nothing on the page can be dragged. A move that is not possible is told by `aria-disabled` alone, so
 // its button keeps the focus when a move takes the action to the end of its row, and where a removed
-// action's button held the focus, its lane takes it. A redraw keeps the page's and each track's scroll position and the focus. Every value is
+// action's button held the focus, its lane takes it, or the control clearing everything done where the
+// lane went too. A redraw keeps the page's and each track's scroll position and the focus. Every value is
 // drawn as text, never as markup, since it comes from the workspace.
 
 interface VsCodeApi {
@@ -51,11 +55,15 @@ declare function acquireVsCodeApi(): VsCodeApi;
     kind: 'mission' | 'idea';
     title: string;
     path: string;
+    completed: boolean;
+    clearable: boolean;
+    finished: boolean;
     boxes: Box[];
   }
 
   interface Queue {
     paused: boolean;
+    clearable: boolean;
     lanes: Lane[];
   }
 
@@ -66,6 +74,9 @@ declare function acquireVsCodeApi(): VsCodeApi;
   const RESUME = 'Resume queue';
   const ADD_ROW = 'Add a mission or an idea';
   const ADD_ACTION = 'Add action';
+  const CLEAR_DONE = 'Clear everything done';
+  const CLEAR_ROW = 'Clear row';
+  const OPEN_FINISHED = 'Open finished mission';
   const RUNS_LINE = 'The queue is running: each action starts once what it waits for is done.';
   const PAUSED_LINE = 'The queue is paused: runs already going go on to their end, and nothing new starts.';
   const KIND_WORDS: Record<Lane['kind'], string> = { mission: 'Mission', idea: 'Idea' };
@@ -123,14 +134,26 @@ declare function acquireVsCodeApi(): VsCodeApi;
     return node;
   }
 
-  /** The control pausing or resuming the whole queue and the one adding a row, beside the line saying whether it is paused. */
+  /** The control pausing or resuming the whole queue, the one adding a row, and the one clearing what is done, beside the line saying whether it is paused. */
   function drawHead(queue: Queue): HTMLElement {
     const head = element('div', undefined, 'queue-head');
     const toggle = button(queue.paused ? RESUME : PAUSE, 'queue-pause', 'pause', { type: 'setPaused', paused: !queue.paused });
     const line = element('span', queue.paused ? PAUSED_LINE : RUNS_LINE, queue.paused ? 'queue-status paused' : 'queue-status');
     line.setAttribute('role', 'status');
-    head.append(toggle, button(ADD_ROW, 'queue-add-row', 'add-row', { type: 'addRow' }), line);
+    head.append(toggle, button(ADD_ROW, 'queue-add-row', 'add-row', { type: 'addRow' }), drawClearDone(queue), line);
     return head;
+  }
+
+  /** The control clearing everything done, idle by `aria-disabled` alone while nothing is, so it keeps the focus once it cleared. */
+  function drawClearDone(queue: Queue): HTMLElement {
+    if (queue.clearable) {
+      return button(CLEAR_DONE, 'queue-clear-done', 'clear-done', { type: 'clearDone' });
+    }
+    const idle = element('button', CLEAR_DONE, 'control queue-clear-done');
+    idle.type = 'button';
+    idle.dataset.focus = 'clear-done';
+    idle.setAttribute('aria-disabled', 'true');
+    return idle;
   }
 
   /** The mark of a wait for an action of another row, an arrow towards that row ahead of its words. */
@@ -232,12 +255,30 @@ declare function acquireVsCodeApi(): VsCodeApi;
     return add;
   }
 
+  /** The button of `lane`'s head labelled `label` that posts `type` for its row. */
+  function drawRowControl(lane: Lane, label: string, told: string, type: 'clearRow' | 'openFinished'): HTMLElement {
+    const node = button(label, 'queue-lane-control', `${type}-${lane.id}`, { type, row: lane.id });
+    node.title = told;
+    node.setAttribute('aria-label', told);
+    node.dataset.lane = lane.id;
+    return node;
+  }
+
   /** One row's lane: what it stands for, and its track of boxes with the buttons adding to it. */
   function drawLane(lane: Lane): HTMLElement {
     const section = element('section', undefined, 'queue-lane');
     section.setAttribute('aria-label', `${KIND_WORDS[lane.kind]} ${lane.title}`);
     const head = element('div', undefined, 'queue-lane-head');
     head.append(element('span', KIND_WORDS[lane.kind], 'queue-lane-kind'), element('h3', lane.title, 'queue-lane-title'), element('code', lane.path, 'queue-lane-path'));
+    if (lane.completed) {
+      head.append(element('span', STATE_WORDS.done, 'queue-lane-done'));
+    }
+    if (lane.finished) {
+      head.append(drawRowControl(lane, OPEN_FINISHED, `Open the finished mission ${lane.title}`, 'openFinished'));
+    }
+    if (lane.clearable) {
+      head.append(drawRowControl(lane, CLEAR_ROW, `Clear the row of ${lane.title} from the queue`, 'clearRow'));
+    }
     section.append(head);
     if (lane.boxes.length === 0) {
       section.append(element('p', EMPTY_LANE_LINE, 'queue-lane-empty'), drawAddLast(lane));
@@ -287,7 +328,7 @@ declare function acquireVsCodeApi(): VsCodeApi;
     const named = (focus: string): HTMLElement | null => root.querySelector<HTMLElement>(`[data-focus="${focus.replace(/["\\]/g, '\\$&')}"]`);
     if (active?.focus !== undefined) {
       const lane = active.lane;
-      const held = named(active.focus) ?? (lane === undefined ? null : named(`track-${lane}`) ?? named(`add-last-${lane}`));
+      const held = named(active.focus) ?? (lane === undefined ? null : named(`track-${lane}`) ?? named(`add-last-${lane}`) ?? named('clear-done'));
       held?.focus({ preventScroll: true });
       if (moved === active.focus) {
         // The moved box may stand outside the part of the track that shows.

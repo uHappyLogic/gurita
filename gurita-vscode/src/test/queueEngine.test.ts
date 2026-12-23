@@ -1012,3 +1012,59 @@ test("the open pages of a mission and an idea are posted what waits for them at 
   assert.strictEqual(idea(), `Next in the queue: Review idea · none behind it · waits for the running Finish mission of ${ALPHA}`);
   await begin();
 });
+
+const queueWindow = (message: object) => receivers.get('gurita.queue')?.(message);
+/** The lane of `at` as the queue's window was posted it last. */
+const laneOf = (at: string) => (posts.get('gurita.queue') as import('../queueWindow').QueueMessage).queue.lanes.find((each) => each.path === at);
+
+test('a finished run stays in the window until it is cleared, and the row that waited for it goes on past the clearing', async () => {
+  await begin(row(ALPHA, act('a1', ...REVIEW)), row(BETA, act('b1', ...REVIEW), act('b2', ...FINISH, { waitsFor: 'a1' })));
+  await until(() => terminals.length === 2, 'both rows started');
+  queueWindow({ type: 'clearRow', row: `row ${ALPHA}` });
+  await until(() => errors.length === 1, 'the refusal is told');
+  assert.deepStrictEqual(errors, ['The row was not cleared: it holds an action still to be done.']);
+  endRun(ALPHA);
+  await until(() => states().a1 === 'done', 'the first row is completed');
+  await calm();
+  assert.deepStrictEqual([laneOf(ALPHA)?.completed, laneOf(ALPHA)?.boxes.map(({ state }) => state)], [true, ['done']], 'nothing done leaves by itself');
+  queueWindow({ type: 'clearRow', row: `row ${ALPHA}` });
+  await until(() => laneOf(ALPHA) === undefined, 'the row is cleared');
+  assert.deepStrictEqual(states(), { b1: 'running', b2: 'waiting' });
+  endRun(BETA);
+  await until(() => terminals.length === 3, 'the action that waited for the cleared one started');
+  queueWindow({ type: 'clearDone' });
+  await until(() => laneOf(BETA)?.boxes.length === 1, 'the finished action is cleared, the running one kept');
+  assert.deepStrictEqual(states(), { b2: 'running' });
+  endRun(BETA);
+  await until(() => states().b2 === 'done', 'its end is marked all the same');
+});
+
+test("a row whose mission was removed by its finish keeps its title and path and opens the finished mission's window, one removed without does not", async () => {
+  const [finished, dropped] = ['mission_gamma/', 'mission_delta/'];
+  for (const at of [finished, dropped]) {
+    fs.cpSync(path.join(root, ALPHA), path.join(root, at), { recursive: true });
+    git('add', at);
+    git('commit', '-q', '-m', `Mission-definition: ${at}`);
+  }
+  pane.refreshMissions(context);
+  await begin({ ...row(finished, act('g1', ...FINISH)), title: 'The noted title' }, row(dropped, act('d1', ...FINISH)));
+  await until(() => terminals.length === 2, 'both rows started');
+  queueWindow({ type: 'openFinished', row: `row ${finished}` });
+  assert.deepStrictEqual([laneOf(finished)?.finished, receivers.has('gurita.finishedMission')], [false, false], 'a live mission has no such window');
+  git('rm', '-r', '-q', dropped);
+  git('commit', '-q', '-m', 'Drop it');
+  git('rm', '-r', '-q', finished);
+  git('commit', '-q', '-m', `Mission-finish: ${finished}\n\nThe finished title\n\n- It was built.`);
+  endRun(finished);
+  endRun(dropped);
+  await until(() => laneOf(finished)?.finished === true, 'the finish is found');
+  assert.deepStrictEqual([laneOf(finished)?.title, laneOf(finished)?.path, laneOf(finished)?.completed], ['The noted title', finished, true]);
+  assert.strictEqual(laneOf(dropped)?.finished, false);
+  queueWindow({ type: 'openFinished', row: `row ${dropped}` });
+  assert.ok(!receivers.has('gurita.finishedMission'));
+  queueWindow({ type: 'openFinished', row: `row ${finished}` });
+  receivers.get('gurita.finishedMission')?.({ type: 'ready' });
+  await until(() => posts.has('gurita.finishedMission'), 'its window is answered');
+  const { mission } = posts.get('gurita.finishedMission') as import('../finishedWindow').FinishedMessage;
+  assert.deepStrictEqual([mission.path, mission.title, mission.summary.state === 'read' && mission.summary.summary.summary], [finished, 'The noted title', '- It was built.']);
+});

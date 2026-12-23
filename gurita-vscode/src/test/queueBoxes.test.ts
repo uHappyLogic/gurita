@@ -27,7 +27,7 @@ const RECIPES = parseShippedRecipes(
   'recipes.md',
 );
 
-const FACTS: QueueFacts = { recipes: RECIPES, run: () => undefined };
+const FACTS: QueueFacts = { recipes: RECIPES, run: () => undefined, finished: () => false };
 
 /** The box a queue holding `changes`' one action draws, with the facts `facts`. */
 function boxOf(changes: Partial<QueuedAction>, facts: QueueFacts = FACTS): QueueBox {
@@ -52,6 +52,18 @@ test('each row is one lane, its actions in their order, named by its title or, w
       ['row-1', 'idea', 'ideas/b/', 'ideas/b/', ['b1:waiting']],
     ],
   );
+});
+
+test('a done row stays a lane with every box, told as completed, and only what is done or empty can be cleared', () => {
+  const posted = postedQueue(queueOf('a1:done a2:skipped', 'b1:done b2', 'c1:stopped', ''), FACTS);
+  assert.deepStrictEqual(posted.lanes.map((lane) => [lane.boxes.length, lane.completed, lane.clearable]), [[2, true, true], [2, false, false], [1, false, false], [0, false, true]]);
+  const clearable = (...rows: string[]) => postedQueue(queueOf(...rows), FACTS).clearable;
+  assert.deepStrictEqual([clearable('a1 a2', 'b1:done b2'), clearable('a1', ''), clearable('a1:running a2', 'b1:stopped'), clearable()], [true, true, false, false]);
+});
+
+test('a lane says whether its mission is finished, under the title and path noted for its row', () => {
+  const [gone, live] = postedQueue(queueOf('a1:done', 'b1:done'), { ...FACTS, finished: (row) => row.path === 'mission_0/' }).lanes;
+  assert.deepStrictEqual([gone.finished, gone.title, gone.path, live.finished], [true, 'Mission 0', 'mission_0/', false]);
 });
 
 test('a box names its action as the buttons do', () => {
@@ -86,7 +98,7 @@ test("the line after the state is the variant's name while an action waits and h
 });
 
 test("a running action's box carries its run's start and task in flight, and no other box does", () => {
-  const facts: QueueFacts = { recipes: RECIPES, run: ({ path: at }) => (at === 'mission_a/' ? { started: 500, task: 'Build It' } : undefined) };
+  const facts: QueueFacts = { ...FACTS, run: ({ path: at }) => (at === 'mission_a/' ? { started: 500, task: 'Build It' } : undefined) };
   const running = boxOf({ state: 'running' }, facts);
   assert.strictEqual(running.started, 500);
   assert.strictEqual(running.line, 'Build It');

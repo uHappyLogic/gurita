@@ -1,8 +1,9 @@
 // The finished missions' windows: one webview panel in the editor area per finished mission, opened
 // by a click on that mission's row beneath the side-bar view's Finished missions row
-// (`missionTree.ts`) through a hidden command of its own, which reveals the mission's window when one
+// (`missionTree.ts`) through a hidden command of its own, or from that mission's row in the queue's
+// window (`queueWindow.ts`), either of which reveals the mission's window when one
 // is already open, never two for one mission. Each window's editor tab is titled with the mission's
-// title as its row shows it and carries one fixed built-in codicon through a `ThemeIcon`. Its
+// title as that row shows it and carries one fixed built-in codicon through a `ThemeIcon`. Its
 // `webview.html` is set once, to the page shell every window shares, loading the text renderer and
 // then its page script (`src/webview/finished.ts`), which posts a ready message on every load; the
 // extension answers each one by reading afresh, from the project root the session's live read last

@@ -3866,6 +3866,8 @@ export function pageShell(webview: vscode.Webview, scripts: vscode.Uri[], title:
   .queue-lane-kind, .queue-lane-path { color: var(--vscode-descriptionForeground); }
   .queue-lane-title { margin: 0; font-size: 1.05em; overflow-wrap: anywhere; }
   .queue-lane-path { font-family: var(--vscode-editor-font-family); font-size: 0.9em; overflow-wrap: anywhere; }
+  .queue-lane-done { color: var(--vscode-testing-iconPassed, var(--vscode-charts-green)); font-weight: 600; }
+  button.queue-lane-control { flex: none; padding: 0 0.45em; font-size: 0.85em; }
   .queue-lane-empty { margin: 0; color: var(--vscode-descriptionForeground); }
   .queue-track { display: flex; flex-wrap: nowrap; align-items: center; margin: 0; padding: 0.2em 0 0.6em; list-style: none; overflow-x: auto; }
   .queue-track:focus-visible { outline: 1px solid var(--vscode-focusBorder); }
@@ -3876,7 +3878,7 @@ export function pageShell(webview: vscode.Webview, scripts: vscode.Uri[], title:
   .queue-end button.queue-add { margin-right: 0; }
   .queue-changes { display: flex; gap: 0.25em; height: 1.9em; margin-top: 0.3em; font-size: 0.85em; }
   button.queue-change { flex: none; padding: 0 0.45em; }
-  button.queue-change[aria-disabled="true"] { opacity: 0.5; cursor: default; }
+  button.queue-change[aria-disabled="true"], button.queue-clear-done[aria-disabled="true"] { opacity: 0.5; cursor: default; }
   .queue-box { box-sizing: border-box; flex: none; width: 15em; height: 6.6em; padding: 0.4em 0.7em; line-height: 1.4; border: 1px solid var(--vscode-descriptionForeground); border-left-width: 4px; border-radius: 4px; }
   .queue-box > div { height: 1.4em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .queue-box-name { font-weight: 600; }

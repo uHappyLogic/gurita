@@ -3,7 +3,8 @@ import * as assert from 'node:assert';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { Queue, readQueue } from '../queue';
-import { Change, addAction, addBehindRun, addRow, changeText, changeVariant, changeWait, countAsDone, insertBefore, moveAction, removeAction, runAgain, takeHandRun } from '../queueChanges';
+import { Change, addAction, addBehindRun, addRow, changeText, changeVariant, changeWait, clearDone, clearRow, countAsDone, insertBefore, moveAction, removeAction, runAgain, takeHandRun } from '../queueChanges';
+import { dueActions } from '../queueDue';
 import { action, queueOf } from './shortQueue';
 
 // The changes of the queue's waiting actions: what each gives, what each refuses, and the circles of
@@ -149,6 +150,40 @@ test('only a stopped action is run again or counted as done', () => {
     }
     assert.strictEqual(refusal(queueOf('b1'), (queue) => change(queue, 'a1')), 'notHeld');
   }
+});
+
+test('one completed row is cleared, alone, and one with anything still to be done is not', () => {
+  const queue = queueOf('a1:done a2:skipped', 'b1:done b2', 'c1:done');
+  assert.deepStrictEqual(after(queue, (each) => clearRow(each, 'row-0')).rows, queue.rows.slice(1));
+  assert.strictEqual(refusal(queue, (each) => clearRow(each, 'row-1')), 'notDone');
+  for (const state of ['waiting', 'running', 'stopped']) {
+    assert.strictEqual(refusal(queueOf(`a1:done a2:${state}`), (each) => clearRow(each, 'row-0')), 'notDone', state);
+  }
+  assert.strictEqual(refusal(queue, (each) => clearRow(each, 'nowhere')), 'notHeld');
+  assert.deepStrictEqual(after(queueOf(''), (each) => clearRow(each, 'row-0')).rows, [], 'a row emptied by hand can go too');
+});
+
+test('everything done is cleared at once, in every row, and whatever is still to be done stays in its order', () => {
+  const queue = queueOf('a1:done a2:skipped', 'b1:done b2:running b3', 'c1:stopped c2', '');
+  const cleared = after({ ...queue, paused: true }, clearDone);
+  assert.strictEqual(cleared.paused, true);
+  assert.deepStrictEqual(cleared.rows, [
+    { ...queue.rows[1], actions: [action('b2:running'), action('b3')] },
+    queue.rows[2],
+  ]);
+  assert.deepStrictEqual(after(cleared, clearDone), cleared, 'nothing more is done');
+});
+
+test('a wait on a cleared action was over and goes with it, so clearing holds nothing and has nothing start', () => {
+  const due = (queue: Queue) => dueActions(queue).map((each) => each.action.id);
+  const queue = queueOf('a1:done a2:done', 'b1>a2 b2>c1', 'c1>gone', 'd1:done>a1 d2>c1');
+  assert.deepStrictEqual(due(queue), ['b1']);
+  const row = after(queue, (each) => clearRow(each, 'row-0'));
+  assert.deepStrictEqual(row.rows, [queueOf('', 'b1 b2>c1').rows[1], queue.rows[2], { ...queue.rows[3], actions: [action('d1:done'), action('d2>c1')] }]);
+  assert.deepStrictEqual(due(row), ['b1']);
+  const all = after(queue, clearDone);
+  assert.deepStrictEqual(all.rows.map((each) => each.actions), [[action('b1'), action('b2>c1')], [action('c1>gone')], [action('d2>c1')]], 'every other wait stays');
+  assert.deepStrictEqual(due(all), ['b1']);
 });
 
 test('an action that runs or has ended is fixed, a stopped one but for its removal, and one the queue does not hold is not changed', () => {

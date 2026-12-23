@@ -217,6 +217,45 @@ test('the focus follows an action moved by keyboard, to the end of its row too, 
   assert.strictEqual(named('add-last-row-a')?.focused, true, 'an emptied lane has its add button alone');
 });
 
+const DONE_LANE = { ...LANES[0], completed: true, clearable: true, boxes: [LANES[0].boxes[0], { ...LANES[0].boxes[0], id: 'a9', state: 'skipped' }] };
+
+test('a completed row stays in its place at full size, marked done, and a control clears it alone or everything done', () => {
+  const page = load({ paused: false, clearable: true, lanes: [DONE_LANE, LANES[1]] });
+  const lanes = parts(page.root, 'queue-lane');
+  assert.deepStrictEqual(lanes.map((lane) => parts(lane, 'queue-box').length), [2, 3], 'every box stands');
+  assert.deepStrictEqual(lanes.map((lane) => parts(lane, 'queue-lane-done').map(text)), [['Done'], []]);
+  const [clear, ...others] = parts(page.root, 'queue-lane-control');
+  assert.deepStrictEqual([text(clear), clear.getAttribute('aria-label'), others.length], ['Clear row', 'Clear the row of Alpha <b> from the queue', 0]);
+  const [all] = parts(page.root, 'queue-clear-done');
+  assert.strictEqual(text(all), 'Clear everything done');
+  assert.ok([clear, all].every((each) => each.tagName === 'button' && each.type === 'button' && !each.disabled));
+  clear.click();
+  all.click();
+  assert.deepStrictEqual(page.posted.slice(1), [{ type: 'clearRow', row: 'row-a' }, { type: 'clearDone' }]);
+});
+
+test('with nothing done the control clearing it is idle but keeps the focus, which a cleared row hands on to it', () => {
+  const all = (page: Page) => parts(page.root, 'queue-clear-done')[0];
+  const page = load({ paused: false, clearable: true, lanes: [DONE_LANE, LANES[1]] });
+  page.activate(parts(page.root, 'queue-lane-control')[0]);
+  page.send({ type: 'queue', queue: { paused: false, clearable: false, lanes: [LANES[1]] } });
+  assert.deepStrictEqual([all(page).focused, all(page).getAttribute('aria-disabled'), all(page).disabled], [true, 'true', false]);
+  all(page).click();
+  assert.strictEqual(page.posted.length, 1);
+  page.activate(all(page));
+  page.send({ type: 'queue', queue: { paused: false, clearable: true, lanes: [] } });
+  assert.deepStrictEqual([all(page).focused, all(page).getAttribute('aria-disabled')], [true, undefined]);
+});
+
+test("a finished mission's row has a button opening its window, and no other row has", () => {
+  const page = load({ paused: false, clearable: true, lanes: [{ ...DONE_LANE, finished: true }, DONE_LANE] });
+  const lanes = parts(page.root, 'queue-lane').map((lane) => parts(lane, 'queue-lane-control'));
+  assert.deepStrictEqual(lanes.map((each) => each.map(text)), [['Open finished mission', 'Clear row'], ['Clear row']]);
+  assert.strictEqual(lanes[0][0].getAttribute('aria-label'), 'Open the finished mission Alpha <b>');
+  lanes[0][0].click();
+  assert.deepStrictEqual(page.posted.slice(1), [{ type: 'openFinished', row: 'row-a' }]);
+});
+
 test('an empty queue and a row with no action each say so', () => {
   const page = load({ paused: false, lanes: [] });
   assert.deepStrictEqual(parts(page.root, 'queue-empty').map(text), ['Nothing is queued.']);
