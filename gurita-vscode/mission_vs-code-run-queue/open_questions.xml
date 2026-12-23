@@ -1,34 +1,4 @@
 <open-questions>
-  <open-question id="Actions offered ahead">
-    <question>A mission&apos;s page lists a workflow action only while it fits the mission&apos;s present step, so Finish mission is not offered while tasks remain, yet the queue must take it behind Derive and complete tasks. Which actions does the queue let the user line up on a row: any action in any order, or only those that fit the step the row&apos;s earlier queued actions will have led to?</question>
-    <applied-principle>Guard only what breaks</applied-principle>
-    <recommendation option="Any action in any order">The extension cannot know where a project&apos;s or a user&apos;s own recipe leads, so any forecast of steps would misjudge some rows, and a slip ends harmlessly, since Finish mission stops while tasks or questions remain and Derive tasks while a question stands open.</recommendation>
-    <alternative id="Any action in any order">
-      The queue offers every action of the row&apos;s idea or mission at any place in the row, in one plain list in the recipes&apos; own order, whatever step the mission stands at and whatever is queued before it. Nothing is refused, sorted, or marked for not fitting.
-      <advantage>It is the simplest rule to build and to explain, and it never stands in the way of an order the user has a reason for. The extension needs no model of where each action leads, which it could not know anyway for a project&apos;s or a user&apos;s own recipe.</advantage>
-      <drawback>A slip, such as Finish mission queued with no action before it that completes the tasks, shows only when the action&apos;s turn comes, perhaps hours later with nobody watching: finish-mission stops while a task or an open question remains, and derive-tasks while a question stands open. The full list is also longer than any page&apos;s today and says nothing of what normally comes next.</drawback>
-    </alternative>
-    <alternative id="Any action, fitting ones first">
-      The queue offers every action at any place in the row and refuses none, but its list is parted in two: first the actions that fit the step the row&apos;s earlier queued actions will have led to, by the same rule a mission&apos;s page lists by today, then all the others under a heading of their own. An action once queued carries no sign of whether it fits.
-      <advantage>The normal flow is picked from a short list on top, Finish mission standing there right behind Derive and complete tasks, while every unusual order stays possible.</advantage>
-      <drawback>The extension needs a new statement of the step each action leads to, kept true as recipes change and only a guess for recipes that declare no step. The help is given at adding alone: an action that stops fitting because the row before it changed is not pointed out.</drawback>
-    </alternative>
-    <alternative id="Any action, misfits marked">
-      The queue offers every action at any place in the row and refuses none. Its list puts the actions that fit the step the row&apos;s earlier queued actions will have led to first, and an action standing in the row where it does not fit carries a mark with the reason, such as tasks that will still remain at its Finish mission. The marks are worked out again whenever the row or its mission changes, and they hold nothing back.
-      <advantage>A mistake in the row is visible while the user is still there to correct it, also one made by a later change to the row, and a wrong guess of the extension costs an undue mark rather than a blocked action.</advantage>
-      <drawback>It is the most to build: beside the statement of the step each action leads to, it needs a reason text for each misfit and a re-evaluation on every change. Undue marks, likeliest behind the user&apos;s own recipes and discussions, whose effect is unknown, teach the user to overlook them.</drawback>
-    </alternative>
-    <alternative id="Only impossible orders refused">
-      The queue offers every action except where it is certain that it could do nothing at that place, whatever the runs before it bring: any mission action behind Finish mission, any idea action behind Promote to mission, and Finish mission while tasks remain and nothing queued before it could complete them. Every other order is taken, also one the mission&apos;s page would not offer at that step, such as Review requirements on a mission already reviewed.
-      <advantage>It catches the costly slips as they are made and needs only a few fixed rules, each resting on a stop the skills or the removed directory already impose, instead of a full forecast of the mission&apos;s steps.</advantage>
-      <drawback>Orders that are merely odd pass without a word, and the list stays nearly as long as the full one with no hint of the usual next action. The rules repeat in the extension what the skills guard, so a change to a skill&apos;s stop must be followed there. Whether an action already queued is refused once a change to the row makes its place impossible depends on which changes the queue allows.</drawback>
-    </alternative>
-    <alternative id="Only actions that fit">
-      The queue offers at each place in a row only the actions that fit the step the row&apos;s earlier queued actions will have led to, as a mission&apos;s page lists only those that fit its present step. Each action is taken to finish and to lead to one known step: a review round to deriving tasks or another round, Derive tasks to completing them, Derive and complete tasks or Complete tasks to finishing, and Finish mission to nothing more. Recipes that declare no step are offered everywhere, as on the page, and are taken to leave the step as it was.
-      <advantage>The list is short and always reads as the mission&apos;s page would at that moment, so the normal flow of the goal can be lined up with hardly a chance of queuing an action its skill will stop.</advantage>
-      <drawback>Where the forecast is wrong or too narrow, the user cannot queue what they want and has no way round it, for example Complete tasks behind a recipe of their own that adds tasks. A change earlier in the row can leave actions behind it that no longer fit, so depending on which changes the queue allows, it also needs a rule for refusing the change or dropping those actions.</drawback>
-    </alternative>
-  </open-question>
   <open-question id="Opening the queue window">
     <question>The queue gets a window of its own in the Gurita extension, whose Settings window is opened today by a title-bar gear in the side bar and by a Command Palette command. From where is the queue&apos;s window opened, and does it ever open by itself, such as when an action is queued?</question>
     <applied-principle>Counterpart&apos;s form for parallels</applied-principle>
@@ -664,7 +634,6 @@
     <question>By the time a queued action&apos;s turn comes, it may no longer fit: its mission has moved past that step or was finished by hand, or its idea was already promoted or removed. Does the queue check this before starting the action, and does it then skip the action and go on, hold the row, or start the action regardless and leave the skill to stop it?</question>
     <applied-principle>Build on what stands</applied-principle>
     <applied-principle>Guard only what breaks</applied-principle>
-    <depends-on question="Actions offered ahead" option="Any action in any order"/>
     <recommendation option="Gone subject judged by its end">It rests on two recorded facts the extension already reads, the Mission-finish commit and the handed-over mark, so work completed by hand passes without the user and a removal that left work undone does not; judging by the mission&apos;s step instead would drop actions queued on purpose, such as a rerun of Derive and complete tasks whose tasks already stand.</recommendation>
     <alternative id="Gone subject judged by its end">
       Before each start the queue reads afresh whether the action still has its subject and, if not, how it went. If the mission has its Mission-finish commit, or the idea was handed over, the action is skipped with a note and the row goes on. If the mission or the idea was removed without that, the row is held with the cause. On a subject that still stands the action always starts, whatever step the mission has reached.

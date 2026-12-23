@@ -92,5 +92,9 @@ A stopped run holds every action behind it in its own row, and every action of a
 
 When a queued round of Approve picks and review again finishes and leaves no open question standing, judged from the question document it left behind, the rounds directly behind it are skipped, up to the row's next different action. The first round of such a group always runs, and so does a round queued behind a different action, whatever the open questions.
 
+### Actions offered ahead
+
+The queue offers every action of a row's idea or mission at any place in the row, in one plain list in the recipes' own order, whatever step the mission stands at and whatever is queued before it. Nothing is refused, sorted, or marked for not fitting the step: the extension makes no forecast of where a row will lead, and the skills' own stops guard the order.
+
 ## Out of Scope
 
