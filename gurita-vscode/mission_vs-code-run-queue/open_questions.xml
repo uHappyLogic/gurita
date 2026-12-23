@@ -1,30 +1,4 @@
 <open-questions>
-  <open-question id="Rows beside a waiting task">
-    <question>The queue does not wait for the user except where a task requires their presence. While a task of one row waits for the user that way, do the rows that do not wait for that row go on starting their actions, or does the whole queue start nothing new until the user has handled the task?</question>
-    <applied-principle>Goal&apos;s wording is the bar</applied-principle>
-    <applied-principle>One rule for every member</applied-principle>
-    <recommendation option="Other rows go on">Missions that do not depend on each other are planned in parallel, so a task that needs the user overnight costs only the work that depends on it, and the queue needs no special rule, the waiting run being simply a run that still goes.</recommendation>
-    <alternative id="Other rows go on">
-      A waiting task holds only its own row and the rows that wait for that row. Every other row goes on starting its actions, of any kind, exactly as if the task were still running headless. The queue treats the waiting run as a run that is still going and has no special rule for it.
-      <advantage>A task that needs the user while they are away, overnight for instance, costs only the work that depends on it: independent missions are still completed, and the next mission is still prepared or several ideas reviewed meanwhile. It is also the least to build, since the mission&apos;s run counts as going for the whole time the task waits, so the queue needs no sign that a task is waiting to decide what may start.</advantage>
-      <drawback>While the user works in the reopened session, other runs keep editing and committing in the same working tree and on the same branch, beside a stopped task&apos;s partial, uncommitted work. Further task runs may also stop for the user, so several waiting sessions can pile up. It reads the goal&apos;s &quot;does not wait for the user, except where a task requires their presence&quot; as speaking of the one row, not of the whole queue.</drawback>
-    </alternative>
-    <alternative id="Only task runs hold">
-      While any task waits for the user, the queue starts no new action that completes tasks, on any row. Rows that do not wait for the waiting row go on starting everything else: reviews, picks, answers, inputs, promotions, and finishes. Runs already going when the task began to wait run on to their end, and the held task runs start once the user has handled the task.
-      <advantage>Preparing the next mission, a use the goal names, goes on during the wait, while no further task run starts that could edit the project&apos;s files beside the half-done task or add another session waiting for the user.</advantage>
-      <drawback>An independent mission&apos;s tasks stand still for as long as the user is away, which is the longest work a queue holds, and every action behind them in their row stands still too. The rule has to sort actions by whether they complete tasks, the project&apos;s own recipes included, and is harder to foresee in the window than &quot;all go on&quot; or &quot;all hold&quot;. It also needs the extension to know that a task waits, which the runner reports today only on a project connected to Discord.</drawback>
-    </alternative>
-    <alternative id="Whole queue holds">
-      While any task waits for the user, the queue starts nothing new on any row, whatever the action and whether or not its row waits for the waiting one. Runs already going run on to their end. Once the user has handled the task, every row goes on as normal.
-      <advantage>It is one rule that is easy to foresee, and it follows the goal&apos;s wording most literally: the queue waits where a task requires the user&apos;s presence and goes on once they have handled it. Once the going runs have ended, the user works on the task in a tree and on a branch that no queued run changes, and what they decide there is in place before anything else starts.</advantage>
-      <drawback>One stopped task in one mission brings all independent work to a standstill until the user comes back, so a queue left alone for a night can lose nearly all of it, and preparing the next mission beside a task run stops as well. It needs the extension to know that a task waits, which the runner reports today only on a project connected to Discord.</drawback>
-    </alternative>
-    <alternative id="User sets which">
-      The queue carries a switch, kept per project, for what a waiting task holds: only its own row and the rows waiting for that row, or the whole queue. It stands at the first until the user changes it, and a change made while a task waits takes effect at once.
-      <advantage>It fits both kinds of project and occasion: one whose missions touch separate parts and should run on unattended, and one where the user wants a quiet tree while handling a task. A user who comes back to a waiting task can stop further starts at that moment.</advantage>
-      <drawback>Both behaviours have to be built, tested, and documented, along with a control in the window and its stored value, for a case that may come up seldom. The user must know of the switch before it matters, and its holding side needs the extension to know that a task waits, which the runner reports today only on a project connected to Discord. How much it adds depends on whether the queue can be paused by hand anyway.</drawback>
-    </alternative>
-  </open-question>
   <open-question id="Notifications of queued runs">
     <question>Every run holding a headless line shows a notification in VS Code at its end, finished or stopped, so a long queue would raise one after another. Which ends does the user get a notification of when the runs come from the queue: every run&apos;s as today, only a stopped run&apos;s, or also the end of a row or of the whole queue?</question>
     <applied-principle>Report only unrecoverable signals</applied-principle>

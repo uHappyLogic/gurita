@@ -132,5 +132,9 @@ From the moment a task's session is reopened for the user, VS Code tells of it i
 
 A task session reopened for the user, in a queued run as in one started by hand, is started with Remote Control only on a project connected to Discord, as today. On any other project the extension adds nothing to the session's line, and the user handles the waiting task in its interactive session.
 
+### Rows beside a waiting task
+
+A task that waits for the user holds only its own row and the rows that wait for that row. Every other row goes on starting its actions, of any kind, exactly as if the task were still running headless. The queue treats the waiting run as a run that is still going and has no special rule for it.
+
 ## Out of Scope
 
