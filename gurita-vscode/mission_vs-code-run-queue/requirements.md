@@ -216,5 +216,9 @@ Whenever the project is open again, after a reload, a restart, or a close alike,
 
 The queue never holds a circle of waits. Before it takes a new or changed wait, a move of an action within its row, or the waits that adding a series would set, it follows the order of the waiting actions and their waits through all rows. A change that would make rows wait for each other, directly or through further rows, is refused: the queue stays as it was, and the user is told which rows and actions would wait for each other. A wait on an action already done counts for nothing in this check.
 
+### Wait on a skipped action
+
+An action the queue passed over without a run counts as done for every action of another row that waits for it, whatever the cause: a review round skipped after convergence, an action on a mission already finished or an idea already promoted, or an answer, chosen alternative, or input whose question no longer stands. The waiting action starts as soon as nothing else holds it, just as the skipped action's own row goes on.
+
 ## Out of Scope
 
