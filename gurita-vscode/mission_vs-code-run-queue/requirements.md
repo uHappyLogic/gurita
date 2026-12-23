@@ -172,5 +172,9 @@ What is queued on a mission or an idea shows outside the queue's window in two p
 
 Just before a queued answer, chosen alternative, or idea input would start, the queue looks its Short Title up in the mission's or idea's open questions, and for a chosen alternative its id too. Where either is missing, the action is passed over without a run and the row goes on. The action is marked as not recorded, with the question it named, the reason, and its typed text or chosen alternative, which the user can read, copy, or use for a new action until they dismiss it.
 
+### Ends of a wait
+
+A wait holds between two single chosen actions: the waiting action, and with it those behind it in its row, starts only once the one chosen action of the other row is done. Everything ahead of the waiting action runs freely, so a mission can be promoted and reviewed while another's tasks are completed and only its Derive and complete tasks waits for the other's Finish mission. A whole row is made to wait by choosing its first action; there is no separate wait between whole rows.
+
 ## Out of Scope
 
