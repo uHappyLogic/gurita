@@ -131,6 +131,46 @@
   </open-question>
   <open-question id="Reach of a stopped run">
     <question>When a queued run stops instead of finishing, which of the other queued actions are held back: only those behind it in its own row, also those of the rows that wait for it, or the whole queue, independent rows included?</question>
+    <alternative id="Nothing held">
+      A stopped run holds back no queued action. Its row goes on with its next action, rows waiting for it count the wait as over, and independent rows go on. The stop is only reported, and an action that truly needed the stopped one is left to stop on its own skill&apos;s guard, as Derive tasks does while a question is open and Finish mission does while tasks remain.
+      <advantage>One failure never idles the queue, so every action that could still succeed is tried, such as the other typed answers on a mission or the other ideas&apos; reviews, with no holding rule to build or explain.</advantage>
+      <drawback>It goes against the goal&apos;s rule that an action starts once what it waits for is done. The skills guard only some orders: after a stopped answer or review, a queued Derive and complete tasks would still sweep the standing picks in and work the mission from them. A lasting cause, such as a spent usage limit, would run through and use up the whole queue.</drawback>
+    </alternative>
+    <alternative id="Own row only">
+      A stopped run holds every action behind it in its own row. A row that waits for the stopped work counts the wait as over once the run has ended, whatever its outcome, and goes on, as do independent rows.
+      <advantage>The rule stays inside one mission or idea, where actions most often build on each other, and one mission&apos;s failure does not idle a whole series where the wait only spaced the runs apart.</advantage>
+      <drawback>A wait then promises only that the other run ended, not that its work is done, which goes against the goal&apos;s wording. In a series with overlapping scopes the next mission&apos;s task work would stop on the scope still held by the unfinished one, or the next idea would be promoted against work that never landed.</drawback>
+    </alternative>
+    <alternative id="Own row and waiting rows">
+      A stopped run holds every action behind it in its own row, and every action of another row that waits for the stopped or a held action, on through further waits. Actions that depend on none of these start as planned.
+      <advantage>It is the goal&apos;s own rule applied to a stop: nothing starts before what it waits for is done, while unrelated missions and idea reviews keep going, so an unattended queue still gets through all work the stop does not touch.</advantage>
+      <drawback>It is only as good as the waits that stand between rows, so a dependency nobody marked is not held. A cause common to all runs, such as a spent usage limit or a lost login, stops the first action of each independent row in turn. The first of several independent answers on one mission holds all the others.</drawback>
+    </alternative>
+    <alternative id="Dependents, sparing separate answers">
+      A stopped run holds its own row and the rows waiting for it, with one exception. When the stopped action is an answer, a chosen alternative, or an idea input, the further answers and inputs directly behind it in the row still run, each on its own question, and the row is held at the first action of another kind. Independent rows go on.
+      <advantage>It fits the use of typing several answers in one go: one that fails, for example because its question no longer stands, does not keep the others from being recorded, while a review or Derive and complete tasks still does not start on an incomplete set.</advantage>
+      <drawback>The queue must know which kinds of action are independent of each other, a second rule the user has to learn and the window has to show, with a stopped box followed by finished ones. Where the answer stopped on a failed commit or an unreadable file, the ones behind it are likely to fail the same way.</drawback>
+    </alternative>
+    <alternative id="Dependents, then all on a second stop">
+      A stopped run holds every action behind it in its own row and in the rows waiting for it, and independent rows go on. When a run of another, independent row stops too, with no queued run having finished in between, the whole queue is held and starts nothing new; runs already going are left to end.
+      <advantage>A single mission&apos;s failure costs only what depends on it, while a cause common to all runs is caught after two stops instead of stopping one action in every row.</advantage>
+      <drawback>The count is a guess, since the run&apos;s end file names the line and skill that stopped and not the cause: two unrelated failures hold an otherwise healthy queue overnight, and the user faces two different held states to tell apart.</drawback>
+    </alternative>
+    <alternative id="Sparing answers, then all on a second stop">
+      A stopped run holds its own row and the rows waiting for it, except that further answers and inputs directly behind a stopped answer or input still run. When a second run stops, in the same row or another, with no queued run having finished in between, the whole queue is held and starts nothing new; runs already going are left to end.
+      <advantage>It loses the least work in both directions: separate answers and unrelated rows survive one failure, and a common cause cannot use up the remaining answers or rows.</advantage>
+      <drawback>It has the most rules of the set, an exception by kind of action and a count over the queue, so what a given stop will hold is hard to foresee from the window, and two answers whose questions are gone would hold every row.</drawback>
+    </alternative>
+    <alternative id="Whole queue">
+      Any stopped run holds the whole queue: no further action starts in any row, independent rows included, until the user has dealt with the stop. Runs already going in other rows are left to end.
+      <advantage>It is the simplest rule to build and to understand, and the safest: all runs share one working tree and branch, so nothing new starts on a tree a stopped run may have left half-edited, no unmarked dependency is overrun, and a common cause costs one stop.</advantage>
+      <drawback>One failed answer or idea review idles every unrelated mission, possibly for a whole night, which gives up much of what planning independent missions in parallel is for.</drawback>
+    </alternative>
+    <alternative id="Reach set by the user">
+      The user chooses the reach, by one setting of the queue with two values: hold the stopped run&apos;s own row and the rows waiting for it, or hold the whole queue. The first stands until the user changes it.
+      <advantage>The right reach differs by project and by occasion, a strict series against a batch of unrelated reviews, and only the user knows which one is lined up.</advantage>
+      <drawback>Both behaviours have to be built, tested, documented, and shown in the window, and the choice has to be made before the stop, when the user does not know what will fail.</drawback>
+    </alternative>
   </open-question>
   <open-question id="Going on after a stop">
     <question>Once a queued run has stopped and the actions behind it are held, how does its row get going again: does the queue ever run the stopped action again by itself, or does only the user set it going, and by which choices, such as running the action again, counting it as done, or removing it?</question>
