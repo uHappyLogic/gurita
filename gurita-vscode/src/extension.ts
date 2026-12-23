@@ -2,12 +2,12 @@
 // window, an idea's window, or the Settings window restored, and on `onStartupFinished`, so it
 // activates in every window shortly after the window has started. Outside native Windows, which stays inert, activation registers the side-bar
 // view, the mission windows, the ideas' windows, the commit documents, the Settings window, the queue's window, and the runs in every
-// window, starting nothing, and then checks whether this project is connected to Discord, from the
+// window, has the run queue go on where it was left (`goOnWithQueue`), and then checks whether this project is connected to Discord, from the
 // bot's token in secret storage and the values kept in `workspaceState` (`discordStore.ts`). Only
 // where it is connected does it start the session's live read and open the bridge's Gateway
-// connection, so the bridge is up from the moment the window opens; anywhere else the live read
-// waits for the side-bar view's first showing or a Gurita command's first run, as it always has,
-// and no connection is opened. A project at rest, its category holding an earlier layout than the one
+// connection, so the bridge is up from the moment the window opens; anywhere else no connection is
+// opened, and the live read waits for the side-bar view's first showing or a Gurita command's first
+// run, as it always has, unless an action of the queue is due, which starts it. A project at rest, its category holding an earlier layout than the one
 // the extension makes, is such a project until its rebuild, and activation tells it in one
 // notification opening the Settings window at its Discord section (`tellLayoutChanged`). A check that
 // cannot read the store counts as not connected. In every
@@ -30,7 +30,7 @@ import { ideaRunEndNotice, redrawIdeaWindows, registerIdeaWindows } from './idea
 import { gitRunHistory } from './lastRun';
 import { registerMissionTree } from './missionTree';
 import { postPages, postRunning, recipeStage, refreshMissions, registerMissionWindows, runEndNotice, startLiveRead } from './pane';
-import { registerQueueEngine } from './queueEngine';
+import { goOnWithQueue, registerQueueEngine } from './queueEngine';
 import { onQueueKept, registerQueueWindow } from './queueWindow';
 import { registerRuns } from './runs';
 import { registerSettingsWindow } from './settingsWindow';
@@ -121,6 +121,7 @@ export function activate(context: vscode.ExtensionContext): void {
       tree.redraw();
     }),
   );
+  void goOnWithQueue(context);
   connecting = bringUpWhereConnected(context);
 }
 

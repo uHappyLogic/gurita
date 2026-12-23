@@ -3,7 +3,7 @@ import * as assert from 'node:assert';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { Queue, readQueue } from '../queue';
-import { Change, addAction, addBehindRun, addRow, changeText, changeVariant, changeWait, clearDone, clearRow, countAsDone, dismissAction, goOnAsMission, insertBefore, moveAction, passOverRounds, removeAction, runAgain, takeHandRun } from '../queueChanges';
+import { CUT_OFF, Change, addAction, addBehindRun, addRow, changeText, changeVariant, changeWait, clearDone, clearRow, countAsDone, dismissAction, goOnAsMission, insertBefore, moveAction, passOverRounds, removeAction, runAgain, stopCutOff, takeHandRun } from '../queueChanges';
 import { dueActions } from '../queueDue';
 import { action, queueOf } from './shortQueue';
 
@@ -324,6 +324,23 @@ test('a row the mission has already is taken into the one that was its idea\'s, 
   assert.deepStrictEqual(handedOver('a1 a2>b1 a3', 'b1 b2', 'c1>b2'), ['a1 b1 a2 a3 b2', 'c1>b2'], 'a wait between the two gives way to the order');
   assert.deepStrictEqual(handedOver('a1 a2>c1', 'b1 b2 b3', 'c1>b2'), ['a1 b1 b2 a2>c1 b3', 'c1>b2'], 'also where it leads through a further row');
   assert.deepStrictEqual(handedOver('a1 a2', 'b1>a2'), ['a1 a2 b1']);
+});
+
+test('every running action is stopped as cut off, nothing else changed, and is set going again as any stopped one', () => {
+  const queue = { ...queueOf('a1:done a2:running a3', 'b1:running>a1 b2', 'c1:stopped c2>a2', 'd1:skipped d2'), paused: true };
+  const before = structuredClone(queue);
+  const cut = stopCutOff(queue);
+  assert.ok(cut !== undefined);
+  assert.deepStrictEqual(queue, before);
+  assert.deepStrictEqual(readQueue(JSON.parse(JSON.stringify(cut))), cut, 'it reads back whole from the store');
+  const expected = queueOf('a1:done a2:stopped a3', 'b1:stopped>a1 b2', 'c1:stopped c2>a2', 'd1:skipped d2');
+  const noted = expected.rows.map((row) => ({ ...row, actions: row.actions.map((each) => (['a2', 'b1'].includes(each.id) ? { ...each, note: CUT_OFF } : each)) }));
+  assert.deepStrictEqual(cut, { paused: true, rows: noted });
+  assert.strictEqual(stopCutOff(cut), undefined, 'there is nothing to change where none runs');
+
+  const kept = (change: (queue: Queue) => Change) => after(cut, change).rows[0].actions[1];
+  assert.deepStrictEqual(kept((each) => runAgain(each, 'a2')), action('a2'));
+  assert.deepStrictEqual(kept((each) => countAsDone(each, 'a2')), action('a2:done'));
 });
 
 test('the rounds waiting directly behind a round are passed over, whatever waits they have, up to the first other action, and nothing else is changed', () => {

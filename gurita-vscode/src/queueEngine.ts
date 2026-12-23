@@ -51,6 +51,11 @@
 // write that marks it done (`passOverRounds`), also under a pause, so nothing of the row can start in
 // between. A round is passed over at no other moment, so one behind another action always runs.
 //
+// A run ends with the editor, so as the project is opened the engine first marks every action still
+// noted as running stopped, whatever its run had done, and then starts what is due as after any other
+// change (`goOnWithQueue`): once the first live read has settled, which it starts itself where
+// something is due, and nothing where the queue was left paused.
+//
 // A run started by hand on the mission or idea of a row is taken into that row as a running action,
 // ahead of the waiting ones (`takeHandRun`), and marked at its end as a queued one is, so it keeps
 // back and holds what a queued run would. It is taken in at its start, or, where nothing waited in
@@ -71,7 +76,7 @@ import { ClickBehindRun, missionAutoAssign, onClickBehindRun, onSessionRead, onS
 import { ActionState, Queue, QueuePlace, QueueRow, asRunning, inState, keepQueue, newQueueId, passedOver, storedQueue } from './queue';
 import { PATH_PLACEHOLDERS, actionKind, actionSubject, doesTaskWork, entersTasks, recipeAction } from './queueActions';
 import { actionName, placeName } from './queueBoxes';
-import { NewAction, addBehindRun, goOnAsMission, passOverRounds, takeHandRun } from './queueChanges';
+import { NewAction, addBehindRun, goOnAsMission, passOverRounds, stopCutOff, takeHandRun } from './queueChanges';
 import { dueActions } from './queueDue';
 import { chosenAlternative } from './queueAdding';
 import { CONVERGED, leavesNoQuestion, readOpenQuestion, readPromotion, readSubject } from './queueSubject';
@@ -155,6 +160,20 @@ export function registerQueueEngine(context: vscode.ExtensionContext): SubjectRu
     },
     ended: (run, end) => void runEnded(context, run, end),
   };
+}
+
+/**
+ * Has the queue go on as the project is opened: every action whose run the last close, reload, or
+ * restart of the editor cut off is marked stopped, and then the due ones are started. It is called
+ * once, by the activation itself, after everything a run tells its start to is registered: the mark is
+ * made before this returns, so no run of this session can be taken for one cut off.
+ */
+export async function goOnWithQueue(context: vscode.ExtensionContext): Promise<void> {
+  const stopped = stopCutOff(storedQueue(context.workspaceState));
+  if (stopped !== undefined) {
+    await keep(context, stopped);
+  }
+  await advance(context);
 }
 
 /** What a row standing for the mission or the idea `subject` holds of it: its kind and its path. */

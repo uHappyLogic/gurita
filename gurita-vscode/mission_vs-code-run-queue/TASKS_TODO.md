@@ -1,11 +1,5 @@
 # TASKS TODO
 
-## Go On After A Reload Or Restart
-
-A queued run ends with the editor, with no persistent terminal and no outside tool relied on to keep it alive: the queue keeps a note that an action was started, and an action so noted with no recorded end when the project is next open is counted as stopped, whatever the run had done, neither run again by itself nor judged by the commits it left. Whenever the project is open again, after a reload, a restart, or a close alike, the queue goes on without being asked once the extension has activated and read the project's missions and ideas: every waiting action whose waits are done starts, a row whose run was cut off stays held with the rows that depend on it, and a paused queue stays paused. Verified by tests of an activation over a stored queue against the `vscode` stub.
-
----
-
 ## Report A Reopened Task On Every Project
 
 Have the runner's task run report, on every project, the task whose session it reopens for the user, from the moment it is reopened until that task ends, through a file every task run is handed, with the progress file and Remote Control left to a project connected to Discord as today. The extension needs it to tell of a waiting task, of which it learns nothing today on a project not connected. Verified by runner tests under `gurita-vscode/runner_tests/` in both suite runs.

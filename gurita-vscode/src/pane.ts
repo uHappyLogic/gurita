@@ -245,8 +245,8 @@
 //
 // The live read belongs to the extension's session, not to any window: the extension reads no
 // mission and watches no file until the side-bar view is first resolved, a Gurita command first
-// runs, a window is restored after a reload, or, in a window whose project is connected to Discord,
-// the extension activates (`extension.ts`), and whichever comes first starts the session's live read, which, with the file system watchers over the mission documents and the ideas under
+// runs, a window is restored after a reload, or the extension activates (`extension.ts`) in a window
+// whose project is connected to Discord or whose run queue holds an action that is due, and whichever comes first starts the session's live read, which, with the file system watchers over the mission documents and the ideas under
 // the project root and the one over its git state, created with the first live read that succeeds, lasts until the extension
 // deactivates, released neither when a window is hidden nor when every window is closed. The
 // watchers' events are debounced so that a burst of writes causes one re-read, made whatever is
@@ -750,7 +750,7 @@ let watcher: { root: string; disposables: vscode.Disposable[] } | undefined;
 /**
  * The debounce gathering the watcher's events into one re-read, created when the session's live
  * read starts and kept until the extension deactivates: undefined until the side-bar view is first
- * resolved or a Gurita command first runs.
+ * resolved, a Gurita command first runs, or activation starts the read.
  */
 let queue: RefreshQueue | undefined;
 

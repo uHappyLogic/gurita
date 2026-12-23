@@ -5,7 +5,7 @@
 // decision's identifier, or the typed text's opening words), and one further line that follows the
 // state: the variant's name while the action waits, or the cause that keeps it from starting where its
 // turn came and the engine holds it for one, the clock with the task in flight while it runs, and how
-// it ended, or why it was passed over, afterwards; one started in another variant than the one chosen
+// it ended, that it was cut off, or why it was passed over, afterwards; one started in another variant than the one chosen
 // for it names both there from its start on. The whole subject, the variant's lines as the recipes hold them now,
 // the whole typed text, and the wait in words stand in the box's hover text. A waiting action's box
 // also says which changes it offers, and no other box does: the three choices on a stopped action, and
@@ -219,7 +219,7 @@ function stateLine(action: QueuedAction, run: RowRunFacts | undefined, held: str
     case 'done':
       return 'Finished';
     case 'stopped':
-      return stoppedLine(action.end);
+      return action.note ?? stoppedLine(action.end);
     case 'skipped':
     case 'notRecorded':
       return action.note ?? 'Passed over without a run';

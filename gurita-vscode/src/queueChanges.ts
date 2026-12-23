@@ -30,7 +30,8 @@
 // made once an idea was handed over: its row goes on as the row of the mission made of it
 // (`goOnAsMission`), and takes in the row that mission has got meanwhile, so it never has two. A
 // fourth is made as a review round ends with no open question left: the rounds directly behind it are
-// passed over (`passOverRounds`). This module imports nothing from `vscode`.
+// passed over (`passOverRounds`). A fifth is made as the project is opened: every action still marked
+// running then is stopped (`stopCutOff`). This module imports nothing from `vscode`.
 
 import { Queue, QueuePlace, QueueRow, QueuedAction, RowKind, countsAsDone, inState, isClearable, passedOver, placeOf } from './queue';
 import { isReviewRound } from './queueActions';
@@ -158,7 +159,7 @@ export function removeAction(queue: Queue, id: string): Change {
  */
 export function runAgain(queue: Queue, id: string): Change {
   return onStopped(queue, id, (place) => {
-    const { end: _, waitsFor: __, ranIn: ___, ...action } = place.action;
+    const { end: _, waitsFor: __, ranIn: ___, note: ____, ...action } = place.action;
     return { queue: replaced(queue, place, { ...action, state: 'waiting' }) };
   });
 }
@@ -346,6 +347,22 @@ export function passOverRounds(queue: Queue, id: string, note: string): Queue {
   const behind = row.actions.slice(row.actions.indexOf(action) + 1);
   const other = behind.findIndex((each) => each.state !== 'waiting' || !isReviewRound(each.run));
   return (other < 0 ? behind : behind.slice(0, other)).reduce((now, each) => passedOver(now, each.id, note), queue);
+}
+
+/** The note of an action whose run the editor ended with itself. */
+export const CUT_OFF = 'Cut off as VS Code closed or reloaded';
+
+/**
+ * `queue` with every running action stopped, noted as cut off, or undefined where none runs. It is
+ * for the moment the project is opened, when no run goes yet: a run ends with the editor, so one whose
+ * end was not marked by then was cut off, whatever it had done.
+ */
+export function stopCutOff(queue: Queue): Queue | undefined {
+  if (!queue.rows.some((row) => row.actions.some((each) => each.state === 'running'))) {
+    return undefined;
+  }
+  const stopped = (action: QueuedAction): QueuedAction => (action.state === 'running' ? { ...action, state: 'stopped', note: CUT_OFF } : action);
+  return { ...queue, rows: queue.rows.map((row) => ({ ...row, actions: row.actions.map(stopped) })) };
 }
 
 /**

@@ -1,5 +1,6 @@
 import { test } from 'node:test';
 import * as assert from 'node:assert';
+import { QUEUE_KEY } from '../queue';
 // Activation at startup against a stub of the `vscode` module standing in for the editor, a fake
 // global `WebSocket` standing in for Discord's Gateway, and an in-memory secret storage and
 // `workspaceState`: the manifest activates the extension in every window through
@@ -128,6 +129,7 @@ const TOKEN = 'bot-token';
 /** What the project's storage holds before activation: the token, if any, and the bridge's values. */
 interface Stored {
   token?: string;
+  queue?: import('../queue').Queue;
   bridge?: Record<string, unknown>;
 }
 
@@ -149,6 +151,9 @@ async function activateWith(stored: Stored, platform: NodeJS.Platform = 'linux',
     secrets.set(store.tokenKey(stored.bridge.tokenSlot), stored.token);
   }
   const state = new Map<string, unknown>(stored.bridge === undefined ? [] : [[store.BRIDGE_KEY, stored.bridge]]);
+  if (stored.queue !== undefined) {
+    state.set(QUEUE_KEY, stored.queue);
+  }
   const context = {
     subscriptions: [] as { dispose(): unknown }[],
     extensionUri: { fsPath: '/extension' },
@@ -217,6 +222,24 @@ test('a project not connected starts neither the live read nor a connection at a
     assert.deepStrictEqual(seen.sockets, [], `${what}: no connection is opened`);
     assert.strictEqual(seen.client, false, what);
     assert.deepStrictEqual(warnings, [], `${what}: nothing is told`);
+  }
+});
+
+test('a queue with nothing due starts no live read at activation, and one with an action due starts it, connected or not', async () => {
+  const review = { kind: 'recipe', recipe: 'Review requirements', variant: 'claude' } as const;
+  const queue = (paused: boolean, ...states: import('../queue').ActionState[]): import('../queue').Queue => ({
+    paused,
+    rows: [{ id: 'r', kind: 'mission', path: 'mission_a/', title: 'A', actions: states.map((state, at) => ({ id: `a${at}`, state, run: review, values: {} })) }],
+  });
+  for (const [what, held, read] of [
+    ['everything done', queue(false, 'done', 'skipped'), false],
+    ['its row held by a stopped action', queue(false, 'stopped', 'waiting'), false],
+    ['its row held by a run cut off', queue(false, 'running', 'waiting'), false],
+    ['paused', queue(true, 'done', 'waiting'), false],
+    ['one due', queue(false, 'done', 'waiting'), true],
+  ] as const) {
+    const seen = await activateWith({ queue: held });
+    assert.deepStrictEqual([seen.brought, seen.liveRead, seen.sockets], [false, read, []], what);
   }
 });
 

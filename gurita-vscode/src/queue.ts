@@ -77,7 +77,7 @@ export interface QueuedAction {
   readonly end?: QueuedEnd;
   /** The name of the variant its run was started in, noted only where that is not the one it was queued in, which could not be queued any more; its box names it. */
   readonly ranIn?: string;
-  /** Why the queue passed it over without a run, kept as it is skipped; its box tells it. */
+  /** Why the queue passed it over without a run, kept as it is skipped, or why it counts as stopped though no end of its run was told; its box tells it. */
   readonly note?: string;
 }
 
@@ -123,11 +123,11 @@ export function placeOf(queue: Queue, id: string): QueuePlace | undefined {
 
 /**
  * `queue` with its action of the id `id` in `state`, its run ended as `end` says, or with no `end`
- * where that tells nothing; everything else in it stays as it stands, but for the variant its run was
- * started in, which one set waiting again leaves behind.
+ * where that tells nothing; everything else in it stays as it stands, but for the note of an earlier
+ * state and for the variant its run was started in, which one set waiting again leaves behind.
  */
 export function inState(queue: Queue, id: string, state: ActionState, end: QueuedEnd = {}): Queue {
-  const marked = ({ end: _, ranIn, ...action }: QueuedAction): QueuedAction => ({
+  const marked = ({ end: _, note: __, ranIn, ...action }: QueuedAction): QueuedAction => ({
     ...action,
     state,
     ...(ranIn === undefined || state === 'waiting' ? {} : { ranIn }),

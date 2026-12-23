@@ -96,6 +96,7 @@ test("the line after the state is the variant's name while an action waits and h
   assert.strictEqual(skipped.line, 'Its mission is already finished');
   assert.match(skipped.hover, /^Review requirements\nIts mission is already finished\n/);
   assert.strictEqual(boxOf({ state: 'stopped' }).line, 'Ended before it was done');
+  assert.strictEqual(boxOf({ state: 'stopped', note: 'Cut off' }).line, 'Cut off', 'a run whose end is not known is not said to have ended before it was done');
   assert.strictEqual(boxOf({ state: 'stopped', end: { line: 2, total: 4 } }).line, 'On line 2 of 4');
   assert.strictEqual(boxOf({ state: 'stopped', end: { line: 2, total: 4, skill: 'derive-tasks' } }).line, 'On line 2 of 4: derive-tasks');
 });

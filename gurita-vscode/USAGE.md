@@ -880,7 +880,7 @@ a burst of file changes into one re-read, and a mission's next step, its review-
 whether it is started no longer stay stale until you press **Refresh**. No other extension is used
 for it. The extension reads no mission and no idea and watches no file until the side-bar view
 is first shown or a Gurita command first runs, unless the project is connected to Discord (see
-Discord under The Settings window), in which case the read starts as the window opens; from then the read and the watch last until the
+Discord under The Settings window) or its queue holds an action ready to start, in which case the read starts as the window opens; from then the read and the watch last until the
 extension deactivates, kept current whether a window is shown, hidden, or closed, so a window
 shown or opened again draws the latest read at once. While the live missions cannot be read,
 every open window replaces its whole page with one line saying so,
@@ -2547,9 +2547,9 @@ project stays connected across restarts and reloads: in a window whose project h
 its server, and the ids of an earlier setup, with no **Disconnect** since and no earlier layout,
 the extension reads the live missions and opens the Gateway connection as the window opens, the
 bot coming online without the side-bar view or the Settings window being shown, and the connection
-closes with the window. In any other window the extension starts nothing at startup, reading no
-mission and opening no connection until the side-bar view is first shown or a Gurita command first
-runs, and in a native Windows window it does nothing at all.
+closes with the window. In any other window the extension opens no connection, and at startup it
+starts nothing and reads no mission until the side-bar view is first shown or a Gurita command first
+runs, unless the queue holds an action ready to start, and in a native Windows window it does nothing at all.
 
 Once the connection is opened, every open mission page shows its state in the title row, after
 its buttons: connected, reconnecting, or refused (see The mission windows).

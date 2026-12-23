@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import * as assert from 'node:assert';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
-import { ACTION_STATES, EMPTY_QUEUE, QUEUE_KEY, Queue, asRunning, inState, keepQueue, newQueueId, placeOf, readQueue, storedQueue } from '../queue';
+import { ACTION_STATES, EMPTY_QUEUE, QUEUE_KEY, Queue, asRunning, inState, keepQueue, newQueueId, passedOver, placeOf, readQueue, storedQueue } from '../queue';
 
 // The run queue's model and its store in `workspaceState`: a kept queue read back whole, and a
 // stored value not in form passed over, so that what is lost of it can only hold work back.
@@ -207,5 +207,6 @@ test('the variant an action ran in instead of its own is kept through its end, a
   assert.deepStrictEqual([placeOf(running, 'a4')?.action.state, noted(running)], ['running', 'claude']);
   assert.strictEqual(noted(inState(running, 'a4', 'stopped', { line: 1, total: 2 })), 'claude');
   assert.strictEqual(noted(inState(running, 'a4', 'waiting')), undefined);
+  assert.strictEqual(placeOf(inState(passedOver(QUEUE, 'a4', 'Gone'), 'a4', 'done'), 'a4')?.action.note, undefined, 'nor does the note of an earlier state stay');
   assert.deepStrictEqual(asRunning(QUEUE, 'a4'), inState(QUEUE, 'a4', 'running'), 'none is noted where its own ran');
 });
