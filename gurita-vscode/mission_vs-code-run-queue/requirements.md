@@ -108,5 +108,9 @@ What can be started from a spot can be queued from it. An action can be added in
 
 Finished actions and completed rows stay in place in the queue's window at full size, marked done, until the user removes them with a control that clears one completed row or everything done. Nothing done leaves by itself. A row whose mission's directory was removed by its finish keeps its noted title and path, and can open that finished mission's window.
 
+### Interactive actions queued
+
+An action can be queued only in a variant without an interactive line. One whose chosen variant holds such a line, a project's own recipe included, is refused with the reason and is started by hand as today. The test reads the variant's lines through the existing `isInteractive`, not the action's name, so an action whose line the user has switched to a headless form in the Settings window can be queued.
+
 ## Out of Scope
 
