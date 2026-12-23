@@ -1,11 +1,5 @@
 # TASKS TODO
 
-## Report A Reopened Task On Every Project
-
-Have the runner's task run report, on every project, the task whose session it reopens for the user, from the moment it is reopened until that task ends, through a file every task run is handed, with the progress file and Remote Control left to a project connected to Discord as today. The extension needs it to tell of a waiting task, of which it learns nothing today on a project not connected. Verified by runner tests under `gurita-vscode/runner_tests/` in both suite runs.
-
----
-
 ## Tell Of A Task Waiting For The User
 
 From the moment a task's session is reopened for the user, for every task run, started by hand or queued, on every project, show one notification that names the mission and the task with a button that brings the terminal forward, and until the task ends show the bell in place of the spinner on the mission's side-bar row, counted in the view's badge, and say in its page's status area that the task waits. Mark its action in the queue's window as waiting while the queue treats the run as still going, so the task holds only its own row and the rows that wait for it, and add nothing to the reopened session's line on a project not connected to Discord. Verified by run, tree, and page tests against the `vscode` stub and the DOM stand-in.

@@ -8,7 +8,9 @@ event names it, the runner looking at the session's run-local print file for tha
 session stands, or, when it was not read meanwhile, once the session has ended. A headless retry
 reopens the session by the same id and adds nothing, a session that left no id is not written, a file
 that cannot be written is reported in one line and the run goes on, and with no `--session-file`
-nothing is written.
+nothing is written. While a stopped task's session is reopened for the person, with no progress file
+and no Remote Control handed, FILE names that task too, as `reopened`, its title, harness, and the line
+its last headless session ended on, from before that session starts until the task ends.
 
 No real CLI is run. The driver is run through `runner.main` with the function that starts a task's
 headless session, its first one and its headless retry alike, `run_task_session`, replaced by a stub
@@ -310,6 +312,173 @@ def test_with_no_session_file_nothing_is_written(runner, capsys, monkeypatch, mi
     status, out = run(runner, capsys, mission, [*task, *DEFAULT, *CLOSE])
     assert status == 0, out
     assert sorted(os.listdir(tmp_path)) == before
+
+
+# A stopped task reopened for the person.
+
+
+REOPENED = "Add The Parser"
+LATER = "Write The Docs"
+HARNESSES = ("claude", "antigravity", "codex")
+
+
+def stopped_print(runner, harness, message, ran_to_end=True, status=0, interrupted=False):
+    """What a headless session on `harness` leaves that ended on `message`, its print naming its id."""
+    whole = {
+        "claude": f"Working.\n\n{message}\n",
+        "antigravity": agy_print("conversation-1", message),
+        "codex": codex_print("thread-1", message),
+    }
+    cut = {"claude": "", "antigravity": agy_first("conversation-1"), "codex": codex_first("thread-1")}
+    printed = whole[harness] if ran_to_end else cut[harness]
+    return runner.SessionPrint(status, ran_to_end, printed, message if harness == "codex" and ran_to_end else None, interrupted)
+
+
+class Reopening:
+    """The task run with its headless prints scripted and each session reopened for the person a
+    stand-in the person leaves at once, having completed the task when `completes` says so; it keeps
+    the session file as each headless and each reopened session found it at its start, and as it stood
+    when the run wrote its end file."""
+
+    def __init__(self, runner, capsys, monkeypatch, mission, session_file):
+        self.runner = runner
+        self.capsys = capsys
+        self.monkeypatch = monkeypatch
+        self.mission = mission
+        self.session_file = session_file
+
+    def document(self):
+        if not self.session_file.exists():
+            return None
+        return json.loads(self.session_file.read_text(encoding="utf-8"))
+
+    def run(self, prints, harness="claude", tasks=(REOPENED,), completes=False, answer=None, extra=(), handed=True):
+        left = list(tasks)
+        write_tasks(self.mission, *left)
+        if self.session_file.exists():
+            self.session_file.unlink()
+        scripted = list(prints)
+        self.headless, self.resumed, self.at_end = [], [], []
+
+        def take_out(title):
+            left.remove(title)
+            write_tasks(self.mission, *left)
+
+        def headless(line, values, run_dir, kept=None):
+            self.headless.append(self.document())
+            printed = scripted.pop(0)
+            if COMPLETED in printed.output:
+                take_out(values["GURITA_TASK_TITLE"])
+            return printed
+
+        class Left:
+            pid = 4242
+
+            def wait(self, timeout=None):
+                return 0
+
+        def reopened(line, values, **kwargs):
+            self.resumed.append((line, self.document()))
+            return Left()
+
+        def committed(reached, title):
+            if completes and title in left:
+                take_out(title)
+            return completes
+
+        real_end = self.runner.write_end_file
+
+        def end(path, document):
+            self.at_end.append(self.document())
+            return real_end(path, document)
+
+        with self.monkeypatch.context() as patch:
+            patch.setattr(self.runner, "run_task_session", headless)
+            patch.setattr(self.runner, "start_resumed_session", reopened)
+            patch.setattr(self.runner, "completion_committed", committed)
+            patch.setattr(self.runner, "read_answer", lambda: answer)
+            patch.setattr(self.runner, "write_end_file", end)
+            file = ["--session-file", str(self.session_file)] if handed else []
+            status, out = run(self.runner, self.capsys, self.mission, ["--default", harness, "opus", "high", *file, *extra])
+        assert not scripted, "every scripted session ran"
+        return status, out
+
+
+@pytest.fixture
+def reopening(runner, capsys, monkeypatch, mission, session_file):
+    return Reopening(runner, capsys, monkeypatch, mission, session_file)
+
+
+def waiting(harness, ended_on):
+    return {"title": REOPENED, "harness": harness, "ended_on": ended_on}
+
+
+@pytest.mark.parametrize("harness", HARNESSES)
+def test_a_reopened_task_the_person_leaves_is_named_until_it_stops_the_run(reopening, session_file, harness):
+    status, out = reopening.run([stopped_print(reopening.runner, harness, NO_MATCH)], harness=harness)
+    assert status == 1, out
+    [(line, found)] = reopening.resumed
+    assert found["reopened"] == waiting(harness, NO_MATCH), "it stands before the reopened session starts"
+    assert [each["title"] for each in found["sessions"]] == [REOPENED]
+    assert "--remote-control" not in line
+    assert reopening.at_end == [{"sessions": found["sessions"]}], "taken back before the end file is written"
+    assert reopening.document() == {"sessions": found["sessions"]}
+    assert os.listdir(session_file.parent) == ["sessions.json"], "nothing is left beside it, and no progress file"
+
+
+@pytest.mark.parametrize("harness", HARNESSES)
+def test_a_reopened_task_completed_is_no_longer_named_as_the_next_task_starts(reopening, harness):
+    runner = reopening.runner
+    prints = [stopped_print(runner, harness, NO_MATCH), stopped_print(runner, harness, COMPLETED)]
+    status, out = reopening.run(prints, harness=harness, tasks=(REOPENED, LATER), completes=True)
+    assert status == 0, out
+    assert [found["reopened"] for _, found in reopening.resumed] == [waiting(harness, NO_MATCH)]
+    assert all("reopened" not in (found or {}) for found in reopening.headless)
+    assert list(reopening.document()) == ["sessions"]
+    assert [each["title"] for each in reopening.document()["sessions"]] == [REOPENED, LATER]
+
+
+@pytest.mark.parametrize("harness", HARNESSES)
+def test_a_task_reopened_after_its_retry_or_at_the_question_names_the_line_it_last_ended_on(reopening, harness):
+    runner = reopening.runner
+    reopening.run([stopped_print(runner, harness, "Still at it."), stopped_print(runner, harness, NO_MATCH)], harness=harness)
+    assert [found["reopened"] for _, found in reopening.resumed] == [waiting(harness, NO_MATCH)]
+    assert "reopened" not in reopening.headless[1], "a headless retry is not the person's"
+    cut = stopped_print(runner, harness, "", ran_to_end=False, status=130, interrupted=True)
+    reopening.run([cut], harness=harness, answer="o")
+    ended = "Task session ended early, its shell exiting with status 130"
+    assert [found["reopened"] for _, found in reopening.resumed] == [waiting(harness, ended)]
+    assert "reopened" not in reopening.document()
+
+
+def test_a_connected_project_s_run_names_the_same_task_in_both_files(reopening, tmp_path):
+    progress = tmp_path / "progress.json"
+    seen = []
+    real = reopening.document
+    reopening.document = lambda: (seen.append(progress.exists() and json.loads(progress.read_text(encoding="utf-8"))), real())[1]
+    extra = ["--progress-file", str(progress), "--remote-control", "Name", str(tmp_path / "id")]
+    reopening.run([stopped_print(reopening.runner, "claude", NO_MATCH)], extra=extra)
+    [(line, found)] = reopening.resumed
+    assert "--remote-control Name" in line
+    assert found["reopened"] == waiting("claude", NO_MATCH)
+    assert seen == [False, waiting("claude", NO_MATCH), False], "the progress file stands as before"
+
+
+def test_naming_a_reopened_task_changes_nothing_the_terminal_shows(reopening, monkeypatch):
+    monkeypatch.setattr(reopening.runner, "new_session_id", lambda: "session-1")
+    with_it = reopening.run([stopped_print(reopening.runner, "claude", NO_MATCH)])
+    without_it = reopening.run([stopped_print(reopening.runner, "claude", NO_MATCH)], handed=False)
+    assert with_it == without_it
+    assert reopening.document() is None, "with no session file nothing is written"
+
+
+def test_a_reopened_task_that_cannot_be_named_is_reopened_all_the_same(reopening, tmp_path):
+    reopening.session_file = tmp_path / "no-such-directory" / "sessions.json"
+    status, out = reopening.run([stopped_print(reopening.runner, "claude", NO_MATCH)])
+    assert status == 1, out
+    assert len(reopening.resumed) == 1
+    failed = f"The session file {reopening.session_file} could not be written"
+    assert out.count(failed) == 3, "each write that failed is told in one line: the id's, the naming, the taking back"
 
 
 def test_the_option_is_listed_in_the_loop_help(runner, capsys):

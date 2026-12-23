@@ -262,7 +262,8 @@ reads all of it: on Claude Code as soon as the runner has chosen the UUID, befor
 and on Antigravity and Codex as soon as the print's first event names the id, the runner looking at
 the session's run-local print file five times a second for that event while the session stands, and
 only until it is read, or, when it was not read meanwhile, once the session has ended. FILE holds one
-JSON object, UTF-8 and indented, of one field:
+JSON object, UTF-8 and indented, of one field, a second one joining it only while a task waits on the
+person, below:
 
     {
       "sessions": [{"title": TITLE, "harness": HARNESS, "session_id": ID, "started": STARTED}, ...]
@@ -271,9 +272,23 @@ JSON object, UTF-8 and indented, of one field:
 `sessions` holds one entry per task whose session id the run has known, in the order known, a task
 known again taking the place of its earlier entry at the end, each entry's `started` the moment the
 run reached its task, the number its sessions hold as `GURITA_STARTED`; a headless retry and an
-interactive resume reopen the session by the same id, so they add nothing. A session that left no id is not
+interactive resume reopen the session by the same id, so they add no entry. A session that left no id is not
 written. A file that cannot be written is reported in one line once the session has ended, and the
 run goes on. With no `--session-file` nothing is written.
+
+FILE also tells of the task waiting on the person, on every run handed it, with no `--progress-file`
+needed. As the run reopens a stopped task's session for the person, before that session starts, it
+writes FILE afresh with a second field, `reopened`, beside `sessions`, and as that task ends,
+completed or stopping the run, it writes FILE afresh without it, before any later task starts and
+before the end file is written:
+
+    {
+      "sessions": [...],
+      "reopened": {"title": TITLE, "harness": HARNESS, "ended_on": TEXT or null}
+    }
+
+Its three fields are those the progress file below holds for the same task. FILE holds `reopened`
+only while the person's session is open. A write that fails is reported in one line, and the run goes on.
 
 `chain` and `assign` take `--session-file FILE` too, and write FILE in the same way and form, an
 entry naming the step in place of a task's title:
@@ -1889,12 +1904,14 @@ class SessionFile:
     """The session file a task run was handed with `--session-file`, or none: each time a task's
     session id is known the whole file is written afresh, at once, holding every session the run
     has reported, each with the moment the run reached its task, in the order reported, a task
-    reported again taking the place of its earlier entry at the end; the line reporting a failure,
-    or None, is what `report` gives back."""
+    reported again taking the place of its earlier entry at the end. While a stopped task's session is
+    reopened for the person the file holds that task too, as `reopened`, from `reopen` to
+    `take_back_reopened`. The line reporting a failure, or None, is what each of the three gives back."""
 
     def __init__(self, path: Optional[str]) -> None:
         self.path = path
         self.sessions: List[Dict[str, object]] = []
+        self.reopened: Optional[Dict[str, object]] = None
         self.lock = threading.Lock()
 
     def report(self, title: str, harness: str, session_id: str, started: int) -> Optional[str]:
@@ -1903,7 +1920,28 @@ class SessionFile:
         with self.lock:
             self.sessions = [each for each in self.sessions if each["title"] != title]
             self.sessions.append({"title": title, "harness": harness, "session_id": session_id, "started": started})
-            return write_whole(self.path, {"sessions": self.sessions}, SESSION_FILE_PREFIX, "The session file")
+            return self.write()
+
+    def reopen(self, title: str, harness: str, ended_on: Optional[str]) -> Optional[str]:
+        """Name the task whose session is about to be reopened for the person."""
+        with self.lock:
+            self.reopened = reopened_document(title, harness, ended_on)
+            return self.write()
+
+    def take_back_reopened(self) -> Optional[str]:
+        """Name no reopened task any more, the one named having ended."""
+        with self.lock:
+            self.reopened = None
+            return self.write()
+
+    def write(self) -> Optional[str]:
+        """Write the whole file afresh, when the run was handed one, `lock` being held."""
+        if self.path is None:
+            return None
+        document: Dict[str, object] = {"sessions": self.sessions}
+        if self.reopened is not None:
+            document["reopened"] = self.reopened
+        return write_whole(self.path, document, SESSION_FILE_PREFIX, "The session file")
 
 
 class KeptPrints:
@@ -2611,9 +2649,10 @@ def run_took_line(started: int) -> str:
 
 
 def reopened_document(title: str, harness: str, ended_on: Optional[str]) -> Dict[str, object]:
-    """The JSON object a task run's progress file holds while a stopped task's session is reopened for
-    the person: the task's title, its harness, and the line its last headless session is reported as
-    having ended on, the end file's `ended_on` for a run stopped at it, or None."""
+    """The JSON object a task run's progress file holds, and its session file as `reopened`, while a
+    stopped task's session is reopened for the person: the task's title, its harness, and the line its
+    last headless session is reported as having ended on, the end file's `ended_on` for a run stopped
+    at it, or None."""
     return {"title": title, "harness": harness, ENDED_ON_FIELD: ended_on}
 
 
@@ -2662,11 +2701,12 @@ def carry_out_task(
     """Carry one reached task to its end for the run, its headless session, its one headless retry,
     and its interactive resume, every session holding `started`, the moment the run reached it, and
     the task judged against `reached`, the HEAD recorded then; how the task stopped the run, None
-    when the task completed. With `progress_file`, the file stands, naming the task, its harness, and
-    the line its session ended on, from the moment its session is reopened for the person until the
-    task ends. With `remote` a Claude Code session reopened for the person is reopened for Remote
-    Control too, and with `end_session_file` it is ended when that request file stands, the task then
-    judged as when the person leaves the session (see `resume_task`)."""
+    when the task completed. From the moment its session is reopened for the person until the task
+    ends, the session file of `sessions` names the task, its harness, and the line its session ended
+    on, and with `progress_file` that file stands, naming the same. With `remote` a Claude Code
+    session reopened for the person is reopened for Remote Control too, and with `end_session_file`
+    it is ended when that request file stands, the task then judged as when the person leaves the
+    session (see `resume_task`)."""
     end = run_task(mission, title, chosen, started, fixed, sessions, prints)
     say(end.printed)
     if not end.completed and end.session_id is None:
@@ -2689,8 +2729,10 @@ def carry_out_task(
             return TaskStop(ending, end.ended_on)
     say(reopened_notice(title, end.session_id))
     completed_now = partial(completion_committed, reached, title)
-    # Settled before the progress file names the session, so no request made for this one is removed.
+    # Settled before either file names the session, so no request made for this one is removed.
     request = request_to_look_for(end_session_file, chosen)
+    failure = sessions.reopen(title, chosen.harness, end.ended_on)
+    say([failure] if failure is not None else [])
     write_reopened(progress_file, title, chosen.harness, end.ended_on)
     try:
         resumed = resume_task(mission, title, chosen, end.session_id, started, completed_now, remote, request)
@@ -2705,6 +2747,8 @@ def carry_out_task(
         return None
     finally:
         take_back_reopened(progress_file)
+        failure = sessions.take_back_reopened()
+        say([failure] if failure is not None else [])
 
 
 def run_loop(
@@ -3236,7 +3280,8 @@ def build_parser() -> argparse.ArgumentParser:
         "before a task, when that file stands as the run is about to start the task, once the "
         "task before it has fully ended, its retry and its resume included. With --session-file, "
         "write each task's title, harness, session id, and started moment into that file as soon as "
-        "the id is known. "
+        "the id is known, and name in it the task whose session is reopened for the person until "
+        "that task ends. "
         "With --print-dir, keep each Antigravity task's headless print, its retry's included, in "
         "that directory.",
     )
@@ -3285,7 +3330,8 @@ def build_parser() -> argparse.ArgumentParser:
         help="the session file: written whole afresh each time a task's session id is known, on "
         "Claude Code when the runner chooses it and on Antigravity and Codex when the print's first "
         "event names it, holding each task's title, harness, session id, and started moment (whole "
-        "seconds since the Unix epoch) reported so far",
+        "seconds since the Unix epoch) reported so far, and, while a stopped task's session is "
+        "reopened for the person, that task's title, harness, and ended_on as reopened",
     )
     loop.add_argument(
         "--print-dir",

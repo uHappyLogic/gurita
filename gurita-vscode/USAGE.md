@@ -1435,7 +1435,7 @@ Antigravity task's headless print (see Showing a task's thinking below).
   restart.
 - **The latest one only.** A task keeps only its latest session: a task started again after a
   stopped run, or a paused one, keeps the session of its newest run in place of the earlier one.
-  A headless retry and an interactive resume reopen the same session, so they change nothing.
+  A headless retry and an interactive resume reopen the same session, so they change no kept session.
 - **Nothing in the project.** Nothing is written into the project's tree for it, and no commit
   carries the session: no trailer names it in the task's `Task-completion:` commit, whose
   `Gurita-Duration:` comes from the sessions' own `GURITA_STARTED`, not from this file. The kept
@@ -3903,9 +3903,28 @@ once the session has ended. The file holds one JSON object:
 with one entry per task whose session id the run has known, in the order known, a task known again
 taking the place of its earlier entry at the end, each entry's `started` the moment the run reached
 its task, as its sessions hold it in `GURITA_STARTED`. A headless retry and an interactive resume reopen
-the same session by the same id, so they add nothing, and a session that left no id is not written.
+the same session by the same id, so they add no entry, and a session that left no id is not written.
 A file that cannot be written is told in one line once the session has ended, and the run goes on.
 A run handed no `--session-file` writes nothing.
+
+The same file tells of a task that waits on you. From the moment the run reopens a stopped task's
+session for you until that task ends, completed or stopping the run, the file holds a second field,
+`reopened`, beside `sessions`:
+
+```
+{
+  "sessions": [
+    {"title": "Add The Parser", "harness": "claude", "session_id": "0b7c…", "started": 1795791005}
+  ],
+  "reopened": {"title": "Add The Parser", "harness": "claude", "ended_on": "No task matches the given name."}
+}
+```
+
+Its three fields are those the progress file holds for the same task (see The progress file below),
+but the session file needs no Discord: the extension hands it to every task run it starts, on every
+project. The run writes the file with `reopened` before your session starts and without it as the task
+ends, before it goes on to another task or writes its end file. A write that fails is told in one line,
+and the run goes on.
 
 To keep each Antigravity task's print beyond its session, hand `--print-dir` a folder outside the
 project, as the extension hands `~/.gurita/antigravity-prints` (see Showing a task's thinking above);
@@ -4031,7 +4050,8 @@ starts on an existing idea, only while the project is connected as the run start
 and its end, those of **Derive and complete tasks** included, and the task run's tasks handed to you
 so reach the mission's post and the `needs-you` inbox, and an idea's open session the idea's post and
 its stopped run the same inbox (see Discord under The Settings window). No run of a project not
-connected is handed it, and no run that belongs to neither, **New idea**'s included. Neither the mission page nor the status area reads what it adds. With or without it the
+connected is handed it, a task reopened for you being told there through the session file alone (see
+The task run above), and no run that belongs to neither, **New idea**'s included. Neither the mission page nor the status area reads what it adds. With or without it the
 terminal shows exactly the same.
 
 With the option the end file holds a fifth field, `ended_on`, the line a stopped run ended on as
