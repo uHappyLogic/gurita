@@ -698,6 +698,36 @@
   </open-question>
   <open-question id="Variant of a queued action">
     <question>Each action has variants, the one its button runs is remembered per mission or per project, and a variant&apos;s lines can be edited in the Settings window at any time. Which variant does a queued action run: the one chosen as it was queued, kept with the action, or the one selected for that action when its turn comes, and are the variant&apos;s lines those of the queueing or those that stand at the start?</question>
+    <alternative id="Kept variant with current lines">
+      The queued action keeps the name of the variant chosen as it was queued, whatever is selected for that action elsewhere afterwards. The variant&apos;s lines are read from the recipes when the action starts, with every edit made in the Settings window by then. A kept variant that was deleted or renamed meanwhile falls back on the recipe&apos;s default, as a remembered selection does today.
+      <advantage>Each queued action runs the variant the user saw when lining it up, so two rounds of one action on one mission can run on different variants, while a model or effort corrected in the Settings window still reaches everything that waits. It also works for a mission not made yet, which has no path to remember a selection under.</advantage>
+      <drawback>What runs can still differ from what was queued: an edit made for another purpose changes the waiting actions too, and a rename or deletion moves them to the default. Moving many waiting actions to another variant means changing each one, as far as the queue lets a queued action be changed.</drawback>
+    </alternative>
+    <alternative id="Kept variant with kept lines">
+      The queued action keeps both the variant chosen as it was queued and a copy of its lines as they stood then, placeholders unfilled until the start. Later selections, edits, renames, and deletions do not touch it.
+      <advantage>The run is exactly the one that was queued, so nothing done in the Settings window or on a page while the queue works can change, break, or redirect an action already lined up.</advantage>
+      <drawback>A correction no longer reaches what waits: a wrong model, a harness since disabled, or lines changed by an extension update run as they were, and each action must be queued again. The promise is also partial, since the shipped Complete tasks variant holds no lines and its tasks&apos; assignments, like those of the task run ending Derive and complete tasks, are resolved only at the start.</drawback>
+    </alternative>
+    <alternative id="Selection at start">
+      The queued action names only the action. When its turn comes it runs the variant then selected for that action, remembered per mission, per alternative for Answer with this alternative, or per project for an idea&apos;s actions, and otherwise the recipe&apos;s default, with the lines as they stand at that moment.
+      <advantage>A queued action behaves as a click on its button at that moment would, by the rule the extension already has, and one change of a selection redirects every waiting action it applies to, with no variant stored in the queue.</advantage>
+      <drawback>A variant picked in a dropdown for one run by hand silently changes the waiting actions too, for an idea&apos;s actions across every idea of the project. Two rounds of one action on one mission cannot use different variants, and actions queued for a mission not made yet can only run the default, as no selection stands under its path.</drawback>
+    </alternative>
+    <alternative id="Selection unless pinned, current lines">
+      A queued action follows the selection standing when its turn comes, unless the user pins a variant on that action, which it then keeps by name. The lines are read at the start in both cases.
+      <advantage>The common case needs no choice and follows the page&apos;s dropdowns, while a single action can still be given a variant of its own, such as a second review round on a stronger model, or an action on a mission not made yet.</advantage>
+      <drawback>Two rules stand side by side, so the window must show for each action whether it follows or is pinned, and an unpinned action still changes unnoticed when a selection is changed for a run by hand.</drawback>
+    </alternative>
+    <alternative id="Selection unless pinned, pin keeps lines">
+      A queued action follows the selection and the lines standing when its turn comes, unless the user pins it. A pinned action keeps both its variant and a copy of the lines as they stood at the pinning.
+      <advantage>The user decides per action between staying current and being fixed exactly, so only a run that must not change is shut off from later edits.</advantage>
+      <drawback>It is the most to build and to explain: the queue stores lines for some actions and none for others, a pinned action misses corrections made in the Settings window, and an unpinned one can still change unnoticed.</drawback>
+    </alternative>
+    <alternative id="Recipe default at start">
+      The queue has no choice of variant: every queued action runs its recipe&apos;s default as it stands when its turn comes, the one picked in the Settings window or otherwise the recipe&apos;s first variant, with its current lines. Selections remembered on pages and rows count only for runs started by hand.
+      <advantage>One place, the Settings window, decides what every queued run uses, the same for all missions and ideas including those not made yet, and picking a variant for a run by hand never affects the queue.</advantage>
+      <drawback>A mission or an idea cannot be queued on a variant other than the default, so a selection the user already made on its page is ignored, and changing the default for one queued action changes it for every other action of that recipe, in every project.</drawback>
+    </alternative>
   </open-question>
   <open-question id="Answer without its question">
     <question>A queued answer, chosen alternative, or idea input names its open question by Short Title, and an action before it in the row may have removed that question or replaced its alternatives, so that the run would stop without recording anything. What does the queue do with such an action and its typed text: skip it and go on, or hold the row, and is the text kept for the user?</question>
