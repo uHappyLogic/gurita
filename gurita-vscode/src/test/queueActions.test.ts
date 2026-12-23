@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import * as assert from 'node:assert';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
-import { RowAction, actionKind, actionSubject, rowActions } from '../queueActions';
+import { RowAction, TASK_SKILLS, actionKind, actionSubject, doesTaskWork, rowActions } from '../queueActions';
 import { mergeRecipes, parseOwnRecipes, parseProjectRecipes, parseShippedRecipes } from '../recipes';
 
 // The list of actions a row of the queue can be given, over the shipped recipes with a project's and
@@ -75,6 +75,37 @@ test("an action runs on the row's own mission or idea, one on the idea of a miss
   assert.deepStrictEqual([actionSubject(idea, promote), actionSubject(idea, finish)], [{ kind: 'idea', path: 'ideas/one/' }, undefined]);
   assert.deepStrictEqual([actionSubject(mission, promote), actionSubject(mission, finish)], [undefined, { kind: 'mission', path: 'mission_one/' }]);
   assert.deepStrictEqual(actionSubject({ ...mission, idea: 'ideas/one/' }, promote), { kind: 'idea', path: 'ideas/one/' });
+});
+
+test('an action does task work by the skills its lines run, whatever its name, and by the task run it is or ends in', () => {
+  const project = parseProjectRecipes(
+    [
+      ['Finish mission', 'and derive', '$gurita:derive-tasks --mission <path>'],
+      ['Derive tasks', 'review alone', '$gurita:review-mission-requirements --mission <path>'],
+      ['Add one', 'only', '$gurita:submit-task --mission <path> Tidy up'],
+    ].map(([name, variant, prompt]) => `### ${name}\n\n#### ${variant}\n\`\`\`\ncodex exec '${prompt}';\n\`\`\`\n`).join('\n'),
+    'project.md',
+  );
+  const does = rowActions('idea', mergeRecipes(SHIPPED, [], project)).flatMap((each) =>
+    each.kind === 'recipe' ? each.variants.filter((variant) => doesTaskWork(each.recipe, variant)).map((variant) => `${each.name}: ${variant.name}`) : [],
+  );
+  assert.deepStrictEqual(does, [
+    'Derive tasks: answer, derive',
+    'Derive and complete tasks: answer, derive, assign, complete',
+    'Complete tasks: per-task assignment',
+    'Finish mission: and derive',
+    'New task: fable high',
+    'Add one: only',
+  ]);
+});
+
+test("the task skills are those the plugin's scope gate stops, but for the conversation that adds a task only on a confirmed plan, and the one that hands over to such a skill", () => {
+  const skills = path.join(__dirname, '..', '..', '..', 'core', 'skills');
+  const gated = fs.readdirSync(skills).filter((name) => {
+    const file = path.join(skills, name, 'SKILL.md');
+    return fs.existsSync(file) && fs.readFileSync(file, 'utf8').includes('check-scope-gate.md');
+  });
+  assert.deepStrictEqual([...TASK_SKILLS, 'discuss-in-mission-context'].sort(), [...gated, 'discuss-new-task'].sort());
 });
 
 test('the module imports nothing from vscode', () => {

@@ -1504,3 +1504,157 @@ test('an answer whose question document cannot be read stays waiting with the ca
   }
   await begin();
 });
+
+const GATE = path.join(home, 'gate.json');
+const GATE_STUB = path.join(home, 'gate_stub.py');
+/** Stands while a gate told to `ask` is being read, which lasts until the test removes it. */
+const ASKED = path.join(home, 'gate_asked');
+
+/**
+ * Runs `check` with the scope gate's read stubbed, every other read of the missions tool being its
+ * own: `gate` has it print `held` for ALPHA, on stderr with a failure where it opens on `Error:`, and
+ * undefined frees it; for every other mission it is free. One told to `ask` reads free once `ASKED` is removed, or after a few seconds.
+ */
+async function withGate(check: (gate: (held: string | undefined) => void) => Promise<void>): Promise<void> {
+  const tool = PACKAGED['bundled/missions.py'];
+  fs.writeFileSync(
+    GATE_STUB,
+    `import json, os, sys, time
+if sys.argv[1] != "gate":
+    os.execv(sys.executable, [sys.executable, ${JSON.stringify(tool)}] + sys.argv[1:])
+held = json.load(open(${JSON.stringify(GATE)})) if sys.argv[2] == ${JSON.stringify(ALPHA)} else ""
+if held.startswith("Error:"):
+    sys.exit(held)
+if held == "ask":
+    open(${JSON.stringify(ASKED)}, "w").close()
+    until = time.monotonic() + 5
+    while os.path.exists(${JSON.stringify(ASKED)}) and time.monotonic() < until:
+        time.sleep(0.01)
+else:
+    sys.stdout.write(held)
+`,
+  );
+  const gate = (held: string | undefined): void => fs.writeFileSync(GATE, JSON.stringify(held ?? ''));
+  gate(undefined);
+  await begin();
+  PACKAGED['bundled/missions.py'] = GATE_STUB;
+  try {
+    await check(gate);
+  } finally {
+    gate(undefined);
+    fs.rmSync(ASKED, { force: true });
+    await begin();
+    PACKAGED['bundled/missions.py'] = tool;
+  }
+}
+
+const DERIVE = ['Derive tasks', 'answer, derive'] as const;
+const EXECUTE = ['Complete tasks', 'per-task assignment'] as const;
+const PREPARE = ['Derive and complete tasks', 'answer, derive, assign, complete'] as const;
+
+test("task work whose scope another started mission holds stays waiting, its box naming the holder, and starts by itself once the holder's finish landed", async () => {
+  fs.writeFileSync(path.join(root, ALPHA, 'TASKS_TODO.md'), taskList('Build It'));
+  fs.writeFileSync(RECIPES, `${NIGHTLY}\n### Add one\n\n#### only\n\`\`\`\nclaude -p "/gurita:submit-task --mission <path> Tidy up" --model "opus" --effort high;\n\`\`\`\n`);
+  await withGate(async (gate) => {
+    for (const [at, [recipe, variant]] of [DERIVE, PREPARE, EXECUTE, ['Add one', 'only'] as const].entries()) {
+      const holder = `mission_holder-${at}/`;
+      await define(holder);
+      fs.writeFileSync(path.join(root, holder, 'requirements.md'), `# The holder ${at}\n\n## Goal\n\nA goal.\n`);
+      git('commit', '-q', '-a', '-m', 'Name it');
+      gate(`${holder}\n`);
+      pane.refreshMissions(context);
+      await calm();
+      // The holder's own Finish mission is queued nowhere.
+      await begin(row(ALPHA, act('a1', recipe, variant), act('a2', ...FINISH)), row(BETA, act('b1', ...FINISH, { waitsFor: 'a1' })), row(IDEAS[0], act('i1', ...REVIEW_IDEA)));
+      const cause = `Its scope is held by The holder ${at}`;
+      await until(() => laneOf(ALPHA)?.boxes[0].line === cause, `the holder ${recipe} waits for is named`);
+      await until(() => states().i1 === 'running', 'a row that does not depend on it goes on');
+      pane.refreshMissions(context);
+      await calm();
+      assert.deepStrictEqual(states(), { a1: 'waiting', a2: 'waiting', b1: 'waiting', i1: 'running' }, 'it holds its place for as long as the hold lasts');
+      assert.deepStrictEqual([terminals.length, laneOf(ALPHA)?.boxes[0].hover.includes(cause), errors, notices], [1, true, [], []]);
+
+      gate(undefined);
+      removeAt(holder, `Mission-finish: ${holder}\n\nThe holder\n\n- It was built.`);
+      pane.refreshMissions(context);
+      await until(() => states().a1 === 'running', `${recipe} started once the scope is free`);
+      assert.notStrictEqual(laneOf(ALPHA)?.boxes[0].line, cause);
+    }
+  });
+  fs.writeFileSync(path.join(root, ALPHA, 'TASKS_TODO.md'), taskList());
+  fs.writeFileSync(RECIPES, NIGHTLY);
+});
+
+test('reviews, picks, answers, Auto-assign, and Finish mission start under a held scope', async () => {
+  fs.writeFileSync(path.join(root, ALPHA, 'TASKS_TODO.md'), taskList('Build It'));
+  fs.writeFileSync(GUIDELINE, 'Give it to anyone.\n');
+  await withGate(async (gate) => {
+    gate(`${BETA}\n`);
+    await withQuestions(QUESTIONS, async () => {
+      const free = [
+        act('a1', ...REVIEW),
+        act('a2', 'Approve picks and review again', 'answer, review, alternatives, picks'),
+        act('a3', ...ANSWER, { values: { 'Short Title': 'Which cache', 'answer text': 'On disk.' } }),
+        act('a4', ...CHOOSE, { values: { 'Short Title': 'Which cache', 'Alternative Id': 'A2' } }),
+        act('a5', ...FINISH),
+        act('a6', '', '', { run: { kind: 'autoAssign' } }),
+      ];
+      await begin(row(ALPHA, ...free));
+      for (const { id } of free) {
+        await until(() => states()[id] === 'running', `${id} started`);
+        endRun(ALPHA);
+      }
+    });
+  });
+  fs.rmSync(GUIDELINE);
+  fs.writeFileSync(path.join(root, ALPHA, 'TASKS_TODO.md'), taskList());
+});
+
+test('task work whose scope gate cannot be checked stays waiting with the cause, and starts once the gate reads free', async () => {
+  await withGate(async (gate) => {
+    gate('Error: the repository is a shallow clone');
+    await begin(row(ALPHA, act('a1', ...DERIVE)));
+    await until(() => laneOf(ALPHA)?.boxes[0].line === 'Whether its scope is held could not be checked: Error: the repository is a shallow clone', 'the cause is shown');
+    assert.deepStrictEqual([states(), terminals.length], [{ a1: 'waiting' }, 0]);
+    gate(undefined);
+    pane.refreshMissions(context);
+    await until(() => states().a1 === 'running', 'it starts');
+  });
+});
+
+test('the gate is read once ahead of the whole action, so a scope held since keeps back none of the runs that follow its chain', async () => {
+  fs.writeFileSync(path.join(root, ALPHA, 'TASKS_TODO.md'), taskList('Build It'));
+  await withGate(async (gate) => {
+    await begin(row(ALPHA, act('a1', ...PREPARE), act('a2', ...EXECUTE)));
+    await until(() => terminals.length === 1, 'the chain started');
+    gate(`${BETA}\n`);
+    fs.writeFileSync(option(terminals[0], '--finished-file'), '');
+    endRun(ALPHA);
+    await until(() => terminals.length === 2, 'the task run followed');
+    assert.deepStrictEqual([terminals[1].args[1], states()], ['loop', { a1: 'running', a2: 'waiting' }]);
+    endRun(ALPHA);
+    await until(() => laneOf(ALPHA)?.boxes[1].line === `Its scope is held by ${BETA}`, 'the next action reads it afresh');
+    assert.deepStrictEqual([terminals.length, states()], [2, { a1: 'done', a2: 'waiting' }]);
+  });
+  fs.writeFileSync(path.join(root, ALPHA, 'TASKS_TODO.md'), taskList());
+});
+
+test('an action changed while its gate is read starts as it is by then, and one removed meanwhile does not start', async () => {
+  await withGate(async (gate) => {
+    for (const actions of [[act('a1', ...PREPARE)], []]) {
+      await begin();
+      gate('ask');
+      await begin(row(ALPHA, act('a1', ...DERIVE)));
+      await until(() => fs.existsSync(ASKED), 'the gate is being read');
+      stored.set(model.QUEUE_KEY, { paused: false, rows: [row(ALPHA, ...actions)] });
+      gate(undefined);
+      fs.rmSync(ASKED);
+      if (actions.length > 0) {
+        await until(() => states().a1 === 'running', 'it started');
+      } else {
+        await new Promise((resolve) => setTimeout(resolve, 500));
+      }
+      assert.deepStrictEqual([terminals.map(({ name }) => name), errors], [actions.map(() => `Gurita: Derive and complete tasks (${ALPHA})`), []]);
+    }
+  });
+});

@@ -7,12 +7,14 @@
 // sorted, or marked for not fitting the step, since the skills' own stops guard the order. An action
 // is left out only when no variant of it could ever run there, each holding no line or a placeholder
 // nothing fills. Which of its variants the queue takes is `queueVariants.ts`'s to say. What a queued
-// action runs on, the row's mission or its idea, is told here too (`actionSubject`). This module
+// action runs on, the row's mission or its idea, is told here too (`actionSubject`), and whether it
+// derives, adds, or completes tasks (`doesTaskWork`), which a held scope keeps back. This module
 // imports nothing from `vscode`.
 
 import { AUTO_ASSIGN_ACTION } from './autoAssign';
+import { readSkill } from './lineValues';
 import type { QueueRow, QueuedRun, RowKind } from './queue';
-import { BUTTON_RECIPES, Recipe, Variant, buttonAction, isTaskRun } from './recipes';
+import { BUTTON_RECIPES, Recipe, Variant, buttonAction, endsInTaskRun, isTaskRun } from './recipes';
 import { IDEA_BUTTONS, MISSION_ACTIONS, QUESTION_BUTTONS } from './typedValues';
 
 /** The values an action is queued with beyond its row's path, by placeholder: those `selected` from what it is queued on, and those `typed`. */
@@ -63,6 +65,18 @@ const RECORDING_RECIPES: readonly string[] = [BUTTON_RECIPES.answerQuestion, BUT
 /** Whether `run` records an answer, a chosen alternative, or an input on an open question. */
 export function recordsOnQuestion(run: QueuedRun): boolean {
   return run.kind === 'recipe' && RECORDING_RECIPES.includes(run.recipe);
+}
+
+/** The skills that derive, add, or complete a mission's tasks, and so stop while another started mission holds its scope. */
+export const TASK_SKILLS: readonly string[] = ['derive-tasks', 'submit-task', 'discuss-new-task', 'complete-task', 'complete-all-tasks'];
+
+/**
+ * Whether an action running `variant` of `recipe` derives, adds, or completes tasks: one of its lines
+ * runs a skill that does, whatever the recipe is called, or it is or ends in the task run, whose
+ * lines the extension composes itself.
+ */
+export function doesTaskWork(recipe: Recipe, variant: Variant): boolean {
+  return isTaskRun(recipe, variant) || endsInTaskRun(recipe, variant) || variant.lines.some((line) => TASK_SKILLS.includes(readSkill(line) ?? ''));
 }
 
 /** Whether what `run` runs is an action on a mission or on an idea. */

@@ -1,5 +1,6 @@
 // The reads of what would stop a run of a mission before it is started, made with the mission's
 // other facts on every re-read, from which its page draws one notice per condition while it holds.
+// The queue's engine reads the gate by itself just before it starts an action's task work.
 // The scope gate: the bundled missions tool's `gate <path>` run with `python3` from the project
 // root, the plugin's own check before every run that derives, adds, or completes tasks, the scope
 // counting as closed whenever the call prints anything on either stream or exits non-zero, a

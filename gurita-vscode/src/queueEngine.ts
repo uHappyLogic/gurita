@@ -19,6 +19,12 @@
 // one, or the alternative, is gone, the action is passed over as not recorded, with nothing told but
 // in its box, and its row goes on.
 //
+// An action that derives, adds, or completes tasks (`doesTaskWork`) has its mission's scope gate read
+// last of all, once, ahead of everything it runs (`closedScope`). While another started mission holds
+// the scope, or the gate could not be checked, it stays waiting with that cause, the holder named, and
+// is looked at again as any held action is, the holder's finish commit setting off a re-read. No other
+// action reads the gate, nor does a run started by hand.
+//
 // The row of an idea goes on as the row of the mission its promotion makes, whoever started that one:
 // at each re-read kept, once no run goes on the idea and its handover mark names a mission the read
 // lists (`followPromotions`), also under a pause. An action on that mission whose turn comes while
@@ -51,7 +57,7 @@ import { AUTO_ASSIGN_ACTION } from './autoAssign';
 import { startOnIdea } from './ideaWindow';
 import { ClickBehindRun, missionAutoAssign, onClickBehindRun, onSessionRead, onStartingSelection, queuedPromotion, readRecipeList, runListed, sessionRead, sessionRoot, untilReadSettled } from './pane';
 import { ActionState, Queue, QueuePlace, QueueRow, QueuedEnd, asRunning, inState, keepQueue, newQueueId, passedOver, storedQueue } from './queue';
-import { PATH_PLACEHOLDERS, actionKind, actionSubject, recipeAction } from './queueActions';
+import { PATH_PLACEHOLDERS, actionKind, actionSubject, doesTaskWork, recipeAction } from './queueActions';
 import { actionName, placeName } from './queueBoxes';
 import { NewAction, addBehindRun, goOnAsMission, takeHandRun } from './queueChanges';
 import { dueActions } from './queueDue';
@@ -61,6 +67,7 @@ import { variantToStart } from './queueVariants';
 import { changeQueue, onQueueChanged, postQueue, queueKept, showHeld } from './queueWindow';
 import { BUTTON_RECIPES, ONE_BLOCK_VARIANT, variantEntry } from './recipes';
 import { RunSubject, SubjectRun, SubjectRunEnd, SubjectRunListener, runningIdeas, runningMissions } from './runs';
+import { readGate } from './stops';
 
 /** How often, in milliseconds, an action whose recipe has no variant to be queued in is looked at afresh. */
 export const UNFIT_POLL_MS = 2000;
@@ -69,6 +76,14 @@ export const UNFIT_POLL_MS = 2000;
 interface Hold {
   readonly cause: string;
   readonly unfit?: true;
+}
+
+/** How a due action is started: `run` starts it, `ranIn` names its variant where that is not its kept one, and `taskWork` is set where a held scope keeps it back. */
+interface Start {
+  /** Starts the action as its button does, and gives back the words a refusal is told in. */
+  readonly run: () => string | undefined;
+  readonly ranIn?: string;
+  readonly taskWork?: true;
 }
 
 /** The timer looking again at the actions held as `unfit`, standing while there is one. */
@@ -290,12 +305,26 @@ function freePlace(queue: Queue, id: string): QueuePlace | undefined {
   return place === undefined || busy(place.row) ? undefined : place;
 }
 
+const HOLDERS = new Intl.ListFormat('en', { type: 'conjunction' });
+
+/** Why the scope gate of the mission at `mission`, in the project at `root`, keeps its task work back, read afresh, or undefined while it is free. */
+async function closedScope(context: vscode.ExtensionContext, root: string, mission: string): Promise<string | undefined> {
+  const gate = await readGate(root, context.asAbsolutePath('bundled/missions.py'), mission);
+  if (gate.state === 'free') {
+    return undefined;
+  }
+  return gate.state === 'held'
+    ? `Its scope is held by ${HOLDERS.format(gate.holders.map((path) => titleOf({ kind: 'mission', path })))}`
+    : `Whether its scope is held could not be checked: ${gate.cause}`;
+}
+
 /**
  * Starts the action of the id `id`, in the project at `root`, where it is still due, nothing goes on
  * its mission or idea, that one still stands, with the question it records on, and a variant of its
  * recipe can be queued. Where its mission or idea ended, or that question is gone, it is passed over
  * instead, and where the mission or idea is gone otherwise, or the mission is not made yet, or the
- * questions cannot be read, or no variant can be queued, the cause it is held for is given back.
+ * questions cannot be read, or no variant can be queued, or its task work finds the scope held, the
+ * cause it is held for is given back.
  */
 async function startDue(context: vscode.ExtensionContext, root: string, id: string): Promise<Hold | undefined> {
   const found = freePlace(storedQueue(context.workspaceState), id);
@@ -309,8 +338,8 @@ async function startDue(context: vscode.ExtensionContext, root: string, id: stri
   }
   const subject = await readSubject(root, context.asAbsolutePath('bundled/missions.py'), at);
   // The user or a run may have changed the queue while the subject was read.
-  const queue = storedQueue(context.workspaceState);
-  const place = freePlace(queue, id);
+  let queue = storedQueue(context.workspaceState);
+  let place = freePlace(queue, id);
   if (place === undefined) {
     return undefined;
   }
@@ -333,7 +362,20 @@ async function startDue(context: vscode.ExtensionContext, root: string, id: stri
   if (question.state === 'held') {
     return { cause: question.cause };
   }
-  const start = startOf(context, root, place);
+  let start = startOf(context, root, place);
+  if (start !== undefined && 'run' in start && start.taskWork) {
+    const cause = await closedScope(context, root, at.path);
+    if (cause !== undefined) {
+      return { cause };
+    }
+    // The queue may have changed while the gate was read too, and the action starts as it is now.
+    queue = storedQueue(context.workspaceState);
+    place = freePlace(queue, id);
+    if (place === undefined) {
+      return undefined;
+    }
+    start = startOf(context, root, place);
+  }
   if (start === undefined || 'cause' in start) {
     return start;
   }
@@ -365,12 +407,11 @@ async function startDue(context: vscode.ExtensionContext, root: string, id: stri
 }
 
 /**
- * What starts the action at `place` as its button does, `run` giving back the words a refusal is told
- * in and `ranIn` naming the variant it starts in where that is not its kept one, or why it cannot be
- * started now: the recipes cannot be read or no longer hold its recipe, or no variant of that one can
- * be queued. Undefined for an action on a mission not made yet.
+ * What starts the action at `place` as its button does, or why it cannot be started now: the recipes
+ * cannot be read or no longer hold its recipe, or no variant of that one can be queued. Undefined for
+ * an action on a mission not made yet.
  */
-function startOf(context: vscode.ExtensionContext, root: string, { row, action }: QueuePlace): { run: () => string | undefined; ranIn?: string } | Hold | undefined {
+function startOf(context: vscode.ExtensionContext, root: string, { row, action }: QueuePlace): Start | Hold | undefined {
   const { run, values } = action;
   const at = actionSubject(row, run);
   if (at === undefined) {
@@ -411,7 +452,7 @@ function startOf(context: vscode.ExtensionContext, root: string, { row, action }
   if (entry === undefined || entry.kind === 'unknown') {
     return { cause: `Its variant ${variant.name} cannot run here`, unfit: true };
   }
-  return { run: () => runListed(context, root, path, entry, variant.name, values), ...ranIn };
+  return { run: () => runListed(context, root, path, entry, variant.name, values), ...ranIn, ...(doesTaskWork(recipe, variant) ? { taskWork: true } : {}) };
 }
 
 /** Marks the action of the id `id` in the queue as it is stored now, and tells whether it could be kept. */

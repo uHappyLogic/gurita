@@ -1,11 +1,5 @@
 # TASKS TODO
 
-## Hold Task Work Behind A Held Scope
-
-When the turn comes of an action that derives, adds, or completes tasks, told by the skills its lines run, the queue reads its mission's scope gate first, once, ahead of the whole action: while another started mission holds the scope the action is not started and stays waiting in its place for as long as the hold lasts, its box naming the holder, whether or not the holder's Finish mission is queued, and it starts by itself once the holder's finish commit has landed and the gate reads free. Reviews, alternatives, picks, answers, and Finish mission are never kept back by a held scope, and the gate is what keeps apart the task work of two overlapping missions with no wait set. Verified by engine tests with the gate's read stubbed.
-
----
-
 ## Keep Overlapping Derivations Apart
 
 Beside the scope gate, before it starts an action that derives, adds, or completes tasks the queue checks whether a run is going, queued or started by hand from the extension, whose lines enter tasks into a mission of an overlapping scope that holds nothing yet, the overlap read from the plugin's `missions.py live <path>`: while one is, the action stays waiting in its place, its box naming that mission, and the check is repeated when that run commits its task list or ends, the gate holding the action on after the commit and the action starting after an end without tasks. Of two such actions whose turns come at the same moment the one in the upper row starts first, and only the queue's own starts are kept back, never a run the user starts by hand. Verified by engine tests with the missions tool's reads stubbed.
