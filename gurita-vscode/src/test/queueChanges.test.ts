@@ -3,7 +3,7 @@ import * as assert from 'node:assert';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { Queue, readQueue } from '../queue';
-import { Change, changeText, changeVariant, changeWait, insertBefore, moveAction, removeAction } from '../queueChanges';
+import { Change, addAction, addRow, changeText, changeVariant, changeWait, insertBefore, moveAction, removeAction } from '../queueChanges';
 import { action, queueOf } from './shortQueue';
 
 // The changes of the queue's waiting actions: what each gives, what each refuses, and the circles of
@@ -66,6 +66,27 @@ test('an action is inserted directly before a waiting one, waiting, with no wait
     after(queueOf('a1:running a2>b1', 'b1'), (queue) => insertBefore(queue, 'a2', { id, run, values })),
     queueOf('a1:running new a2>b1', 'b1'),
   );
+});
+
+test('an action is added before any waiting action or at the end of its row, and never ahead of one that started', () => {
+  const { id, run, values } = action('new');
+  const added = { id, run, values };
+  const add = (row: string, before?: string) => after(queueOf(row, 'b1'), (queue) => addAction(queue, 'row-0', before, added));
+  assert.deepStrictEqual(add('a1 a2>b1', 'a1'), queueOf('new a1 a2>b1', 'b1'));
+  assert.deepStrictEqual(add('a1 a2>b1', 'a2'), queueOf('a1 new a2>b1', 'b1'));
+  assert.deepStrictEqual(add('a1 a2'), queueOf('a1 a2 new', 'b1'));
+  assert.deepStrictEqual(add(''), queueOf('new', 'b1'));
+  assert.deepStrictEqual(add('a1:done a2:running a3 a4', 'a1'), queueOf('a1:done a2:running new a3 a4', 'b1'), 'the action it was to stand before has started since');
+  assert.deepStrictEqual(add('a1:running', 'a1'), queueOf('a1:running new', 'b1'));
+  assert.deepStrictEqual(add('a1 a2', 'gone'), queueOf('a1 a2 new', 'b1'), 'the action it was to stand before was removed since');
+  assert.strictEqual(refusal(queueOf('a1'), (queue) => addAction(queue, 'row-9', undefined, added)), 'notHeld');
+});
+
+test('a row is added beneath the others with its first action, and an idea or a mission never gets a second one', () => {
+  const { id, run, values } = action('new');
+  const row = (at: number) => ({ id: 'row-1', kind: 'mission' as const, path: `mission_${at}/`, title: `Mission ${at}` });
+  assert.deepStrictEqual(after(queueOf('a1'), (queue) => addRow(queue, row(1), { id, run, values })), queueOf('a1', 'new'));
+  assert.deepStrictEqual(after(queueOf('a1'), (queue) => addRow(queue, row(0), { id, run, values })), queueOf('a1 new'));
 });
 
 test('the variant of a waiting action is changed, and refused on Auto-assign and for a variant with no name', () => {

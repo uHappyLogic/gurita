@@ -1557,7 +1557,7 @@ function readDisabled(): Harness[] {
  * person's own recipe file into the merged list, with the harnesses the Settings window disabled,
  * or the cause they could not be read.
  */
-function readRecipeList(context: vscode.ExtensionContext, root = sessionRoot()): RecipeRead {
+export function readRecipeList(context: vscode.ExtensionContext, root = sessionRoot()): RecipeRead {
   try {
     return { state: 'read', recipes: readAllRecipes(context, root), disabled: readDisabled() };
   } catch (error) {
@@ -3442,8 +3442,8 @@ function nonce(): string {
  * identifier, wrapping where it is long, with its button at the right, and its text beneath, a card
  * brought into view stopping clear of the sticky status area. The queue's window sets each row as a
  * bordered lane whose track never wraps and scrolls sideways by itself, its boxes all of one width and
- * height in em, each of a box's four lines one line high and cut with an ellipsis, and the mark of a
- * wait taking no pointer.
+ * height in em, each of a box's four lines one line high and cut with an ellipsis, the mark of a
+ * wait taking no pointer, and the small buttons adding an action standing between the boxes.
  */
 export function pageShell(webview: vscode.Webview, scripts: vscode.Uri[], title: string, carried: { mission?: string; idea?: string } = {}): string {
   const token = nonce();
@@ -3737,6 +3737,9 @@ export function pageShell(webview: vscode.Webview, scripts: vscode.Uri[], title:
   .queue-track:focus-visible { outline: 1px solid var(--vscode-focusBorder); }
   .queue-step { flex: none; display: flex; align-items: center; }
   .queue-step + .queue-step::before { content: '\\2192'; padding: 0 0.5em; opacity: 0.7; }
+  button.queue-add { flex: none; margin-right: 0.4em; padding: 0.1em 0.5em; }
+  .queue-end { flex: none; margin-left: 0.6em; }
+  .queue-end button.queue-add { margin-right: 0; }
   .queue-box { box-sizing: border-box; flex: none; width: 15em; height: 6.6em; padding: 0.4em 0.7em; line-height: 1.4; border: 1px solid var(--vscode-descriptionForeground); border-left-width: 4px; border-radius: 4px; }
   .queue-box > div { height: 1.4em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .queue-box-name { font-weight: 600; }

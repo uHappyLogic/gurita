@@ -1,5 +1,6 @@
 // The changes the user makes to the queue's waiting actions, each a function from one queue to the
-// next that keeps nothing itself: an action is removed, moved within its row, given another before
+// next that keeps nothing itself: an action is added at any place of a row, a row of its own made
+// for it where its idea or mission has none, and a waiting one is removed, moved within its row, given another before
 // it, given another variant or another typed text, and its wait on one action of another row is set,
 // changed, or removed. Only a waiting action is changed; one that runs or has ended is fixed, and no
 // waiting action is moved ahead of it. A wait stands only where the user set one: no change here
@@ -128,6 +129,33 @@ export function insertBefore(queue: Queue, id: string, added: NewAction): Change
     const fresh: QueuedAction = { id: added.id, state: 'waiting', run: added.run, values: added.values };
     return { queue: withActions(queue, row, [...row.actions.slice(0, at), fresh, ...row.actions.slice(at)]) };
   });
+}
+
+/**
+ * Puts `added` into the row of the id `rowId`: before its action of the id `before`, or, where that
+ * one has started since, before the first action still waiting behind it; at the row's end with
+ * `before` undefined, or once no such action is left. The row alone must stand, so what the user
+ * typed for `added` is not lost to a change of the queue made meanwhile.
+ */
+export function addAction(queue: Queue, rowId: string, before: string | undefined, added: NewAction): Change {
+  const row = queue.rows.find((each) => each.id === rowId);
+  if (row === undefined) {
+    return refused('notHeld');
+  }
+  const at = before === undefined ? -1 : row.actions.findIndex((each) => each.id === before);
+  const next = at < 0 ? undefined : row.actions.slice(at).find((each) => each.state === 'waiting');
+  if (next !== undefined) {
+    return insertBefore(queue, next.id, added);
+  }
+  return { queue: withActions(queue, row, [...row.actions, { id: added.id, state: 'waiting', run: added.run, values: added.values }]) };
+}
+
+/** Adds `row` beneath every other, holding `added` alone, or, where its idea or mission has a row already, puts `added` at the end of that one. */
+export function addRow(queue: Queue, row: Omit<QueueRow, 'actions'>, added: NewAction): Change {
+  const held = queue.rows.find((each) => each.kind === row.kind && each.path === row.path);
+  return held === undefined
+    ? addAction({ ...queue, rows: [...queue.rows, { ...row, actions: [] }] }, row.id, undefined, added)
+    : addAction(queue, held.id, undefined, added);
 }
 
 /** Has the waiting action run its recipe in the variant named `variant`. */

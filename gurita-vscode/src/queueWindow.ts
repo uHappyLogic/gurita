@@ -12,12 +12,16 @@
 // change of the stored queue calls once it is kept, and after a run's start or end, a re-read of the
 // session's live read, and an edit of the recipes in the Settings window. While an action runs, its
 // run is also looked at every `RUN_POLL_MS`, since nothing tells of a new task in flight. The
-// window's one control pauses the whole queue or resumes it, in the stored queue.
+// window's controls pause the whole queue or resume it, and add a row or an action: what is added is
+// asked for first (`queueAdding.ts`), and put into the stored queue as it stands once all was given,
+// a new row with its first action.
 
 import * as vscode from 'vscode';
 import { onRunningPosted, onSessionRead, onStartingSelection, pageShell, recipeFiles, startLiveRead, webviewOptions } from './pane';
-import { Queue, QueueRow, keepQueue, storedQueue } from './queue';
-import { PostedQueue, RowRunFacts, postedQueue } from './queueBoxes';
+import { Queue, QueueRow, keepQueue, newQueueId, storedQueue } from './queue';
+import { askAction, askRow } from './queueAdding';
+import { PostedQueue, RowRunFacts, postedQueue, rowName } from './queueBoxes';
+import { Change, addAction, addRow } from './queueChanges';
 import { Recipe, readRecipes } from './recipes';
 import { ideaRunNote, missionTaskInFlight, runNotes } from './runs';
 
@@ -36,8 +40,8 @@ export const QUEUE_ICON = 'list-ordered';
 /** How often, in milliseconds, the runs of the running actions are looked at afresh while the window is open. */
 export const RUN_POLL_MS = 1000;
 
-/** What the window's page posts. */
-type QueuePageMessage = { type?: 'ready' | 'setPaused'; paused?: unknown };
+/** What the window's page posts; an action is added to the row of the id `row`, before its action of the id `before`, or at its end with none named. */
+type QueuePageMessage = { type?: 'ready' | 'setPaused' | 'addRow' | 'addAction'; paused?: unknown; row?: unknown; before?: unknown };
 
 /** What the extension posts to the window's page. */
 export interface QueueMessage {
@@ -89,6 +93,10 @@ export function openQueue(context: vscode.ExtensionContext): void {
         postQueue(context);
       } else if (message?.type === 'setPaused' && typeof message.paused === 'boolean') {
         void setPaused(context, message.paused);
+      } else if (message?.type === 'addRow') {
+        void addNewRow(context);
+      } else if (message?.type === 'addAction') {
+        void addToRow(context, message.row, message.before);
       }
     },
     undefined,
@@ -106,14 +114,44 @@ export function openQueue(context: vscode.ExtensionContext): void {
   );
 }
 
-/** Pauses the whole queue, or resumes it, in the stored queue, and draws the window from what is then kept. */
-async function setPaused(context: vscode.ExtensionContext, paused: boolean): Promise<void> {
+/**
+ * Makes `change` to the queue as it is stored now, keeps it, and draws the window from what is then
+ * kept. A change refused, its row gone meanwhile, or a write that fails is told behind `failed`.
+ */
+async function changeQueue(context: vscode.ExtensionContext, failed: string, change: (queue: Queue) => Change): Promise<void> {
   try {
-    await keepQueue(context.workspaceState, { ...storedQueue(context.workspaceState), paused });
+    const changed = change(storedQueue(context.workspaceState));
+    if ('refusal' in changed) {
+      throw new Error('its row is no longer in the queue.');
+    }
+    await keepQueue(context.workspaceState, changed.queue);
   } catch (error) {
-    void vscode.window.showErrorMessage(`The queue was not ${paused ? 'paused' : 'resumed'}: ${error instanceof Error ? error.message : String(error)}`);
+    void vscode.window.showErrorMessage(`${failed}: ${error instanceof Error ? error.message : String(error)}`);
   }
   postQueue(context);
+}
+
+/** Pauses the whole queue, or resumes it, in the stored queue. */
+function setPaused(context: vscode.ExtensionContext, paused: boolean): Promise<void> {
+  return changeQueue(context, `The queue was not ${paused ? 'paused' : 'resumed'}`, (queue) => ({ queue: { ...queue, paused } }));
+}
+
+/** Asks for a mission or an idea with no row yet and for its first action, and adds the row holding it, or nothing when either pick is dismissed. */
+async function addNewRow(context: vscode.ExtensionContext): Promise<void> {
+  const subject = await askRow(context, storedQueue(context.workspaceState));
+  const added = subject === undefined ? undefined : await askAction(context, subject);
+  if (subject !== undefined && added !== undefined) {
+    await changeQueue(context, 'The row was not added', (queue) => addRow(queue, { id: newQueueId(), ...subject }, added));
+  }
+}
+
+/** Asks for an action and adds it to the row of the id `rowId`, before its action of the id `before`, or at its end where that is no id. */
+async function addToRow(context: vscode.ExtensionContext, rowId: unknown, before: unknown): Promise<void> {
+  const row = storedQueue(context.workspaceState).rows.find((each) => each.id === rowId);
+  const added = row === undefined ? undefined : await askAction(context, { kind: row.kind, path: row.path, title: rowName(row) });
+  if (row !== undefined && added !== undefined) {
+    await changeQueue(context, 'The action was not added', (queue) => addAction(queue, row.id, typeof before === 'string' ? before : undefined, added));
+  }
 }
 
 /** Posts the queue as it is stored now to its window, while that is open. */

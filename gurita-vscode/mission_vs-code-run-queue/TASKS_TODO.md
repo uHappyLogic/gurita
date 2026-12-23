@@ -1,14 +1,8 @@
 # TASKS TODO
 
-## Add Actions Inside The Queue Window
-
-In the queue's window, let the user add a row for an idea or a mission and add an action at any place in a row, picked from one plain list of every action of that idea or mission in the recipes' own order, whatever step the mission stands at and whatever is queued before it, with nothing refused, sorted, or marked for not fitting the step. The action keeps the name of the variant chosen as it is queued, among those that can be queued, whatever is selected for it elsewhere afterwards, and an answer, a chosen alternative, or an input takes its question and its typed text as it is added. Verified by window tests against the `vscode` stub and page tests against the DOM stand-in.
-
----
-
 ## Arrange Waiting Actions In The Window
 
-Give each waiting action's box small buttons or a menu, nothing in the window being draggable, that move it earlier or later in its row, remove it, insert another before it, change its variant in place and its typed text in the prefilled input panel, and set or remove what it waits for, the other end of a wait picked from a list that names its mission or idea beside the action. A change refused for making rows wait for each other tells the user which rows and actions would, the box of an action that runs offers no change, and every arrangement works by keyboard. Verified by page tests against the DOM stand-in and window tests against the `vscode` stub.
+Give each waiting action's box small buttons or a menu, nothing in the window being draggable, that move it earlier or later in its row, remove it, change its variant in place and its typed text in the prefilled input panel, and set or remove what it waits for, the other end of a wait picked from a list that names its mission or idea beside the action; inserting another action before a waiting one stands already, as the add button ahead of its box. A change refused for making rows wait for each other tells the user which rows and actions would, the box of an action that runs offers no change, and every arrangement works by keyboard. Verified by page tests against the DOM stand-in and window tests against the `vscode` stub.
 
 ---
 

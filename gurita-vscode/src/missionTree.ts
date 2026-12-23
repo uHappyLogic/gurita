@@ -372,7 +372,7 @@ export function viewMessage(): string | undefined {
  * The session's live read once it has settled, starting it when nothing has started it yet and
  * waiting for its first kept read while it is pending.
  */
-async function settledRead(context: vscode.ExtensionContext): Promise<SessionRead> {
+export async function settledRead(context: vscode.ExtensionContext): Promise<SessionRead> {
   startLiveRead(context);
   if (sessionRead().state === 'pending') {
     await new Promise<void>((resolve) => {

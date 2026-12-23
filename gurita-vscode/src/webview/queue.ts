@@ -1,14 +1,16 @@
 // The queue's window's page script. On every load it posts a ready message and draws the queue the
-// extension answers with, and each one posted after it: at the top the one control that pauses the
-// whole queue or resumes it, beside the line saying which of the two it is, and beneath it one lane
-// per row, naming its mission or idea with its path. A lane holds its actions as boxes from left to
+// extension answers with, and each one posted after it: at the top the control that pauses the
+// whole queue or resumes it and the one that adds a row, beside the line saying whether the queue is
+// paused, and beneath it one lane per row, naming its mission or idea with its path. A lane holds its actions as boxes from left to
 // right in the order they run, with no time scale, on a track of its own that scrolls along its
 // length, by keyboard too. Every box has one fixed shape, whatever it holds: the action's name, its
 // state in words, its shortened subject, and the line following the state, a running action's a clock
 // ticking on the page with the task in flight after it; a part an action has nothing for keeps its
 // space, and everything uncut stands in the hover text. Ahead of an action waiting for one of another
 // row stands a mark drawn from that wait, with an arrow towards that row; it is no control and takes
-// no click. A redraw keeps the page's and each track's scroll position and the focus. Every value is
+// no click. An action is added at any place of a lane by a button of its own there, one ahead of each
+// waiting action and one at the lane's end, none standing ahead of an action that has started; the
+// buttons post the place alone, and the extension asks for the rest. A redraw keeps the page's and each track's scroll position and the focus. Every value is
 // drawn as text, never as markup, since it comes from the workspace.
 
 interface VsCodeApi {
@@ -55,6 +57,8 @@ declare function acquireVsCodeApi(): VsCodeApi;
   const EMPTY_LANE_LINE = 'No action is queued on it.';
   const PAUSE = 'Pause queue';
   const RESUME = 'Resume queue';
+  const ADD_ROW = 'Add a mission or an idea';
+  const ADD_ACTION = 'Add action';
   const RUNS_LINE = 'The queue is running: each action starts once what it waits for is done.';
   const PAUSED_LINE = 'The queue is paused: runs already going go on to their end, and nothing new starts.';
   const KIND_WORDS: Record<Lane['kind'], string> = { mission: 'Mission', idea: 'Idea' };
@@ -101,16 +105,22 @@ declare function acquireVsCodeApi(): VsCodeApi;
     }
   }
 
-  /** The control pausing or resuming the whole queue, beside the line saying which it is. */
+  /** A control labelled `label` that posts `message`, `focus` naming it across a redraw. */
+  function button(label: string, className: string, focus: string, message: unknown): HTMLButtonElement {
+    const node = element('button', label, `control ${className}`);
+    node.type = 'button';
+    node.dataset.focus = focus;
+    node.addEventListener('click', () => vscode.postMessage(message));
+    return node;
+  }
+
+  /** The control pausing or resuming the whole queue and the one adding a row, beside the line saying whether it is paused. */
   function drawHead(queue: Queue): HTMLElement {
     const head = element('div', undefined, 'queue-head');
-    const toggle = element('button', queue.paused ? RESUME : PAUSE, 'control queue-pause');
-    toggle.type = 'button';
-    toggle.dataset.focus = 'pause';
-    toggle.addEventListener('click', () => vscode.postMessage({ type: 'setPaused', paused: !queue.paused }));
+    const toggle = button(queue.paused ? RESUME : PAUSE, 'queue-pause', 'pause', { type: 'setPaused', paused: !queue.paused });
     const line = element('span', queue.paused ? PAUSED_LINE : RUNS_LINE, queue.paused ? 'queue-status paused' : 'queue-status');
     line.setAttribute('role', 'status');
-    head.append(toggle, line);
+    head.append(toggle, button(ADD_ROW, 'queue-add-row', 'add-row', { type: 'addRow' }), line);
     return head;
   }
 
@@ -149,7 +159,22 @@ declare function acquireVsCodeApi(): VsCodeApi;
     return node;
   }
 
-  /** One row's lane: what it stands for, and its track of boxes. */
+  /** The button adding an action ahead of the waiting action `box` of `lane`. */
+  function drawAddBefore(lane: Lane, box: Box): HTMLElement {
+    const add = button('+', 'queue-add', `add-before-${box.id}`, { type: 'addAction', row: lane.id, before: box.id });
+    add.title = `Add an action before ${box.name}`;
+    add.setAttribute('aria-label', add.title);
+    return add;
+  }
+
+  /** The button adding an action at the end of `lane`. */
+  function drawAddLast(lane: Lane): HTMLElement {
+    const add = button(ADD_ACTION, 'queue-add', `add-last-${lane.id}`, { type: 'addAction', row: lane.id });
+    add.setAttribute('aria-label', `Add an action at the end of ${lane.title}`);
+    return add;
+  }
+
+  /** One row's lane: what it stands for, and its track of boxes with the buttons adding to it. */
   function drawLane(lane: Lane): HTMLElement {
     const section = element('section', undefined, 'queue-lane');
     section.setAttribute('aria-label', `${KIND_WORDS[lane.kind]} ${lane.title}`);
@@ -157,7 +182,7 @@ declare function acquireVsCodeApi(): VsCodeApi;
     head.append(element('span', KIND_WORDS[lane.kind], 'queue-lane-kind'), element('h3', lane.title, 'queue-lane-title'), element('code', lane.path, 'queue-lane-path'));
     section.append(head);
     if (lane.boxes.length === 0) {
-      section.append(element('p', EMPTY_LANE_LINE, 'queue-lane-empty'));
+      section.append(element('p', EMPTY_LANE_LINE, 'queue-lane-empty'), drawAddLast(lane));
       return section;
     }
     const track = element('ol', undefined, 'queue-track');
@@ -167,12 +192,18 @@ declare function acquireVsCodeApi(): VsCodeApi;
     track.dataset.focus = `track-${lane.id}`;
     for (const box of lane.boxes) {
       const step = element('li', undefined, 'queue-step');
+      if (box.state === 'waiting') {
+        step.append(drawAddBefore(lane, box));
+      }
       if (box.wait !== undefined) {
         step.append(drawWait(box.wait));
       }
       step.append(drawBox(box));
       track.append(step);
     }
+    const end = element('li', undefined, 'queue-end');
+    end.append(drawAddLast(lane));
+    track.append(end);
     tracks.set(lane.id, track);
     section.append(track);
     return section;

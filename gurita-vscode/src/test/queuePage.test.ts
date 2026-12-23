@@ -90,7 +90,7 @@ test('a wait is a mark drawn ahead of the box that waits, with an arrow towards 
   assert.deepStrictEqual(marks.map(text), ['↑Waits for Finish mission of Alpha', 'Waits for an action no longer in the queue']);
   assert.deepStrictEqual(marks.map((mark) => mark.has('over')), [false, true]);
   const step = marks[0].parentElement as FakeElement;
-  assert.deepStrictEqual(step.children.map((each) => (each as FakeElement).className), ['queue-wait', 'queue-box waiting']);
+  assert.deepStrictEqual(step.children.map((each) => (each as FakeElement).className), ['control queue-add', 'queue-wait', 'queue-box waiting']);
   const before = page.posted.length;
   for (const mark of marks) {
     assert.ok(mark.all().every((each) => !['button', 'a', 'input', 'select'].includes(each.tagName) && each.getAttribute('tabindex') === undefined));
@@ -99,9 +99,9 @@ test('a wait is a mark drawn ahead of the box that waits, with an arrow towards 
   assert.strictEqual(page.posted.length, before);
 });
 
-test('the one control pauses the whole queue, and resumes it while it is paused', () => {
+test('one control pauses the whole queue, and resumes it while it is paused', () => {
   const page = load();
-  const buttons = () => page.root.all().filter((each) => each.tagName === 'button');
+  const buttons = () => parts(page.root, 'queue-pause');
   assert.deepStrictEqual(buttons().map(text), ['Pause queue']);
   assert.match(text(parts(page.root, 'queue-status')[0]), /^The queue is running/);
   buttons()[0].click();
@@ -112,11 +112,45 @@ test('the one control pauses the whole queue, and resumes it while it is paused'
   assert.deepStrictEqual(page.posted.slice(1), [{ type: 'setPaused', paused: true }, { type: 'setPaused', paused: false }]);
 });
 
+test('a button adds a row, and one stands at every place of a lane an action can be added at, reached by keyboard', () => {
+  const page = load();
+  const [addRow] = parts(page.root, 'queue-add-row');
+  assert.strictEqual(text(addRow), 'Add a mission or an idea');
+  addRow.click();
+  const lanes = parts(page.root, 'queue-lane');
+  // What stands on each track, in its order: a button by its label, a box by its name.
+  const places = lanes.map((lane) =>
+    lane
+      .all()
+      .filter((each) => each.has('queue-add') || each.has('queue-box-name'))
+      .map((each) => (each.has('queue-add') ? `+ ${each.getAttribute('aria-label')}` : text(each))),
+  );
+  assert.deepStrictEqual(places, [
+    ['Review requirements', 'Complete tasks', '+ Add an action before Finish mission', 'Finish mission', '+ Add an action at the end of Alpha <b>'],
+    ['Give input', '+ Add an action before Promote to mission', 'Promote to mission', 'Answer', '+ Add an action at the end of Beta'],
+  ]);
+  const adds = parts(page.root, 'queue-add');
+  assert.ok([addRow, ...adds].every((each) => each.tagName === 'button' && each.type === 'button' && !each.disabled));
+  adds.forEach((each) => each.click());
+  assert.deepStrictEqual(page.posted.slice(1), [
+    { type: 'addRow' },
+    { type: 'addAction', row: 'row-a', before: 'a3' },
+    { type: 'addAction', row: 'row-a' },
+    { type: 'addAction', row: 'row-b', before: 'b2' },
+    { type: 'addAction', row: 'row-b' },
+  ]);
+  page.activate(adds[0]);
+  page.send({ type: 'queue', queue: { paused: false, lanes: LANES } });
+  assert.ok(parts(page.root, 'queue-add')[0].focused, 'a redraw keeps the focus on it');
+});
+
 test('an empty queue and a row with no action each say so', () => {
   const page = load({ paused: false, lanes: [] });
   assert.deepStrictEqual(parts(page.root, 'queue-empty').map(text), ['Nothing is queued.']);
   page.send({ type: 'queue', queue: { paused: false, lanes: [{ ...LANES[0], boxes: [] }] } });
   assert.deepStrictEqual(parts(page.root, 'queue-lane-empty').map(text), ['No action is queued on it.']);
+  parts(page.root, 'queue-add')[0].click();
+  assert.deepStrictEqual(page.posted.at(-1), { type: 'addAction', row: 'row-a' });
 });
 
 test('the clocks tick while an action runs and stop with the last one', () => {
