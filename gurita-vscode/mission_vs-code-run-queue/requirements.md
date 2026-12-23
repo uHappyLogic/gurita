@@ -168,5 +168,9 @@ The action buttons of a mission's page and an idea's window stay enabled, and a 
 
 What is queued on a mission or an idea shows outside the queue's window in two places. Its side-bar row carries a short count of the waiting actions, which its hover text lists, and its page carries one line at the status area naming the next action, how many stand behind it, and what it waits for. A mission or an idea with nothing queued looks exactly as before.
 
+### Answer without its question
+
+Just before a queued answer, chosen alternative, or idea input would start, the queue looks its Short Title up in the mission's or idea's open questions, and for a chosen alternative its id too. Where either is missing, the action is passed over without a run and the row goes on. The action is marked as not recorded, with the question it named, the reason, and its typed text or chosen alternative, which the user can read, copy, or use for a new action until they dismiss it.
+
 ## Out of Scope
 
