@@ -204,5 +204,9 @@ Beside adding actions singly, one step takes one or several ideas and missions i
 
 A queued run ends with the editor, as every run does today, on a window reload, a restart, and a close alike. The queue keeps a note that the action was started, and an action so noted that has no recorded end when the project is next open is counted as stopped, whatever the run had done. It is neither run again by itself nor judged by the commits it left; the user counts it as done where its work had landed. No persistent terminal and no outside tool is relied on to keep a run alive.
 
+### Starting and pausing
+
+The queue runs by default, so an added action whose waits are done starts at once. One control pauses the whole queue: runs already going go on to their end, nothing new starts, and actions can still be added and arranged until the user resumes it. A row cannot be paused alone.
+
 ## Out of Scope
 
