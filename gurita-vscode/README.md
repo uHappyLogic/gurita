@@ -59,6 +59,22 @@ assignment, and hands a task that stops to you in that task's own session. **Der
 tasks** derives the tasks, runs **Auto-assign** over them while the project has an assignment
 guideline, and then starts that same task run.
 
+## The queue
+
+![The Gurita Queue window with three rows, each naming its mission or idea above its actions, boxes from left to right: Pocket Ledger Foundations with Review requirements running and Derive and complete tasks and Finish mission waiting behind it; Monthly Budgets with Promote to mission, Review requirements, Derive and complete tasks, and Finish mission, a mark ahead of the first saying that it waits for Finish mission of Pocket Ledger Foundations; and Recurring Expenses with Review idea running and Promote to mission waiting; beneath each waiting box the buttons that move it, change its variant or its wait, and remove it, and above the rows the buttons Pause queue, Add a mission or an idea, Add a series, and Clear everything done](media/queue-window.png)
+
+The queue, behind the numbered list in the view's title bar, is where you line up what is to run next,
+across all your missions and ideas, so that each action starts by itself once what it waits for is
+done. Each mission or idea has a row, whose actions run one after another, while rows that do not wait
+for each other run side by side. You can have any action wait for one of another row, such as an idea's
+promotion for the finish of the mission before it, and **Add a series** lines up several missions and
+ideas that way in one step, each with its actions up to **Finish mission**. An action still waiting can be moved, changed, or
+removed, and **Pause queue** lets what runs go on to its end and starts nothing new. An action that
+stops holds its own row and the rows waiting for it until you run it again, count it as done, or remove
+it, and the other rows go on. Conversations and actions sent to Claude Desktop cannot be queued, and
+the queue's runs go only while the project is open in VS Code: one cut off by closing or reloading the window
+counts as stopped, and the rest of the queue goes on once the project is open again.
+
 ## The Settings window
 
 ![The Gurita Settings window: the links to its collapsible sections, the harness check for Claude Code, Antigravity, Codex, and Claude Desktop, and each harness's models and efforts as chips, the blocks of the harnesses that cannot run dimmed, beside the side-bar view with a finished mission's row under Finished missions, and the tabs of that mission and its idea with the one icon they share](media/settings-window.png)

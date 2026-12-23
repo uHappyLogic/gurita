@@ -1,6 +1,6 @@
-// Records the listing's demo GIF, `media/demo.gif`, and its three screenshots, `media/sidebar-view.png`,
-// `media/mission-page.png`, and `media/settings-window.png`, from one real VS Code session, never by
-// hand. Run it from the repository root under Node 22 through nvm, after `npm ci` in
+// Records the listing's demo GIF, `media/demo.gif`, and its four screenshots, `media/sidebar-view.png`,
+// `media/mission-page.png`, `media/settings-window.png`, and `media/queue-window.png`, from one real
+// VS Code session, never by hand. Run it from the repository root under Node 22 through nvm, after `npm ci` in
 // `gurita-vscode/`:
 //
 //   (source "$HOME/.nvm/nvm.sh" && nvm use 22 && node gurita-vscode/scripts/capture_demo.js)
@@ -41,12 +41,18 @@
 // 7. assembles the frames, each held as long as it stood on screen, into one looping GIF with
 //    `ffmpeg`, its palette the full 256 colours weighed over whole frames so the small coloured
 //    icons keep their colours, refusing a recording longer than MAX_SECONDS or a file over MAX_BYTES;
-// 8. saves three full-resolution stills of the window in the same session, the drawn pointer
+// 8. saves four full-resolution stills of the window in the same session, the drawn pointer
 //    hidden: the side-bar view before the journey starts, once the mission row and the idea's row
 //    show; the mission's page once the review has filled `derive tasks` with the questions'
-//    alternatives and picks drawn; and, after the recording, the Settings window, opened from the
-//    view's title bar once its harness check has finished. The empty terminal panel is hidden for
-//    the last two, so each shows its window at the width it has while no run goes.
+//    alternatives and picks drawn; after the recording, the Settings window, opened from the
+//    view's title bar once its harness check has finished; and last the queue's window, opened from
+//    there too and filled as a person fills it (`fillQueue`): the seeded mission and the reviewed idea
+//    as a series, the idea's first action waiting for the mission's Finish mission, and beneath them
+//    QUEUED_IDEA, `scripts/demo_queued_idea.md`, committed only once every other capture is taken, with
+//    two actions of its own. The queue starts the first action of two rows at once, against the same
+//    stand-in, and the still is taken while both go. The empty terminal panel is hidden for the last
+//    three, so each shows its window at the width it has while no run goes; a run the queue starts
+//    leaves it hidden.
 //
 // The GIF and the stills are written only together and only when every step succeeded, and the
 // throwaway directory is then removed;
@@ -69,14 +75,18 @@ const STAND_IN = path.join(__dirname, 'demo_claude.py');
 const SAMPLE_IDEA = path.join(__dirname, 'demo_idea.md');
 /** The sample idea's path in the seeded project, as the idea skills name one. */
 const IDEA = 'ideas/monthly-budgets/';
+const SAMPLE_QUEUED_IDEA = path.join(__dirname, 'demo_queued_idea.md');
+/** The path of the idea added to the project for the queue's still alone. */
+const QUEUED_IDEA = 'ideas/recurring-expenses/';
 const VSIX = path.join(EXTENSION_ROOT, 'dist', 'gurita-vscode.vsix');
 const OUTPUT = path.join(EXTENSION_ROOT, 'media', 'demo.gif');
 
-/** The three stills, by the moment each is taken, and the file each is written to. */
+/** The four stills, by the moment each is taken, and the file each is written to. */
 const STILLS = {
   sidebar: path.join(EXTENSION_ROOT, 'media', 'sidebar-view.png'),
   mission: path.join(EXTENSION_ROOT, 'media', 'mission-page.png'),
   settings: path.join(EXTENSION_ROOT, 'media', 'settings-window.png'),
+  queue: path.join(EXTENSION_ROOT, 'media', 'queue-window.png'),
 };
 
 /** The largest GIF the script writes, in bytes. */
@@ -91,6 +101,7 @@ const VIEWPORT = { width: 1440, height: 900, deviceScaleFactor: 2 };
 const GIF_WIDTH = 1024;
 const TERMINAL = '.terminal-wrapper .xterm';
 const SETTINGS_ACTION = 'Settings';
+const QUEUE_ACTION = 'Queue';
 /** The side bar's width in CSS pixels, wide enough for every row's description. */
 const SIDEBAR_WIDTH = 350;
 
@@ -181,6 +192,20 @@ function buildAndInstall(dirs) {
   );
 }
 
+/** Runs git with `args` in the sample project. */
+function git(dirs, ...args) {
+  run('/usr/bin/git', args, { cwd: dirs.project, env: { HOME: dirs.home, PATH: SYSTEM_PATH.join(':') } });
+}
+
+/** Writes the document `sample` as the `idea.md` of `idea` in the sample project and commits it under `subject`. */
+function commitIdea(dirs, sample, idea, subject) {
+  const document = path.join(dirs.project, idea, 'idea.md');
+  fs.mkdirSync(path.dirname(document), { recursive: true });
+  fs.copyFileSync(sample, document);
+  git(dirs, 'add', '--', idea);
+  git(dirs, 'commit', '-q', '--no-verify', '-m', `${subject}: ${idea}`);
+}
+
 /**
  * Copies the fixture project into a fresh repository, commits it, then commits the sample idea as a
  * review pass does, and returns the mission's path.
@@ -193,18 +218,13 @@ function seedProject(dirs) {
   }
   const mission = fixtures[0].slice(FIXTURE_PREFIX.length);
   fs.renameSync(path.join(dirs.project, fixtures[0]), path.join(dirs.project, mission));
-  const git = (...args) => run('/usr/bin/git', args, { cwd: dirs.project, env: { HOME: dirs.home, PATH: SYSTEM_PATH.join(':') } });
-  git('init', '-q');
-  git('config', 'user.name', 'Pocket Ledger');
-  git('config', 'user.email', 'demo@example.invalid');
-  git('config', 'commit.gpgsign', 'false');
-  git('add', '-A');
-  git('commit', '-q', '--no-verify', '-m', 'Seed the sample project');
-  const idea = path.join(dirs.project, IDEA, 'idea.md');
-  fs.mkdirSync(path.dirname(idea), { recursive: true });
-  fs.copyFileSync(SAMPLE_IDEA, idea);
-  git('add', '--', IDEA);
-  git('commit', '-q', '--no-verify', '-m', `Idea-review: ${IDEA}`);
+  git(dirs, 'init', '-q');
+  git(dirs, 'config', 'user.name', 'Pocket Ledger');
+  git(dirs, 'config', 'user.email', 'demo@example.invalid');
+  git(dirs, 'config', 'commit.gpgsign', 'false');
+  git(dirs, 'add', '-A');
+  git(dirs, 'commit', '-q', '--no-verify', '-m', 'Seed the sample project');
+  commitIdea(dirs, SAMPLE_IDEA, IDEA, 'Idea-review');
   return `${mission}/`;
 }
 
@@ -822,6 +842,48 @@ async function recordJourney(protocol, session, rowTitled) {
   await sleep(2500);
 }
 
+/** Picks the entry labelled `label` in the QuickPick asking `asked`, its list narrowed to that label first. */
+async function pickEntry(protocol, session, asked, label) {
+  await until(`the QuickPick asking "${asked}"`, () => session.evaluate(`(() => {
+    const input = document.querySelector('.quick-input-widget:not([style*="display: none"]) .quick-input-box input');
+    if (!input || input.placeholder !== ${JSON.stringify(asked)}) return null;
+    input.focus();
+    return true;
+  })()`), 30000, 100);
+  await protocol.send('Input.insertText', { text: label }, session.page);
+  await sleep(200);
+  await session.click(await until(`the entry ${label} of the QuickPick asking "${asked}"`, () =>
+    session.centreOf('.quick-input-widget .monaco-list-row', `(node) => (node.getAttribute('aria-label') ?? '').startsWith(${JSON.stringify(label)})`), 30000, 100));
+}
+
+/**
+ * Fills the open queue's window for its still: the series of `mission` and `idea`, by their titles, the
+ * second row waiting for the first, then the row of `alone`, which waits for nothing, with two actions.
+ * Returns once the first action of the first and of the last row run and every other one waits.
+ */
+async function fillQueue(protocol, session, { mission, idea, alone }) {
+  const press = async (what, className, last = false) => session.click(await webviewPoint(protocol, session, what,
+    `([...page.querySelectorAll(${JSON.stringify(`button.${className}`)})].at(${last ? -1 : 0}) ?? null)`));
+  const lanes = (count) => until(`${count} rows in the queue's window`, () =>
+    inWebview(protocol, `(page.querySelectorAll('.queue-lane').length === ${count} ? true : null)`), 30000, 100);
+  await press('the Add a series button', 'queue-add-series');
+  await pickEntry(protocol, session, 'The mission or the idea that goes first', mission);
+  await pickEntry(protocol, session, `What goes once ${mission} is finished`, idea);
+  await pickEntry(protocol, session, `What goes once ${idea} is finished`, 'Add the series');
+  await lanes(2);
+  await press('the Add a mission or an idea button', 'queue-add-row');
+  await pickEntry(protocol, session, 'The mission or the idea to add a row for', alone);
+  await pickEntry(protocol, session, 'The action to add', 'Review idea');
+  await lanes(3);
+  await press(`the Add action button of ${alone}`, 'queue-add', true);
+  await pickEntry(protocol, session, 'The action to add', 'Promote to mission');
+  await until("the queue's window to show two runs going, all else waiting, and one wait between rows", () => inWebview(protocol, `(() => {
+    const states = [...page.querySelectorAll('.queue-lane')].map((lane) =>
+      [...lane.querySelectorAll('.queue-box')].map((box) => (box.classList.contains('running') ? 'R' : box.classList.contains('waiting') ? 'w' : 'x')).join(''));
+    return states.join(' ') === 'Rww wwww Rw' && page.querySelectorAll('.queue-wait').length === 1 ? true : null;
+  })()`), 10000, 100);
+}
+
 async function drive(dirs, port, mission) {
   const version = await until('VS Code to accept DevTools connections', async () => {
     try {
@@ -864,13 +926,23 @@ async function drive(dirs, port, mission) {
     }
 
     await hidePanel(session);
-    const settings = await until('the Settings action in the side-bar view\'s title bar', () =>
-      session.centreOf('.part.sidebar .action-label', `(node) => node.getAttribute('aria-label') === ${JSON.stringify(SETTINGS_ACTION)}`),
+    const titleAction = (label) => until(`the ${label} action in the side-bar view's title bar`, () =>
+      session.centreOf('.part.sidebar .action-label', `(node) => node.getAttribute('aria-label') === ${JSON.stringify(label)}`),
     );
-    await session.click(settings);
+    await session.click(await titleAction(SETTINGS_ACTION));
     await until("the Settings window's finished harness check", () => settingsChecked(protocol), 60000);
     await sleep(1500);
     await session.still('settings');
+
+    // The idea joins the project only here, so no other capture shows it, and the queue comes last,
+    // since what it starts goes on until the session is closed on it.
+    commitIdea(dirs, SAMPLE_QUEUED_IDEA, QUEUED_IDEA, 'Idea-opening');
+    const alone = titleOf(QUEUED_IDEA, 'idea.md');
+    await rowTitled(alone);
+    await session.click(await titleAction(QUEUE_ACTION));
+    await fillQueue(protocol, session, { mission: titleOf(mission, 'requirements.md'), idea: titleOf(IDEA, 'idea.md'), alone });
+    await dismissToasts(session);
+    await session.still('queue');
     return { frames: session.frames, stills: session.stills };
   } finally {
     await protocol.send('Browser.close').catch(() => undefined);

@@ -38,6 +38,10 @@ The journey, one idea carried from **New idea** to **Finish mission**, runs thes
 - Finish mission: `finish-mission` removes the mission's directory, and its idea's with it, in one
   `Mission-finish: <path>` commit whose body summarizes the mission.
 
+Beside the journey, for the still of the queue's window, it runs `review-mission-idea --idea <path>` on
+the idea `ideas/recurring-expenses/`, which adds the idea's prepared question and commits it under
+`Idea-review: <idea path>`. It takes several seconds, so the run still goes as the still is taken.
+
 The four skills of Review requirements and the two that record answers also run on the seeded
 sample mission, Pocket Ledger Foundations; the rest of the journey is prepared for the savings
 goals mission alone. A step taken out of order ends as the real skill does, on its fixed stop line
@@ -116,6 +120,20 @@ REVIEW_QUESTIONS = {
         ("Uneven goals", "What should the answer say when the last month needs less than the full amount?"),
         ("Missing monthly amount", "What should the command do when it is given a goal and no monthly amount?"),
     ],
+}
+
+# The question the review of an idea raises in it, by the idea.
+IDEA_QUESTIONS = {
+    "ideas/recurring-expenses/": """\
+### Which expenses come back
+
+Which expenses of yours come back every month, and on which day? How one is entered rests on it. One sentence naming a few answers it.
+
+Samples:
+
+- Rent on the 1st and a phone bill on the 15th
+- Two subscriptions, on whatever day they were taken out
+""",
 }
 
 ALTERNATIVES = {
@@ -348,6 +366,28 @@ def promote(idea, _):
     if standing:
         report += ["Left unanswered in the idea:", *standing]
     say("\n".join(report), 0)
+
+
+def review_idea(idea, _):
+    path = f"{idea}idea.md"
+    document = read(path)
+    if handed_over_as(document):
+        say("Idea not reviewed — the idea was handed over.", 0)
+        return
+    if idea not in IDEA_QUESTIONS:
+        raise Unprepared(f"the demo stand-in has no script for the idea {idea}")
+    question = IDEA_QUESTIONS[idea]
+    title = question.split("\n", 1)[0].removeprefix("### ")
+    say("Reading the idea and the missions record.", PAUSE * 4)
+    say("Forecasting the decisions a mission of it would meet.", PAUSE * 4)
+    if question in document:
+        say(f"Idea unchanged — the review found nothing to raise or list.\n{title}", 0)
+        return
+    heading = "## Open questions\n"
+    ahead = "" if f"\n{heading}" in document else f"\n{heading}"
+    write(path, f"{document.rstrip()}\n{ahead}\n{question}")
+    commit(f"Idea-review: {idea}", path)
+    say(f"Idea reviewed.\n{title}", 0)
 
 
 def starting_state(mission, _):
@@ -597,6 +637,7 @@ def finish(mission, _):
 SKILLS = {
     "discuss-new-mission-idea": (None, open_idea),
     "promote-mission-idea-to-delivery": ("--idea", promote),
+    "review-mission-idea": ("--idea", review_idea),
     "specify-mission-starting-state": ("--mission", starting_state),
     "review-mission-requirements": ("--mission", review),
     "provide-alternatives-to-all-open-questions": ("--mission", alternatives),
