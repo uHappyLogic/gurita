@@ -72,5 +72,9 @@ No other mission is live, so nothing holds `gurita-vscode/`, and every extension
 
 ## Decisions
 
+### Held scope at start
+
+When the turn comes of an action that derives, adds, or completes tasks, the queue reads its mission's scope gate first, once, ahead of the whole action. While another started mission holds the scope, the action is not started: it stays waiting in its place for as long as the hold lasts, whether or not the holder's Finish mission is queued, and its box names the holder. It starts by itself once the holder's finish commit has landed and the gate reads free. The queue tells such an action by the skills its lines run, so reviews, alternatives, picks, answers, and Finish mission are never kept back by a held scope.
+
 ## Out of Scope
 
