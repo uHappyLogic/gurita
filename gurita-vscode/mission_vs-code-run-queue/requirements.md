@@ -80,5 +80,9 @@ When the turn comes of an action that derives, adds, or completes tasks, the que
 
 The queue sets no limit on how many of its runs go at the same time. Every row whose next action waits for nothing starts it at once, however many runs already go, as runs started by hand do today, so four queued idea reviews start together. This mission adds no setting for a limit; one can be added later if use proves it needed.
 
+### Runs started by hand
+
+A run started by hand on a row's mission or idea counts as part of that row from its start, whichever action it is and whether it began before or after the waiting actions were queued. The row's next action starts once that run has finished, and an end that would hold the row for a queued run holds it here too, so nothing queued builds on a step that failed.
+
 ## Out of Scope
 
