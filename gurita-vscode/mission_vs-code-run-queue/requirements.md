@@ -88,5 +88,9 @@ A run started by hand on a row's mission or idea counts as part of that row from
 
 A stopped run holds every action behind it in its own row, and every action of another row that waits for the stopped action or for a held one, on through further waits. Actions that depend on none of these start as planned. The rule has no exception by kind of action.
 
+### Rounds after convergence
+
+When a queued round of Approve picks and review again finishes and leaves no open question standing, judged from the question document it left behind, the rounds directly behind it are skipped, up to the row's next different action. The first round of such a group always runs, and so does a round queued behind a different action, whatever the open questions.
+
 ## Out of Scope
 
