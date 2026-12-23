@@ -3,10 +3,10 @@ import * as assert from 'node:assert';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { ActionState, Queue, QueuedRun } from '../queue';
-import { dueActions } from '../queueDue';
+import { dueActions, isQueueDone } from '../queueDue';
 import { queueOf } from './shortQueue';
 
-// The queue's rule for which waiting actions are due, and what a stopped action holds.
+// The queue's rule for which waiting actions are due, what a stopped action holds, and when the whole queue is done.
 
 /** The ids of the actions due in `queue`, each checked to be given with the row it stands in. */
 function due(queue: Queue): string[] {
@@ -103,4 +103,14 @@ test('a stopped action counted as done, or removed, lets its row go on', () => {
 test('an action passed over without a run counts as done for its row and for whatever waits for it', () => {
   assert.deepStrictEqual(due(queueOf('a1:skipped a2', 'b1>a1 b2')), ['a2', 'b1']);
   assert.deepStrictEqual(due(queueOf('a1:done a2:skipped a3:skipped a4', 'b1:skipped>a4 b2>a3')), ['a4', 'b2']);
+});
+
+test('the whole queue is done once every action of every row counts as done and one of them was not passed over', () => {
+  assert.ok(isQueueDone(queueOf('a1:done a2:skipped', 'b1:done', 'c1:notRecorded')));
+  assert.ok(isQueueDone({ ...queueOf('a1:done'), paused: true }), 'a pause holds nothing back once nothing waits');
+  for (const state of ['waiting', 'running', 'stopped']) {
+    assert.ok(!isQueueDone(queueOf('a1:done', `b1:done b2:${state}`)), state);
+  }
+  assert.ok(!isQueueDone(queueOf('a1:skipped', 'b1:notRecorded')), 'nothing ran');
+  assert.ok(!isQueueDone(queueOf()), 'an empty queue');
 });

@@ -46,6 +46,11 @@
 // started here, and of every run following it, is not shown by itself (`quiet`). A pause holds back
 // starts alone: `dueActions` gives none, and the ends of the runs going are marked all the same.
 //
+// Of the ends of the runs started here `runs.ts` notifies those that stopped alone (`quiet`). One
+// notification tells that the whole queue is done, as the write is kept that leaves nothing in it
+// waiting, running, or stopped (`keepMarked`): the end of its last run, or the passing over of what
+// was left behind that one. What the user counts as done, removes, or clears shows none.
+//
 // Where a review round finishes and its mission's question document, read as the run ends, holds no
 // open question, the rounds waiting directly behind it in the row are marked skipped in the same
 // write that marks it done (`passOverRounds`), also under a pause, so nothing of the row can start in
@@ -77,17 +82,23 @@ import { ActionState, Queue, QueuePlace, QueueRow, asRunning, inState, keepQueue
 import { PATH_PLACEHOLDERS, actionKind, actionSubject, doesTaskWork, entersTasks, recipeAction } from './queueActions';
 import { actionName, placeName } from './queueBoxes';
 import { NewAction, addBehindRun, goOnAsMission, passOverRounds, stopCutOff, takeHandRun } from './queueChanges';
-import { dueActions } from './queueDue';
+import { dueActions, isQueueDone } from './queueDue';
 import { chosenAlternative } from './queueAdding';
 import { CONVERGED, leavesNoQuestion, readOpenQuestion, readPromotion, readSubject } from './queueSubject';
 import { variantToStart } from './queueVariants';
-import { changeQueue, onQueueChanged, postQueue, queueKept, showHeld } from './queueWindow';
+import { changeQueue, onQueueChanged, openQueue, postQueue, queueKept, showHeld } from './queueWindow';
 import { BUTTON_RECIPES, ONE_BLOCK_VARIANT, variantEntry } from './recipes';
 import { RunSubject, SubjectRun, SubjectRunEnd, SubjectRunListener, runningIdeas, runningMissions } from './runs';
 import { readGate } from './stops';
 
 /** How often, in milliseconds, an action whose recipe has no variant to be queued in is looked at afresh. */
 export const UNFIT_POLL_MS = 2000;
+
+/** The notification that the whole queue is done. */
+export const QUEUE_DONE_MESSAGE = 'The whole queue is done.';
+
+/** The action that names that notification's one button, opening the queue's window. */
+export const OPEN_QUEUE_ACTION = 'Open queue';
 
 /** Why a due action is not started, `unfit` where that is for want of a recipe or a variant it can be queued in. */
 interface Hold {
@@ -220,7 +231,7 @@ async function runEnded(context: vscode.ExtensionContext, run: SubjectRun, { don
   if (id !== undefined) {
     const ended = inState(storedQueue(context.workspaceState), id, done ? 'done' : 'stopped', stoppedOn);
     const passed = done ? passOverRounds(ended, id, CONVERGED) : ended;
-    await keep(context, passed !== ended && converged(run) ? passed : ended);
+    await keepMarked(context, passed !== ended && converged(run) ? passed : ended);
   }
   await advance(context);
 }
@@ -431,7 +442,7 @@ async function startDue(context: vscode.ExtensionContext, root: string, id: stri
     return undefined;
   }
   if (subject.state === 'ended') {
-    if (await keep(context, passedOver(queue, id, subject.note))) {
+    if (await keepMarked(context, passedOver(queue, id, subject.note))) {
       again = true;
     }
     return undefined;
@@ -441,7 +452,7 @@ async function startDue(context: vscode.ExtensionContext, root: string, id: stri
   }
   const question = readOpenQuestion(root, at, place.action);
   if (question.state === 'gone') {
-    if (await keep(context, passedOver(queue, id, question.note, 'notRecorded'))) {
+    if (await keepMarked(context, passedOver(queue, id, question.note, 'notRecorded'))) {
       again = true;
     }
     return undefined;
@@ -545,6 +556,23 @@ function startOf(context: vscode.ExtensionContext, root: string, { row, action }
 /** Marks the action of the id `id` in the queue as it is stored now, and tells whether it could be kept. */
 function mark(context: vscode.ExtensionContext, id: string, state: ActionState): Promise<boolean> {
   return keep(context, inState(storedQueue(context.workspaceState), id, state));
+}
+
+/**
+ * Keeps `queue`, in which an action was just marked ended or passed over, as `keep` does, and tells
+ * that the whole queue is done where that mark was the last one wanting. It is asked of `queue` and
+ * not of what is stored once the write is kept, so of two runs ending at once the later alone tells it.
+ */
+async function keepMarked(context: vscode.ExtensionContext, queue: Queue): Promise<boolean> {
+  const kept = await keep(context, queue);
+  if (kept && isQueueDone(queue)) {
+    void Promise.resolve(vscode.window.showInformationMessage(QUEUE_DONE_MESSAGE, OPEN_QUEUE_ACTION)).then((chosen) => {
+      if (chosen === OPEN_QUEUE_ACTION) {
+        openQueue(context);
+      }
+    });
+  }
+  return kept;
 }
 
 /** Keeps `queue`, draws it afresh wherever it shows from what is then kept, and tells whether it could be kept, a failure told to the user. */

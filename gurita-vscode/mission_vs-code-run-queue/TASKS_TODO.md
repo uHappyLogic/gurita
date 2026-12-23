@@ -1,11 +1,5 @@
 # TASKS TODO
 
-## Notify Of Queued Runs' Ends
-
-Of the ends of queued runs, show a notification of each run that stopped and one notification that the whole queue is done, shown when its last run has finished and nothing is left waiting, however many rows it held. A queued run that finished before that and the end of a single row show none, being read in the queue's window, and a run started by hand notifies as today. Verified by engine tests against the `vscode` stub counting the notifications shown.
-
----
-
 ## Tell Of A Held Row
 
 Each time a queue row becomes held without a run stopping at that moment, as when its run was cut off by a reload or its mission's directory was removed unfinished, show one notification that names the row and the cause with a button that opens the queue's window, rows found held together as the project opens sharing one, a hold that began with a stopped run keeping that run's one notification, and whether a hold was announced kept with the queue so a reload does not repeat it. For as long as its queue row is held, by a stop or by a cause of its own, the side-bar row of the mission or idea shows the bell, counted in the view's badge and with the cause in its hover text, also after a stopped run's terminal was closed. Verified by engine and tree tests against the `vscode` stub.

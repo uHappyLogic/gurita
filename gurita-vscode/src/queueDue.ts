@@ -8,8 +8,10 @@
 // What a stopped action holds follows from the same rule, whatever the actions run: it never counts
 // as done by itself, so nothing behind it in its row comes due, nor an action of another row that
 // waits for it or for one it holds, on through further waits. The same goes for a wait on an action
-// the queue no longer holds. An action passed over without a run counts as done. This module imports
-// nothing from `vscode`.
+// the queue no longer holds. An action passed over without a run counts as done.
+//
+// Whether the whole queue is done is told here too (`isQueueDone`). This module imports nothing from
+// `vscode`.
 
 import { Queue, QueuePlace, QueuedAction, countsAsDone, placeOf } from './queue';
 
@@ -31,4 +33,13 @@ export function dueActions(queue: Queue): QueuePlace[] {
     const action = row.actions.find((each) => !countsAsDone(each.state));
     return action?.state === 'waiting' && waitIsOver(queue, action) ? [{ row, action }] : [];
   });
+}
+
+/**
+ * Whether the whole of `queue` is done: every action of it counts as done, so none waits, runs, or
+ * is stopped, and at least one was done and not passed over, so that a queue nothing ran in is not.
+ */
+export function isQueueDone({ rows }: Queue): boolean {
+  const states = rows.flatMap((row) => row.actions.map((action) => action.state));
+  return states.every(countsAsDone) && states.includes('done');
 }

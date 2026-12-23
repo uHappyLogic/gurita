@@ -791,6 +791,16 @@ end file stands, such as one you kill mid-run, gets none. A finished run whose t
 itself the moment its end file stood, before the extension looked for the file, is notified at
 that close.
 
+A run the queue starts notifies by a rule of its own, so that a long queue does not call you at each
+step. One that finished shows nothing and is read in the queue's window, and so does the end of a
+single row. Each one that stopped, and so holds its row, shows the notification above, also while you
+are looking at the mission's page, and also where its terminal was closed or its lines are all shell
+steps; an **Auto-assign** run that took at least one task has not stopped. Once the last run has
+finished and nothing in the queue is left waiting or stopped, one notification says
+`The whole queue is done.`, however many rows it held, its one button, **Open queue**, opening the
+queue's window or bringing it forward. A run you start by hand notifies as told above, also where it
+stands in a row of the queue.
+
 **A task that waits for you.** When the task run reopens a stopped task's session for you (see The
 task run under The runner), the run stands still until you have dealt with it, so VS Code tells you
 at once, for every task run, started by you or by the queue, on a project connected to Discord or
@@ -1069,7 +1079,7 @@ no idea to belong to when it starts, so it belongs to nothing.
   notifies its end as a mission's run does, naming the idea by its title, while the idea's window is
   not the active editor or the VS Code window is not focused; its one button, **Open idea**, opens that
   window, or brings it forward when it is already open. A run of one interactive line alone notifies
-  nothing.
+  nothing, and one the queue starts notifies only where it stopped, by the queue's rule told there.
 - **The new mission's window.** A promotion started by hand, from the idea's row or from its window alike, opens
   the window of the mission it makes by itself, as the active editor, as a click on the mission's new
   row would. The run notes the live missions when it starts, and the window opens on the first full

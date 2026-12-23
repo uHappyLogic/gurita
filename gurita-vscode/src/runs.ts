@@ -64,7 +64,11 @@
 // active editor or the VS Code window is not focused (`notifyEnd`). A run following another
 // releases nothing when it took the mission over, so `Derive and complete tasks` notifies once, at
 // the run that ends it; a terminal's later close adds no second notification, and a run whose
-// terminal closed before its end file stood notifies nothing. Any file or run a run's own end decides on, a chain's finished
+// terminal closed before its end file stood notifies nothing. A run the queue starts, and every run
+// following it, is notified by another rule, once it is known whether its end counts as done
+// (`tellEnd`): one that does shows nothing, and every other one shows the notification that it
+// stopped, whichever window is active, a closed terminal and a chain of shell steps included.
+// Any file or run a run's own end decides on, a chain's finished
 // file or Auto-assign's result file, is looked at first and what it leads to is done, so a run
 // following the chain takes the mission's note over before the chain is released and the mission
 // is never drawn idle between them. A new run of a mission started while its waiting terminal is
@@ -439,18 +443,42 @@ const notifying = new WeakMap<vscode.Terminal, string>();
 /**
  * Shows the notification that the run of `terminal`, held for the mission or the idea at `held`,
  * ended as `end` says, when the run was noted to notify (`notifying`) and, at this moment, its
- * window is not the active editor or the VS Code window is not focused; its one button, `Open
- * mission` or `Open idea`, opens or reveals that window. A run is notified at most once.
+ * window is not the active editor or the VS Code window is not focused. A run is notified at most
+ * once, and one the queue started not here (`notifyStopped`).
  */
 function notifyEnd(held: string, terminal: vscode.Terminal, end: RunEnd): void {
   const title = notifying.get(terminal);
-  const { notice: noticeOf, openAction } = holdingOf(terminal);
-  const notice = noticeOf();
-  if (title === undefined || notice === undefined) {
+  const notice = holdingOf(terminal).notice();
+  if (title === undefined || notice === undefined || subjectRuns.get(terminal)?.quiet === true) {
     return;
   }
   notifying.delete(terminal);
   if (vscode.window.state.focused && notice.active(held)) {
+    return;
+  }
+  showEnd(held, terminal, title, end);
+}
+
+/**
+ * Shows the notification that the run of `terminal`, one the queue started for the mission or the
+ * idea at `held`, stopped where `end` says, whichever window is active, since its row is held until
+ * the user sets it going.
+ */
+function notifyStopped(held: string, terminal: vscode.Terminal, end: RunEnd): void {
+  const title = notifying.get(terminal) ?? holdingOf(terminal).notice()?.title(held) ?? held;
+  notifying.delete(terminal);
+  showEnd(held, terminal, title, { ...end, outcome: 'stopped' });
+}
+
+/**
+ * Shows the notification that the run of `terminal`, held for the mission or the idea at `held` and
+ * titled `title`, ended as `end` says; its one button, `Open mission` or `Open idea`, opens or
+ * reveals that one's window. Shows none where nothing opens such windows.
+ */
+function showEnd(held: string, terminal: vscode.Terminal, title: string, end: RunEnd): void {
+  const { notice: noticeOf, openAction } = holdingOf(terminal);
+  const notice = noticeOf();
+  if (notice === undefined) {
     return;
   }
   const recipe = notes.get(terminal)?.recipe ?? terminal.name;
@@ -546,7 +574,7 @@ interface SubjectEntry {
   took?: Promise<boolean>;
   /** Set once another run follows this one, whose end is then the one told. */
   followed?: true;
-  /** Set for a run whose terminal is not shown by itself (`SubjectRunListener.quiet`), and for every run following it. */
+  /** Set for a run the queue starts, whose terminal is not shown by itself and whose end is notified only where it stopped (`SubjectRunListener.quiet`), and for every run following it. */
   quiet?: true;
 }
 
@@ -749,7 +777,8 @@ export interface SubjectRunListener {
   /**
    * Asked as a run starts, before its terminal is created and not for a run following another, whether
    * the terminal panel, the terminal it shows, and the focus are to stay as they are, for that run and
-   * every run following it. Left out, every run's terminal is shown as it starts.
+   * every run following it, and their end is to be notified only where it does not count as done
+   * (`notifyStopped`). Left out, every run's terminal is shown as it starts, and its end notified by `notifyEnd`.
    */
   quiet?: () => boolean;
   /** Called once a run's terminal is created and its note held, not for a run following another. */
@@ -929,6 +958,7 @@ function closeRun(terminal: vscode.Terminal): void {
  * ended as `end` says, its terminal closed when `closed` holds, and whether that counts as done
  * (`SubjectRunEnd`). An Auto-assign run whose result was looked for is told once what it took is
  * kept, and not at all when a run followed it by then; every other run is told before the call returns.
+ * A run the queue started is notified here where its end does not count as done (`notifyStopped`).
  */
 async function tellEnd(terminal: vscode.Terminal, end: RunEnd, closed: boolean): Promise<void> {
   const entry = subjectRuns.get(terminal);
@@ -941,6 +971,9 @@ async function tellEnd(terminal: vscode.Terminal, end: RunEnd, closed: boolean):
   }
   const { outcome, ...stoppedOn } = end;
   const done = countsAsDone(entry.rule, outcome === 'finished', took, closed && closedByUser(terminal));
+  if (entry.quiet === true && !done) {
+    notifyStopped(heldUnder(entry.run.subject).path, terminal, end);
+  }
   listeners?.runs?.ended(entry.run, done ? { done } : { done, ...stoppedOn });
 }
 
