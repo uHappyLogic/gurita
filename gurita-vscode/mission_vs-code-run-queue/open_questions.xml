@@ -556,6 +556,46 @@
   </open-question>
   <open-question id="Starting and pausing">
     <question>Is the queue always running, so that an added action whose waits are done starts at once, or does the user start it after lining the work up and can pause it again, and if so for the whole queue or for each row?</question>
+    <alternative id="Always running, no pause">
+      The queue has no start and no pause. An action whose waits are done starts as soon as it is added, and the user holds work back only by a wait, by not adding it yet, or by taking it out of the queue. A going task run keeps its own Pause execution button.
+      <advantage>There is no state to know or forget: whatever stands in the queue will run, which fits a queue that waits for nobody and makes queueing an answer or a review as direct as starting it is today.</advantage>
+      <drawback>Work cannot be lined up before it begins: the first action of a row is running, and committing, before the wait it needed is set or a mistake is corrected, and the only way to stop what follows is to take the actions out and add them again. How far this hurts depends on whether a wait can be given in the same step that adds the action.</drawback>
+    </alternative>
+    <alternative id="Always running, whole pause">
+      The queue runs by default, so an added action whose waits are done starts at once. One control pauses the whole queue: runs already going go on to their end, nothing new starts, and actions can still be added and arranged until the user resumes it. A row cannot be paused alone.
+      <advantage>Quick additions start with no further click, while one switch covers both lining up a long series first and stopping everything before the machine, the usage limit, or the working tree is needed for something else.</advantage>
+      <drawback>Lining up safely rests on remembering to pause first: a user who forgets has the first action running before its order and waits are set. Holding one mission back also holds every independent row.</drawback>
+    </alternative>
+    <alternative id="Always running, row pause">
+      The queue runs by default, so an added action whose waits are done starts at once. Each row has a pause of its own: its going run goes on to its end and its next action does not start until the user resumes that row, while the other rows go on. There is no control for the whole queue.
+      <advantage>One mission or idea can be held, to read its result or rearrange its actions, while independent ones keep going, which matches a queue whose rows are planned side by side.</advantage>
+      <drawback>Stopping everything takes one click per row, and a new row has nothing to pause until its first action is added, by which time that action may have started.</drawback>
+    </alternative>
+    <alternative id="Always running, both pauses">
+      The queue runs by default, so an added action whose waits are done starts at once. The user can pause the whole queue and, separately, any single row; an action starts only while neither its row nor the queue is paused, and going runs go on to their end.
+      <advantage>Additions start with no further click, and the user can hold exactly as much as needed, one mission or everything.</advantage>
+      <drawback>Two pauses can overlap, so the window has to show which of them holds a row, and a user who resumes one may find the row still at rest. Lining up a series still requires pausing the queue beforehand.</drawback>
+    </alternative>
+    <alternative id="Started whole, whole pause">
+      An empty queue is at rest, and actions added to it wait until the user starts the queue once they are lined up. From then on it runs, an action added meanwhile starts as soon as its waits are done, and the queue returns to rest when it has run empty. The same control pauses and resumes the whole queue, with going runs going on to their end; a row cannot be started or paused alone.
+      <advantage>A series is arranged, with its order and waits, before anything runs, and forgetting the control costs a delay rather than unwanted commits; one control does it all.</advantage>
+      <drawback>Every fresh batch, even a single queued review, needs a second step, and a user who forgets it finds later that nothing ran. Work added to a queue already going gets no such protection, and one row cannot be held without holding all. If actions can be queued from outside the queue&apos;s window, the need to start it is easily missed there.</drawback>
+    </alternative>
+    <alternative id="Started whole, both pauses">
+      An empty queue is at rest, and actions added to it wait until the user starts the whole queue once they are lined up. From then on it runs, an action added meanwhile starts as soon as its waits are done, and the queue returns to rest when it has run empty. The user can pause and resume the whole queue and, separately, any single row, with going runs going on to their end.
+      <advantage>A series is arranged before anything runs and is set going in one step, and afterwards one mission can still be held for a look or a rearrangement while the others go on.</advantage>
+      <drawback>Every fresh batch needs its start, and the window has three reasons for a row at rest to tell apart: the queue not started, the queue paused, and the row paused.</drawback>
+    </alternative>
+    <alternative id="Started by row, row pause">
+      Each new row is at rest, and its actions wait until the user starts that row once they are lined up; it then runs, taking later additions as their waits are done, and returns to rest when it has run empty. The same control pauses and resumes the row, with its going run going on to its end. There is no control for the whole queue.
+      <advantage>A further mission or idea can be lined up at leisure while others are already running, which protects the preparation of the next series and not only of the first.</advantage>
+      <drawback>A series across several ideas and missions needs a start on every row, and one forgotten row silently holds all that wait for it, against the aim of a queue that goes on without the user. Stopping everything takes one click per row.</drawback>
+    </alternative>
+    <alternative id="Started by row, both pauses">
+      Each new row is at rest, and its actions wait until the user starts that row once they are lined up; it then runs, taking later additions as their waits are done, and returns to rest when it has run empty. Each row can be paused and resumed alone, and one further control pauses and resumes the whole queue, with going runs going on to their end.
+      <advantage>It gives the fullest control: each row is lined up undisturbed beside running ones, and everything can still be stopped in one step.</advantage>
+      <drawback>It has the most states to draw and to understand, and a series across several rows still needs a start on each, where one forgotten row holds all that wait for it.</drawback>
+    </alternative>
   </open-question>
   <open-question id="Queue shown elsewhere">
     <question>Is what is queued on a mission or an idea shown outside the queue&apos;s own window too, such as on its page&apos;s status area or its side-bar row, and if so what is shown there?</question>
