@@ -260,5 +260,9 @@ Given an idea or a mission whose row already holds actions, the step that adds a
 
 Beside the scope gate, the queue checks one more thing before it starts an action that derives, adds, or completes tasks: whether a run is going, queued or started by hand from the extension, whose lines enter tasks into a mission of an overlapping scope that holds nothing yet, the overlap being read from the plugin's `missions.py live <path>`. While one is, the action is not started and stays waiting in its place, its box naming that mission, as under a held scope. The check is repeated when that run commits its task list or ends: after the commit the gate itself reads held and the action waits on until that mission is finished, and after an end without tasks it starts. Of two such actions whose turns come at the same moment, the one in the upper row starts first. Only the queue's own starts are kept back, never a run the user starts by hand.
 
+### Hand run on a held row
+
+A run the user starts by hand on a mission or an idea whose row is held by a stopped action leaves that action as it is, whatever the run was and however it ended. When it finishes, the row stays held, with the rows that wait for it, until the user picks Run again, Count as done, or Remove on the stopped action.
+
 ## Out of Scope
 
