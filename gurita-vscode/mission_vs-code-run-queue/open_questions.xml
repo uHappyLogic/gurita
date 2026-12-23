@@ -79,6 +79,31 @@
   </open-question>
   <open-question id="Telling of a held row">
     <question>A row of the queue can be held without a run stopping at that moment, as when its run was cut off by a reload or its mission&apos;s directory was removed unfinished, and a row stays held after the stopped run&apos;s terminal, which today keeps the bell on the side-bar row, was closed. Beside the mark in the queue&apos;s window, how is the user told that a row is held and waits for them: by a notification, by the bell on its side-bar row for as long as it is held, by both, or by neither?</question>
+    <alternative id="Neither beyond today">
+      Nothing is added outside the queue&apos;s window. A run that stops while the editor is open shows its one notification, and its mission or idea keeps the bell only until the stopped run&apos;s terminal is closed, as today. A hold that comes without a run stopping at that moment, and any hold once the terminal is gone, shows in the mark in the queue&apos;s window alone.
+      <advantage>It needs no new state and no new meaning for any sign: the bell keeps following a mission&apos;s documents and its stopped run&apos;s terminal, and the queue&apos;s window stays the one place that tells of holds.</advantage>
+      <drawback>The queue&apos;s window never opens by itself, so after a reload a row whose run was cut off, and every row waiting for it, can stand still for days with nothing in VS Code saying so.</drawback>
+    </alternative>
+    <alternative id="Notification only">
+      Each time a row becomes held without a run stopping at that moment, one notification names the row and the cause, with a button that opens the queue&apos;s window. Rows found held together as the project opens share one notification. The bell stays as today, gone once a stopped run&apos;s terminal is closed.
+      <advantage>It reaches the user at the moment the hold is found, whatever the cause, also where the mission&apos;s directory is gone and no side-bar row is left to carry a sign, and it treats these holds as a stopped queued run is already treated.</advantage>
+      <drawback>It is told once and leaves nothing behind: a notification dismissed or missed, for example among those shown as the editor starts, leaves the row held with no sign outside the queue&apos;s window.</drawback>
+    </alternative>
+    <alternative id="Bell while held">
+      The side-bar row of the mission or idea shows the bell, and counts in the view&apos;s badge, for as long as its queue row is held by a stop or a cause of its own, whether or not a terminal is open, until the user sets the row going or a new run of it spins in its place. Its hover text names the cause. A row that only waits for the held one gets no bell. No notification is added for a hold that comes without a run stopping.
+      <advantage>The sign stands as long as the need does, survives a closed terminal and a reload, and uses the bell and the badge that already mean that a mission or an idea waits on the user.</advantage>
+      <drawback>It cannot show every hold: a mission whose directory was removed unfinished, or whose Finish mission was cut off after its commit landed, has no live side-bar row to carry the bell and so stays silent. A hold found while the side bar is out of sight also goes unannounced beyond the badge.</drawback>
+    </alternative>
+    <alternative id="Bell, notification without a row">
+      The side-bar row shows the bell, counted in the view&apos;s badge and with the cause in its hover text, for as long as its queue row is held by a stop or a cause of its own. A notification with a button that opens the queue&apos;s window is shown only for a hold whose mission or idea has no side-bar row to carry the bell, as when its directory was removed.
+      <advantage>Every hold is told somewhere outside the queue&apos;s window with the fewest interruptions: the lasting sign wherever a row exists, and a notification only where it is the one means left.</advantage>
+      <drawback>Holds are told in two different ways by a rule the user does not see, and the ones told by notification alone, the removed missions, leave no lasting sign once it is dismissed. A run cut off by a reload shows only a bell, though a run that stops in an open editor shows a notification too.</drawback>
+    </alternative>
+    <alternative id="Both for every hold">
+      Each time a row becomes held without a run stopping at that moment, one notification names the row and the cause, with a button that opens the queue&apos;s window, and rows found held together as the project opens share one. Beside it, the side-bar row shows the bell, counted in the view&apos;s badge and with the cause in its hover text, for as long as its queue row is held by a stop or a cause of its own, wherever the mission or idea has such a row. A hold that began with a stopped run keeps that run&apos;s one notification and gets no second.
+      <advantage>The user is told at once and reminded for as long as it lasts, the same for every cause, as a task that waits for the user is already told by a notification and a bell together.</advantage>
+      <drawback>It is the most to build and the most to look at: the queue must remember which holds it has announced, or each reload tells of the same held rows again, and a user who reloads the window knowingly during a run gets a notification of what they already expect.</drawback>
+    </alternative>
   </open-question>
   <open-question id="Terminal of a queued run">
     <question>Starting a run today brings its terminal to the front and gives it the keyboard focus. The queue starts runs by itself, possibly while the user is typing elsewhere in VS Code. Does the terminal of a run the queue starts come to the front with the focus as today, come to the front without taking the focus, or stay in the background until the user opens it?</question>
