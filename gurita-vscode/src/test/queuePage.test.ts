@@ -128,6 +128,17 @@ test('one control pauses the whole queue, and resumes it while it is paused', ()
   assert.deepStrictEqual(page.posted.slice(1), [{ type: 'setPaused', paused: true }, { type: 'setPaused', paused: false }]);
 });
 
+test('a button beside the one adding a row adds a series, asked for by the extension, and keeps the focus over a redraw', () => {
+  const page = load();
+  const [series] = parts(page.root, 'queue-add-series');
+  assert.deepStrictEqual([series.tagName, series.type, text(series), series.disabled], ['button', 'button', 'Add a series', false]);
+  series.click();
+  assert.deepStrictEqual(page.posted.slice(1), [{ type: 'addSeries' }]);
+  page.activate(series);
+  page.send({ type: 'queue', queue: { paused: false, lanes: LANES } });
+  assert.ok(parts(page.root, 'queue-add-series')[0].focused);
+});
+
 test('a button adds a row, and one stands at every place of a lane an action can be added at, reached by keyboard', () => {
   const page = load();
   const [addRow] = parts(page.root, 'queue-add-row');

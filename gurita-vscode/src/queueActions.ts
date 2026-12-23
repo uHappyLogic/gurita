@@ -70,7 +70,7 @@ export function recordsOnQuestion(run: QueuedRun): boolean {
 }
 
 /** The shipped recipe that is one more review round of a mission. */
-const ROUND_RECIPE = 'Approve picks and review again';
+export const ROUND_RECIPE = 'Approve picks and review again';
 
 /** Whether `run` is a review round, Approve picks and review again in any of its variants. */
 export function isReviewRound(run: QueuedRun): boolean {

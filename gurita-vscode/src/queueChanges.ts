@@ -44,10 +44,13 @@ import { isReviewRound } from './queueActions';
  * place, or an action that is not waiting stands at or behind it; `sameRow`, the wait would be on an action of its own row;
  * `noVariant`, the action runs no recipe, or the variant has no name; `noText`, the action holds no
  * value of that name; and `circle`, rows would wait for each other, each action of `circle` waiting
- * for the next one and the last for the first, by a wait or by standing behind it in its row.
+ * for the next one and the last for the first, by a wait or by standing behind it in its row. A series
+ * (`queueSeries.ts`) is refused for two reasons more: `noStep`, the present step of the mission titled
+ * `title` cannot be told, and `nothingToAdd`, every row of it holds its Finish mission already.
  */
 export type Refusal =
-  | { readonly reason: 'notHeld' | 'started' | 'notStopped' | 'recorded' | 'notDone' | 'notDismissed' | 'noPlace' | 'sameRow' | 'noVariant' | 'noText' }
+  | { readonly reason: 'notHeld' | 'started' | 'notStopped' | 'recorded' | 'notDone' | 'notDismissed' | 'noPlace' | 'sameRow' | 'noVariant' | 'noText' | 'nothingToAdd' }
+  | { readonly reason: 'noStep'; readonly title: string }
   | { readonly reason: 'circle'; readonly circle: readonly QueuePlace[] };
 
 /** What a change gives: the queue after it, or why it was refused. */
@@ -56,7 +59,7 @@ export type Change = { readonly queue: Queue } | { readonly refusal: Refusal };
 /** An action to put into a row: its id a fresh one (`newQueueId`), waiting, with no wait set. */
 export type NewAction = Pick<QueuedAction, 'id' | 'run' | 'values' | 'alternative'>;
 
-function refused(reason: Exclude<Refusal['reason'], 'circle'>): Change {
+function refused(reason: Exclude<Refusal['reason'], 'circle' | 'noStep'>): Change {
   return { refusal: { reason } };
 }
 

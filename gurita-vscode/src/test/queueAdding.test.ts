@@ -134,7 +134,7 @@ const stub = {
 const load = Module._load;
 Module._load = (request, parent, isMain) => (request === 'vscode' ? stub : load(request, parent, isMain));
 const { openQueue } = require('../queueWindow') as typeof import('../queueWindow');
-const { NO_ROW_MESSAGE, ON_MADE_MISSION } = require('../queueAdding') as typeof import('../queueAdding');
+const { NO_ROW_MESSAGE, ON_MADE_MISSION, SERIES_DONE, SERIES_TITLE } = require('../queueAdding') as typeof import('../queueAdding');
 const { NOTHING_TO_WAIT_FOR, NO_WAIT } = require('../queueArranging') as typeof import('../queueArranging');
 const model = require('../queue') as typeof import('../queue');
 const { SELECTIONS_KEY } = require('../selections') as typeof import('../selections');
@@ -520,4 +520,54 @@ test('what an action did not record is copied, used for a new action in its plac
   await change('a1', 'dismiss');
   await change('a4', 'dismiss');
   assert.deepStrictEqual(errors, ['The action was not changed: the action is not marked as not recorded.']);
+});
+
+test('a series is asked for as its missions and ideas alone, in their order, and added in one change to the rows they have and to new ones', async () => {
+  const run = (recipe: string) => ({ run: { kind: 'recipe' as const, recipe, variant: 'any' } });
+  const before = store('', 'b1', { b1: run('promote-mission-idea-to-delivery') });
+  const beta = before.rows[1];
+  stored.set(model.QUEUE_KEY, { ...before, paused: true, rows: [beta] });
+  stored.set(SELECTIONS_KEY, { [ALPHA]: { 'Finish mission': 'on codex' } });
+  await send({ type: 'addSeries' }, ['Beta', 'Alpha']);
+  assert.deepStrictEqual(shown.map(({ title, items }) => [title, items.map((each) => [each.label, each.description, each.detail])]), [
+    [SERIES_TITLE, [
+      ['Alpha', `Mission · ${ALPHA}`, 'Gets Review requirements, Derive and complete tasks, Finish mission'],
+      ['Beta', `Idea · ${BETA}`, 'Gets Review requirements, Derive and complete tasks, Finish mission'],
+    ]],
+    [SERIES_TITLE, [
+      [SERIES_DONE, undefined, 'Beta'],
+      ['Alpha', `Mission · ${ALPHA}`, 'Gets Review requirements, Derive and complete tasks, Finish mission'],
+    ]],
+  ], 'one with a row is offered too, an idea handed over is not, and nothing else is asked');
+  assert.deepStrictEqual([inputs, errors, queue().rows.map((row) => row.path)], [[], [], [BETA, ALPHA]]);
+  assert.deepStrictEqual(recipesOf(BETA), ['promote-mission-idea-to-delivery', 'Review requirements', 'Derive and complete tasks', 'Finish mission']);
+  assert.deepStrictEqual(recipesOf(ALPHA), ['Review requirements', 'Derive and complete tasks', 'Finish mission']);
+  assert.deepStrictEqual(rowOf(ALPHA).actions.map((each) => each.waitsFor), [rowOf(BETA).actions[3].id, undefined, undefined]);
+  assert.strictEqual(posted?.lanes[1].boxes[0].wait?.text, 'Waits for Finish mission of Beta', 'the window is drawn afresh');
+  const variants = (at: string) => rowOf(at).actions.map((each) => (each.run.kind === 'recipe' ? each.run.variant : undefined));
+  assert.deepStrictEqual([variants(ALPHA)[2], variants(BETA)[3]], ['on codex', 'opus high'], 'each in the variant its button stands on');
+  // What was added is changed as any other action is.
+  await change(rowOf(ALPHA).actions[0].id, 'wait', [NO_WAIT]);
+  assert.strictEqual(rowOf(ALPHA).actions[0].waitsFor, undefined);
+});
+
+test('a series ended early holds what was picked, and one dismissed, refused, or not kept leaves the queue as it was', async () => {
+  const empty = { paused: true, rows: [] };
+  stored.set(model.QUEUE_KEY, empty);
+  await send({ type: 'addSeries' }, ['Beta', undefined]);
+  assert.deepStrictEqual(queue(), empty);
+  stored.set(SELECTIONS_KEY, { [ALPHA]: { 'Finish mission': 'by hand' } });
+  await send({ type: 'addSeries' }, ['Beta', 'Alpha']);
+  assert.match(errors.join(), /^The series was not added: Finish mission cannot be queued in its variant by hand: it holds an interactive line/);
+  assert.deepStrictEqual(queue(), empty, 'nothing of it is added, not the row before either');
+  failing = true;
+  await send({ type: 'addSeries' }, ['Beta', SERIES_DONE]);
+  failing = false;
+  assert.deepStrictEqual([errors, queue()], [['The series was not added: the disk is full'], empty]);
+  await send({ type: 'addSeries' }, ['Beta', SERIES_DONE]);
+  assert.deepStrictEqual(queue().rows.map((row) => row.path), [BETA]);
+  const held = queue();
+  await send({ type: 'addSeries' }, ['Beta', SERIES_DONE]);
+  assert.strictEqual(shown[0].items[1].detail, 'Gets nothing more: its row holds Finish mission already');
+  assert.deepStrictEqual([errors, queue()], [['The series was not added: every row of it holds its Finish mission already.'], held]);
 });

@@ -159,7 +159,9 @@ export function subjectOf(action: QueuedAction): string | undefined {
 /** The action at `place` with its row, as the user is told of it, its place in the row told where `queue` holds another of its name there. */
 export function placeName(queue: Queue, { row, action }: QueuePlace): string {
   const name = actionName(action.run);
-  const actions = queue.rows.find((each) => each.id === row.id)?.actions ?? row.actions;
+  const held = queue.rows.find((each) => each.id === row.id)?.actions;
+  // An action a refused change would have added stands in its own row alone.
+  const actions = held?.some((each) => each.id === action.id) ? held : row.actions;
   const alike = actions.filter((each) => actionName(each.run) === name).length > 1;
   return `${name}${alike ? ` (action ${actions.findIndex((each) => each.id === action.id) + 1})` : ''} of ${rowName(row)}`;
 }
@@ -190,6 +192,10 @@ export function refusalText(queue: Queue, refusal: Refusal, gone: string): strin
       return 'the action runs in no variant.';
     case 'noText':
       return 'the action holds no such text.';
+    case 'noStep':
+      return `the next step of ${refusal.title} could not be told.`;
+    case 'nothingToAdd':
+      return 'every row of it holds its Finish mission already.';
     case 'circle': {
       const names = refusal.circle.map((place) => placeName(queue, place));
       const waits = names.map((name, at) => `${name}${at === 0 ? ' would wait' : ''} for ${names[(at + 1) % names.length]}`);

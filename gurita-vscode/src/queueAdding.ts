@@ -10,21 +10,27 @@
 // and its text exactly as typed. A variant the queue does not take is refused with the reason, before
 // anything is typed. The text an action not recorded kept can be given for the new one, whose own is
 // then typed in the input panel, opened on it. With a chosen alternative goes what it says
-// (`chosenAlternative`). A pick dismissed or a panel closed adds nothing. Nothing here changes the queue:
+// (`chosenAlternative`). A series is asked for as its missions and ideas alone, picked one after another
+// in the order they are to go (`askSeries`), those with a row among them, each told with what it would
+// get; which actions that is, and in which variants, is worked out only as they are added
+// (`seriesChange`). A pick dismissed or a panel closed adds nothing. Nothing here changes the queue:
 // the window puts what was asked for into the queue as it stands by then.
 
 import * as vscode from 'vscode';
-import { missionIdea } from './ideas';
+import { Idea, missionIdea } from './ideas';
 import { askInPanel } from './inputPanel';
 import type { Harness } from './lineValues';
 import { settledRead } from './missionTree';
-import { askValues, readRecipeList, sessionRead } from './pane';
+import { SessionRead, askValues, readRecipeList, sessionRead } from './pane';
 import { OPTIONAL_PLACEHOLDERS } from './placeholders';
 import { Queue, QueueRow, QueuedAction, QueuedRun, newQueueId } from './queue';
-import { RowAction, rowActions } from './queueActions';
-import type { NewAction } from './queueChanges';
+import { RowAction, recipeAction, rowActions } from './queueActions';
+import { actionName } from './queueBoxes';
+import type { Change, NewAction } from './queueChanges';
+import { SeriesSubject, addSeries, seriesSteps } from './queueSeries';
 import { offeredVariants, queueRefusal } from './queueVariants';
-import { BUTTON_RECIPES, Variant, defaultVariant } from './recipes';
+import { BUTTON_RECIPES, Recipe, Variant, defaultVariant, onDisabledHarness } from './recipes';
+import { ideaRunNote, runNotes } from './runs';
 import {
   ALTERNATIVE_SELECTIONS_KEY,
   PROJECT_SELECTIONS_KEY,
@@ -44,6 +50,11 @@ export type RowSubject = Pick<QueueRow, 'kind' | 'path' | 'title'>;
 /** What the QuickPick of a new row's mission or idea is titled, and what is told when none is left to pick. */
 export const PICK_ROW_TITLE = 'Queue on a Mission or an Idea';
 export const NO_ROW_MESSAGE = 'Every mission and idea of the project has its row in the queue already, or none stands.';
+
+/** What the QuickPicks of a series are titled, the entry that ends them, and what is told when nothing stands to pick. */
+export const SERIES_TITLE = 'Add a Series to the Queue';
+export const SERIES_DONE = 'Add the series';
+export const NO_SERIES_MESSAGE = 'No mission or idea stands to add a series of.';
 
 /** What stands beside an action on a mission as it is offered in an idea's row. */
 export const ON_MADE_MISSION = 'On the mission the idea becomes';
@@ -84,8 +95,8 @@ export function chosenAlternative({ kind, path }: Pick<QueueRow, 'kind' | 'path'
   return text === '' ? {} : { alternative: text };
 }
 
-/** Asks which live mission, or which idea not handed over, a new row stands for, of those `queue` holds no row of. */
-export async function askRow(context: vscode.ExtensionContext, queue: Queue): Promise<RowSubject | undefined> {
+/** The session's live read once it has settled, a failure of it, or of its ideas alone, told; undefined where the missions did not read. */
+async function toldRead(context: vscode.ExtensionContext): Promise<Extract<SessionRead, { state: 'read' }> | undefined> {
   const read = await settledRead(context);
   if (read.state !== 'read') {
     return read.state === 'failed' ? refuse(`The missions and ideas could not be read. ${read.cause}`) : undefined;
@@ -93,14 +104,32 @@ export async function askRow(context: vscode.ExtensionContext, queue: Queue): Pr
   if (read.ideas.state === 'failed') {
     void vscode.window.showErrorMessage(`The ideas could not be read. ${read.ideas.cause}`);
   }
-  const ideas = read.ideas.state === 'read' ? read.ideas.ideas.filter((idea) => idea.document.handover === undefined) : [];
+  return read;
+}
+
+/** The ideas of `read` not handed over. */
+function openIdeas(read: Extract<SessionRead, { state: 'read' }>): Idea[] {
+  return read.ideas.state === 'read' ? read.ideas.ideas.filter((idea) => idea.document.handover === undefined) : [];
+}
+
+/** What `kind` and `path` tell of a mission or an idea beside its title in a QuickPick. */
+function described({ kind, path }: Pick<QueueRow, 'kind' | 'path'>): string {
+  return `${kind === 'mission' ? 'Mission' : 'Idea'} · ${path}`;
+}
+
+/** Asks which live mission, or which idea not handed over, a new row stands for, of those `queue` holds no row of. */
+export async function askRow(context: vscode.ExtensionContext, queue: Queue): Promise<RowSubject | undefined> {
+  const read = await toldRead(context);
+  if (read === undefined) {
+    return undefined;
+  }
   const promoted = (mission: string): boolean => {
     const idea = missionIdea(read.ideas, mission)?.path;
     return queue.rows.some((row) => row.kind === 'idea' && row.path === idea);
   };
   const subjects: RowSubject[] = [
     ...read.missions.filter(({ mission }) => !promoted(mission.path)).map(({ mission: { path, title } }) => ({ kind: 'mission' as const, path, title })),
-    ...ideas.map(({ path, title }) => ({ kind: 'idea' as const, path, title })),
+    ...openIdeas(read).map(({ path, title }) => ({ kind: 'idea' as const, path, title })),
   ].filter(({ kind, path }) => !queue.rows.some((row) => row.kind === kind && row.path === path));
   if (subjects.length === 0) {
     void vscode.window.showInformationMessage(NO_ROW_MESSAGE);
@@ -109,7 +138,7 @@ export async function askRow(context: vscode.ExtensionContext, queue: Queue): Pr
   return pick(
     PICK_ROW_TITLE,
     'The mission or the idea to add a row for',
-    subjects.map((value) => ({ label: value.title, description: `${value.kind === 'mission' ? 'Mission' : 'Idea'} · ${value.path}`, value })),
+    subjects.map((value) => ({ label: value.title, description: described(value), value })),
   );
 }
 
@@ -277,4 +306,110 @@ export async function askAction(context: vscode.ExtensionContext, subject: RowSu
     return undefined;
   }
   return { ...queued({ kind: 'recipe', recipe: recipe.name, variant: variant.name }, { ...selected, ...typed }), ...chosenAlternative(subject, selected) };
+}
+
+/** Every live mission and every idea not handed over as `read` holds it, each with what the series is worked out from. */
+function seriesSubjects(read: Extract<SessionRead, { state: 'read' }>): SeriesSubject[] {
+  return [
+    ...read.missions.map(({ mission: { path, title }, chosen }) => ({
+      kind: 'mission' as const,
+      path,
+      title,
+      idea: missionIdea(read.ideas, path)?.path,
+      step: chosen,
+      going: runNotes().find((each) => each.mission === path)?.recipe,
+    })),
+    ...openIdeas(read).map(({ path, title }) => ({ kind: 'idea' as const, path, title, going: ideaRunNote(path)?.recipe })),
+  ];
+}
+
+/** What `subject` would get of a series added to `queue` now, in words. */
+function seriesDetail(queue: Queue, subject: SeriesSubject): string {
+  const steps = seriesSteps(queue, subject);
+  if (steps === undefined) {
+    return 'Its next step could not be told';
+  }
+  const names = steps.map((recipe) => actionName({ kind: 'recipe', recipe, variant: '' }));
+  return names.length === 0 ? 'Gets nothing more: its row holds Finish mission already' : `Gets ${names.join(', ')}`;
+}
+
+/**
+ * Asks for the missions and ideas of a series, one after another in the order they are to go, each
+ * told with what it would get in `queue`, until the user ends the series or none is left to pick;
+ * undefined when a pick was dismissed.
+ */
+export async function askSeries(context: vscode.ExtensionContext, queue: Queue): Promise<readonly RowSubject[] | undefined> {
+  const read = await toldRead(context);
+  if (read === undefined) {
+    return undefined;
+  }
+  const left = seriesSubjects(read);
+  if (left.length === 0) {
+    void vscode.window.showInformationMessage(NO_SERIES_MESSAGE);
+    return undefined;
+  }
+  const picked: SeriesSubject[] = [];
+  while (left.length > 0) {
+    const choices = left.map((value): Choice<SeriesSubject | 'done'> => ({ label: value.title, description: described(value), detail: seriesDetail(queue, value), value }));
+    const last = picked.at(-1);
+    if (last !== undefined) {
+      choices.unshift({ label: SERIES_DONE, detail: picked.map(({ title }) => title).join(', then '), value: 'done' });
+    }
+    const next = await pick(SERIES_TITLE, last === undefined ? 'The mission or the idea that goes first' : `What goes once ${last.title} is finished`, choices);
+    if (next === undefined) {
+      return undefined;
+    }
+    if (next === 'done') {
+      break;
+    }
+    picked.push(next);
+    left.splice(left.indexOf(next), 1);
+  }
+  return picked;
+}
+
+/**
+ * The action running the recipe named `name` for `subject`, in the variant its button stands on
+ * outside the queue. It throws the reason where that one cannot be queued, since another is the
+ * user's to choose.
+ */
+function seriesAction(context: vscode.ExtensionContext, recipes: readonly Recipe[], disabled: readonly Harness[], subject: SeriesSubject, name: string): NewAction {
+  const action = recipeAction(recipes, name);
+  const shown = actionName({ kind: 'recipe', recipe: name, variant: '' });
+  if (action === undefined) {
+    throw new Error(`the recipes hold no variant of ${shown} that can run.`);
+  }
+  const { recipe, variants } = action;
+  const remembered = action.on === subject.kind ? rememberedVariant(context, subject, name, {}) : undefined;
+  // A button leaves out the variants on a disabled harness before it looks for the one selected.
+  const enabled = variants.filter((each) => !onDisabledHarness(each, disabled));
+  const among = enabled.length === 0 ? variants : enabled;
+  const variant = among.find((each) => each.name === remembered) ?? among.find((each) => each.name === defaultVariant(recipe).name) ?? among[0];
+  const refusal = queueRefusal(shown, variant, disabled);
+  if (refusal !== undefined) {
+    throw new Error(refusal);
+  }
+  return { id: newQueueId(), run: { kind: 'recipe', recipe: name, variant: variant.name }, values: {} };
+}
+
+/**
+ * Adds the series of `picked` to `queue`, each mission and idea, its step, and the run going on it
+ * taken from the session's live read as it stands now. It throws the reason where one of them stands
+ * no more, the recipes cannot be read, or an action cannot be queued in its variant.
+ */
+export function seriesChange(context: vscode.ExtensionContext, queue: Queue, picked: readonly RowSubject[]): Change {
+  const recipes = readRecipeList(context);
+  if (recipes.state === 'failed') {
+    throw new Error(`the actions could not be read: ${recipes.cause}`);
+  }
+  const read = sessionRead();
+  const standing = read.state === 'read' ? seriesSubjects(read) : [];
+  const subjects = picked.map(({ kind, path, title }) => {
+    const subject = standing.find((each) => each.kind === kind && each.path === path);
+    if (subject === undefined) {
+      throw new Error(`${title} stands no more as it was picked.`);
+    }
+    return subject;
+  });
+  return addSeries(queue, subjects, (subject, name) => seriesAction(context, recipes.recipes, recipes.disabled, subject, name), newQueueId);
 }

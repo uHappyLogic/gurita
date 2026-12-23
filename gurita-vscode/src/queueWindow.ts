@@ -14,7 +14,8 @@
 // run is also looked at every `RUN_POLL_MS`, since nothing tells of a new task in flight. The
 // window's controls pause the whole queue or resume it, and add a row or an action: what is added is
 // asked for first (`queueAdding.ts`), and put into the stored queue as it stands once all was given,
-// a new row with its first action. A waiting action is moved, removed, given another variant or typed
+// a new row with its first action. A series of missions and ideas is added the same way, in one change
+// (`queueSeries.ts`). A waiting action is moved, removed, given another variant or typed
 // text, and has its wait set or taken away from the buttons of its box, what a change needs being
 // asked for first too (`queueArranging.ts`). A stopped action is run again, counted as done, or
 // removed from the buttons of its box, which alone set its row going. The text of an action passed over as
@@ -37,7 +38,7 @@ import { readFinishedMissions } from './finishedMissions';
 import { openFinishedWindow } from './finishedWindow';
 import { onRunningPosted, onSessionRead, onStartingSelection, pageShell, recipeFiles, sessionRead, sessionRoot, startLiveRead, webviewOptions } from './pane';
 import { ActionState, Queue, QueuePlace, QueueRow, keepQueue, newQueueId, placeOf, storedQueue } from './queue';
-import { askAction, askRow } from './queueAdding';
+import { askAction, askRow, askSeries, seriesChange } from './queueAdding';
 import { againRefusal, askOtherText, askOtherVariant, askWait } from './queueArranging';
 import { PostedQueue, RowRunFacts, keptText, postedQueue, refusalText, rowName } from './queueBoxes';
 import { Change, addAction, addRow, changeText, changeVariant, changeWait, clearDone, clearRow, countAsDone, dismissAction, moveAction, removeAction, runAgain } from './queueChanges';
@@ -66,7 +67,7 @@ export const RUN_POLL_MS = 1000;
  * stopped, or not recorded action of the id `action`, and `clearRow` and `openFinished` are asked for the row of the id `row`.
  */
 type QueuePageMessage = {
-  type?: 'ready' | 'setPaused' | 'addRow' | 'addAction' | 'changeAction' | 'clearRow' | 'clearDone' | 'openFinished';
+  type?: 'ready' | 'setPaused' | 'addRow' | 'addSeries' | 'addAction' | 'changeAction' | 'clearRow' | 'clearDone' | 'openFinished';
   paused?: unknown;
   row?: unknown;
   before?: unknown;
@@ -180,6 +181,8 @@ export function openQueue(context: vscode.ExtensionContext): void {
         void setPaused(context, message.paused);
       } else if (message?.type === 'addRow') {
         void addNewRow(context);
+      } else if (message?.type === 'addSeries') {
+        void addNewSeries(context);
       } else if (message?.type === 'addAction') {
         void addToRow(context, message.row, message.before);
       } else if (message?.type === 'changeAction') {
@@ -248,6 +251,14 @@ async function addNewRow(context: vscode.ExtensionContext): Promise<void> {
   const added = subject === undefined ? undefined : await askAction(context, subject);
   if (subject !== undefined && added !== undefined) {
     await changeQueue(context, 'The row was not added', (queue) => addRow(queue, { id: newQueueId(), ...subject }, added));
+  }
+}
+
+/** Asks for the missions and ideas of a series in their order, and adds to the row of each what the series gives it, all in one change, or nothing when a pick is dismissed. */
+async function addNewSeries(context: vscode.ExtensionContext): Promise<void> {
+  const picked = await askSeries(context, storedQueue(context.workspaceState));
+  if (picked !== undefined) {
+    await changeQueue(context, 'The series was not added', (queue) => seriesChange(context, queue, picked));
   }
 }
 

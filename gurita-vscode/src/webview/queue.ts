@@ -1,6 +1,7 @@
 // The queue's window's page script. On every load it posts a ready message and draws the queue the
 // extension answers with, and each one posted after it: at the top the control that pauses the
-// whole queue or resumes it, the one that adds a row, and the one that clears everything done, beside
+// whole queue or resumes it, the one that adds a row, the one that adds a series of missions and ideas,
+// for which the extension asks, and the one that clears everything done, beside
 // the line saying whether the queue is paused, and beneath it one lane per row, naming its mission or
 // idea with its path. What is done stays in its place at full size: a lane whose every action is done
 // is marked done and has a button that clears it, as an emptied one has, and one whose mission is
@@ -76,6 +77,8 @@ declare function acquireVsCodeApi(): VsCodeApi;
   const PAUSE = 'Pause queue';
   const RESUME = 'Resume queue';
   const ADD_ROW = 'Add a mission or an idea';
+  const ADD_SERIES = 'Add a series';
+  const ADD_SERIES_TOLD = 'Add several missions and ideas one after another, each with its actions up to Finish mission';
   const ADD_ACTION = 'Add action';
   const CLEAR_DONE = 'Clear everything done';
   const CLEAR_ROW = 'Clear row';
@@ -139,13 +142,15 @@ declare function acquireVsCodeApi(): VsCodeApi;
     return node;
   }
 
-  /** The control pausing or resuming the whole queue, the one adding a row, and the one clearing what is done, beside the line saying whether it is paused. */
+  /** The control pausing or resuming the whole queue, the ones adding a row and a series, and the one clearing what is done, beside the line saying whether it is paused. */
   function drawHead(queue: Queue): HTMLElement {
     const head = element('div', undefined, 'queue-head');
     const toggle = button(queue.paused ? RESUME : PAUSE, 'queue-pause', 'pause', { type: 'setPaused', paused: !queue.paused });
     const line = element('span', queue.paused ? PAUSED_LINE : RUNS_LINE, queue.paused ? 'queue-status paused' : 'queue-status');
     line.setAttribute('role', 'status');
-    head.append(toggle, button(ADD_ROW, 'queue-add-row', 'add-row', { type: 'addRow' }), drawClearDone(queue), line);
+    const series = button(ADD_SERIES, 'queue-add-series', 'add-series', { type: 'addSeries' });
+    series.title = ADD_SERIES_TOLD;
+    head.append(toggle, button(ADD_ROW, 'queue-add-row', 'add-row', { type: 'addRow' }), series, drawClearDone(queue), line);
     return head;
   }
 
