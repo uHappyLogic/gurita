@@ -164,5 +164,9 @@ Before each start the queue reads afresh whether the action still has its subjec
 
 The action buttons of a mission's page and an idea's window stay enabled, and a click on one means as soon as possible. While nothing of that mission or idea is running, the action starts at once, ahead of what is queued. While a run goes, it is placed directly behind that run, ahead of the actions already waiting, and several clicked during one run keep the order of their clicks. Only the button of a conversation, an action holding an interactive line, stays disabled while a run goes. The end of the row is reached only through the queue itself.
 
+### Queue shown elsewhere
+
+What is queued on a mission or an idea shows outside the queue's window in two places. Its side-bar row carries a short count of the waiting actions, which its hover text lists, and its page carries one line at the status area naming the next action, how many stand behind it, and what it waits for. A mission or an idea with nothing queued looks exactly as before.
+
 ## Out of Scope
 
