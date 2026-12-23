@@ -144,5 +144,9 @@ Of the ends of queued runs, the user gets a notification of each run that stoppe
 
 This mission leaves the Discord bridge as it is. A queued run appears there exactly as one started by hand does: a mission's post shows its run line, its last-run line, and its state, `needs-you` gets a message for a stopped run or a task handed to the user, and an idea's post shows no run at all. Nothing there says that a run came from the queue or that more waits behind it. Showing the queue on Discord can be a later mission of its own.
 
+### Queue in the listing media
+
+The listing, `gurita-vscode/README.md`, gets a section on the queue with a fourth still, taken by `gurita-vscode/scripts/capture_demo.js` in its one session, of the queue's window holding several rows with actions lined up and a wait between two of them. The GIF keeps its six stops, started by hand, and its 45-second bound, and is recorded again with the stills, as the script writes all its files together.
+
 ## Out of Scope
 
