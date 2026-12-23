@@ -1,6 +1,9 @@
 <open-questions>
   <open-question id="Waits in a circle">
     <question>In the queue the user can make an action of one idea&apos;s or mission&apos;s row wait for an action of another row, and can move actions within a row afterwards. Two rows can so come to wait for each other, directly or through further rows, and then neither ever starts. Does the queue refuse a wait or a move that would close such a circle, or allow it and mark the rows that block each other?</question>
+    <applied-principle>Hold it by construction</applied-principle>
+    <applied-principle>One rule for every member</applied-principle>
+    <recommendation option="Refuse waits and moves">A circle can never resolve by itself, so one check that refuses every change closing one, be it a wait, a move, or a series, keeps an unattended queue from standing still by its own arrangement, and tells the user at the very click that would cause it; the rare rearrangement that passes through a circle is made by lifting one wait while the queue is paused.</recommendation>
     <alternative id="Refuse waits and moves">
       The queue never holds a circle. Before it takes a new or changed wait, a move within a row, or the waits a series would add, it follows the order of the waiting actions and their waits through all rows. A change that would close a circle is not made: the queue stays as it was, and the user is told which rows and actions would wait for each other. A wait on an action already done counts for nothing in this check.
       <advantage>A queue left to run unattended can never stand still because of its own arrangement, and the user learns of the mistake at the click that would make it, while they still know what they meant.</advantage>
@@ -29,6 +32,9 @@
   </open-question>
   <open-question id="Wait on a skipped action">
     <question>The queue passes over some actions without running them: a review round once no question is left open, an action on a mission already finished or an idea already promoted, and an answer whose question no longer stands. When an action of another row waits for one that was passed over like this, does its wait end as if that action were done, or does it stay held until the user changes the wait?</question>
+    <applied-principle>One rule for every member</applied-principle>
+    <applied-principle>Fall back, never block</applied-principle>
+    <recommendation option="Every skip ends the wait">An action is passed over only once its turn has come and its work is done or no longer needed, so another row goes on exactly as the skipped action&apos;s own row already does; a mission finished by hand then never stalls the series behind it, and a text that was not recorded stays on its marked action for the user to use again.</recommendation>
     <alternative id="Every skip ends the wait">
       An action that was passed over counts as done for every action of another row that waits for it, whatever the cause: a review round after convergence, a mission already finished or an idea already promoted, or an answer or input whose question no longer stands. The waiting action starts as soon as nothing else holds it, just as the skipped action&apos;s own row goes on.
       <advantage>One rule covers all skips and matches what the row itself does: an action is only passed over when its turn has come, so everything ahead of it is done. A series added at once keeps going when the user finishes one of its missions by hand, since the next row waits for exactly that Finish mission.</advantage>
@@ -60,6 +66,14 @@
   </open-question>
   <open-question id="Variant unfit at its start">
     <question>A queued action keeps the name of its variant, but the variant&apos;s lines are read only when the action starts. By then an edit may have given it an interactive line or a last line for Claude Desktop, neither of which can be queued, or its whole recipe may be gone or left with no variant on an enabled harness. What does the queue do when the turn of such an action comes: hold the row with the cause, skip the action, or start it with another variant where one can run?</question>
+    <applied-principle>Fall back, never block</applied-principle>
+    <applied-principle>One rule for every member</applied-principle>
+    <recommendation option="Another variant, else wait">It gives every cause the fallback already decided for a deleted or renamed variant, so the queue goes on without the user wherever the recipe leaves a way to run and the box names the variant that ran; where none is left, the action keeps its place and starts by itself after one repair, so no planned step is lost.</recommendation>
+    <alternative id="Another variant, else wait">
+      The action starts with another variant of its recipe whenever one can be queued: the recipe&apos;s default where it fits, and otherwise the first one that does. This holds for a variant edited to an interactive or a Claude Desktop line as well as for one deleted, renamed, or put on a disabled harness, and the box names the variant that ran in place of the chosen one. Where no variant can be queued, or the recipe is gone, the action stays waiting in its place with the cause and starts by itself once one can.
+      <advantage>The queue goes on without the user wherever the recipe leaves any way to run, and it extends the fallback already decided for a deleted or renamed variant to every other cause.</advantage>
+      <drawback>The action may run unattended with a model, an effort, or lines the user did not choose, right after an edit that may have meant to put them in the session. It also helps only where a recipe has a second variant: every shipped recipe comes with one, so without variants added by the user or the project the action waits all the same.</drawback>
+    </alternative>
     <alternative id="Hold until the user releases it">
       The action is not started and its row is held with the cause, for every cause alike: the variant now has an interactive line, it now ends in Claude Desktop, the recipe is gone, or no variant of it is on an enabled harness. The rows that wait for the action stay held too. The hold ends only by the user&apos;s own act on the action: starting it again, after choosing another variant or repairing the recipe, or removing it. Only a variant that was deleted, renamed, or put on a disabled harness gives way to the recipe&apos;s default, or else to its first variant that can be drawn, as a remembered selection does today; one edited to an interactive or a Claude Desktop line never does.
       <advantage>Nothing runs on a setup the user did not choose, nothing planned is dropped, and nothing starts at the moment a recipe is saved. The user handles the row much as they handle one held by a stopped run.</advantage>
@@ -74,11 +88,6 @@
       The queue checks the variants of its waiting actions whenever the recipes or the harness states are read again, not only at an action&apos;s turn, and marks an action&apos;s box with the cause as soon as it can no longer be started. The mark holds nothing back: the actions ahead of it run on. If the action is still unfit when its turn comes, it stays waiting in its place with that cause and starts by itself once it has a variant that can be queued. A deleted, renamed, or disabled variant gives way as a remembered selection does today; one edited to an interactive or a Claude Desktop line does not.
       <advantage>The user learns of the effect while still at the edit that caused it and can put it right before the turn comes, so a queue left alone for hours is less likely to be found standing still.</advantage>
       <drawback>It adds a second, continuous check to the one at the start, which is needed all the same, and it helps only where the queue&apos;s window is looked at. A half-finished edit can mark many boxes for a moment, and a save can start waiting actions as soon as it makes them fit.</drawback>
-    </alternative>
-    <alternative id="Another variant, else wait">
-      The action starts with another variant of its recipe whenever one can be queued: the recipe&apos;s default where it fits, and otherwise the first one that does. This holds for a variant edited to an interactive or a Claude Desktop line as well as for one deleted, renamed, or put on a disabled harness, and the box names the variant that ran in place of the chosen one. Where no variant can be queued, or the recipe is gone, the action stays waiting in its place with the cause and starts by itself once one can.
-      <advantage>The queue goes on without the user wherever the recipe leaves any way to run, and it extends the fallback already decided for a deleted or renamed variant to every other cause.</advantage>
-      <drawback>The action may run unattended with a model, an effort, or lines the user did not choose, right after an edit that may have meant to put them in the session. It also helps only where a recipe has a second variant: every shipped recipe comes with one, so without variants added by the user or the project the action waits all the same.</drawback>
     </alternative>
     <alternative id="Another variant, else skip">
       The action starts with another variant of its recipe whenever one can be queued, the default first and otherwise the first that fits, whatever made the chosen one unfit, and the box names the variant that ran. Where no variant can be queued, or the recipe is gone, the action is passed over without a run, marked as not run with the cause, and its row goes on with the next action.
@@ -98,6 +107,10 @@
   </open-question>
   <open-question id="Hand run on a held row">
     <question>A queued run stopped and its row is held, and the user then starts a run on that same mission or idea by hand from its page, for example to finish the work that stopped. When that run finishes, does the row go on with its next action by itself, or does it stay held until the user chooses Run again, Count as done, or Remove on the stopped action?</question>
+    <applied-principle>Standing rule holds whole</applied-principle>
+    <applied-principle>One rule for every member</applied-principle>
+    <depends-on question="Telling of a held row" option="Both for every hold"/>
+    <recommendation option="Stay held until the user chooses">The recorded decision lets only the user set a stopped row going, and no kind or end of a hand run tells reliably whether it mended the stop or only looked into it; one click on Count as done says so for certain, and nothing queued starts on a guess.</recommendation>
     <alternative id="Stay held until the user chooses">
       A hand run on the held mission or idea leaves the stopped action as it is, whatever the run was and however it ended. When it finishes, the row stays held, with the rows that wait for it, until the user picks Run again, Count as done, or Remove on the stopped action.
       <advantage>Nothing queued ever starts on a guess about what the hand run achieved: one rule without exceptions, and the plain reading of the recorded decision that only the user sets a stopped row going.</advantage>
@@ -141,6 +154,8 @@
   </open-question>
   <open-question id="Page buttons while paused">
     <question>While the user has paused the whole queue, nothing new in it starts. When the user then clicks an action button on the page of a mission or an idea with nothing running, does the action start at once as a run started by hand, or is it placed in the paused queue and started only once the queue is resumed?</question>
+    <applied-principle>Standing rule holds whole</applied-principle>
+    <recommendation option="Start at once">The recorded meaning of a click, at once while nothing of that mission or idea runs, holds whether or not the queue is paused: the pause stops what the queue starts by itself, not what the user starts, and it leaves a way to run one action by hand without setting everything else going.</recommendation>
     <alternative id="Start at once">
       The pause gets no rule of its own for page buttons. A click on a mission or an idea with nothing running starts the action at once as a run started by hand, ahead of whatever its row holds, exactly as while the queue runs. The pause holds back only the actions that stand in the queue, so the row&apos;s waiting actions still do not start after that run until the user resumes.
       <advantage>A button does the same thing whether or not the queue is paused: the recorded meaning of a click, as soon as possible and at once while nothing runs, holds unchanged. The user can pause the queue to stop its automatic starts and still work by hand on any single mission.</advantage>
@@ -164,6 +179,14 @@
   </open-question>
   <open-question id="Telling of a held row">
     <question>A row of the queue can be held without a run stopping at that moment, as when its run was cut off by a reload or its mission&apos;s directory was removed unfinished, and a row stays held after the stopped run&apos;s terminal, which today keeps the bell on the side-bar row, was closed. Beside the mark in the queue&apos;s window, how is the user told that a row is held and waits for them: by a notification, by the bell on its side-bar row for as long as it is held, by both, or by neither?</question>
+    <applied-principle>Counterpart&apos;s form for parallels</applied-principle>
+    <applied-principle>One rule for every member</applied-principle>
+    <recommendation option="Both for every hold">A held row waits for the user just as a waiting task does, which is already told by a notification and a bell together: the notification reaches the user also where no side-bar row is left, the bell stands for as long as the hold does, and the one thing to remember, whether a hold was announced, is kept with the queue so that a reload does not repeat it.</recommendation>
+    <alternative id="Both for every hold">
+      Each time a row becomes held without a run stopping at that moment, one notification names the row and the cause, with a button that opens the queue&apos;s window, and rows found held together as the project opens share one. Beside it, the side-bar row shows the bell, counted in the view&apos;s badge and with the cause in its hover text, for as long as its queue row is held by a stop or a cause of its own, wherever the mission or idea has such a row. A hold that began with a stopped run keeps that run&apos;s one notification and gets no second.
+      <advantage>The user is told at once and reminded for as long as it lasts, the same for every cause, as a task that waits for the user is already told by a notification and a bell together.</advantage>
+      <drawback>It is the most to build and the most to look at: the queue must remember which holds it has announced, or each reload tells of the same held rows again, and a user who reloads the window knowingly during a run gets a notification of what they already expect.</drawback>
+    </alternative>
     <alternative id="Neither beyond today">
       Nothing is added outside the queue&apos;s window. A run that stops while the editor is open shows its one notification, and its mission or idea keeps the bell only until the stopped run&apos;s terminal is closed, as today. A hold that comes without a run stopping at that moment, and any hold once the terminal is gone, shows in the mark in the queue&apos;s window alone.
       <advantage>It needs no new state and no new meaning for any sign: the bell keeps following a mission&apos;s documents and its stopped run&apos;s terminal, and the queue&apos;s window stays the one place that tells of holds.</advantage>
@@ -184,14 +207,16 @@
       <advantage>Every hold is told somewhere outside the queue&apos;s window with the fewest interruptions: the lasting sign wherever a row exists, and a notification only where it is the one means left.</advantage>
       <drawback>Holds are told in two different ways by a rule the user does not see, and the ones told by notification alone, the removed missions, leave no lasting sign once it is dismissed. A run cut off by a reload shows only a bell, though a run that stops in an open editor shows a notification too.</drawback>
     </alternative>
-    <alternative id="Both for every hold">
-      Each time a row becomes held without a run stopping at that moment, one notification names the row and the cause, with a button that opens the queue&apos;s window, and rows found held together as the project opens share one. Beside it, the side-bar row shows the bell, counted in the view&apos;s badge and with the cause in its hover text, for as long as its queue row is held by a stop or a cause of its own, wherever the mission or idea has such a row. A hold that began with a stopped run keeps that run&apos;s one notification and gets no second.
-      <advantage>The user is told at once and reminded for as long as it lasts, the same for every cause, as a task that waits for the user is already told by a notification and a bell together.</advantage>
-      <drawback>It is the most to build and the most to look at: the queue must remember which holds it has announced, or each reload tells of the same held rows again, and a user who reloads the window knowingly during a run gets a notification of what they already expect.</drawback>
-    </alternative>
   </open-question>
   <open-question id="Terminal of a queued run">
     <question>Starting a run today brings its terminal to the front and gives it the keyboard focus. The queue starts runs by itself, possibly while the user is typing elsewhere in VS Code. Does the terminal of a run the queue starts come to the front with the focus as today, come to the front without taking the focus, or stay in the background until the user opens it?</question>
+    <applied-principle>Build on what stands</applied-principle>
+    <recommendation option="Background, listed in the panel">A run nobody clicked for must not take the keyboard or change the view, least of all when several rows start together; its state already shows in the queue&apos;s window and the side bar, and its terminal stays one click away through the panel&apos;s list, Show terminal, and the waiting task&apos;s notification, all of which stand or are already decided.</recommendation>
+    <alternative id="Background, listed in the panel">
+      A run the queue starts never shows its terminal by itself: the terminal panel, the terminal shown in it, and the focus stay as they are. The terminal is listed in the panel under its usual name, icon, and colour, and comes forward when the user picks it there, clicks Show terminal on the page of its mission or idea, or uses the button of a waiting task&apos;s notification; a mission&apos;s also comes forward without the focus when its window next becomes the active editor, as today.
+      <advantage>The queue never disturbs what the user is doing, however many runs start, and the state of each run is still told by the queue&apos;s window, the spinner in the side bar, and the notifications of a stopped run and a waiting task, with every terminal one click away.</advantage>
+      <drawback>A queued run starts with nothing appearing in the terminal area, so its output is seen only by going to it, and queued runs behave differently from runs started by hand. Terminals of several runs, with those of stopped runs still open, gather in the panel&apos;s list unseen.</drawback>
+    </alternative>
     <alternative id="Front with focus">
       Every run the queue starts shows its terminal as a run started by hand does today: the terminal panel opens if it is closed, the run&apos;s terminal becomes the one shown in it, and it takes the keyboard focus. The same holds for each further terminal of one action, such as the Auto-assign step and the task run of Derive and complete tasks.
       <advantage>Nothing changes: `launch` in `src/runs.ts` ends in one `terminal.show()` for every run, so queued and hand-started runs behave alike and the user always sees that something started.</advantage>
@@ -207,11 +232,6 @@
       <advantage>The terminal appears exactly where the user is looking at that piece of work, as after a click on a busy page whose action starts once the going run ends, and work on anything else is left alone. It extends the link between a mission&apos;s window and its terminal that the extension already has.</advantage>
       <drawback>Whether a terminal appears depends on which editor is active at the start, which can look arbitrary, and it is one more condition to document and test. A user who keeps a mission&apos;s page open with the panel closed on purpose still has the panel opened at each start.</drawback>
     </alternative>
-    <alternative id="Background, listed in the panel">
-      A run the queue starts never shows its terminal by itself: the terminal panel, the terminal shown in it, and the focus stay as they are. The terminal is listed in the panel under its usual name, icon, and colour, and comes forward when the user picks it there, clicks Show terminal on the page of its mission or idea, or uses the button of a waiting task&apos;s notification; a mission&apos;s also comes forward without the focus when its window next becomes the active editor, as today.
-      <advantage>The queue never disturbs what the user is doing, however many runs start, and the state of each run is still told by the queue&apos;s window, the spinner in the side bar, and the notifications of a stopped run and a waiting task, with every terminal one click away.</advantage>
-      <drawback>A queued run starts with nothing appearing in the terminal area, so its output is seen only by going to it, and queued runs behave differently from runs started by hand. Terminals of several runs, with those of stopped runs still open, gather in the panel&apos;s list unseen.</drawback>
-    </alternative>
     <alternative id="Hidden until opened">
       A run the queue starts gets a terminal created with VS Code&apos;s `hideFromUser` option: it runs as normal but is not even listed in the terminal panel until something shows it, which is Show terminal on the page of its mission or idea, the button of a waiting task&apos;s notification, or, for a mission, its window becoming the active editor. From then on it is an ordinary listed terminal.
       <advantage>The terminal panel stays wholly the user&apos;s own: a long queue with many parallel runs adds nothing to its list, and a run&apos;s terminal turns up only when it is wanted.</advantage>
@@ -220,6 +240,12 @@
   </open-question>
   <open-question id="Window of a promoted mission">
     <question>When a promotion started by hand makes a new mission, the extension opens that mission&apos;s window by itself. When the queue runs the promotion, possibly several in a series while the user works on something else, does the new mission&apos;s window still open by itself?</question>
+    <recommendation option="Never open by itself">Today&apos;s window opens in answer to the user&apos;s own click, and a queued promotion has none: in a series it would cover the editor and leave a tab once per idea, while the new mission already shows in its side-bar row and in the queue&apos;s row that takes its name, each a click from its window.</recommendation>
+    <alternative id="Never open by itself">
+      A queued promotion never opens the new mission&apos;s window. The mission appears as its side-bar row and as its row in the queue, and the user opens its window when they want it, from the side bar or from Open mission on the handed-over idea&apos;s page. Only a promotion started by hand opens the window by itself.
+      <advantage>The queue works fully in the background: no promotion, single or in a series, covers an editor, takes the keyboard, or leaves a tab nobody asked for, in line with the queue&apos;s own window never opening by itself and finished queued runs showing no notification.</advantage>
+      <drawback>The same action behaves in two ways by how it was started, and a user waiting for the new mission must notice it and click. The extension must also tell the two apart by the idea&apos;s handover mark, since a hand-started promotion going at the same time now opens every live mission that appears while its terminal is open.</drawback>
+    </alternative>
     <alternative id="Open as today">
       The new mission&apos;s window opens by itself after every queued promotion, exactly as after one started by hand: it becomes the active editor in the active column and takes the keyboard focus.
       <advantage>A promotion behaves the same however it was started, and the existing opening run (`startOpeningRun` in `pane.ts`) serves the queue unchanged, so the user is taken straight to each new mission.</advantage>
@@ -235,14 +261,18 @@
       <advantage>A user who is looking at the idea is carried on to the mission it became, while one working on anything else is never interrupted and a series piles up no tabs.</advantage>
       <drawback>Whether a window opens depends on what happened to be in front as the promotion landed, which can look arbitrary, and it adds a condition of its own to build, test, and describe in `USAGE.md`.</drawback>
     </alternative>
-    <alternative id="Never open by itself">
-      A queued promotion never opens the new mission&apos;s window. The mission appears as its side-bar row and as its row in the queue, and the user opens its window when they want it, from the side bar or from Open mission on the handed-over idea&apos;s page. Only a promotion started by hand opens the window by itself.
-      <advantage>The queue works fully in the background: no promotion, single or in a series, covers an editor, takes the keyboard, or leaves a tab nobody asked for, in line with the queue&apos;s own window never opening by itself and finished queued runs showing no notification.</advantage>
-      <drawback>The same action behaves in two ways by how it was started, and a user waiting for the new mission must notice it and click. The extension must also tell the two apart by the idea&apos;s handover mark, since a hand-started promotion going at the same time now opens every live mission that appears while its terminal is open.</drawback>
-    </alternative>
   </open-question>
   <open-question id="Mission actions without a promotion">
     <question>Actions on a mission that does not exist yet stand in its idea&apos;s row behind the queued Promote to mission that is to make it. What becomes of them when the user removes that promotion or moves it behind them: does the queue refuse the change, remove them together with the promotion, or leave them in place and hold the row when their turn comes with no mission made?</question>
+    <applied-principle>Standing rule holds whole</applied-principle>
+    <applied-principle>One rule for every member</applied-principle>
+    <applied-principle>A person&apos;s own work survives</applied-principle>
+    <recommendation option="Leave and hold">Since Remove and Count as done are already decided for a stopped promotion, a mission action can come to its turn with no mission made in any case, so the hold is needed anyway; that one rule then covers removals and moves too, keeps the recorded freedom to change any waiting action, discards nothing the user lined up, and lets a promotion made by hand lead into the same row.</recommendation>
+    <alternative id="Leave and hold">
+      Both changes are allowed and touch only the action the user changed. The mission actions stay in place, and when the turn of one comes with no mission made, the row is held with that cause until the user puts a promotion ahead of it, promotes the idea by hand, or removes the action.
+      <advantage>Nothing is lost or refused, and one rule covers every way a mission can be missing, a stopped promotion that was removed or counted as done included. A promotion taken out to be run by hand still leads into its follow-ups, since a hand run counts as part of the row and the idea&apos;s handover mark names the mission it made.</advantage>
+      <drawback>Dropping an idea takes a removal per action, and until then its row stands held, with every row that waits for it. A mistaken move or removal is noticed only by the hold, which can come long after the change.</drawback>
+    </alternative>
     <alternative id="Refuse both changes">
       While any mission action stands behind a waiting promotion, the queue lets the promotion be neither removed nor moved behind one of them, nor a mission action moved ahead of it. The box says why, and the user first removes the mission actions one by one.
       <advantage>A waiting row can never be arranged into an order that has no mission to run on, and nothing the user lined up is lost by one click.</advantage>
@@ -257,11 +287,6 @@
       Removing the promotion removes every mission action behind it in the same step. Moves within the row stay free: a mission action that ends up ahead of the promotion is left there, and the row is held with the cause when its turn comes with no mission made.
       <advantage>Dropping an idea is one click, and moving keeps the recorded rule that a waiting action can go anywhere in its row, with no check on it.</advantage>
       <drawback>The two changes follow different rules: removal discards the unnamed actions with no undo, while a mistaken move passes silently and shows only once the row is held, which in a long series may be hours later with nobody there.</drawback>
-    </alternative>
-    <alternative id="Leave and hold">
-      Both changes are allowed and touch only the action the user changed. The mission actions stay in place, and when the turn of one comes with no mission made, the row is held with that cause until the user puts a promotion ahead of it, promotes the idea by hand, or removes the action.
-      <advantage>Nothing is lost or refused, and one rule covers every way a mission can be missing, a stopped promotion that was removed or counted as done included. A promotion taken out to be run by hand still leads into its follow-ups, since a hand run counts as part of the row and the idea&apos;s handover mark names the mission it made.</advantage>
-      <drawback>Dropping an idea takes a removal per action, and until then its row stands held, with every row that waits for it. A mistaken move or removal is noticed only by the hold, which can come long after the change.</drawback>
     </alternative>
     <alternative id="Leave and hold, refuse the move">
       Removing the promotion is allowed and leaves the mission actions in place, the row being held with the cause when the turn of one comes with no mission made. A move that would put a mission action ahead of a waiting promotion is refused.
@@ -281,6 +306,14 @@
   </open-question>
   <open-question id="Series on derived tasks">
     <question>The step that adds a whole series to the queue gives each row the fixed flow Promote to mission, Review requirements, Derive and complete tasks, Finish mission, from the row&apos;s present step on. For a mission whose tasks are already derived but not all completed, does the flow begin with Complete tasks, which goes on with the standing list, or with Derive and complete tasks, which derives the list anew?</question>
+    <applied-principle>Build on what stands</applied-principle>
+    <applied-principle>One name, one meaning</applied-principle>
+    <recommendation option="Follow the page&apos;s step">The extension already works out a mission&apos;s present step in `nextStep`, so the series begins with the action the mission&apos;s own page offers: the standing list is kept and completed in the ordinary case, and only where picked questions still stand beside it is it derived anew, which spares the row a Finish mission that would stop on them.</recommendation>
+    <alternative id="Follow the page&apos;s step">
+      The flow begins with the step the mission&apos;s page shows. With tasks remaining and no open question, that is execute tasks, so it adds Complete tasks, then Finish mission, with no Auto-assign. With tasks remaining beside open questions that all carry a pick, that is derive tasks, so it adds Derive and complete tasks, then Finish mission, which records the picks and derives the list anew.
+      <advantage>&quot;Present step&quot; means in the queue what the diagram and the buttons of the mission&apos;s page already show, so the flow begins with an action the page itself offers. The standing list is kept in the ordinary case, and picks that are still to be recorded are recorded and reach the tasks instead of stopping Finish mission.</advantage>
+      <drawback>Two missions with half-completed lists can get different flows for a reason the user must look up, and where a picked question stands, the list is replaced, losing tasks added through New task. In the ordinary case a task with no pick or kept result runs on the default even where a guideline stands.</drawback>
+    </alternative>
     <alternative id="Complete tasks">
       For every mission whose tasks are derived and not all completed, the added flow is Complete tasks, then Finish mission. The standing list is kept, whatever open questions stand beside it, and no Auto-assign is added: each remaining task runs on its pick, its kept auto-assign result, or the default, as after a click on Complete tasks.
       <advantage>It goes on exactly where the mission stands. The list the user has seen is what runs, with its picks and assignments, the tasks added through New task, which stand in the list and in no requirement, and any split or edited ones, and no session is spent on deriving again.</advantage>
@@ -290,11 +323,6 @@
       For every mission whose tasks are derived and not all completed, the added flow is Auto-assign, Complete tasks, then Finish mission. The standing list is kept, whatever open questions stand beside it. Auto-assign is added as an action of its own, and only where a task_assignment_guideline.md stands in the project root.
       <advantage>It keeps the standing list and still gives the remaining tasks the assignment by the project&apos;s guideline that a mission going through Derive and complete tasks gets, so every row of a series completes its tasks on the same footing.</advantage>
       <drawback>It adds an action that the recorded four-step flow does not name. It spends a model run and replaces earlier kept results even where every task was already assigned, though picks still win, and an Auto-assign that takes nothing holds the row before any task runs. Decisions recorded after the derivation reach no task, and an open question beside the tasks still stops Finish mission.</drawback>
-    </alternative>
-    <alternative id="Follow the page&apos;s step">
-      The flow begins with the step the mission&apos;s page shows. With tasks remaining and no open question, that is execute tasks, so it adds Complete tasks, then Finish mission, with no Auto-assign. With tasks remaining beside open questions that all carry a pick, that is derive tasks, so it adds Derive and complete tasks, then Finish mission, which records the picks and derives the list anew.
-      <advantage>&quot;Present step&quot; means in the queue what the diagram and the buttons of the mission&apos;s page already show, so the flow begins with an action the page itself offers. The standing list is kept in the ordinary case, and picks that are still to be recorded are recorded and reach the tasks instead of stopping Finish mission.</advantage>
-      <drawback>Two missions with half-completed lists can get different flows for a reason the user must look up, and where a picked question stands, the list is replaced, losing tasks added through New task. In the ordinary case a task with no pick or kept result runs on the default even where a guideline stands.</drawback>
     </alternative>
     <alternative id="Follow the page&apos;s step, with Auto-assign">
       The flow begins with the step the mission&apos;s page shows, and a kept list is assigned first. With tasks remaining and no open question, it adds Auto-assign, only where a task_assignment_guideline.md stands, then Complete tasks and Finish mission. With tasks remaining beside open questions that all carry a pick, it adds Derive and complete tasks, which assigns by itself, then Finish mission.
@@ -309,6 +337,9 @@
   </open-question>
   <open-question id="Series on unpicked questions">
     <question>The step that adds a whole series to the queue gives each row the fixed flow Promote to mission, Review requirements, Derive and complete tasks, Finish mission, from the row&apos;s present step on. A mission that was already reviewed but whose open questions still lack a recommended pick would stop at Derive and complete tasks. With which action does the flow begin for such a mission: Review requirements again, Approve picks and review again, or Derive and complete tasks all the same?</question>
+    <applied-principle>Build on what stands</applied-principle>
+    <applied-principle>One name, one meaning</applied-principle>
+    <recommendation option="Approve picks and review again">`nextStep` puts a reviewed mission with an unpicked question at the additional review round, and this is that step&apos;s shipped recipe: it gives the open questions their picks, so the derivation behind it does not stop and hold every later row of the series, and unlike a repeated Review requirements it explores no starting state anew and reviews with the standing picks already recorded.</recommendation>
     <alternative id="Approve picks and review again">
       The mission&apos;s row is given Approve picks and review again, Derive and complete tasks, Finish mission. The added round records the picks that do stand, reviews the requirements again, and gives every question still open its alternatives and a recommended pick; Derive and complete tasks then records those picks and derives.
       <advantage>It is the action that belongs to such a mission&apos;s present step: the extension&apos;s own step choice (`nextStep` in `src/workflow.ts`) puts a reviewed mission with an unpicked question at the additional review round, and its page lists this recipe there. It leaves every question with a pick, so the derivation behind it does not stop on an open question, and where no pick stands its first line ends on a no-op and the chain goes on.</advantage>
@@ -337,6 +368,14 @@
   </open-question>
   <open-question id="Series on a row in use">
     <question>The step that adds a whole series to the queue may be given an idea or a mission whose row already holds waiting actions, some of them the same as those of the flow it adds. Does it add the full flow behind them, add only the actions of the flow the row does not hold yet, or refuse such a row?</question>
+    <applied-principle>A person&apos;s own work survives</applied-principle>
+    <applied-principle>Goal&apos;s wording is the bar</applied-principle>
+    <recommendation option="Rest of the flow behind">What the row holds counts as already planned, so a mission whose review is queued is prepared at once while only its added Derive and complete tasks waits for the row before it, the very use the goal names; nothing is run twice or moved, and a series is extended by naming its last row again, whereas a full flow added behind would repeat whole chains and lose the link between the rows as soon as the user removed its repeated first action.</recommendation>
+    <alternative id="Rest of the flow behind">
+      The step looks for the furthest action of the flow that the row holds, waiting or running, and adds only what follows it in the flow, behind everything the row holds. A row holding Review requirements and two answers gets Derive and complete tasks and Finish mission; one holding Finish mission gets nothing. A row holding no action of the flow gets it from its present step on. The next row waits for the row&apos;s one Finish mission, held or added.
+      <advantage>It treats what is queued as already planned and only carries the row on to its finish, so nothing is repeated, nothing the user arranged gets something inserted before it, and a step the user left out stays out. This fits the common case of a mission being prepared by hand before it is taken into a series.</advantage>
+      <drawback>The row may end up without a step of the normal flow, such as a review, with nothing saying so. A row that already holds Finish mission gets no added action, so nothing in it waits for the row before it, and the order the user gave is not kept there unless the step sets that wait on a held action. Actions the user queued beyond the flow&apos;s order, or close relatives such as Derive tasks, still need a rule for how far they count.</drawback>
+    </alternative>
     <alternative id="Full flow behind">
       The step takes no notice of what the row holds. It adds every action of the flow from the row&apos;s present step on, behind the last waiting action, repeated ones included. The row&apos;s first added action waits for the row before it, and the next row waits for the Finish mission just added.
       <advantage>It is one rule with no comparison of actions: what is added is always the same whole flow, nothing the user queued is moved or reinterpreted, and the chain between the rows always has a first added action and a Finish mission to hang on. A repeat the user does not want is removed like any other action.</advantage>
@@ -346,11 +385,6 @@
       The step compares the flow with the row&apos;s waiting and running actions by recipe and adds only those the row does not hold. Each is put at its place in the flow, ahead of a held action that comes later in it: a row holding only Finish mission gets Review requirements and Derive and complete tasks in front of it. Held actions keep their variants and waits, and the next row waits for the row&apos;s one Finish mission, held or added.
       <advantage>Every row ends up with the whole normal flow in a working order and each of its actions once, whatever was queued before, so nothing is paid for twice and no added action lands behind a Finish mission that would make it skipped.</advantage>
       <drawback>It puts actions ahead of ones the user arranged, and undoes a deliberate omission: a user who queued Derive and complete tasks without a review gets a review in front of it. It also needs rules for a held order that differs from the flow&apos;s, for a missing action whose later one is already running, and for close relatives such as Derive tasks with Complete tasks. A row that already holds the whole flow has no first added action to carry the wait on the row before it.</drawback>
-    </alternative>
-    <alternative id="Rest of the flow behind">
-      The step looks for the furthest action of the flow that the row holds, waiting or running, and adds only what follows it in the flow, behind everything the row holds. A row holding Review requirements and two answers gets Derive and complete tasks and Finish mission; one holding Finish mission gets nothing. A row holding no action of the flow gets it from its present step on. The next row waits for the row&apos;s one Finish mission, held or added.
-      <advantage>It treats what is queued as already planned and only carries the row on to its finish, so nothing is repeated, nothing the user arranged gets something inserted before it, and a step the user left out stays out. This fits the common case of a mission being prepared by hand before it is taken into a series.</advantage>
-      <drawback>The row may end up without a step of the normal flow, such as a review, with nothing saying so. A row that already holds Finish mission gets no added action, so nothing in it waits for the row before it, and the order the user gave is not kept there unless the step sets that wait on a held action. Actions the user queued beyond the flow&apos;s order, or close relatives such as Derive tasks, still need a rule for how far they count.</drawback>
     </alternative>
     <alternative id="Fresh flow replaces repeats">
       The step takes the waiting actions that the flow also contains out of the row and adds the whole flow from the row&apos;s present step on at the end, behind the waiting actions that are left, such as answers, further review rounds, and the user&apos;s own recipes. An action already running stays and is not added again.
