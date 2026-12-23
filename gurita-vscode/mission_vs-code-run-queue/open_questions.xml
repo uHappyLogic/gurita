@@ -916,6 +916,41 @@
   </open-question>
   <open-question id="Answer without its question">
     <question>A queued answer, chosen alternative, or idea input names its open question by Short Title, and an action before it in the row may have removed that question or replaced its alternatives, so that the run would stop without recording anything. What does the queue do with such an action and its typed text: skip it and go on, or hold the row, and is the text kept for the user?</question>
+    <alternative id="Skip and drop the text">
+      Just before the action would start, the queue looks its Short Title up in the mission&apos;s or idea&apos;s open questions, and for a chosen alternative its id too. Where either is missing, the action is passed over without a run, its text is thrown away with it, and the row goes on to the next action.
+      <advantage>The row never waits for the user over an answer, as the goal asks, and nothing is left behind to store, show, or clear away: a question leaves its document only once a decision or a statement there covers it or another question repeats it, so many of these answers have nothing left to settle.</advantage>
+      <drawback>What the user typed is lost for good, since it stands nowhere else, and it may have said more than the decision that closed the question, or the opposite of it. The actions behind it then build on a result the user meant to change.</drawback>
+    </alternative>
+    <alternative id="Skip and keep the text">
+      Just before the action would start, the queue looks its Short Title up in the mission&apos;s or idea&apos;s open questions, and for a chosen alternative its id too. Where either is missing, the action is passed over without a run and the row goes on. The action is marked as not recorded, with the question it named, the reason, and its typed text or chosen alternative, which the user can read, copy, or use for a new action until they dismiss it.
+      <advantage>The queue keeps going without the user and still loses nothing they wrote: they can see afterwards which answers did not land and bring what still matters back in.</advantage>
+      <drawback>The user may see it only after the actions behind it, such as deriving and completing the tasks, have built on a decision that goes against their answer, when correcting it costs rework. How it is seen at all depends on what the queue&apos;s window keeps of ended actions and on what the user is notified of.</drawback>
+    </alternative>
+    <alternative id="Hold the row with the text">
+      Just before the action would start, the queue looks its Short Title up in the mission&apos;s or idea&apos;s open questions, and for a chosen alternative its id too. Where either is missing, no run is started and the row is held at that action, which keeps its text and says what is missing. The row goes on once the user has dealt with it, by pointing the text at a question that stands or by removing the action.
+      <advantage>No action behind it runs on a mission or an idea that lacks something the user meant to say, and they decide with the text in front of them, before tasks are derived from the wrong decision.</advantage>
+      <drawback>The queue waits for the user over an answer, where the goal lets it wait only for a task that requires their presence, and often for nothing, the question having been settled the way they wanted. An unattended night can end at the first such answer. How far the hold reaches depends on which rows a held row holds back.</drawback>
+    </alternative>
+    <alternative id="Hold typed text, skip alternatives">
+      The queue checks the question and the alternative before the start, and what the action carries decides. A typed answer or idea input whose question is gone holds the row, its text kept, until the user has pointed it at another question or removed it. A chosen alternative whose question or id is gone is passed over, marked as not recorded with the names of both, and the row goes on.
+      <advantage>The row stops only for words the user wrote themselves and cannot get back, and not for a click on an option that no longer exists as it was offered.</advantage>
+      <drawback>A chosen alternative is as much the user&apos;s decision as a typed answer, so one that a recorded pick went against is passed over while the row builds on that pick. A typed text whose question was rightly settled still holds the row, and the two kinds of answer behave differently, which has to be explained.</drawback>
+    </alternative>
+    <alternative id="Hold only when overruled">
+      The queue checks before the start, and the way the question went decides. The row is held, the text kept, where the user&apos;s say was passed over: an answer run recorded something else for that very question, which its commit names by Short Title, or the question still stands without the chosen alternative. Where the question left without an answer of its own, settled by another decision, by a statement in the idea, or as a repeat, the action is passed over, marked as not recorded with its text kept, and the row goes on.
+      <advantage>It holds the row in the cases where going on most plainly builds on something the user meant to decide otherwise, such as a pick approved by a review round queued ahead of their answer, and lets the harmless cases pass with nothing lost.</advantage>
+      <drawback>The extension has to work out from commits how a question left, a reading it does today only to count answers, and it can judge wrongly: a pick saying the same as the typed answer still holds the row, while a decision on another question that goes against the answer does not. It also waits for the user outside a task.</drawback>
+    </alternative>
+    <alternative id="Hand the text to a discussion">
+      Where the queue finds the question or the alternative gone, it starts another run in the action&apos;s place, handing the text, or the chosen alternative&apos;s own text kept from the queueing, with the question it was meant for to Ask in mission context or Ask in idea context, so that it is weighed against what the document now says. The row goes on when that session ends, and the text is kept with the action.
+      <advantage>What the user meant can still reach the document though its question is gone: the idea side writes a stated fact in directly, and the mission side can change a recorded decision once the user approves its plan.</advantage>
+      <drawback>On a mission nothing is changed without the user&apos;s approval, so the row waits in a session for them, and an idea input that states a decision is challenged and needs a reply too. It runs an action the user never queued, at a session&apos;s cost even where the text is moot, and depends on whether actions holding an interactive line can be queued.</drawback>
+    </alternative>
+    <alternative id="No case of its own">
+      The queue never looks at the question. The action starts as any other, its skill stops with nothing recorded, and it is handled by whatever holds for every stopped run, its text staying with the action as its other values do for as long as the action itself is kept.
+      <advantage>There is nothing to build or explain for this case: one rule covers every action that stops, the skill stays the only judge of whether the question stands, and the queue needs no copy of its title matching.</advantage>
+      <drawback>Each such answer costs two sessions that record nothing, since the runner runs a stopped headless line once more, and shows as a failure like any other. Whether the row goes on and whether the text can be got back rest wholly on what is decided for stopped runs, their restart, and how long ended actions are kept.</drawback>
+    </alternative>
   </open-question>
   <open-question id="Where the queue is kept">
     <question>Where is the queue kept, its typed answers and inputs included: in the extension&apos;s own storage for the project on this machine, as its variant selections and task picks are, in a file in the user&apos;s home, or in a file in the project&apos;s tree, where the extension itself writes nothing today?</question>
