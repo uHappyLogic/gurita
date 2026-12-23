@@ -1,45 +1,4 @@
 <open-questions>
-  <open-question id="Limit on parallel runs">
-    <question>Runs of different missions and ideas can go side by side today with no limit, all in one working tree, and the queue could start many at once, such as Review idea on four ideas. Does the queue limit how many of its runs go at the same time, and if so to what number, fixed or set by the user?</question>
-    <applied-principle>Guard only what breaks</applied-principle>
-    <applied-principle>Build on what stands</applied-principle>
-    <recommendation option="No limit">Runs of different missions and ideas go side by side without a limit today and nothing on record shows that breaking, so an action that is not running always waits for something the user can name, four idea reviews start together as the goal wants, and a setting can join later if use proves it needed.</recommendation>
-    <alternative id="No limit">
-      The queue counts nothing. Every row whose next action waits for nothing starts it at once, however many runs already go, as runs started by hand do today. The only thing that holds rows apart is a wait between them. No setting is added in this mission; one can be added later if it proves needed.
-      <advantage>Keeps the rule simple: an action that is not running is waiting for something the window shows. Independent work is done as early as it can be, with nothing to build, set, or explain.</advantage>
-      <drawback>One click can start as many sessions as there are free rows, and a single run may fan out further, since the alternatives line dispatches one agent per open question with no cap. If that uses up the account&apos;s usage window, several runs stop together, because a stopped headless line is retried only once, right away. The user&apos;s only means against it is to add waits between rows that do not depend on each other.</drawback>
-    </alternative>
-    <alternative id="Fixed at two">
-      At most two of the queue&apos;s runs go at the same time, a number set in the code. A row that is ready beyond that waits for a free place, taken in the order of the rows in the window. Runs started by hand are not counted.
-      <advantage>It is the smallest number that still allows what the goal names, preparing one mission while another&apos;s tasks are completed, or two independent missions side by side. It keeps the load on the machine and the account low with nothing to set.</advantage>
-      <drawback>Four idea reviews go two by two, and a long task run holds one of the two places for hours, so everything else queued passes through the other. If a run whose task waits for the user keeps its place, two such runs bring the whole queue to rest, which depends on what &quot;Rows beside a waiting task&quot; settles. A user with room for more cannot raise it.</drawback>
-    </alternative>
-    <alternative id="Fixed at four">
-      At most four of the queue&apos;s runs go at the same time, a number set in the code. A row that is ready beyond that waits for a free place, taken in the order of the rows in the window. Runs started by hand are not counted.
-      <advantage>Every use the idea names runs at full width, the review of four ideas included, while a long queue of independent rows still cannot start ten or more sessions at once. Nothing has to be set.</advantage>
-      <drawback>It binds only on long queues, and four runs at once can already be too much for a smaller usage plan or for a project whose tasks run heavy builds or tests in the one working tree. Such a user cannot lower it and is left with adding waits between rows.</drawback>
-    </alternative>
-    <alternative id="User-set, starting at two">
-      The user sets how many of the queue&apos;s runs may go at the same time, from one upward or without limit, in a VS Code setting beside the extension&apos;s two present ones, which a project can override. Until it is changed the number is two. A row that is ready beyond it waits for a free place, taken in the order of the rows in the window. Runs started by hand are not counted.
-      <advantage>A first long queue cannot surprise the user with many sessions at once, and each user can fit the number to their plan, machine, and project, down to one run at a time where a project&apos;s builds or tests cannot share the tree.</advantage>
-      <drawback>A user who has not found the setting sees independent rows stand still, so the window has to tell a row waiting for a free place from one waiting for another row. It also adds one more setting to document and test.</drawback>
-    </alternative>
-    <alternative id="User-set, no limit at first">
-      The user may set how many of the queue&apos;s runs go at the same time, from one upward, in a VS Code setting beside the extension&apos;s two present ones, which a project can override. Until they set it there is no limit. Once it is set, a row that is ready beyond it waits for a free place, taken in the order of the rows in the window. Runs started by hand are not counted.
-      <advantage>Out of the box the queue does exactly what its rows and waits say, as runs side by side do today, and a user whose usage or machine cannot carry that has a direct means against it.</advantage>
-      <drawback>The protection comes only after the harm: most users will look for the setting once a long queue has already used up their usage window and stopped several runs. It costs as much to build as a limit that protects from the start.</drawback>
-    </alternative>
-    <alternative id="User-set, counting every run">
-      The user sets how many runs may go at the same time in the project, in a VS Code setting which a project can override, starting at two. Every mission&apos;s and idea&apos;s run the extension tracks takes a place, one started by hand included. The queue starts nothing while all places are taken, but a start by hand is never refused for the limit.
-      <advantage>The number stands for the real load on the account, the machine, and the shared working tree, which is the same whoever started a run, so the queue makes room by itself while the user works by hand.</advantage>
-      <drawback>Work by hand silently slows the queue: a discussion session left open on one mission holds a place until the user leaves it, and two such sessions stop the queue altogether at the starting number. The window then has to say that runs outside the queue hold it.</drawback>
-    </alternative>
-    <alternative id="User-set for task runs only">
-      Only the queue&apos;s runs that complete a mission&apos;s tasks are limited, to a number the user sets in a VS Code setting which a project can override, starting at one. Promotions, reviews, answers, inputs, and finishes start as soon as their row lets them, however many go. Runs started by hand are not counted.
-      <advantage>It limits the runs that last longest and that edit, build, and test the project&apos;s files in the one working tree, where two at once can fail each other&apos;s checks even in separate scopes. Short preparing work never waits behind them, so the next mission is always prepared alongside.</advantage>
-      <drawback>It does not bound the number of sessions: many reviews with their agents can still use up the account&apos;s usage at once. At its starting number two independent missions&apos; tasks do not go side by side until the user raises it. The queue also has to tell task runs from others, including the task part of Derive and complete tasks and a project&apos;s own recipes.</drawback>
-    </alternative>
-  </open-question>
   <open-question id="Runs started by hand">
     <question>A user can still start a run by hand, from a page or the side bar, on a mission or an idea that has actions waiting in the queue. How does the queue treat such a run: does it only wait for the run to end before starting that row&apos;s next action, whatever the outcome, or does the run count as part of the row, so that its stopping holds the actions behind it as a queued run&apos;s would?</question>
     <applied-principle>One rule for every member</applied-principle>

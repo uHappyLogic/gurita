@@ -76,5 +76,9 @@ No other mission is live, so nothing holds `gurita-vscode/`, and every extension
 
 When the turn comes of an action that derives, adds, or completes tasks, the queue reads its mission's scope gate first, once, ahead of the whole action. While another started mission holds the scope, the action is not started: it stays waiting in its place for as long as the hold lasts, whether or not the holder's Finish mission is queued, and its box names the holder. It starts by itself once the holder's finish commit has landed and the gate reads free. The queue tells such an action by the skills its lines run, so reviews, alternatives, picks, answers, and Finish mission are never kept back by a held scope.
 
+### Limit on parallel runs
+
+The queue sets no limit on how many of its runs go at the same time. Every row whose next action waits for nothing starts it at once, however many runs already go, as runs started by hand do today, so four queued idea reviews start together. This mission adds no setting for a limit; one can be added later if use proves it needed.
+
 ## Out of Scope
 
