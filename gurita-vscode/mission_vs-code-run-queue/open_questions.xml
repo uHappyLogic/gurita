@@ -51,19 +51,6 @@
       <drawback>Harmless skips stop the queue too: a mission finished by hand holds the next row of a series, and a review round skipped because the questions converged early holds whatever waited for that last round. The user has to come back and edit a wait whose purpose is already met, against the goal that the queue does not wait for the user.</drawback>
     </alternative>
   </open-question>
-  <open-question id="Overlapping derivations at once">
-    <question>Two missions with overlapping scopes and no wait set between them can both reach Derive and complete tasks at about the same time. The scope reads as free for both, since a mission holds it only once its derived tasks are committed, so the later one stops at the end of its derivation and its row is held. Does the queue keep the second action waiting while a run that is about to take an overlapping scope is going, or start both and let the later one stop?</question>
-    <alternative id="Keep the second waiting">
-      Beside the scope gate, the queue checks one more thing before it starts an action that derives, adds, or completes tasks: whether a run is going, queued or started by hand from the extension, whose lines enter tasks into a mission of an overlapping scope that holds nothing yet. While one is, the action is not started and stays waiting in its place, its box naming that mission, as under a held scope. The check is repeated when that run commits its task list or ends: after the commit the gate itself reads held and the action waits on until that mission is finished, and after an end without tasks it starts. Of two such actions whose turns come at the same moment, the one in the upper row starts first. Only the queue&apos;s own starts are kept back, never a run the user starts by hand.
-      <advantage>The clash is avoided rather than cleaned up: the second row waits and later goes on by itself, with nothing lost and the user not needed, just as it would had its turn come a few minutes later, when the gate already reads held. It also keeps both derivations from passing their last gate check together and both committing, after which each mission would hold the scope against the other and neither could complete a task.</advantage>
-      <drawback>The queue gets a second scope rule of its own beside the plugin&apos;s gate: it has to tell from a going run&apos;s lines that it will enter tasks and compare the two scopes itself, and keep both in step with the plugin. It sees only the runs this window&apos;s extension started, so a derivation started in an outside terminal can still clash.</drawback>
-    </alternative>
-    <alternative id="Start both">
-      The queue reads the scope gate alone, once ahead of each action, and takes no account of what the going runs are about to do. Both actions start. The derivation that reaches its second gate check, directly ahead of its write, after the other&apos;s task list was committed stops there with the holder named, and its row is held as after any stopped run, until the user chooses Run again, Count as done, or Remove. A user who foresees the clash sets a wait between the two rows.
-      <advantage>Nothing is added: the plugin&apos;s gate, which the derivation already checks at its start and again ahead of its write, stays the only judge of a held scope, and the queue keeps one simple rule for starting an action. The case needs two overlapping missions, no wait between them, and derivations that overlap in time, and the recommended picks the later run recorded before it stopped stay committed.</advantage>
-      <drawback>A clash the queue could have foreseen ends as a failure: a whole derivation is spent for nothing, and the later row, with every row waiting on it, stands still until the user acts, even after the other mission is finished, which breaks an unattended series. If both derivations pass their last check before either commits, both missions become started and each blocks the other&apos;s tasks, which only the user can untangle.</drawback>
-    </alternative>
-  </open-question>
   <open-question id="Variant unfit at its start">
     <question>A queued action keeps the name of its variant, but the variant&apos;s lines are read only when the action starts. By then an edit may have given it an interactive line or a last line for Claude Desktop, neither of which can be queued, or its whole recipe may be gone or left with no variant on an enabled harness. What does the queue do when the turn of such an action comes: hold the row with the cause, skip the action, or start it with another variant where one can run?</question>
     <applied-principle>Fall back, never block</applied-principle>
@@ -103,53 +90,6 @@
       The answer follows the cause. While the recipe still exists but its variant was edited to an interactive or a Claude Desktop line, or none of its variants is on an enabled harness, the action stays waiting in its place with the cause and starts by itself once a variant can be queued. When the whole recipe is gone, the action is passed over without a run, marked as not run with the cause, and its row goes on. A deleted, renamed, or disabled variant gives way as a remembered selection does today.
       <advantage>It stops the row only where a small repair brings the action back, and does not keep a row waiting for an action that the user or the project has taken away altogether.</advantage>
       <drawback>Two outcomes have to be told apart by the user and kept apart in the code, and a recipe renamed in its file, or missing for a moment during an edit or a branch switch, looks the same as one removed on purpose, so a wanted step can be lost. What becomes of another row&apos;s wait on the skipped action depends on how a wait on a skipped action is settled.</drawback>
-    </alternative>
-  </open-question>
-  <open-question id="Hand run on a held row">
-    <question>A queued run stopped and its row is held, and the user then starts a run on that same mission or idea by hand from its page, for example to finish the work that stopped. When that run finishes, does the row go on with its next action by itself, or does it stay held until the user chooses Run again, Count as done, or Remove on the stopped action?</question>
-    <applied-principle>Standing rule holds whole</applied-principle>
-    <applied-principle>One rule for every member</applied-principle>
-    <depends-on question="Telling of a held row" option="Both for every hold"/>
-    <recommendation option="Stay held until the user chooses">The recorded decision lets only the user set a stopped row going, and no kind or end of a hand run tells reliably whether it mended the stop or only looked into it; one click on Count as done says so for certain, and nothing queued starts on a guess.</recommendation>
-    <alternative id="Stay held until the user chooses">
-      A hand run on the held mission or idea leaves the stopped action as it is, whatever the run was and however it ended. When it finishes, the row stays held, with the rows that wait for it, until the user picks Run again, Count as done, or Remove on the stopped action.
-      <advantage>Nothing queued ever starts on a guess about what the hand run achieved: one rule without exceptions, and the plain reading of the recorded decision that only the user sets a stopped row going.</advantage>
-      <drawback>A user who has already finished the stopped work by hand must also open the queue&apos;s window and choose Count as done. Whoever forgets that leaves the row, and every row waiting for it, standing with nothing wrong any more.</drawback>
-    </alternative>
-    <alternative id="Go on after any finished run">
-      Any hand run on the held mission or idea that ends in a way the queue counts as done releases the row. The stopped action is marked done, the next action starts by itself, and any wait another row has on the stopped action ends too.
-      <advantage>Work finished by hand carries the whole queue on with no further step, whichever action the user finished it with, and it matches the recorded decision that a hand run is part of its row and the next action starts once it has finished.</advantage>
-      <drawback>A run that repaired nothing releases the row as well. Closing the terminal of Ask in mission context, opened only to look into the stop, counts as a finished run, so later actions of this row and of waiting rows would start on work that is still broken.</drawback>
-    </alternative>
-    <alternative id="Go on in its own row only">
-      Any hand run on the held mission or idea that ends in a way the queue counts as done lets the row&apos;s own next action start, but the stopped action is not counted as done. It stays marked as stopped, and an action of another row that waits for it stays held until the user counts it as done or changes that wait.
-      <advantage>The row the user just worked on goes on by itself, while a wrong guess about that work cannot spread to other missions and ideas.</advantage>
-      <drawback>The row&apos;s own next action can still start on unrepaired work, and a series chained across rows still stops until the user acts in the queue&apos;s window, with a stopped action standing in a row that has moved past it.</drawback>
-    </alternative>
-    <alternative id="Go on after the same action">
-      Only a hand run of the action that stopped, the same recipe on the same mission or idea and, where it has one, the same question, releases the row, in whatever variant it ran. Its finish counts as that of the stopped action, exactly as after Run again: the action is marked done, the row goes on, and waits on it end. After any other hand run the row stays held.
-      <advantage>The row goes on only when the very step that stopped has finished, told from the recipe the run was started as, so starting it from the page or by Run again comes to the same.</advantage>
-      <drawback>It misses the usual repair by another action: when Derive and complete tasks stopped during its tasks, the user goes on with Complete tasks, and the row stays held although the work is done.</drawback>
-    </alternative>
-    <alternative id="Go on unless it was a conversation">
-      A finished hand run releases the row, marks the stopped action done, and ends the waits on it, except where the run held an interactive line, as Discuss, New task, and the Ask actions do in their shipped form. After such a conversation the row stays held until the user chooses.
-      <advantage>Repair by any working action, such as Complete tasks after a stopped Derive and complete tasks, carries the queue on, while looking into the stop in a session does not, told by the interactive-line test the extension already has.</advantage>
-      <drawback>The kind of run is only a rough sign of repair: a headless action unrelated to the stop, such as recording one answer, releases the row wrongly, while a stop the user did repair inside a conversation leaves it held.</drawback>
-    </alternative>
-    <alternative id="Go on once the work has landed">
-      When a hand run finishes, whichever action it was, the queue checks whether the result the stopped action was to bring now stands in the project: no task remaining after a task run, the finish commit, the idea&apos;s handed-over mark, or the answered question gone from the open ones. If it does, the stopped action is marked done, the row goes on, and waits on it end. If it does not, or the action has no result that can be checked, the row stays held.
-      <advantage>The row is released on what was actually achieved rather than on which button was used, so an unrelated run or a conversation without effect never releases it and a repair by another action does.</advantage>
-      <drawback>It needs a test of completion for each kind of action, and has none for a review round or a project&apos;s own recipe, so the user meets a rule that differs by action. It also judges a stop by the state left behind, which the recorded decision on a run cut off by a reload declines to do.</drawback>
-    </alternative>
-    <alternative id="Ask when the hand run starts">
-      When the user starts an action by hand on a mission or idea whose row is held, the extension asks at that click whether the queue goes on once this run has finished. On yes, its finish marks the stopped action done, starts the next one, and ends the waits on it. On no, or when the run itself stops, the row stays held.
-      <advantage>The user, who alone knows whether the run is the repair or only a look, says so once, up front, and can then leave while the queue goes on unattended.</advantage>
-      <drawback>Every hand start on a held row gains a question before it runs, and the answer is given before anyone knows whether a finished run really mended the stop.</drawback>
-    </alternative>
-    <alternative id="Ask when the hand run ends">
-      The row stays held through the hand run. When that run finishes, a notification says that the row is still held by the stopped action and offers Run again, Count as done, and Remove there and then. Left unanswered, it changes nothing, and the same choices stay on the action in the queue&apos;s window.
-      <advantage>The user decides with the run&apos;s outcome in view and in one click, without opening the queue&apos;s window, and a row whose cause was mended is not forgotten.</advantage>
-      <drawback>The queue still waits for a user who left during the hand run, and it adds a notification after a finished run. How much it adds depends on how the user is told of a held row in general.</drawback>
     </alternative>
   </open-question>
   <open-question id="Page buttons while paused">
@@ -395,6 +335,66 @@
       The step does not take an idea or a mission whose row holds a waiting action. Its list shows such a row as not choosable, with the reason, and the series is made of the other rows alone, each waiting for the one before it. The user carries the busy row on by adding single actions, or clears it first.
       <advantage>What the user arranged is never touched, doubled, or guessed at, and the step needs no rule for comparing or placing actions: each row it takes starts empty, so the fixed flow and the chain between the rows come out exactly as decided.</advantage>
       <drawback>It fails in an ordinary use, a mission with a few answers or a review round queued that is to open or continue the series. The user must add the rest of its flow by hand and set the waits that tie it to the rows before and after it, or empty the row and lose typed answers. A series added earlier also cannot be extended by naming its last row again.</drawback>
+    </alternative>
+  </open-question>
+  <open-question id="Hand run on a held row">
+    <question>A queued run stopped and its row is held, and the user then starts a run on that same mission or idea by hand from its page, for example to finish the work that stopped. When that run finishes, does the row go on with its next action by itself, or does it stay held until the user chooses Run again, Count as done, or Remove on the stopped action?</question>
+    <applied-principle>Standing rule holds whole</applied-principle>
+    <applied-principle>One rule for every member</applied-principle>
+    <depends-on question="Telling of a held row" option="Both for every hold"/>
+    <recommendation option="Stay held until the user chooses">The recorded decision lets only the user set a stopped row going, and no kind or end of a hand run tells reliably whether it mended the stop or only looked into it; one click on Count as done says so for certain, and nothing queued starts on a guess.</recommendation>
+    <alternative id="Stay held until the user chooses">
+      A hand run on the held mission or idea leaves the stopped action as it is, whatever the run was and however it ended. When it finishes, the row stays held, with the rows that wait for it, until the user picks Run again, Count as done, or Remove on the stopped action.
+      <advantage>Nothing queued ever starts on a guess about what the hand run achieved: one rule without exceptions, and the plain reading of the recorded decision that only the user sets a stopped row going.</advantage>
+      <drawback>A user who has already finished the stopped work by hand must also open the queue&apos;s window and choose Count as done. Whoever forgets that leaves the row, and every row waiting for it, standing with nothing wrong any more.</drawback>
+    </alternative>
+    <alternative id="Go on after any finished run">
+      Any hand run on the held mission or idea that ends in a way the queue counts as done releases the row. The stopped action is marked done, the next action starts by itself, and any wait another row has on the stopped action ends too.
+      <advantage>Work finished by hand carries the whole queue on with no further step, whichever action the user finished it with, and it matches the recorded decision that a hand run is part of its row and the next action starts once it has finished.</advantage>
+      <drawback>A run that repaired nothing releases the row as well. Closing the terminal of Ask in mission context, opened only to look into the stop, counts as a finished run, so later actions of this row and of waiting rows would start on work that is still broken.</drawback>
+    </alternative>
+    <alternative id="Go on in its own row only">
+      Any hand run on the held mission or idea that ends in a way the queue counts as done lets the row&apos;s own next action start, but the stopped action is not counted as done. It stays marked as stopped, and an action of another row that waits for it stays held until the user counts it as done or changes that wait.
+      <advantage>The row the user just worked on goes on by itself, while a wrong guess about that work cannot spread to other missions and ideas.</advantage>
+      <drawback>The row&apos;s own next action can still start on unrepaired work, and a series chained across rows still stops until the user acts in the queue&apos;s window, with a stopped action standing in a row that has moved past it.</drawback>
+    </alternative>
+    <alternative id="Go on after the same action">
+      Only a hand run of the action that stopped, the same recipe on the same mission or idea and, where it has one, the same question, releases the row, in whatever variant it ran. Its finish counts as that of the stopped action, exactly as after Run again: the action is marked done, the row goes on, and waits on it end. After any other hand run the row stays held.
+      <advantage>The row goes on only when the very step that stopped has finished, told from the recipe the run was started as, so starting it from the page or by Run again comes to the same.</advantage>
+      <drawback>It misses the usual repair by another action: when Derive and complete tasks stopped during its tasks, the user goes on with Complete tasks, and the row stays held although the work is done.</drawback>
+    </alternative>
+    <alternative id="Go on unless it was a conversation">
+      A finished hand run releases the row, marks the stopped action done, and ends the waits on it, except where the run held an interactive line, as Discuss, New task, and the Ask actions do in their shipped form. After such a conversation the row stays held until the user chooses.
+      <advantage>Repair by any working action, such as Complete tasks after a stopped Derive and complete tasks, carries the queue on, while looking into the stop in a session does not, told by the interactive-line test the extension already has.</advantage>
+      <drawback>The kind of run is only a rough sign of repair: a headless action unrelated to the stop, such as recording one answer, releases the row wrongly, while a stop the user did repair inside a conversation leaves it held.</drawback>
+    </alternative>
+    <alternative id="Go on once the work has landed">
+      When a hand run finishes, whichever action it was, the queue checks whether the result the stopped action was to bring now stands in the project: no task remaining after a task run, the finish commit, the idea&apos;s handed-over mark, or the answered question gone from the open ones. If it does, the stopped action is marked done, the row goes on, and waits on it end. If it does not, or the action has no result that can be checked, the row stays held.
+      <advantage>The row is released on what was actually achieved rather than on which button was used, so an unrelated run or a conversation without effect never releases it and a repair by another action does.</advantage>
+      <drawback>It needs a test of completion for each kind of action, and has none for a review round or a project&apos;s own recipe, so the user meets a rule that differs by action. It also judges a stop by the state left behind, which the recorded decision on a run cut off by a reload declines to do.</drawback>
+    </alternative>
+    <alternative id="Ask when the hand run starts">
+      When the user starts an action by hand on a mission or idea whose row is held, the extension asks at that click whether the queue goes on once this run has finished. On yes, its finish marks the stopped action done, starts the next one, and ends the waits on it. On no, or when the run itself stops, the row stays held.
+      <advantage>The user, who alone knows whether the run is the repair or only a look, says so once, up front, and can then leave while the queue goes on unattended.</advantage>
+      <drawback>Every hand start on a held row gains a question before it runs, and the answer is given before anyone knows whether a finished run really mended the stop.</drawback>
+    </alternative>
+    <alternative id="Ask when the hand run ends">
+      The row stays held through the hand run. When that run finishes, a notification says that the row is still held by the stopped action and offers Run again, Count as done, and Remove there and then. Left unanswered, it changes nothing, and the same choices stay on the action in the queue&apos;s window.
+      <advantage>The user decides with the run&apos;s outcome in view and in one click, without opening the queue&apos;s window, and a row whose cause was mended is not forgotten.</advantage>
+      <drawback>The queue still waits for a user who left during the hand run, and it adds a notification after a finished run. How much it adds depends on how the user is told of a held row in general.</drawback>
+    </alternative>
+  </open-question>
+  <open-question id="Overlapping derivations at once">
+    <question>Two missions with overlapping scopes and no wait set between them can both reach Derive and complete tasks at about the same time. The scope reads as free for both, since a mission holds it only once its derived tasks are committed, so the later one stops at the end of its derivation and its row is held. Does the queue keep the second action waiting while a run that is about to take an overlapping scope is going, or start both and let the later one stop?</question>
+    <alternative id="Keep the second waiting">
+      Beside the scope gate, the queue checks one more thing before it starts an action that derives, adds, or completes tasks: whether a run is going, queued or started by hand from the extension, whose lines enter tasks into a mission of an overlapping scope that holds nothing yet. While one is, the action is not started and stays waiting in its place, its box naming that mission, as under a held scope. The check is repeated when that run commits its task list or ends: after the commit the gate itself reads held and the action waits on until that mission is finished, and after an end without tasks it starts. Of two such actions whose turns come at the same moment, the one in the upper row starts first. Only the queue&apos;s own starts are kept back, never a run the user starts by hand.
+      <advantage>The clash is avoided rather than cleaned up: the second row waits and later goes on by itself, with nothing lost and the user not needed, just as it would had its turn come a few minutes later, when the gate already reads held. It also keeps both derivations from passing their last gate check together and both committing, after which each mission would hold the scope against the other and neither could complete a task.</advantage>
+      <drawback>The queue gets a second scope rule of its own beside the plugin&apos;s gate: it has to tell from a going run&apos;s lines that it will enter tasks and compare the two scopes itself, and keep both in step with the plugin. It sees only the runs this window&apos;s extension started, so a derivation started in an outside terminal can still clash.</drawback>
+    </alternative>
+    <alternative id="Start both">
+      The queue reads the scope gate alone, once ahead of each action, and takes no account of what the going runs are about to do. Both actions start. The derivation that reaches its second gate check, directly ahead of its write, after the other&apos;s task list was committed stops there with the holder named, and its row is held as after any stopped run, until the user chooses Run again, Count as done, or Remove. A user who foresees the clash sets a wait between the two rows.
+      <advantage>Nothing is added: the plugin&apos;s gate, which the derivation already checks at its start and again ahead of its write, stays the only judge of a held scope, and the queue keeps one simple rule for starting an action. The case needs two overlapping missions, no wait between them, and derivations that overlap in time, and the recommended picks the later run recorded before it stopped stay committed.</advantage>
+      <drawback>A clash the queue could have foreseen ends as a failure: a whole derivation is spent for nothing, and the later row, with every row waiting on it, stands still until the user acts, even after the other mission is finished, which breaks an unattended series. If both derivations pass their last check before either commits, both missions become started and each blocks the other&apos;s tasks, which only the user can untangle.</drawback>
     </alternative>
   </open-question>
 </open-questions>
