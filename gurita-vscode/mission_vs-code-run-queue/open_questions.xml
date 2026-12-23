@@ -31,6 +31,26 @@
   </open-question>
   <open-question id="Page buttons while paused">
     <question>While the user has paused the whole queue, nothing new in it starts. When the user then clicks an action button on the page of a mission or an idea with nothing running, does the action start at once as a run started by hand, or is it placed in the paused queue and started only once the queue is resumed?</question>
+    <alternative id="Start at once">
+      The pause gets no rule of its own for page buttons. A click on a mission or an idea with nothing running starts the action at once as a run started by hand, ahead of whatever its row holds, exactly as while the queue runs. The pause holds back only the actions that stand in the queue, so the row&apos;s waiting actions still do not start after that run until the user resumes.
+      <advantage>A button does the same thing whether or not the queue is paused: the recorded meaning of a click, as soon as possible and at once while nothing runs, holds unchanged. The user can pause the queue to stop its automatic starts and still work by hand on any single mission.</advantage>
+      <drawback>The pause is then no guarantee that nothing new starts: a user who paused to keep the working tree quiet, or who forgot the pause, sets off a run with one click. A click made while that mission&apos;s run is still going is placed behind it in the queue and so does wait for the resume, which makes the same button act at once or be held depending on whether a run goes.</drawback>
+    </alternative>
+    <alternative id="Place in the paused queue">
+      While the queue is paused, every click on a page button whose action can be queued places it at the front of its row, ahead of the actions already waiting and behind any clicked before it, and it starts once the queue is resumed. The page&apos;s status line names it as next and says that the queue is paused. An action that cannot be queued, a conversation or a variant sent to Claude Desktop, still starts at once by hand.
+      <advantage>The pause covers everything that can be queued, wherever it was clicked, so the user can go through several pages giving answers and lining up actions with nothing starting until one resume. Clicks with and without a run going on the page are treated alike.</advantage>
+      <drawback>There is no way left to run one queueable action by hand without resuming the whole queue and starting everything else that is ready. A click also appears to do nothing for a user who forgot the pause, unless they notice the status line, and it departs from the recorded rule that a click with nothing running starts at once.</drawback>
+    </alternative>
+    <alternative id="Start unless the row waits">
+      The click follows what the row holds. If the mission or idea has no waiting action in the queue, the action starts at once as a run started by hand. If it has waiting actions, the action is placed at the front of that paused row and starts once the queue is resumed. An action that cannot be queued, a conversation or a variant sent to Claude Desktop, starts at once either way.
+      <advantage>The pause freezes exactly the missions and ideas the user has lined work up for, so a row being arranged is not changed underneath by a run, while everything outside the queue stays usable by hand as if there were no queue.</advantage>
+      <drawback>The same button starts a run on one page and only places an action on another, for a reason that stands in the queue&apos;s rows, not on the button. It is the hardest rule to predict and document, and on a mission with waiting actions a single run by hand still needs the whole queue resumed or the row cleared.</drawback>
+    </alternative>
+    <alternative id="Ask at the click">
+      While the queue is paused, a click on a page button whose action can be queued first asks, in a small VS Code dialog, whether to start it now as a run started by hand or to place it at the front of its paused row until the queue is resumed. Closing the dialog does neither. An action that cannot be queued, a conversation or a variant sent to Claude Desktop, starts at once without the question.
+      <advantage>Both intentions stay possible from the page, and the dialog itself reminds the user that the queue is paused, so no click starts a run or is held back unexpectedly.</advantage>
+      <drawback>Every such click during a pause costs a further step, which comes on top of the input panel for answers and inputs and is most tiresome when several are given in one go. It is also one more dialog to build, test, and describe for a state that may be rare.</drawback>
+    </alternative>
   </open-question>
   <open-question id="Telling of a held row">
     <question>A row of the queue can be held without a run stopping at that moment, as when its run was cut off by a reload or its mission&apos;s directory was removed unfinished, and a row stays held after the stopped run&apos;s terminal, which today keeps the bell on the side-bar row, was closed. Beside the mark in the queue&apos;s window, how is the user told that a row is held and waits for them: by a notification, by the bell on its side-bar row for as long as it is held, by both, or by neither?</question>
