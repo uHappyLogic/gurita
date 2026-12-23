@@ -1293,5 +1293,40 @@
   </open-question>
   <open-question id="Queue in the listing media">
     <question>The extension&apos;s listing page shows three stills and a demo GIF, recorded by scripts/capture_demo.js, and the GIF stands in the root README.md too. Does this mission add the queue to them, as a still of its own window or within the GIF&apos;s journey, or does it describe the queue in text alone and record again only what its changes make untrue?</question>
+    <alternative id="Text alone">
+      The listing describes the queue in a section of text with no picture of its window, and the root README.md names it in text too. The GIF keeps its six stops, started by hand, and no still is added. scripts/capture_demo.js is run again only if the mission changes something the present GIF or stills show, such as a new title-bar button or a changed mission page, and no picture of the queue is left as pending work.
+      <advantage>It is the least work and upkeep: no new scene in the capture script or its stand-in claude, no new file, and no picture that every later change of the queue&apos;s window would oblige someone to record again.</advantage>
+      <drawback>The queue&apos;s window, with its lanes, boxes, and marks between rows, is the extension&apos;s most visual one and would be the only major window the listing&apos;s pictures leave out, so a reader has to imagine it from prose.</drawback>
+    </alternative>
+    <alternative id="Still of the queue window">
+      The listing gets a section on the queue with a fourth still, taken by scripts/capture_demo.js in its one session, of the queue&apos;s window holding several rows with actions lined up and a wait between two of them. The GIF keeps its six stops, started by hand, and is recorded again with the stills, as the script writes all its files together.
+      <advantage>It follows the listing&apos;s present pattern, one section and one full-resolution still per window, and lanes with marks between them can be read at a glance from a single picture, with the GIF&apos;s journey and its 45-second bound untouched.</advantage>
+      <drawback>A still cannot show what the queue is for, one action starting by itself after another, and the GIF, which the root README.md shows as its only picture, still presents every run as started by hand. The script also needs a scene with enough ideas and missions to fill the rows, and .vscodeignore a line for the new file.</drawback>
+    </alternative>
+    <alternative id="Queue stretch in the GIF">
+      The GIF keeps its journey started by hand and gains one stretch showing the queue: its window opened, a few actions lined up, and one starting once the one before it is done. No still is added; the listing&apos;s section on the queue is text that refers to the GIF.
+      <advantage>Both ways of working, by hand and by queue, are seen in one recording, and the queue is shown in motion on both pages the GIF stands on, the listing and the root README.md.</advantage>
+      <drawback>The GIF already runs 39.4 of the 45 seconds the script allows, so the stretch means raising that bound or cutting present stops, and the queue comes as a short part of a long loop, drawn at 1024 pixels wide, where the text in its boxes is hard to read. How long the stretch must be depends on how actions are added and arranged in the window.</drawback>
+    </alternative>
+    <alternative id="Queue stretch and still">
+      The GIF keeps its journey started by hand and gains one stretch in which actions are lined up in the queue&apos;s window and one starts once the one before it is done, and the listing&apos;s section on the queue carries a fourth still of that window with several rows and a wait between two of them.
+      <advantage>The queue is shown the way the mission page is today, by a still and in the GIF: the still gives the readable layout, and the GIF shows actions following one another beside the journey by hand.</advantage>
+      <drawback>It carries the cost of both: a second scene for the still, and a longer recording that passes the 45-second bound, at 39.4 seconds today, unless the bound is raised or present stops are cut. Every later change of the queue&apos;s window makes two pictures untrue.</drawback>
+    </alternative>
+    <alternative id="Journey run by the queue">
+      The GIF&apos;s journey is rebuilt around the queue: the idea is opened as today, then Promote to mission, Review requirements, Derive and complete tasks, and Finish mission are lined up in the queue&apos;s window and seen to run one after another without a click. The stops started by hand, the answer on a question&apos;s card among them, leave the GIF. No still is added; the listing&apos;s section on the queue is text that refers to the GIF.
+      <advantage>It shows the mission&apos;s goal itself, an idea carried to a finished mission with nothing started by hand, as the first moving picture on both the listing and the root README.md, and replacing the clicks between stops can keep it within the 45 seconds.</advantage>
+      <drawback>The GIF no longer shows how a user works on a mission&apos;s page and answers an open question, which only the mission-page still would then hint at, and the recorded journey, its stand-in runs, and its descriptions in both READMEs and BUILDING.md are rewritten. It works in this form only if actions can be queued on the mission that a queued promotion has yet to make.</drawback>
+    </alternative>
+    <alternative id="Journey run by the queue and still">
+      The GIF&apos;s journey is rebuilt so that, once the idea is opened, its actions from Promote to mission to Finish mission are lined up in the queue&apos;s window and run one after another without a click, the stops started by hand leaving the GIF. The listing&apos;s section on the queue also carries a fourth still of that window with several rows and a wait between two of them.
+      <advantage>It gives the queue the fullest showing: the GIF tells the one-row story from idea to finished mission, and the still shows at full resolution what that story leaves out, several rows and the waits between them.</advantage>
+      <drawback>It is the largest rewrite of the capture script, with a new journey and a further scene, and the pictures lean on the queue while answering a question by hand is no longer seen in motion. The journey works in this form only if actions can be queued on the mission that a queued promotion has yet to make.</drawback>
+    </alternative>
+    <alternative id="Second GIF for the queue">
+      The present GIF keeps its six stops, started by hand, on both pages, and the listing&apos;s section on the queue gets a short GIF of its own, recorded by scripts/capture_demo.js: actions lined up on several rows in the queue&apos;s window, then starting one after another, two rows side by side. It stands in the place of a still in that section.
+      <advantage>The queue&apos;s order, waits, and parallel rows are seen in motion right beside the text on them, with a length and framing of their own, and the journey by hand keeps its content and its 45-second bound.</advantage>
+      <drawback>The capture script, which today makes one recording per session, has to make and check two, with a second journey to drive and keep true, and the listing loads another file that may reach megabytes, the present GIF being 2.9 MB. The root README.md&apos;s GIF still shows nothing of the queue.</drawback>
+    </alternative>
   </open-question>
 </open-questions>
