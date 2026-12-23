@@ -1,28 +1,4 @@
 <open-questions>
-  <open-question id="Window of a promoted mission">
-    <question>When a promotion started by hand makes a new mission, the extension opens that mission&apos;s window by itself. When the queue runs the promotion, possibly several in a series while the user works on something else, does the new mission&apos;s window still open by itself?</question>
-    <recommendation option="Never open by itself">Today&apos;s window opens in answer to the user&apos;s own click, and a queued promotion has none: in a series it would cover the editor and leave a tab once per idea, while the new mission already shows in its side-bar row and in the queue&apos;s row that takes its name, each a click from its window.</recommendation>
-    <alternative id="Never open by itself">
-      A queued promotion never opens the new mission&apos;s window. The mission appears as its side-bar row and as its row in the queue, and the user opens its window when they want it, from the side bar or from Open mission on the handed-over idea&apos;s page. Only a promotion started by hand opens the window by itself.
-      <advantage>The queue works fully in the background: no promotion, single or in a series, covers an editor, takes the keyboard, or leaves a tab nobody asked for, in line with the queue&apos;s own window never opening by itself and finished queued runs showing no notification.</advantage>
-      <drawback>The same action behaves in two ways by how it was started, and a user waiting for the new mission must notice it and click. The extension must also tell the two apart by the idea&apos;s handover mark, since a hand-started promotion going at the same time now opens every live mission that appears while its terminal is open.</drawback>
-    </alternative>
-    <alternative id="Open as today">
-      The new mission&apos;s window opens by itself after every queued promotion, exactly as after one started by hand: it becomes the active editor in the active column and takes the keyboard focus.
-      <advantage>A promotion behaves the same however it was started, and the existing opening run (`startOpeningRun` in `pane.ts`) serves the queue unchanged, so the user is taken straight to each new mission.</advantage>
-      <drawback>The window takes the keyboard at a moment the user did not choose, so words typed elsewhere in VS Code are cut off, and a series of promotions repeats this once per idea and leaves one more open tab each time.</drawback>
-    </alternative>
-    <alternative id="Open without focus">
-      The new mission&apos;s window opens by itself after every queued promotion and comes to the front of the active editor column, but does not take the keyboard focus. A promotion started by hand keeps opening its window with the focus.
-      <advantage>Every new mission shows itself without a click while a user typing in a terminal goes on undisturbed, as the window of an idea made by a New idea run already does (`preserveFocus` in `openIdeaWindow`).</advantage>
-      <drawback>The tab still covers whatever stood in the active column, such as the file being edited or the queue&apos;s window being watched, and a series still leaves one more open tab per idea.</drawback>
-    </alternative>
-    <alternative id="Open only over its idea">
-      The new mission&apos;s window opens by itself after a queued promotion only when the window of the promoted idea is the active editor at that moment. It then comes to the front over that window without taking the keyboard focus. In every other case nothing opens, and the mission is opened from its side-bar row or from the idea&apos;s page. A promotion started by hand is unchanged.
-      <advantage>A user who is looking at the idea is carried on to the mission it became, while one working on anything else is never interrupted and a series piles up no tabs.</advantage>
-      <drawback>Whether a window opens depends on what happened to be in front as the promotion landed, which can look arbitrary, and it adds a condition of its own to build, test, and describe in `USAGE.md`.</drawback>
-    </alternative>
-  </open-question>
   <open-question id="Mission actions without a promotion">
     <question>Actions on a mission that does not exist yet stand in its idea&apos;s row behind the queued Promote to mission that is to make it. What becomes of them when the user removes that promotion or moves it behind them: does the queue refuse the change, remove them together with the promotion, or leave them in place and hold the row when their turn comes with no mission made?</question>
     <applied-principle>Standing rule holds whole</applied-principle>

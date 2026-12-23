@@ -236,5 +236,9 @@ Each time a row becomes held without a run stopping at that moment, as when its 
 
 A run the queue starts never shows its terminal by itself: the terminal panel, the terminal shown in it, and the keyboard focus stay as they are. The terminal is listed in the panel under its usual name, icon, and colour, and comes forward when the user picks it there, clicks Show terminal on the page of its mission or idea, or uses the button of a waiting task's notification; a mission's terminal also comes forward without the focus when its window next becomes the active editor, as today.
 
+### Window of a promoted mission
+
+A promotion the queue runs never opens the new mission's window. The mission appears as its side-bar row and as its row in the queue, and the user opens its window when they want it, from the side bar or from Open mission on the handed-over idea's page. Only a promotion started by hand opens the window by itself.
+
 ## Out of Scope
 
