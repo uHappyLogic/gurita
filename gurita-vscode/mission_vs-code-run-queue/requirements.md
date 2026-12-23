@@ -6,6 +6,70 @@ Add to the Gurita VS Code extension the queue described in `ideas/vs-code-run-qu
 
 ## Relevant starting state
 
+### The idea behind the goal
+
+`ideas/vs-code-run-queue/idea.md` holds what the goal calls the queue: under **What it is for** the uses the author wants supported, under **What it should be like** the shape of its window, and under **Decisions to be made during delivery** seven entries left to this mission: **Parallel runs**, **Stopped runs**, **Missions not made yet**, **Queue window**, **Queued actions**, **Keeping the queue**, and **Telling the author**. The stated shape is a new window of lanes, one row per idea or mission holding its actions from left to right, a mark where one row waits for another, order alone with no time scale, and a row that scrolls along its length. The document stated no open question when it was handed over, and none of its seven entries was carried into `open_questions.xml`. The idea is handed over, so nothing edits it until this mission's finish removes it.
+
+### Starting a run
+
+Every action's run is the bundled `gurita-vscode/runner.py`, started by `src/runs.ts` as a terminal's own process at the project root: `startAction` and `startChain` for a recipe's lines, `startAssignRun` for Auto-assign, and `startTaskRun` for the task run, all through one private `launch`. A run is held under its subject, a mission's path or an existing idea's, in two in-memory `RunningRuns` (`src/running.ts`). A second start on a held subject is refused by `refuseWhileRunning`: it starts nothing, queues nothing, shows `A chain is already running for this mission.` or its idea twin, and brings the going run's terminal forward. Runs of different subjects go side by side with no limit and no check of one against another. A **New idea** run and a **Bootstrap the workflow** run belong to no subject and are refused for nothing.
+
+### How a run's end is known
+
+The runner writes an end file on every end of a mission's or an existing idea's run, before any wait for a keypress, and the extension polls for it every 200 ms, then releases the subject and notes its last run: `finished`, or `stopped` with the chain's line, total, and skill. A task run paused on request, an Auto-assign run that left any task, and a run whose terminal was closed early all count as `stopped`. A stopped run's terminal stays open until a keypress, and starting the subject's next run closes it. The `ended` listener `extension.ts` registers takes no argument and names neither the run nor its outcome; `lastRunReports` and `ideaLastRun` give the outcome by path until the subject's next run starts, and the callbacks that do name the run (`RunReporting`) are called only on a project connected to Discord. The subject is released before the re-read of the missions that the end sets off has settled.
+
+### Runs that already follow one another
+
+**Derive and complete tasks** is the one place where the extension starts a run because another finished: `startChainThen` watches the finished file the runner writes only when every line of a chain finished, and `afterChain` in `src/pane.ts` then starts Auto-assign, skipped where no `task_assignment_guideline.md` stands, and after it the task run. Each run takes the mission's hold over from the one before it (`follows`), so the mission is never drawn idle between them, and a chain that stopped or an Auto-assign step that took nothing starts nothing more. The sequence is fixed in code, belongs to one mission, and lives in callbacks in memory. Inside a chain the runner runs the lines in one shell session and runs a headless line that stopped once more in a fresh session before the chain stops.
+
+### The actions and their recipes
+
+A mission's page offers the workflow recipes **Review requirements**, **Approve picks and review again**, **Derive tasks**, **Derive and complete tasks**, **Complete tasks**, and **Finish mission**, the project's and the user's own recipes, **Discuss**, **Answer**, and **Answer with this alternative** on a question, **New task**, **Ask in mission context**, and **Auto-assign**; an idea's window offers **Review idea**, **Ask in idea context**, **Promote to mission**, and **Give input** on a question or a decision. The recipes come from `shipped_recipes.md`, the project's `gurita_recipes.md`, and the user's own file, merged by `src/recipes.ts` with the edits in `~/.gurita/variants.json`, and the variant a button runs is remembered in `workspaceState`, per mission for a mission's recipes, per alternative for **Answer with this alternative**, and once per project for an idea's. A page lists a recipe that declares a workflow step only while it fits the mission's present one, so **Finish mission** is not offered while tasks remain. The shipped **Discuss**, **New task**, **New idea**, both **Ask** actions, and **Give input** on a decision are one interactive line, whose run ends when the user leaves the session, and a one-line variant sent to Claude Desktop is no tracked run and has no end the extension learns of.
+
+### From a click to a run
+
+A click is checked against what its window was last posted: `runRecipe`, `runQuestionButton`, `runAlternativeButton`, `runMissionAction`, and `runAutoAssign` in `src/pane.ts` and `runButton` in `src/ideaWindow.ts` take an open window and start only what its page showed. Beneath them `runListed`, `missionTaskRun`, `missionAutoAssign`, and `startOnIdea` take a path instead of a window, but are private to their modules; `promoteIdea`, which the side-bar row uses, is exported. Lines, variants, and task assignments are read or resolved as the run starts, and the **Complete tasks** and **Auto-assign** buttons take the remaining tasks from the session's live read, refusing with `its task list could not be read.` while none stands. The live read starts with the side-bar view's first showing, a restored window, or a Gurita command, and at activation only on a project connected to Discord.
+
+### Typed answers and inputs
+
+Values are asked for at the click by `askValues`: answers, inputs, and issue descriptions in the input panel (`src/inputPanel.ts`), an editor tab holding one textarea, and a question or a discussion note in VS Code's input box. The run starts as soon as the value is given, the page disables its action buttons while a run of that mission or idea goes, and typed text is stored nowhere, so an open panel is lost on a reload. The values reach the run through the terminal's environment as `GURITA_*` variables, one value per placeholder for the whole run, line breaks included. An answer or an input names its question by Short Title, and a run whose question no longer stands stops: `Answer not recorded — no open question matches the title.` for a mission, `Input not recorded — no open question of the idea matches the title.` for an idea.
+
+### What stops an action
+
+The skills guard their own order. `derive-tasks` stops while an open question stands, `finish-mission` while an open question or a task remains, the answer sweep while `requirements.md` or `open_questions.xml` holds an uncommitted change, and a promotion or an idea's review once the idea was handed over. The answer sweep opening **Approve picks and review again**, **Derive tasks**, and **Derive and complete tasks** records every standing pick with nobody asked, and a sweep or a review with nothing to do ends on a no-op line, which lets the chain go on. The extension reads two of these conditions ahead of a run for each live mission, the scope gate and the uncommitted changes (`src/stops.ts`), and shows them as notices that disable nothing.
+
+### Which missions can run side by side
+
+The plugin's scope gate is what keeps two missions' task work apart: a mission is started once tasks entered its list, and until its `Mission-finish:` commit it holds its scope against every mission whose scope is the same directory, contains it, or lies under it, also after its last task is done. `derive-tasks`, `submit-task`, and the completion skills stop on a held scope, while starting state, review, alternatives, picks, answers, promotion, and every idea skill are not gated, so an overlapping mission can be prepared while another's tasks are completed. `missions.py live <path>` lists the live missions whose scope overlaps a given one's and `gate <path>` the started ones among them; nothing records that one mission depends on another. All runs share one working tree, branch, and index, where the commit tool commits only its own named paths and waits out another process's git lock. `derive-tasks` refreshes a mission's starting state by itself when other missions' task or finish commits landed in its scope since it was recorded.
+
+### The mission a promotion makes
+
+**Promote to mission** gives no path in advance: `promote-mission-idea-to-delivery` works out the scope and the title itself, and the path is known only once its commit lands. The path then stands in the idea's `Handed over as` mark, which `src/ideas.ts` already matches to a live mission (`missionIdea`), and in the run's print, which the extension does not read. `startOpeningRun` in `src/pane.ts` notes the live missions at the promotion's start and opens the window of one that appears while the run's terminal is open. The run is held under the idea's path and the new mission's runs under its own, and the colour and the icon pass from the idea to the mission by the mark.
+
+### Tasks that need the user
+
+A task whose headless session stops is reopened by the task run as an interactive session in the same terminal, and the run waits there: once the task's `Task-completion:` commit stands at the end of a turn, the runner closes the session and goes on headless, and if the user leaves it without that commit the run stops. The mission's run is going throughout, and neither its page, its side-bar row, nor any notification says that a task waits for the user. The runner reports the reopened task only in the progress file, which it is handed only on a project connected to Discord, where the `needs-you` inbox names the task and Claude Code's session is reachable through Remote Control. On any other project the reopened session is started without Remote Control.
+
+### How the user is told today
+
+A run holding a headless line shows one notification at its end, finished or stopped, with **Open mission** or **Open idea**, and only while that window is not the active editor or VS Code is not focused. In the side bar a row's icon spins while a run goes and becomes a bell while the mission or the idea waits on the user, counted in the view's badge: a stopped run whose terminal is still open, or, on a mission, picks standing to be approved. A page's status area names the going run with its clock, or how the last one ended. On a connected project the Discord bridge draws the same states per mission and per idea from the `RunReporting` callbacks, and a change of its channel layout raises `LAYOUT_NUMBER` and rests each project until its rebuild.
+
+### What outlives a reload
+
+Run terminals are created with `isTransient`, so the editor does not bring them back after a restart or a window reload, and which runs go, their notes, and their last reports are held in memory alone. After a reload the extension knows nothing of a run that was going; what such a run did stands only in the commits and files it left. What does last is kept in `workspaceState`, per project and machine: variant selections, task picks, auto-assign results, task sessions, colours, icons, and the Discord bridge's state, each read back through a check of its form. The mission, idea, and Settings windows come back through panel serializers, each with an `onWebviewPanel:` activation event in `package.json`; the input, finished-mission, and thinking windows do not. Nothing under a project's tree is written by the extension itself.
+
+### Windows and their pages
+
+Each window is a webview panel with a module in `src/` and one page script in `src/webview/`, compiled by `tsc` with no bundler and no library, drawn in plain DOM inside the shared `pageShell` of `src/pane.ts`, whose one stylesheet and strict content policy every page takes. The Settings window is the one single-instance window, opened by a title-bar gear and a palette command; the side bar's title bar holds **Refresh** and **Settings**, and its tree one row per mission and idea. The workflow diagram is the only drawing of ordered boxes, and it neither scrolls nor takes clicks; no page draws lanes, connects rows, or lets anything be dragged or reordered. `runs.ts` and `pane.ts` are 1,906 and 3,732 lines, and modules that need no editor import nothing from `vscode`, so they are tested alone.
+
+### Tests and documents that follow the extension
+
+The unit tests under `src/test/` run with `node:test` against a stub of `vscode` and a small DOM stand-in (`fakePage.ts`), and the runner's pytest tests under `runner_tests/` run in both of the repository's suite runs, at Python 3.9 too; nothing runs inside an editor. `USAGE.md` is the full reference of the views, recipes, runner, and bridge, `README.md` the listing, and `CHANGELOG.md` is written by the release skill alone. The listing's three stills and the demo GIF are recorded by `scripts/capture_demo.js` against a stand-in `claude`, and show the side bar and the mission page as they are. The VSIX packages every root file `.vscodeignore` does not name.
+
+### Record and work in flight
+
+No other mission is live, so nothing holds `gurita-vscode/`, and every extension mission before this one is finished. No queue, schedule, or dependency between runs exists in the extension, the runner, or the plugin; the first version decided that a second click on a running mission starts nothing and queues nothing, and that has stood since. `ideas/kepala.md` drafts an orchestrator above the plugin that would create and run missions by itself; it is undecided and binds nothing. The repository's own extension missions all share the scope `gurita-vscode/`, so here their task work runs one mission at a time.
+
 ## Decisions
 
 ## Out of Scope
