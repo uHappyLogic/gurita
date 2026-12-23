@@ -48,6 +48,31 @@
   </open-question>
   <open-question id="Runs started by hand">
     <question>A user can still start a run by hand, from a page or the side bar, on a mission or an idea that has actions waiting in the queue. How does the queue treat such a run: does it only wait for the run to end before starting that row&apos;s next action, whatever the outcome, or does the run count as part of the row, so that its stopping holds the actions behind it as a queued run&apos;s would?</question>
+    <alternative id="Only wait for its end">
+      A run started by hand is outside the queue. While it goes, the row starts nothing; once it ends, finished or stopped, the row carries on exactly as it stood before: its next action starts if nothing else holds it, and a row already held stays held. This applies equally to a run that was going before the first action was queued and to one started while actions waited.
+      <advantage>The simplest rule to build and to explain: a run by hand can never stall a lined-up series, so a Discuss session whose terminal was closed early, or an Ask that stopped, does not leave the queue standing for hours. The extension already holds and releases a mission or idea on every run&apos;s end, which is all this needs.</advantage>
+      <drawback>The next action starts on whatever a stopped run left behind. After an Answer by hand that stopped, a queued Derive and complete tasks opens with the sweep that records the standing pick in place of the typed answer, with nobody asked. Starting the next run also closes the stopped run&apos;s terminal, so its output is gone before the user has read it. The skills&apos; own guards catch only some of these cases, such as Finish mission while tasks remain.</drawback>
+    </alternative>
+    <alternative id="Count every run by hand">
+      Any run started by hand on the row&apos;s mission or idea counts as part of the row from its start, whichever action it is and whether it began before or after the waiting actions were queued. The next action starts once it has finished, and an end that would hold the row for a queued run holds it here too.
+      <advantage>One rule for every run of a mission or idea, whoever started it: nothing queued builds on a step that failed, and the stopped run&apos;s terminal stays open for the user to read. It lets the user start Derive and complete tasks from the page and queue Finish mission behind it with the same safety as queueing both.</advantage>
+      <drawback>A side errand can hold the whole row: a Discuss or Ask session ended by closing its terminal is reported as stopped, although nothing behind it depended on it, and an unattended series then stands until the user notices. How often that happens, and how much it costs, depends on which ends hold a row and on how a held row gets going again, both asked separately.</drawback>
+    </alternative>
+    <alternative id="Count only workflow-step runs">
+      The kind of action decides. A run by hand of an action that moves the mission or idea along its workflow, such as Review requirements, Derive tasks, Complete tasks, Finish mission, Review idea, or Promote to mission, counts as part of the row, and its stopping holds the actions behind it. Any other run by hand, such as Discuss, Ask, New task, Answer, or Give input, is only waited for, whatever its outcome.
+      <advantage>Holds the row where the queued actions most plainly build on the run, a step of the same flow, and keeps a conversation or an errand on the side from stalling it.</advantage>
+      <drawback>The user has to know which actions count, and the line is imperfect: an Answer by hand that stopped is ignored although a queued Derive tasks behind it would then record the pick instead. It also needs a kind for every action; a mission recipe can declare its step today, but Auto-assign, the idea&apos;s actions, and a user&apos;s own recipe without that line need a rule of their own.</drawback>
+    </alternative>
+    <alternative id="Count only a run queued behind">
+      The order of events decides. When the user queues an action on a mission or idea while a run by hand is going on it, that run becomes the head of the row, and its stopping holds what was queued behind it. A run started by hand on a row whose actions were already waiting is only waited for, whatever its outcome.
+      <advantage>Follows what the user expressed: queueing Finish mission behind a going Derive and complete tasks says &quot;after this is done&quot;, while a run slipped in ahead of a planned row says nothing about the plan, so it cannot stall it.</advantage>
+      <drawback>The same action with the same outcome holds the row in one case and not in the other, which the window has to make visible to be understood. A run slipped in ahead that stops halfway is still built on by the next action, and its terminal is closed as that action starts.</drawback>
+    </alternative>
+    <alternative id="Rest the row after any run by hand">
+      A run started by hand on a mission or idea with actions waiting takes the row over. When it ends, finished or stopped alike, the row stays at rest and starts its next action only once the user sets it going again.
+      <advantage>The user stepped in, so the user decides when the plan still fits: they can start several runs by hand in a row, read what each changed, and adjust the queued actions, with no queued action starting in the moment between two of them.</advantage>
+      <drawback>Every intervention costs a second step, also when the run finished cleanly, which works against a queue meant not to wait for the user: one forgotten restart after a short Ask leaves the row, and any row waiting for it, standing. It needs a way to set a row going again, which is asked separately.</drawback>
+    </alternative>
   </open-question>
   <open-question id="Reach of a stopped run">
     <question>When a queued run stops instead of finishing, which of the other queued actions are held back: only those behind it in its own row, also those of the rows that wait for it, or the whole queue, independent rows included?</question>
