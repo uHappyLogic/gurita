@@ -224,5 +224,9 @@ An action the queue passed over without a run counts as done for every action of
 
 When the turn comes of an action whose kept variant can no longer be queued, the action starts with another variant of its recipe wherever one can be queued: the recipe's default where it fits, and otherwise the first one that does. This holds for a variant edited meanwhile to hold an interactive line or a last line for Claude Desktop as well as for one deleted, renamed, or put on a disabled harness, and the box names the variant that ran in place of the chosen one. Where no variant of the recipe can be queued, or the recipe itself is gone, the action stays waiting in its place with the cause shown and starts by itself once one can.
 
+### Page buttons while paused
+
+A pause of the queue gives the page buttons no rule of its own. A click on an action button of a mission's page or an idea's window with nothing running starts the action at once as a run started by hand, ahead of whatever its row holds, exactly as while the queue runs. The pause holds back only the actions that stand in the queue, so the row's waiting actions still do not start after that run until the user resumes the queue.
+
 ## Out of Scope
 
