@@ -50,3 +50,5 @@ The idea holds what the queue is for, what the author wants to line up in it, an
 - **Telling the author** How the author learns that a task needs them, that a run stopped, and how far the queue has come
 
 ## Open questions
+
+Handed over as `gurita-vscode/mission_vs-code-run-queue/`. Every open question under this line stood open then and is left unanswered; an answer may since stand in `gurita-vscode/mission_vs-code-run-queue/requirements.md`, and none is promised.
