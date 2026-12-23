@@ -196,5 +196,9 @@ Nothing in the queue's window can be dragged. Each box carries small buttons or 
 
 A box holds the action's name, its state, the shortened subject where it has one (the question's Short Title and Alternative Id, or the typed text's opening words), and one further line that follows the state: the variant's name while the action waits, the clock while it runs, with the task in flight during a task run, and the outcome once it has ended, such as the recipe line it stopped on. The variant's lines and the whole typed text stand in the hover text. Every box has the same short fixed shape, and the window has no details area.
 
+### Adding a series at once
+
+Beside adding actions singly, one step takes one or several ideas and missions in an order the user gives. It adds to each row the fixed normal flow (Promote to mission, Review requirements, Derive and complete tasks, Finish mission) from that row's present step on, as separate actions, and makes each row's first added action wait for the Finish mission of the row before it. There is no form for choosing the steps and there are no saved flows; what was added is changed like any other queued action.
+
 ## Out of Scope
 
