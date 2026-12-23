@@ -467,6 +467,41 @@
   </open-question>
   <open-question id="Arranging by drag or controls">
     <question>Nothing in the extension&apos;s windows can be dragged today, and its pages are drawn in plain DOM with no library. How does the user arrange actions and waits in the queue&apos;s window: by dragging boxes and drawing the marks between rows, by buttons and menus on each box, or by both?</question>
+    <alternative id="Buttons and menus only">
+      Nothing can be dragged. Each box carries small buttons or a menu that move its action earlier or later in its row and set or remove what it waits for, the other end of a wait being picked by name from a list. The marks between rows are drawn by the window from the waits set and take no input themselves.
+      <advantage>It is built entirely from what the extension&apos;s pages already use, buttons, selects, and VS Code&apos;s pick list, so it works by keyboard, keeps the focus across a page&apos;s redraw as the other pages do, and can be tested with the present DOM stand-in, which knows clicks and changes but no drag.</advantage>
+      <drawback>Moving an action a long way takes a click for each place, and picking a wait&apos;s other end from a list is hard to read where many rows hold the same action names, such as several Finish mission boxes, although the lanes already show the box that is meant.</drawback>
+    </alternative>
+    <alternative id="Pick a box, then its place">
+      Nothing can be dragged. The user presses Move or Wait for on a box, the window marks the places or boxes that can take it, and a second click on one of them puts the action there or draws the wait to it; Escape gives it up. The same two steps serve both moving within a row and marking a wait between rows.
+      <advantage>The user points at the lanes themselves, so any distance in a row and any wait between two rows takes two clicks, also across a scroll of a long row, and it still needs only clicks and keys, which the pages and their tests already handle.</advantage>
+      <drawback>It puts the window into a mode between the two clicks, which no other window of the extension has: the user has to notice it and be able to leave it, and it has to survive or be given up when a run&apos;s end redraws the page between the clicks.</drawback>
+    </alternative>
+    <alternative id="Dragging only">
+      An action is moved by dragging its box to another place in its row, and a wait is made by drawing a line from one box to the box or row it concerns. A wait&apos;s mark is itself taken hold of to change or remove it, and the boxes carry no controls for arranging.
+      <advantage>It fits the lanes most directly: what the user does with the pointer is what the window then shows, and the boxes stay free of arranging buttons.</advantage>
+      <drawback>It leaves no way to arrange by keyboard, and all of it is new to the extension and written by hand, as its package carries no library: drop places, the line that follows the pointer, scrolling while dragging along a long row, and holding back the whole-page redraw that a run&apos;s end sets off mid-drag, with no drag in the DOM stand-in to test it by.</drawback>
+    </alternative>
+    <alternative id="Dragging and controls for both">
+      Moving an action and marking a wait can each be done in two ways: by dragging the box or drawing the line between rows, and by buttons or a menu on the box that reach the same results.
+      <advantage>Every arrangement has a quick way by pointer and a precise one that works by keyboard and over any distance, so neither a long row nor two rows far apart leaves the user stuck.</advantage>
+      <drawback>It is the most to build, test, document in USAGE.md, and keep in step: two ways into each change, with the hand-written line drawing between rows, the costliest part, included although a menu already does the same.</drawback>
+    </alternative>
+    <alternative id="Drag actions, controls for waits">
+      An action is moved only by dragging its box within its row. A wait is set and removed only by a button or menu on the box, and the marks between rows are drawn by the window and take no input.
+      <advantage>Each change has one way, the one that suits it: a box slides along its own row, which is a single line of drop places, while a wait, which may reach a row far off or out of view, is named rather than drawn, so the hardest gesture is never built.</advantage>
+      <drawback>Moving an action has no keyboard way, and it still needs the hand-written drag with its scrolling along a long row and its guard against a redraw mid-drag. The user also has to learn that boxes can be dragged but the marks cannot.</drawback>
+    </alternative>
+    <alternative id="Drag or controls for actions, controls for waits">
+      An action is moved within its row by dragging its box or by buttons or a menu on it, whichever the user prefers. A wait is set and removed only by a button or menu on the box, and the marks between rows are drawn by the window and take no input.
+      <advantage>Everything can be done by keyboard and by plain clicks, moving a box also has the quick gesture a lane suggests, and the drag stays confined to one row, with no line drawing between rows.</advantage>
+      <drawback>Moving is built, tested, and documented twice, the drag with its scrolling and its guard against a redraw included, for a change the user may need seldom, as most actions are lined up in their order from the start.</drawback>
+    </alternative>
+    <alternative id="Order as added, no arranging">
+      The window offers no arranging at all, neither by drag nor by controls, and none is planned for later. An action goes to the end of its row when it is added, any wait the user sets is chosen in that same step, and an order or a wait that turns out wrong is put right by removing the action and adding it again.
+      <advantage>It is the least to build and to learn, and it serves the uses the goal names, which are lined up in the order they are to run: a series of ideas carried through, several answers in one go, several reviews, several rounds.</advantage>
+      <drawback>Putting something before actions already queued means removing and adding all of those again, typed answers and inputs included. It holds only if the changes the user may make to a queued action, a question of its own, do not include moving it, inserting before it, or changing what it waits for.</drawback>
+    </alternative>
   </open-question>
   <open-question id="Content of an action box">
     <question>In the queue&apos;s window each row holds its actions as boxes from left to right, with no time scale. What does a box show beside its action&apos;s name: its state, its variant, its typed answer or input, its clock or its last outcome, and which of these stand on the box itself rather than in its hover text or on a click?</question>
