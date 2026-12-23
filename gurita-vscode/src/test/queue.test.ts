@@ -19,6 +19,14 @@ const QUEUE: Queue = {
       actions: [
         { id: 'a1', state: 'done', run: { kind: 'recipe', recipe: 'Review requirements', variant: 'claude' }, values: {} },
         { id: 'a2', state: 'skipped', run: { kind: 'recipe', recipe: 'Approve picks and review again', variant: 'claude' }, values: {}, note: 'Its mission is already finished' },
+        {
+          id: 'a5',
+          state: 'notRecorded',
+          run: { kind: 'recipe', recipe: 'answer-open-question-with-alternative', variant: 'default' },
+          values: { 'Short Title': 'Which cache', 'Alternative Id': 'A2' },
+          alternative: 'On disk.',
+          note: 'Its question is not open any more',
+        },
         { id: 'a3', state: 'running', run: { kind: 'autoAssign' }, values: {} },
         { id: 'a4', state: 'waiting', run: { kind: 'recipe', recipe: 'Finish mission', variant: 'codex' }, values: {} },
       ],
@@ -139,6 +147,7 @@ test('a row holding an action not in form is passed over whole, so nothing behin
     (action) => (action.end = { line: 1 }),
     (action) => (action.end = { skill: '' }),
     (action) => (action.note = ''),
+    (action) => (action.alternative = ''),
   ];
   for (const each of breaks) {
     assert.deepStrictEqual(paths(changed((stored) => each(stored.rows[0].actions[0], stored.rows[0]))), ['ideas/beta/', 'mission_gamma/'], String(each));

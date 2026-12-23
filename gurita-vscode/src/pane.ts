@@ -3910,6 +3910,8 @@ export function pageShell(webview: vscode.Webview, scripts: vscode.Uri[], title:
   .queue-box.stopped { border-color: var(--vscode-editorWarning-foreground); }
   .queue-box.stopped .queue-box-state { color: var(--vscode-editorWarning-foreground); font-weight: 600; }
   .queue-box.skipped { border-style: dashed; }
+  .queue-box.notRecorded { border-style: dashed; border-color: var(--vscode-editorWarning-foreground); }
+  .queue-box.notRecorded .queue-box-state { color: var(--vscode-editorWarning-foreground); font-weight: 600; }
   .queue-wait { flex: none; display: flex; align-items: center; gap: 0.3em; box-sizing: border-box; width: 11em; margin-right: 0.4em; padding: 0.2em 0.5em; font-size: 0.9em; border-right: 3px solid var(--vscode-editorWarning-foreground); pointer-events: none; user-select: none; }
   .queue-wait.over { border-right-color: var(--vscode-descriptionForeground); opacity: 0.6; }
   .queue-wait-arrow { flex: none; font-weight: bold; }

@@ -15,6 +15,10 @@
 // dropped with another action: kept, it would name an action the queue no longer holds and so hold
 // its own for good.
 //
+// An action passed over as not recorded is none of what clearing takes out, since it holds the text the
+// user would lose: it goes, with every wait on it, only as it is dismissed itself (`dismissAction`),
+// and its row cannot be cleared before that.
+//
 // A change that cannot be made is refused with its reason, and the queue it was asked of stands as
 // it was. Of the reasons, the circle is the queue's own rule: a wait or a move after which rows would
 // wait for each other, directly or through further rows, is refused with the actions of the circle,
@@ -27,26 +31,27 @@
 // (`goOnAsMission`), and takes in the row that mission has got meanwhile, so it never has two. This
 // module imports nothing from `vscode`.
 
-import { Queue, QueuePlace, QueueRow, QueuedAction, RowKind, countsAsDone, inState, placeOf } from './queue';
+import { Queue, QueuePlace, QueueRow, QueuedAction, RowKind, countsAsDone, inState, isClearable, placeOf } from './queue';
 
 /**
  * Why a change was refused: `notHeld`, the queue holds no action of an id it names; `started`, the
  * action to change is not waiting any more; `notStopped`, the action to set going is not stopped any
- * more; `notDone`, the row to clear holds an action still to be done; `noPlace`, the row has no such
+ * more; `recorded`, the action to dismiss is not marked as not recorded; `notDone`, the row to clear
+ * holds an action still to be done; `notDismissed`, it holds one not recorded; `noPlace`, the row has no such
  * place, or an action that is not waiting stands at or behind it; `sameRow`, the wait would be on an action of its own row;
  * `noVariant`, the action runs no recipe, or the variant has no name; `noText`, the action holds no
  * value of that name; and `circle`, rows would wait for each other, each action of `circle` waiting
  * for the next one and the last for the first, by a wait or by standing behind it in its row.
  */
 export type Refusal =
-  | { readonly reason: 'notHeld' | 'started' | 'notStopped' | 'notDone' | 'noPlace' | 'sameRow' | 'noVariant' | 'noText' }
+  | { readonly reason: 'notHeld' | 'started' | 'notStopped' | 'recorded' | 'notDone' | 'notDismissed' | 'noPlace' | 'sameRow' | 'noVariant' | 'noText' }
   | { readonly reason: 'circle'; readonly circle: readonly QueuePlace[] };
 
 /** What a change gives: the queue after it, or why it was refused. */
 export type Change = { readonly queue: Queue } | { readonly refusal: Refusal };
 
 /** An action to put into a row: its id a fresh one (`newQueueId`), waiting, with no wait set. */
-export type NewAction = Pick<QueuedAction, 'id' | 'run' | 'values'>;
+export type NewAction = Pick<QueuedAction, 'id' | 'run' | 'values' | 'alternative'>;
 
 function refused(reason: Exclude<Refusal['reason'], 'circle'>): Change {
   return { refusal: { reason } };
@@ -162,12 +167,12 @@ export function countAsDone(queue: Queue, id: string): Change {
 }
 
 /**
- * `queue` without the done actions of the rows `rows` holds for, and without each of those rows left
- * with no action. Every wait on an action taken out was over, so it is dropped and nothing comes due
+ * `queue` without the actions `out` holds for, each one that counts as done, in the rows `rows` holds
+ * for, and without each of those rows left with no action. Every wait on an action taken out was over, so it is dropped and nothing comes due
  * or is held by the clearing.
  */
-function cleared(queue: Queue, rows: (row: QueueRow) => boolean): Queue {
-  const gone = new Set(queue.rows.filter(rows).flatMap((row) => row.actions.filter((each) => countsAsDone(each.state)).map((each) => each.id)));
+function cleared(queue: Queue, rows: (row: QueueRow) => boolean, out = (action: QueuedAction): boolean => isClearable(action.state)): Queue {
+  const gone = new Set(queue.rows.filter(rows).flatMap((row) => row.actions.filter(out).map((each) => each.id)));
   const kept = ({ waitsFor, ...action }: QueuedAction): QueuedAction => (waitsFor === undefined || gone.has(waitsFor) ? action : { ...action, waitsFor });
   return {
     ...queue,
@@ -178,18 +183,33 @@ function cleared(queue: Queue, rows: (row: QueueRow) => boolean): Queue {
   };
 }
 
-/** Takes the row of the id `rowId` out of the queue, one whose every action is done, or that holds none. */
+/** Takes the row of the id `rowId` out of the queue, one whose every action is done and none left as not recorded, or that holds none. */
 export function clearRow(queue: Queue, rowId: string): Change {
   const row = queue.rows.find((each) => each.id === rowId);
   if (row === undefined) {
     return refused('notHeld');
   }
-  return row.actions.every((each) => countsAsDone(each.state)) ? { queue: cleared(queue, (each) => each === row) } : refused('notDone');
+  if (!row.actions.every((each) => countsAsDone(each.state))) {
+    return refused('notDone');
+  }
+  return row.actions.every((each) => isClearable(each.state)) ? { queue: cleared(queue, (each) => each === row) } : refused('notDismissed');
 }
 
-/** Takes every done action out of the queue, and every row then left with none; what is still to be done stays as it stands. */
+/** Takes every done action out of the queue, and every row then left with none; what is still to be done, or was not recorded, stays as it stands. */
 export function clearDone(queue: Queue): Change {
   return { queue: cleared(queue, () => true) };
+}
+
+/** Takes the action not recorded out of the queue with the text it kept, every wait on it, which was over, and its row where that is then left with none. */
+export function dismissAction(queue: Queue, id: string): Change {
+  const place = placeOf(queue, id);
+  if (place === undefined) {
+    return refused('notHeld');
+  }
+  if (place.action.state !== 'notRecorded') {
+    return refused('recorded');
+  }
+  return { queue: cleared(queue, (row) => row === place.row, (action) => action === place.action) };
 }
 
 /** Moves the waiting action to the place `to` of its row, counted from 0, behind every action that is not waiting. */
@@ -207,7 +227,7 @@ export function moveAction(queue: Queue, id: string, to: number): Change {
 export function insertBefore(queue: Queue, id: string, added: NewAction): Change {
   return onWaiting(queue, id, ({ row, action }) => {
     const at = row.actions.indexOf(action);
-    const fresh: QueuedAction = { id: added.id, state: 'waiting', run: added.run, values: added.values };
+    const fresh: QueuedAction = { ...added, state: 'waiting' };
     return { queue: withActions(queue, row, [...row.actions.slice(0, at), fresh, ...row.actions.slice(at)]) };
   });
 }
@@ -228,7 +248,7 @@ export function addAction(queue: Queue, rowId: string, before: string | undefine
   if (next !== undefined) {
     return insertBefore(queue, next.id, added);
   }
-  return { queue: withActions(queue, row, [...row.actions, { id: added.id, state: 'waiting', run: added.run, values: added.values }]) };
+  return { queue: withActions(queue, row, [...row.actions, { ...added, state: 'waiting' }]) };
 }
 
 /** Adds `row` beneath every other, holding `added` alone, or, where its idea or mission has a row already, puts `added` at the end of that one. */
@@ -306,7 +326,7 @@ export function takeHandRun(queue: Queue, kind: RowKind, path: string, run: NewA
   if (row === undefined || next < 0 || row.actions.some((each) => each.state === 'stopped')) {
     return undefined;
   }
-  const taken: QueuedAction = { id: run.id, state: 'running', run: run.run, values: run.values };
+  const taken: QueuedAction = { ...run, state: 'running' };
   return withActions(queue, row, [...row.actions.slice(0, next), taken, ...row.actions.slice(next)]);
 }
 

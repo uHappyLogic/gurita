@@ -28,15 +28,24 @@ import type { RunEnd } from './lastRun';
 /** The `workspaceState` key the queue is kept under. */
 export const QUEUE_KEY = 'gurita.queue';
 
-/** Every state an action of the queue can be in: `skipped` is one the queue passed over without a run. */
-export const ACTION_STATES = ['waiting', 'running', 'done', 'stopped', 'skipped'] as const;
+/**
+ * Every state an action of the queue can be in: `skipped` is one the queue passed over without a run,
+ * and `notRecorded` one passed over so because the question its text or alternative was for stands
+ * open no more, which keeps that text until the user dismisses it.
+ */
+export const ACTION_STATES = ['waiting', 'running', 'done', 'stopped', 'skipped', 'notRecorded'] as const;
 
 /** The state of one action of the queue. */
 export type ActionState = (typeof ACTION_STATES)[number];
 
 /** Whether an action in `state` is done for whatever stands behind it or waits for it, one passed over without a run included. */
 export function countsAsDone(state: ActionState): boolean {
-  return state === 'done' || state === 'skipped';
+  return state === 'done' || state === 'skipped' || state === 'notRecorded';
+}
+
+/** Whether clearing what is done takes an action in `state` out: one not recorded stays until it is dismissed by itself. */
+export function isClearable(state: ActionState): boolean {
+  return countsAsDone(state) && state !== 'notRecorded';
 }
 
 /** What an action runs: the recipe of that name, in the variant chosen as it was queued or started by hand, or Auto-assign, which has neither. */
@@ -56,6 +65,8 @@ export interface QueuedAction {
    * by placeholder name (`Short Title`, `answer text`), each exactly as typed, line breaks included.
    */
   readonly values: Readonly<Record<string, string>>;
+  /** What the alternative its `Alternative Id` names says, noted as it was queued, since the question may be gone by its turn. */
+  readonly alternative?: string;
   /**
    * The id of the action of another row it waits for, left out where the user set no wait. It may
    * name an action the queue no longer holds, one the user removed, which holds this one until the
@@ -117,9 +128,9 @@ export function inState(queue: Queue, id: string, state: ActionState, end: Queue
   return { ...queue, rows: queue.rows.map((row) => ({ ...row, actions: row.actions.map((each) => (each.id === id ? marked(each) : each)) })) };
 }
 
-/** `queue` with its action of the id `id` passed over without a run, for the reason `note`. */
-export function passedOver(queue: Queue, id: string, note: string): Queue {
-  const skipped = (action: QueuedAction): QueuedAction => ({ ...action, state: 'skipped', note });
+/** `queue` with its action of the id `id` passed over without a run, for the reason `note`, and marked `state`. */
+export function passedOver(queue: Queue, id: string, note: string, state: 'skipped' | 'notRecorded' = 'skipped'): Queue {
+  const skipped = (action: QueuedAction): QueuedAction => ({ ...action, state, note });
   return { ...queue, rows: queue.rows.map((row) => ({ ...row, actions: row.actions.map((each) => (each.id === id ? skipped(each) : each)) })) };
 }
 
@@ -179,7 +190,8 @@ function readAction(value: unknown): QueuedAction | undefined {
   const state = ACTION_STATES.find((each) => each === value.state);
   const run = readRun(value.run);
   const values = readValues(value.values);
-  if (state === undefined || run === undefined || values === undefined || (value.waitsFor !== undefined && !isFilled(value.waitsFor)) || (value.note !== undefined && !isFilled(value.note))) {
+  const texts = [value.waitsFor, value.note, value.alternative];
+  if (state === undefined || run === undefined || values === undefined || texts.some((each) => each !== undefined && !isFilled(each))) {
     return undefined;
   }
   const end = value.end === undefined ? undefined : readEnd(value.end);
@@ -191,9 +203,10 @@ function readAction(value: unknown): QueuedAction | undefined {
     state,
     run,
     values,
-    ...(value.waitsFor === undefined ? {} : { waitsFor: value.waitsFor }),
+    ...(isFilled(value.alternative) ? { alternative: value.alternative } : {}),
+    ...(isFilled(value.waitsFor) ? { waitsFor: value.waitsFor } : {}),
     ...(end === undefined ? {} : { end }),
-    ...(value.note === undefined ? {} : { note: value.note }),
+    ...(isFilled(value.note) ? { note: value.note } : {}),
   };
 }
 

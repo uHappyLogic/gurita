@@ -12,7 +12,10 @@
 // Where that one ended, the mission finished or the idea handed over, the action is passed over with
 // a note and its row goes on; where it was removed without that, or how it ended cannot be read, the
 // action stays waiting, and so holds its row, with the cause shown in its box until it stands again
-// or the user removes the action. One that stands is started on whatever step it has reached.
+// or the user removes the action. One that stands is started on whatever step it has reached. An
+// answer, a chosen alternative, or an idea input then has its question looked up there too: where that
+// one, or the alternative, is gone, the action is passed over as not recorded, with nothing told but
+// in its box, and its row goes on.
 //
 // The row of an idea goes on as the row of the mission its promotion makes, whoever started that one:
 // at each re-read kept, once no run goes on the idea and its handover mark names a mission the read
@@ -50,7 +53,8 @@ import { PATH_PLACEHOLDERS, actionKind, actionSubject, recipeAction } from './qu
 import { placeName } from './queueBoxes';
 import { NewAction, addBehindRun, goOnAsMission, takeHandRun } from './queueChanges';
 import { dueActions } from './queueDue';
-import { readPromotion, readSubject } from './queueSubject';
+import { chosenAlternative } from './queueAdding';
+import { readOpenQuestion, readPromotion, readSubject } from './queueSubject';
 import { queueRefusal } from './queueVariants';
 import { changeQueue, onQueueChanged, postQueue, queueKept, showHeld } from './queueWindow';
 import { BUTTON_RECIPES, ONE_BLOCK_VARIANT, defaultVariant, variantEntry } from './recipes';
@@ -130,10 +134,10 @@ function titleOf({ kind, path }: Pick<QueueRow, 'kind' | 'path'>): string {
 async function queueBehindRun(context: vscode.ExtensionContext, { subject, run, values, order }: ClickBehindRun): Promise<void> {
   const key = subjectKey(subject);
   const clicked = clickedBehind.get(key) ?? [];
-  const added: NewAction = { id: newQueueId(), run, values };
+  const at = rowOf(subject);
+  const added: NewAction = { id: newQueueId(), run, values, ...chosenAlternative(at, values) };
   clickedBehind.set(key, [...clicked, { id: added.id, order }]);
   const ahead = clicked.filter((each) => each.order < order).map((each) => each.id);
-  const at = rowOf(subject);
   await changeQueue(context, 'The action was not queued', (queue) => addBehindRun(queue, { id: newQueueId(), ...at, title: titleOf(at) }, added, ahead));
 }
 
@@ -170,13 +174,14 @@ async function takeHandRuns(context: vscode.ExtensionContext): Promise<void> {
 }
 
 /** The action `run`, started by hand on a `kind`, stands as in its row. */
-function handAction({ action: { name, variant, values } }: SubjectRun, kind: QueueRow['kind']): NewAction {
+function handAction({ subject, action: { name, variant, values } }: SubjectRun, kind: QueueRow['kind']): NewAction {
   const { [PATH_PLACEHOLDERS[kind]]: _, ...others } = values;
   return {
     id: newQueueId(),
     // The stored form asks for a variant's name, so a run started with none is given a recipe's only one's.
     run: variant === undefined && name === AUTO_ASSIGN_ACTION ? { kind: 'autoAssign' } : { kind: 'recipe', recipe: name, variant: variant ?? ONE_BLOCK_VARIANT },
     values: others,
+    ...chosenAlternative(rowOf(subject), others),
   };
 }
 
@@ -265,9 +270,10 @@ function freePlace(queue: Queue, id: string): QueuePlace | undefined {
 
 /**
  * Starts the action of the id `id`, in the project at `root`, where it is still due, nothing goes on
- * its mission or idea, that one still stands, and its variant can run. Where its mission or idea ended
- * it is passed over instead, and where that one is gone otherwise, or the mission is not made yet, the
- * cause it is held for is given back.
+ * its mission or idea, that one still stands, with the question it records on, and its variant can run.
+ * Where its mission or idea ended, or that question is gone, it is passed over instead, and where the
+ * mission or idea is gone otherwise, or the mission is not made yet, or the questions cannot be read,
+ * the cause it is held for is given back.
  */
 async function startDue(context: vscode.ExtensionContext, root: string, id: string): Promise<string | undefined> {
   const found = freePlace(storedQueue(context.workspaceState), id);
@@ -293,6 +299,16 @@ async function startDue(context: vscode.ExtensionContext, root: string, id: stri
   }
   if (subject.state === 'held') {
     return subject.cause;
+  }
+  const question = readOpenQuestion(root, at, place.action);
+  if (question.state === 'gone') {
+    if (await keep(context, passedOver(queue, id, question.note, 'notRecorded'))) {
+      again = true;
+    }
+    return undefined;
+  }
+  if (question.state === 'held') {
+    return question.cause;
   }
   const start = startOf(context, root, place);
   if (start === undefined) {

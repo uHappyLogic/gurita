@@ -1,11 +1,5 @@
 # TASKS TODO
 
-## Pass Over Answers Without Their Question
-
-Just before a queued answer, chosen alternative, or idea input would start, the queue looks its Short Title up in the mission's or idea's open questions, and for a chosen alternative its id too; where either is missing the action is passed over without a run and the row goes on, since such a run would only stop. The action is marked as not recorded, with the question it named, the reason, and its typed text or chosen alternative, which the user can read, copy, or use for a new action until they dismiss it. Verified by engine tests and page tests of the mark.
-
----
-
 ## Fall Back On A Variant That Fits
 
 When the turn comes of an action whose kept variant can no longer be queued, edited meanwhile to hold an interactive line or a last line for Claude Desktop, deleted, renamed, or put on a disabled harness, the action starts with another variant of its recipe wherever one can be queued, the recipe's default where it fits and otherwise the first one that does, and the box names the variant that ran in place of the chosen one. Where no variant of the recipe can be queued, or the recipe itself is gone, the action stays waiting in its place with the cause shown and starts by itself once one can. Verified by engine tests of each case.

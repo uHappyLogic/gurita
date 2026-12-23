@@ -3,7 +3,7 @@ import * as assert from 'node:assert';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import type { Queue, QueuedAction } from '../queue';
-import { QueueBox, QueueFacts, SUBJECT_LENGTH, postedQueue, refusalText } from '../queueBoxes';
+import { QueueBox, QueueFacts, SUBJECT_LENGTH, keptText, postedQueue, refusalText } from '../queueBoxes';
 import { changeWait, moveAction } from '../queueChanges';
 import { parseShippedRecipes } from '../recipes';
 import { queueOf } from './shortQueue';
@@ -100,6 +100,23 @@ test("the line after the state is the variant's name while an action waits and h
   assert.strictEqual(boxOf({ state: 'stopped', end: { line: 2, total: 4, skill: 'derive-tasks' } }).line, 'On line 2 of 4: derive-tasks');
 });
 
+test('the box of an action not recorded tells the question, the reason, and the whole of what the user gave, and its lane is neither done nor cleared', () => {
+  const run = (recipe: string) => ({ kind: 'recipe' as const, recipe, variant: 'default' });
+  const text = ' On disk,\n\n  "always"\n';
+  const typed: Partial<QueuedAction> = { state: 'notRecorded', run: run('answer-open-question'), values: { 'Short Title': 'Which cache', 'answer text': text }, note: 'Its question is gone' };
+  const answer = boxOf(typed);
+  assert.deepStrictEqual([answer.name, answer.state, answer.subject, answer.line], ['Answer', 'notRecorded', 'Which cache', 'Its question is gone']);
+  assert.ok(answer.hover.startsWith('Answer\nQuestion: Which cache\nIts question is gone\n') && answer.hover.endsWith(`\n\n${text}`), answer.hover);
+  const chosen: Partial<QueuedAction> = { ...typed, run: run('answer-open-question-with-alternative'), values: { 'Short Title': 'Which cache', 'Alternative Id': 'A2' }, alternative: 'On disk.' };
+  assert.strictEqual(boxOf(chosen).subject, 'A2: Which cache');
+  assert.ok(boxOf(chosen).hover.endsWith('\n\nOn disk.'), 'what the alternative says is told where its question is gone');
+  const kept = (changes: Partial<QueuedAction>) => keptText({ id: 'a1', state: 'notRecorded', run: run('x'), values: {}, ...changes });
+  assert.deepStrictEqual([kept(typed), kept(chosen), kept({ ...chosen, alternative: undefined })], [text, 'A2 — On disk.', 'A2']);
+  const posted = postedQueue(queueOf('a1:done a2:notRecorded', 'b1:notRecorded'), FACTS);
+  assert.deepStrictEqual(posted.lanes.map((lane) => [lane.completed, lane.clearable]), [[false, false], [false, false]]);
+  assert.deepStrictEqual([posted.clearable, postedQueue(queueOf('b1:notRecorded'), FACTS).clearable], [true, false]);
+});
+
 test('a waiting action the engine holds tells the cause in the place of its variant, whole in the hover text, and one in another state does not', () => {
   const facts: QueueFacts = { ...FACTS, held: (id) => (id === 'a1' ? 'Its mission was removed' : undefined) };
   const held = boxOf({}, facts);
@@ -147,7 +164,7 @@ test('an action waiting for one of another row carries the mark of its wait, nam
 test('the box of a waiting action alone says which changes it takes, and none offers a place ahead of a started one', () => {
   const [lane] = postedQueue(queueOf('a1:done a2:running a3 a4 a5'), FACTS).lanes;
   assert.deepStrictEqual(lane.boxes.map(({ changes }) => (changes === undefined ? undefined : [changes.earlier, changes.later])), [undefined, undefined, [false, true], [true, true], [true, false]]);
-  for (const state of ['running', 'done', 'stopped', 'skipped'] as const) {
+  for (const state of ['running', 'done', 'stopped', 'skipped', 'notRecorded'] as const) {
     assert.strictEqual(boxOf({ state }).changes, undefined, state);
   }
   const offers = (changes: Partial<QueuedAction>) => [boxOf(changes).changes?.variant, boxOf(changes).changes?.text];

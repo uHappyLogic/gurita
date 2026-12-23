@@ -298,6 +298,31 @@ function endRun(at: string, end: object = { outcome: 'finished' }): void {
   fs.writeFileSync(option(runOf(at), '--end-file'), JSON.stringify(end));
 }
 
+const QUESTIONS = `<open-questions>
+  <open-question id="Which cache">
+    <question>Where is it kept?</question>
+    <recommendation option="A2">It lasts.</recommendation>
+    <alternative id="A1">In memory.<advantage>Fast.</advantage><drawback>Lost.</drawback></alternative>
+    <alternative id="A2">On disk.<advantage>Lasts.</advantage><drawback>Slow.</drawback></alternative>
+  </open-question>
+</open-questions>
+`;
+
+/** Runs `check` with `text` standing as ALPHA's question document, none at all where it is undefined. */
+async function withQuestions(text: string | undefined, check: () => Promise<void>): Promise<void> {
+  const file = path.join(root, ALPHA, 'open_questions.xml');
+  if (text === undefined) {
+    fs.rmSync(file);
+  } else {
+    fs.writeFileSync(file, text);
+  }
+  try {
+    await check();
+  } finally {
+    fs.writeFileSync(file, '<open-questions>\n</open-questions>\n');
+  }
+}
+
 test('two rows with no wait between them start together, each as the run its button starts, and are marked running', async () => {
   await begin(row(ALPHA, act('a1', ...REVIEW), act('a2', ...FINISH)), row(BETA, act('b1', ...REVIEW)));
   await until(() => terminals.length === 2, 'both rows started');
@@ -401,9 +426,11 @@ test('under a pause the runs going end as they do, nothing new starts, and resum
 
 test('a run is filled with the values the action was queued with, exactly as typed', async () => {
   const values = { 'Short Title': 'Which cache', 'answer text': 'On disk.\n\nIt "lasts".' };
-  await begin(row(ALPHA, act('a1', 'answer-open-question', 'fable high', { values })));
-  await until(() => terminals.length === 1, 'the answer started');
-  assert.deepStrictEqual(terminals[0].env, { GURITA_PATH: ALPHA, GURITA_SHORT_TITLE: 'Which cache', GURITA_ANSWER_TEXT: 'On disk.\n\nIt "lasts".' });
+  await withQuestions(QUESTIONS, async () => {
+    await begin(row(ALPHA, act('a1', 'answer-open-question', 'fable high', { values })));
+    await until(() => terminals.length === 1, 'the answer started');
+    assert.deepStrictEqual(terminals[0].env, { GURITA_PATH: ALPHA, GURITA_SHORT_TITLE: 'Which cache', GURITA_ANSWER_TEXT: 'On disk.\n\nIt "lasts".' });
+  });
 });
 
 test("the kept variant's lines are read as the action starts, and one deleted or renamed gives way to the recipe's default", async () => {
@@ -834,15 +861,6 @@ test('a run by hand that gets ahead of an action just being started goes ahead o
   assert.deepStrictEqual(rowStates(ALPHA), ['done', 'running', 'waiting']);
 });
 
-const QUESTIONS = `<open-questions>
-  <open-question id="Which cache">
-    <question>Where is it kept?</question>
-    <recommendation option="A2">It lasts.</recommendation>
-    <alternative id="A1">In memory.<advantage>Fast.</advantage><drawback>Lost.</drawback></alternative>
-    <alternative id="A2">On disk.<advantage>Lasts.</advantage><drawback>Slow.</drawback></alternative>
-  </open-question>
-</open-questions>
-`;
 const ANSWER = ['answer-open-question', 'fable high'] as const;
 const CHOOSE = ['answer-open-question-with-alternative', 'fable high'] as const;
 const NIGHTLY_FIRST = ['Nightly', 'first'] as const;
@@ -886,6 +904,7 @@ test('clicks on a page while a run goes are placed directly behind it in their o
     receivers.get('gurita.input')?.({ type: 'run', value: 'On disk.\n\nIt "lasts".' });
     await until(() => rowStates(ALPHA).length === 6, 'the answer is placed too');
     await calm();
+    assert.deepStrictEqual(queue().rows[0].actions.map((each) => each.alternative), [undefined, undefined, undefined, 'In memory.', undefined, undefined], 'what the chosen one says is kept');
     assert.deepStrictEqual(standing(ALPHA), [
       ['running', REVIEW[0], {}],
       ['waiting', ANSWER[0], { 'Short Title': 'Which cache', 'answer text': 'On disk.\n\nIt "lasts".' }],
@@ -1323,4 +1342,67 @@ test('an action on the mission of an idea gone from the tree is passed over wher
   await until(() => states().r === 'skipped' && laneOf(dropped)?.boxes[0].line === IDEA_REMOVED, 'the one is passed over and the other held');
   assert.deepStrictEqual([laneOf(mission)?.title, notes(mission), states().d], ['The past title', [['skipped', MISSION_FINISHED]], 'waiting']);
   assert.deepStrictEqual([terminals.length, errors], [0, []]);
+});
+
+const { QUESTION_GONE, ALTERNATIVE_GONE } = require('../queueSubject') as typeof import('../queueSubject');
+const INPUT = ['discuss-mission-idea-open-question-with-input', 'fable high'] as const;
+
+test('an answer, a chosen alternative, and an input whose question or alternative is gone are passed over as not recorded, their text kept, and the rows go on', async () => {
+  const idea = 'ideas/asking/';
+  await begin();
+  await define(idea, '# Asking\n\n## Goal\n\nA goal.\n\n## Open questions\n\n### Who reads it\n\nWho?\n');
+  await withQuestions(QUESTIONS, async () => {
+    const lost = [
+      act('a1', ...ANSWER, { values: { 'Short Title': 'Which name', 'answer text': 'Gurita.\n\nAs it is.' } }),
+      act('a2', ...CHOOSE, { values: { 'Short Title': 'Which name', 'Alternative Id': 'A1' }, alternative: 'A long one.' }),
+      act('a3', ...CHOOSE, { values: { 'Short Title': 'Which cache', 'Alternative Id': 'A3' }, alternative: 'Nowhere.' }),
+    ];
+    const gone = act('i1', ...INPUT, { values: { 'Short Title': 'Who writes it', 'idea input': 'The author' } });
+    await begin(row(ALPHA, ...lost, act('a4', ...FINISH)), row(idea, gone, act('i2', ...INPUT, { values: { 'Short Title': 'Who reads it', 'idea input': 'Newcomers' } })), row(BETA, act('b1', ...REVIEW, { waitsFor: 'a3' })));
+    await until(() => terminals.length === 3, 'both rows and the one waiting for a passed over action went on');
+    assert.deepStrictEqual(states(), { a1: 'notRecorded', a2: 'notRecorded', a3: 'notRecorded', a4: 'running', i1: 'notRecorded', i2: 'running', b1: 'running' });
+    const kept = (action: Action, note: string) => ({ ...action, state: 'notRecorded', note });
+    assert.deepStrictEqual(queue().rows[0].actions.slice(0, 3), [kept(lost[0], QUESTION_GONE), kept(lost[1], QUESTION_GONE), kept(lost[2], ALTERNATIVE_GONE)]);
+    assert.deepStrictEqual(queue().rows[1].actions[0], kept(gone, QUESTION_GONE));
+    const [box] = laneOf(ALPHA)?.boxes ?? [];
+    assert.deepStrictEqual([box.state, box.subject, box.line], ['notRecorded', 'Which name', QUESTION_GONE]);
+    assert.deepStrictEqual([errors, notices], [[], []]);
+
+    endRun(ALPHA);
+    endRun(idea);
+    await until(() => states().a4 === 'done' && states().i2 === 'done', 'their runs ended');
+    queueWindow({ type: 'clearDone' });
+    await until(() => states().a4 === undefined, 'what is done is cleared');
+    assert.deepStrictEqual([rowStates(ALPHA), rowStates(idea)], [Array(3).fill('notRecorded'), ['notRecorded']], 'what was not recorded stays');
+    ['a1', 'a2', 'a3', 'i1'].forEach((id, at) => setTimeout(() => choose(id, 'dismiss'), at * 20));
+    await until(() => queue().rows.every((each) => each.path === BETA), 'each goes as it is dismissed');
+  });
+  await begin();
+  removeAt(idea, 'Tidy up');
+});
+
+test('an answer and a chosen alternative start on a question that stands, matched as the skills match it, also one asked since the last re-read', async () => {
+  await begin();
+  await calm();
+  await withQuestions(QUESTIONS, async () => {
+    await begin(row(ALPHA, act('a1', ...CHOOSE, { values: { 'Short Title': 'which  CACHE', 'Alternative Id': 'a2' } })));
+    await until(() => states().a1 === 'running', 'the alternative is recorded');
+    assert.strictEqual(terminals[0].env.GURITA_ALTERNATIVE_ID, 'a2');
+  });
+});
+
+test('an answer whose question document cannot be read stays waiting with the cause, and starts once it can', async () => {
+  const answer = act('a1', ...ANSWER, { values: { 'Short Title': 'Which cache', 'answer text': 'On disk.' } });
+  for (const [text, cause] of [[undefined, /^The open questions could not be read: open_questions.xml is missing$/], ['<<<<<<< ours\n', /^The open questions could not be read: open_questions.xml holds a merge-conflict marker/]] as const) {
+    await withQuestions(text, async () => {
+      await begin(row(ALPHA, answer, act('a2', ...FINISH)));
+      await until(() => cause.test(laneOf(ALPHA)?.boxes[0].line ?? ''), 'the cause is shown');
+      await calm();
+      assert.deepStrictEqual([states(), terminals.length], [{ a1: 'waiting', a2: 'waiting' }, 0]);
+      fs.writeFileSync(path.join(root, ALPHA, 'open_questions.xml'), QUESTIONS);
+      pane.refreshMissions(context);
+      await until(() => states().a1 === 'running', 'it starts once they can be read');
+    });
+  }
+  await begin();
 });

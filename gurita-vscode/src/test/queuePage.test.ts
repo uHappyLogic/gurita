@@ -197,6 +197,29 @@ test('the box of a stopped action offers three choices, each posted for it, and 
   assert.strictEqual(page.root.querySelector('[data-focus="track-row-b"]')?.focused, true);
 });
 
+test('an action not recorded is marked so with its question and the reason, and has buttons to copy what it kept, use it again, and dismiss it', () => {
+  const lost = { id: 'n1', name: 'Answer', state: 'notRecorded', subject: 'Which cache', line: 'Its question is not open any more', hover: 'Answer\nQuestion: Which cache\nIts question is not open any more\n\nOn disk.' };
+  const lane = { ...LANES[0], completed: false, clearable: false, boxes: [LANES[0].boxes[0], lost, WAITING] };
+  const page = load({ paused: false, clearable: true, lanes: [lane] });
+  const box = parts(page.root, 'queue-box')[1];
+  assert.deepStrictEqual(box.children.map(text), ['Answer', 'Not recorded', 'Which cache', 'Its question is not open any more']);
+  assert.ok(box.has('notRecorded'));
+  assert.strictEqual(box.title, lost.hover, 'what the user gave is read whole there');
+  assert.deepStrictEqual([parts(page.root, 'queue-lane-done'), parts(page.root, 'queue-lane-control')], [[], []], 'its lane is neither marked done nor cleared');
+  const buttons = parts(parts(page.root, 'queue-changes')[1], 'queue-change');
+  assert.deepStrictEqual(buttons.map((each) => [text(each), each.getAttribute('aria-label')]), [
+    ['Copy', 'Copy what Answer did not record'],
+    ['Use again', 'Use what Answer did not record for a new action'],
+    ['Dismiss', 'Dismiss Answer from the queue, with what it did not record'],
+  ]);
+  assert.ok(buttons.every((each) => each.tagName === 'button' && !each.disabled), 'each is reached by keyboard');
+  buttons.forEach((each) => each.click());
+  assert.deepStrictEqual(page.posted.slice(1), ['copy', 'useAgain', 'dismiss'].map((change) => ({ type: 'changeAction', action: 'n1', change })));
+  page.activate(buttons[2]);
+  page.send({ type: 'queue', queue: { paused: false, clearable: true, lanes: [{ ...lane, boxes: [lane.boxes[0], WAITING] }] } });
+  assert.strictEqual(page.root.querySelector('[data-focus="track-row-a"]')?.focused, true, 'the lane takes the focus of the one dismissed');
+});
+
 test('the focus follows an action moved by keyboard, to the end of its row too, and goes to the lane once its action is removed', () => {
   const page = load(waitingLane('a', 'b', 'c'));
   const named = (focus: string) => page.root.querySelector(`[data-focus="${focus}"]`);
@@ -299,7 +322,7 @@ test('the stylesheet gives every box one fixed size, scrolls a track along its l
   assert.match(rule('.queue-box')?.get('width') ?? '', /em$/);
   assert.match(rule('.queue-box')?.get('height') ?? '', /em$/);
   assert.strictEqual(rule('.queue-box > div')?.get('text-overflow'), 'ellipsis');
-  for (const state of ['waiting', 'running', 'done', 'stopped', 'skipped']) {
+  for (const state of ['waiting', 'running', 'done', 'stopped', 'skipped', 'notRecorded']) {
     const own = rule(`.queue-box.${state}`);
     assert.ok(own === undefined || !['width', 'height', 'padding'].some((name) => own.has(name)), `${state} keeps the size`);
   }

@@ -57,6 +57,14 @@ function valuesOf(name: string): (ActionValues & { readonly on: RowKind }) | und
   return Object.hasOwn(BUTTON_VALUES, button) ? BUTTON_VALUES[button as RowButton] : undefined;
 }
 
+/** The recipes that record what the user gave on one open question, by its Short Title, and stop where that question is gone. */
+const RECORDING_RECIPES: readonly string[] = [BUTTON_RECIPES.answerQuestion, BUTTON_RECIPES.answerWithAlternative, BUTTON_RECIPES.inputIdeaQuestion];
+
+/** Whether `run` records an answer, a chosen alternative, or an input on an open question. */
+export function recordsOnQuestion(run: QueuedRun): boolean {
+  return run.kind === 'recipe' && RECORDING_RECIPES.includes(run.recipe);
+}
+
 /** Whether what `run` runs is an action on a mission or on an idea. */
 export function actionKind(run: QueuedRun): RowKind {
   return (run.kind === 'recipe' ? valuesOf(run.recipe)?.on : undefined) ?? 'mission';

@@ -35,12 +35,14 @@ let typed: string[] = [];
 /** What happens while an input panel is open, before it is answered. */
 let meanwhile: (() => void) | undefined;
 const errors: string[] = [];
+/** The texts put on the clipboard, in order. */
+const copied: string[] = [];
 const notices: string[] = [];
 let receiveQueue: ((message: unknown) => void) | undefined;
 let posted: import('../queueBoxes').PostedQueue | undefined;
 
 const stub = {
-  env: { remoteName: undefined },
+  env: { remoteName: undefined, clipboard: { writeText: (text: string) => Promise.resolve(void copied.push(text)) } },
   Uri: {
     joinPath: (base: { fsPath: string }, ...parts: string[]) => ({ fsPath: [base.fsPath, ...parts].join('/') }),
     file: (fsPath: string) => ({ fsPath }),
@@ -310,6 +312,7 @@ test('an answer, a chosen alternative, and an input take their question and thei
   await send({ type: 'addAction', row: alpha }, ['Answer with this alternative', 'Which cache', 'A1']);
   assert.deepStrictEqual(shown[2].items.map((each) => [each.label, each.description]), [['A1', undefined], ['A2', 'Recommended']]);
   assert.deepStrictEqual(rowOf(ALPHA).actions.at(-1)?.values, { 'Short Title': 'Which cache', 'Alternative Id': 'A1' });
+  assert.strictEqual(rowOf(ALPHA).actions.at(-1)?.alternative, 'In memory.', 'what it says is kept with it');
   const beta = rowOf(BETA).id;
   await send({ type: 'addAction', row: beta }, ['Give input', 'Who reads it'], ['Newcomers']);
   const own = shown[0].items.filter((each) => !each.description?.startsWith(ON_MADE_MISSION));
@@ -485,4 +488,36 @@ test('an action that has started or gone is changed no more, also where it does 
   meanwhile = undefined;
   assert.deepStrictEqual(errors, ['The text was not changed: the action is not waiting any more.']);
   assert.strictEqual(rowOf(ALPHA).actions[1].values['answer text'], 'one');
+});
+
+test('what an action did not record is copied, used for a new action in its place, and kept until it is dismissed', async () => {
+  const text = ' On disk,\n\n  "always"\n';
+  const lost = (recipe: string, values: Record<string, string>, more: Partial<import('../queue').QueuedAction> = {}) =>
+    ({ run: { kind: 'recipe' as const, recipe, variant: 'fable high' }, values: { 'Short Title': 'Which door', ...values }, note: 'Its question is not open any more', ...more });
+  store('a1:notRecorded a2:notRecorded a3:done a4', 'b1>a1', {
+    a1: lost('answer-open-question', { 'answer text': text }),
+    a2: lost('answer-open-question-with-alternative', { 'Alternative Id': 'A2' }, { alternative: 'The left one.' }),
+  });
+  const [first, second] = rowOf(ALPHA).actions;
+  copied.length = 0;
+  await change('a1', 'copy');
+  await change('a2', 'copy');
+  assert.deepStrictEqual(copied, [text, 'A2 — The left one.']);
+
+  await change('a1', 'useAgain', ['Answer', 'Which name'], [`${text}too`]);
+  assert.deepStrictEqual(opened.map((each) => each.start), [text], 'its text is there to be typed on from');
+  const [, , , added, last] = rowOf(ALPHA).actions;
+  assert.deepStrictEqual([added.state, added.values, last.id], ['waiting', { 'Short Title': 'Which name', 'answer text': `${text}too` }, 'a4'], 'it stands ahead of what still waits');
+  await change('a2', 'useAgain', ['Answer', 'Which cache'], ['The left one.']);
+  assert.deepStrictEqual([inputs, opened.map((each) => each.start)], [['Gurita: Answer'], ['A2 — The left one.']]);
+  assert.deepStrictEqual(rowOf(ALPHA).actions.slice(0, 2), [first, second], 'both stand until they are dismissed');
+  const before = queue();
+  await change('a1', 'useAgain', [undefined]);
+  assert.deepStrictEqual(queue(), before, 'a pick dismissed adds nothing');
+
+  await change('a1', 'dismiss');
+  assert.deepStrictEqual([rowOf(ALPHA).actions[0], rowOf(BETA).actions[0].waitsFor, errors], [second, undefined, []]);
+  await change('a1', 'dismiss');
+  await change('a4', 'dismiss');
+  assert.deepStrictEqual(errors, ['The action was not changed: the action is not marked as not recorded.']);
 });

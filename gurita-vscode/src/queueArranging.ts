@@ -8,24 +8,18 @@
 // nothing.
 
 import * as vscode from 'vscode';
-import { askInPanel } from './inputPanel';
 import { readRecipeList } from './pane';
-import { OPTIONAL_PLACEHOLDERS } from './placeholders';
 import { ActionState, Queue, QueuePlace, countsAsDone } from './queue';
 import { recipeAction } from './queueActions';
-import { Choice, pick, pickVariant, refuse } from './queueAdding';
+import { Choice, askText, pick, pickVariant, refuse } from './queueAdding';
 import { actionName, placeName, rowName, subjectOf, typedName } from './queueBoxes';
 import { offeredVariants, queueRefusal } from './queueVariants';
-import { PANEL_VALUES, PROMPTS } from './typedValues';
 
 /** The entry that takes a wait away, and what is told when no other row holds an action to wait for. */
 export const NO_WAIT = 'Wait for no other row';
 export const NOTHING_TO_WAIT_FOR = 'No other row of the queue holds an action still to be done.';
 
-/** The title of the input panel for a typed value whose own is asked for in an input box as it is added. */
-const TEXT_TITLE = 'Gurita: Text';
-
-const STATE_WORDS: Readonly<Record<ActionState, string>> = { waiting: 'Waiting', running: 'Running', done: 'Done', stopped: 'Stopped', skipped: 'Skipped' };
+const STATE_WORDS: Readonly<Record<ActionState, string>> = { waiting: 'Waiting', running: 'Running', done: 'Done', stopped: 'Stopped', skipped: 'Skipped', notRecorded: 'Not recorded' };
 
 /** Asks which variant the action at `place` runs from now on, and gives back its name, or undefined where nothing is to change. */
 export async function askOtherVariant(context: vscode.ExtensionContext, queue: Queue, place: QueuePlace): Promise<string | undefined> {
@@ -67,7 +61,7 @@ export async function askOtherText(context: vscode.ExtensionContext, { action }:
   if (name === undefined) {
     return undefined;
   }
-  const text = await askInPanel(context, PANEL_VALUES[name] ?? TEXT_TITLE, PROMPTS[name]?.prompt ?? name, action.values[name], OPTIONAL_PLACEHOLDERS.includes(name));
+  const text = await askText(context, name, action.values[name]);
   return text === undefined ? undefined : { name, text };
 }
 

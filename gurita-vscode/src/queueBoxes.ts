@@ -7,14 +7,14 @@
 // turn came and the engine holds it for one, the clock with the task in flight while it runs, and how
 // it ended, or why it was passed over, afterwards. The whole subject, the variant's lines as the recipes hold them now,
 // the whole typed text, and the wait in words stand in the box's hover text. A waiting action's box
-// also says which changes it offers, and no other box does: the three choices on a stopped action
-// follow from its state alone. A lane says whether its row is completed, whether the row can be
+// also says which changes it offers, and no other box does: the three choices on a stopped action, and
+// those on one not recorded, follow from its state alone. A lane says whether its row is completed, whether the row can be
 // cleared, and whether its mission is finished, whose window it then opens. How an action is named to the user
 // beside its row, and why a change was refused, are worded here too. This module imports
 // nothing from `vscode`: the window hands it the recipes and what it knows of each row's run.
 
 import { AUTO_ASSIGN_ACTION } from './autoAssign';
-import { ActionState, Queue, QueuePlace, QueueRow, QueuedAction, QueuedEnd, QueuedRun, RowKind, countsAsDone, placeOf } from './queue';
+import { ActionState, Queue, QueuePlace, QueueRow, QueuedAction, QueuedEnd, QueuedRun, RowKind, countsAsDone, isClearable, placeOf } from './queue';
 import type { Refusal } from './queueChanges';
 import { Recipe, buttonAction } from './recipes';
 
@@ -76,7 +76,7 @@ export interface QueueLane {
   readonly kind: RowKind;
   readonly title: string;
   readonly path: string;
-  /** Whether it holds actions and every one of them is done. */
+  /** Whether it holds actions and every one of them is done, none left as not recorded. */
   readonly completed: boolean;
   /** Whether it can be cleared: it is completed, or holds no action at all. */
   readonly clearable: boolean;
@@ -129,6 +129,15 @@ function typedValues({ values }: QueuedAction): [string, string][] {
   return Object.entries(values).filter(([name, value]) => !Object.hasOwn(SELECTED_VALUES, name) && value.trim() !== '');
 }
 
+/**
+ * What the user gave `action` to record, whole: the text typed for it, or the alternative chosen, its
+ * id with what it says where that was noted, in the form the answer skill records it.
+ */
+export function keptText(action: QueuedAction): string {
+  const chosen = action.values['Alternative Id'];
+  return typedValues(action)[0]?.[1] ?? [chosen, action.alternative].filter((each) => each !== undefined).join(' — ');
+}
+
 /** The shortened subject of `action`, or undefined for one queued on nothing and with nothing typed. */
 export function subjectOf(action: QueuedAction): string | undefined {
   const { values } = action;
@@ -162,8 +171,12 @@ export function refusalText(queue: Queue, refusal: Refusal, gone: string): strin
       return 'the action is not waiting any more.';
     case 'notStopped':
       return 'the action is not stopped any more.';
+    case 'recorded':
+      return 'the action is not marked as not recorded.';
     case 'notDone':
       return 'it holds an action still to be done.';
+    case 'notDismissed':
+      return 'it holds an action that was not recorded, to be dismissed first.';
     case 'noPlace':
       return 'its row has no such place for it.';
     case 'sameRow':
@@ -200,6 +213,7 @@ function lineOf(action: QueuedAction, run: RowRunFacts | undefined, held: string
     case 'stopped':
       return stoppedLine(action.end);
     case 'skipped':
+    case 'notRecorded':
       return action.note ?? 'Passed over without a run';
   }
 }
@@ -237,7 +251,7 @@ function variantLines(run: QueuedRun, recipes: readonly Recipe[] | undefined): s
 /** The whole hover text of the box of `action`, `told` how it ended or why it is held: its parts, each uncut, one beneath the other with a blank line between. */
 function hoverOf(action: QueuedAction, told: string | undefined, wait: WaitMark | undefined, recipes: readonly Recipe[] | undefined): string {
   const selected = Object.entries(SELECTED_VALUES).flatMap(([name, word]) => (action.values[name] === undefined ? [] : [`${word}: ${action.values[name]}`]));
-  const parts = [[actionName(action.run), ...selected, ...(told === undefined ? [] : [told])], variantLines(action.run, recipes), ...typedValues(action).map(([, value]) => [value]), wait === undefined ? [] : [wait.text]];
+  const parts = [[actionName(action.run), ...selected, ...(told === undefined ? [] : [told])], variantLines(action.run, recipes), ...typedValues(action).map(([, value]) => [value]), action.alternative === undefined ? [] : [action.alternative], wait === undefined ? [] : [wait.text]];
   return parts
     .filter((part) => part.length > 0)
     .map((part) => part.join('\n'))
@@ -282,7 +296,7 @@ function boxOf(queue: Queue, place: QueuePlace, facts: QueueFacts): QueueBox {
 
 /** The lane of `row`. */
 function laneOf(queue: Queue, row: QueueRow, facts: QueueFacts): QueueLane {
-  const clearable = row.actions.every((each) => countsAsDone(each.state));
+  const clearable = row.actions.every((each) => isClearable(each.state));
   return {
     id: row.id,
     kind: row.kind,
@@ -299,7 +313,7 @@ function laneOf(queue: Queue, row: QueueRow, facts: QueueFacts): QueueLane {
 export function postedQueue(queue: Queue, facts: QueueFacts): PostedQueue {
   return {
     paused: queue.paused,
-    clearable: queue.rows.some((row) => row.actions.length === 0 || row.actions.some((each) => countsAsDone(each.state))),
+    clearable: queue.rows.some((row) => row.actions.length === 0 || row.actions.some((each) => isClearable(each.state))),
     lanes: queue.rows.map((row) => laneOf(queue, row, facts)),
   };
 }

@@ -17,7 +17,9 @@
 // a new row with its first action. A waiting action is moved, removed, given another variant or typed
 // text, and has its wait set or taken away from the buttons of its box, what a change needs being
 // asked for first too (`queueArranging.ts`). A stopped action is run again, counted as done, or
-// removed from the buttons of its box, which alone set its row going. What is done stays where it
+// removed from the buttons of its box, which alone set its row going. The text of an action passed over as
+// not recorded is copied, or used for a new action put where that one stands, from the buttons of its
+// box, until the user dismisses it there. What is done stays where it
 // stands until the user clears one completed row or everything done. A row whose mission is gone
 // from the live read and stands finished in the project's record opens that finished mission's
 // window; the record is read while the queue's window is open and holds such a row not yet found
@@ -33,11 +35,11 @@ import * as vscode from 'vscode';
 import { readFinishedMissions } from './finishedMissions';
 import { openFinishedWindow } from './finishedWindow';
 import { onRunningPosted, onSessionRead, onStartingSelection, pageShell, recipeFiles, sessionRead, sessionRoot, startLiveRead, webviewOptions } from './pane';
-import { Queue, QueuePlace, QueueRow, keepQueue, newQueueId, placeOf, storedQueue } from './queue';
+import { ActionState, Queue, QueuePlace, QueueRow, keepQueue, newQueueId, placeOf, storedQueue } from './queue';
 import { askAction, askRow } from './queueAdding';
 import { againRefusal, askOtherText, askOtherVariant, askWait } from './queueArranging';
-import { PostedQueue, RowRunFacts, postedQueue, refusalText, rowName } from './queueBoxes';
-import { Change, addAction, addRow, changeText, changeVariant, changeWait, clearDone, clearRow, countAsDone, moveAction, removeAction, runAgain } from './queueChanges';
+import { PostedQueue, RowRunFacts, keptText, postedQueue, refusalText, rowName } from './queueBoxes';
+import { Change, addAction, addRow, changeText, changeVariant, changeWait, clearDone, clearRow, countAsDone, dismissAction, moveAction, removeAction, runAgain } from './queueChanges';
 import { Recipe, readRecipes } from './recipes';
 import { ideaRunNote, missionTaskInFlight, runNotes } from './runs';
 
@@ -58,8 +60,8 @@ export const RUN_POLL_MS = 1000;
 
 /**
  * What the window's page posts; an action is added to the row of the id `row`, before its action of
- * the id `before`, or at its end with none named, `changeAction` makes `change` to the waiting or
- * stopped action of the id `action`, and `clearRow` and `openFinished` are asked for the row of the id `row`.
+ * the id `before`, or at its end with none named, `changeAction` makes `change` to the waiting,
+ * stopped, or not recorded action of the id `action`, and `clearRow` and `openFinished` are asked for the row of the id `row`.
  */
 type QueuePageMessage = {
   type?: 'ready' | 'setPaused' | 'addRow' | 'addAction' | 'changeAction' | 'clearRow' | 'clearDone' | 'openFinished';
@@ -319,21 +321,40 @@ const CHOICES: BoxActions = {
   remove: (context, _, place) => remove(context, place),
 };
 
+/** Each choice the box of an action not recorded offers. */
+const KEPT_CHOICES: BoxActions = {
+  copy: async (_, __, { action }) => {
+    await vscode.env.clipboard.writeText(keptText(action));
+  },
+  useAgain: async (context, _, { row, action }) => {
+    const added = await askAction(context, { kind: row.kind, path: row.path, title: rowName(row) }, keptText(action));
+    if (added !== undefined) {
+      // Ahead of what still waits behind it, as the one not recorded was.
+      await changeQueue(context, 'The action was not added', (queue) => addAction(queue, row.id, action.id, added));
+    }
+  },
+  dismiss: (context, _, { action: { id } }) => changeQueue(context, 'The action was not dismissed', (queue) => dismissAction(queue, id), ACTION_GONE),
+};
+
+/** What the box of an action in each state offers, by that state; one in any other offers nothing. */
+const OFFERED: Readonly<Partial<Record<ActionState, BoxActions>>> = { waiting: CHANGES, stopped: CHOICES, notRecorded: KEPT_CHOICES };
+
 /**
  * Makes the change named `change` to the action of the id `id`; one gone, or whose state offers that
  * change no more since the page was drawn, is told, and nothing is asked for it.
  */
 async function changeOne(context: vscode.ExtensionContext, id: unknown, change: unknown): Promise<void> {
-  if (typeof id !== 'string' || typeof change !== 'string' || !(Object.hasOwn(CHANGES, change) || Object.hasOwn(CHOICES, change))) {
+  if (typeof id !== 'string' || typeof change !== 'string' || !Object.values(OFFERED).some((each) => Object.hasOwn(each, change))) {
     return;
   }
   const queue = storedQueue(context.workspaceState);
   const place = placeOf(queue, id);
-  const offered = place?.action.state === 'waiting' ? CHANGES : place?.action.state === 'stopped' ? CHOICES : {};
+  const offered = (place === undefined ? undefined : OFFERED[place.action.state]) ?? {};
   if (place !== undefined && Object.hasOwn(offered, change)) {
     await offered[change](context, queue, place);
   } else {
-    const refusal: Change = { refusal: { reason: place === undefined ? 'notHeld' : Object.hasOwn(CHANGES, change) ? 'started' : 'notStopped' } };
+    const past = Object.hasOwn(CHANGES, change) ? 'started' : Object.hasOwn(CHOICES, change) ? 'notStopped' : 'recorded';
+    const refusal: Change = { refusal: { reason: place === undefined ? 'notHeld' : past } };
     await changeQueue(context, 'The action was not changed', () => refusal, ACTION_GONE);
   }
 }

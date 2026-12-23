@@ -8,15 +8,19 @@
 // where the queue offers more than one, and last its text is typed (`askAction`). The action keeps
 // all of that from then on: its variant by name, whatever is selected for it elsewhere afterwards,
 // and its text exactly as typed. A variant the queue does not take is refused with the reason, before
-// anything is typed. A pick dismissed or a panel closed adds nothing. Nothing here changes the queue:
+// anything is typed. The text an action not recorded kept can be given for the new one, whose own is
+// then typed in the input panel, opened on it. With a chosen alternative goes what it says
+// (`chosenAlternative`). A pick dismissed or a panel closed adds nothing. Nothing here changes the queue:
 // the window puts what was asked for into the queue as it stands by then.
 
 import * as vscode from 'vscode';
 import { missionIdea } from './ideas';
+import { askInPanel } from './inputPanel';
 import type { Harness } from './lineValues';
 import { settledRead } from './missionTree';
 import { askValues, readRecipeList, sessionRead } from './pane';
-import { Queue, QueueRow, QueuedRun, newQueueId } from './queue';
+import { OPTIONAL_PLACEHOLDERS } from './placeholders';
+import { Queue, QueueRow, QueuedAction, QueuedRun, newQueueId } from './queue';
 import { RowAction, rowActions } from './queueActions';
 import type { NewAction } from './queueChanges';
 import { offeredVariants, queueRefusal } from './queueVariants';
@@ -32,6 +36,7 @@ import {
   readSelections,
 } from './selections';
 import { variantValues } from './startingRows';
+import { PANEL_VALUES, PROMPTS } from './typedValues';
 
 /** The mission or the idea a row stands for. */
 export type RowSubject = Pick<QueueRow, 'kind' | 'path' | 'title'>;
@@ -57,6 +62,26 @@ export async function pick<T>(title: string, placeHolder: string, choices: reado
 export function refuse(message: string): undefined {
   void vscode.window.showErrorMessage(message);
   return undefined;
+}
+
+/** The title of the input panel for a typed value whose own is asked for in an input box as it is added. */
+const TEXT_TITLE = 'Gurita: Text';
+
+/** Asks for the value of the placeholder `name` in the input panel, opened on `start`, whichever way it is asked for with none. */
+export function askText(context: vscode.ExtensionContext, name: string, start: string): Promise<string | undefined> {
+  return askInPanel(context, PANEL_VALUES[name] ?? TEXT_TITLE, PROMPTS[name]?.prompt ?? name, start, OPTIONAL_PLACEHOLDERS.includes(name));
+}
+
+/**
+ * What the alternative `values` chooses on the mission `subject` says, as the session's live read holds
+ * it, to be noted with the action queued on it; nothing where it chooses none or none is held.
+ */
+export function chosenAlternative({ kind, path }: Pick<QueueRow, 'kind' | 'path'>, values: Readonly<Record<string, string>>): Pick<QueuedAction, 'alternative'> {
+  const read = sessionRead();
+  const questions = kind === 'mission' && read.state === 'read' ? read.missions.find(({ mission }) => mission.path === path)?.documents.questions : undefined;
+  const question = questions?.state === 'read' ? questions.questions.find((each) => each.id === values['Short Title']) : undefined;
+  const text = question?.alternatives.find((each) => each.id === values['Alternative Id'])?.text ?? '';
+  return text === '' ? {} : { alternative: text };
 }
 
 /** Asks which live mission, or which idea not handed over, a new row stands for, of those `queue` holds no row of. */
@@ -186,8 +211,9 @@ export async function pickVariant(
 /**
  * Asks what action to add to the row of `subject`, and for all it is queued with, as the module's
  * header states: the action, its id a fresh one, or undefined when a pick was dismissed or refused.
+ * With `start` given, its text is typed on from there.
  */
-export async function askAction(context: vscode.ExtensionContext, subject: RowSubject): Promise<NewAction | undefined> {
+export async function askAction(context: vscode.ExtensionContext, subject: RowSubject, start?: string): Promise<NewAction | undefined> {
   const read = readRecipeList(context);
   if (read.state === 'failed') {
     return refuse(`The actions could not be read: ${read.cause}`);
@@ -238,6 +264,17 @@ export async function askAction(context: vscode.ExtensionContext, subject: RowSu
   if (variant === undefined) {
     return undefined;
   }
-  const typed = await askValues(context, action.typed);
-  return typed === undefined ? undefined : queued({ kind: 'recipe', recipe: recipe.name, variant: variant.name }, { ...selected, ...typed });
+  // No action takes two typed values.
+  const [placeholder] = action.typed;
+  let typed: Record<string, string> | undefined;
+  if (start === undefined || placeholder === undefined) {
+    typed = await askValues(context, action.typed);
+  } else {
+    const text = await askText(context, placeholder, start);
+    typed = text === undefined ? undefined : { [placeholder]: text };
+  }
+  if (typed === undefined) {
+    return undefined;
+  }
+  return { ...queued({ kind: 'recipe', recipe: recipe.name, variant: variant.name }, { ...selected, ...typed }), ...chosenAlternative(subject, selected) };
 }

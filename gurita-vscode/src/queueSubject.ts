@@ -8,6 +8,11 @@
 // removed with its work not done, and one whose end cannot be read counts as neither, so that it only
 // holds work back.
 //
+// What an answer, a chosen alternative, or an idea input is recorded on is looked at the same way, once
+// its mission or idea is known to stand (`readOpenQuestion`): its question must stand open there, and
+// the chosen alternative on it, both matched as the skills match them. A question document that
+// cannot be read, none standing included, holds the action, since nothing then tells that the question is gone.
+//
 // An action on a mission that its row's idea is still to become finds no mission to look at. For it
 // the idea's handover mark is read the same way (`readPromotion`), which names the mission once one
 // was made. This module imports nothing from `vscode`.
@@ -17,7 +22,9 @@ import * as path from 'node:path';
 import { readFinishedMissions } from './finishedMissions';
 import { IDEA_NAME, readIdeaDocument } from './ideaDocument';
 import { RemovedHandoverRead, readRemovedHandover } from './ideas';
-import type { QueueRow } from './queue';
+import { DOCUMENT_NAME, isSameId, readQuestionDocument } from './questions';
+import type { QueueRow, QueuedAction } from './queue';
+import { recordsOnQuestion } from './queueActions';
 
 /**
  * What an action finds of its mission or idea: it `stands`, so the action starts; it `ended`, so the
@@ -31,6 +38,12 @@ export const MISSION_REMOVED = 'Its mission was removed without being finished';
 export const IDEA_REMOVED = 'Its idea was removed without being handed over';
 export const NOT_PROMOTED = 'Its idea was not promoted to a mission yet';
 export const NO_MISSION_NAMED = 'Its idea was handed over, but the mark names no mission';
+
+/** What an action finds of the question it records on: it `stands`, it is `gone`, `note` saying what is, or the action is `held`, `cause` saying why. */
+export type QuestionRead = { readonly state: 'stands' } | { readonly state: 'gone'; readonly note: string } | { readonly state: 'held'; readonly cause: string };
+
+export const QUESTION_GONE = 'Its question is not open any more';
+export const ALTERNATIVE_GONE = 'Its question has no such alternative any more';
 
 /** What an idea was handed over as: the mission `made`, with its title where only the project's record still holds it, or why the action is `held`. */
 export type PromotionRead = { readonly state: 'made'; readonly mission: string; readonly title?: string } | { readonly state: 'held'; readonly cause: string };
@@ -103,4 +116,41 @@ export async function readPromotion(root: string, missionsTool: string, idea: st
 /** What stands now of the mission or the idea of a row, in the project at `root`, `missionsTool` being the plugin's missions tool. */
 export function readSubject(root: string, missionsTool: string, { kind, path: at }: Pick<QueueRow, 'kind' | 'path'>): Promise<SubjectRead> {
   return kind === 'mission' ? readMission(root, missionsTool, at) : readIdea(root, at);
+}
+
+/** The open questions standing on the mission or the idea now, each its Short Title and the ids of its alternatives, or why they cannot be read. */
+function openQuestions(root: string, { kind, path: at }: Pick<QueueRow, 'kind' | 'path'>): { title: string; alternatives: string[] }[] | string {
+  if (kind === 'mission') {
+    const read = readQuestionDocument(path.join(root, at, DOCUMENT_NAME));
+    return read.state === 'read'
+      ? read.document.questions.map(({ id, alternatives }) => ({ title: id, alternatives: alternatives.map((each) => each.id) }))
+      : read.state === 'missing' ? `${DOCUMENT_NAME} is missing` : read.message;
+  }
+  const read = readIdeaDocument(path.join(root, at, IDEA_NAME));
+  if (read.state === 'missing') {
+    return `${IDEA_NAME} is missing`;
+  }
+  const { questions } = read.document;
+  return questions.state === 'read' ? questions.content.map(({ title }) => ({ title, alternatives: [] })) : questions.message;
+}
+
+/**
+ * What stands now of the open question `action` records an answer, a chosen alternative, or an input
+ * on, on the mission or the idea `subject` in the project at `root`; one that records on none has
+ * nothing to look at and stands.
+ */
+export function readOpenQuestion(root: string, subject: Pick<QueueRow, 'kind' | 'path'>, { run, values }: Pick<QueuedAction, 'run' | 'values'>): QuestionRead {
+  const { 'Short Title': title, 'Alternative Id': alternative } = values;
+  if (!recordsOnQuestion(run) || title === undefined) {
+    return { state: 'stands' };
+  }
+  const open = openQuestions(root, subject);
+  if (typeof open === 'string') {
+    return { state: 'held', cause: `The open questions could not be read: ${open}` };
+  }
+  const question = open.find((each) => isSameId(each.title, title));
+  if (question === undefined) {
+    return { state: 'gone', note: QUESTION_GONE };
+  }
+  return alternative === undefined || question.alternatives.some((each) => isSameId(each, alternative)) ? { state: 'stands' } : { state: 'gone', note: ALTERNATIVE_GONE };
 }

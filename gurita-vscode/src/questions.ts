@@ -86,6 +86,11 @@ function idKey(id: string): string {
   return id.toLowerCase();
 }
 
+/** Whether two Short Titles or two alternatives' ids name one thing, as the plugin's tool matches them: case and whitespace runs aside. */
+export function isSameId(one: string, other: string): boolean {
+  return idKey(fold(one)) === idKey(fold(other));
+}
+
 // --- XML reading ------------------------------------------------------------------------
 
 interface Element {

@@ -16,7 +16,9 @@
 // buttons post the place alone, and the extension asks for the rest. Beneath the box of a waiting
 // action stand the buttons that change it: earlier and later in its row, its variant and its typed
 // text where it has them, what it waits for, and its removal. Beneath the box of a stopped one stand
-// the three choices that alone set its row going: run it again, count it as done, or remove it. An
+// the three choices that alone set its row going: run it again, count it as done, or remove it. Beneath
+// the box of one not recorded stand the buttons that copy the text it kept, use it for a new action, and
+// dismiss it, which alone take it out, its lane being neither marked done nor cleared before. An
 // action that runs or is done has none, and nothing on the page can be dragged. A move that is not possible is told by `aria-disabled` alone, so
 // its button keeps the focus when a move takes the action to the end of its row, and where a removed
 // action's button held the focus, its lane takes it, or the control clearing everything done where the
@@ -30,7 +32,7 @@ interface VsCodeApi {
 declare function acquireVsCodeApi(): VsCodeApi;
 
 (() => {
-  type State = 'waiting' | 'running' | 'done' | 'stopped' | 'skipped';
+  type State = 'waiting' | 'running' | 'done' | 'stopped' | 'skipped' | 'notRecorded';
 
   interface WaitMark {
     text: string;
@@ -80,7 +82,7 @@ declare function acquireVsCodeApi(): VsCodeApi;
   const RUNS_LINE = 'The queue is running: each action starts once what it waits for is done.';
   const PAUSED_LINE = 'The queue is paused: runs already going go on to their end, and nothing new starts.';
   const KIND_WORDS: Record<Lane['kind'], string> = { mission: 'Mission', idea: 'Idea' };
-  const STATE_WORDS: Record<State, string> = { waiting: 'Waiting', running: 'Running', done: 'Done', stopped: 'Stopped', skipped: 'Skipped' };
+  const STATE_WORDS: Record<State, string> = { waiting: 'Waiting', running: 'Running', done: 'Done', stopped: 'Stopped', skipped: 'Skipped', notRecorded: 'Not recorded' };
   const DIRECTION_ARROWS = { above: '↑', below: '↓' };
 
   const vscode = acquireVsCodeApi();
@@ -191,7 +193,7 @@ declare function acquireVsCodeApi(): VsCodeApi;
     return node;
   }
 
-  /** The button of a waiting or stopped action's box that has the extension make `change` to it, idle where `possible` is false. */
+  /** The button of a waiting, stopped, or not recorded action's box that has the extension make `change` to it, idle where `possible` is false. */
   function drawChange(lane: Lane, box: Box, change: string, label: string, told: string, possible = true): HTMLElement {
     const node = element('button', label, 'control queue-change');
     node.type = 'button';
@@ -221,6 +223,16 @@ declare function acquireVsCodeApi(): VsCodeApi;
         drawChange(lane, box, 'runAgain', 'Run again', `Run ${box.name} again from its first line`),
         drawChange(lane, box, 'countAsDone', 'Count as done', `Count ${box.name} as done, which lets its row and the rows waiting for it go on`),
         drawChange(lane, box, 'remove', 'Remove', `Remove ${box.name} from the queue, which lets its row go on; a row waiting for it stays held until its wait is changed`),
+      );
+      return line;
+    }
+    if (box.state === 'notRecorded') {
+      line.setAttribute('role', 'group');
+      line.setAttribute('aria-label', `What ${box.name} did not record`);
+      line.append(
+        drawChange(lane, box, 'copy', 'Copy', `Copy what ${box.name} did not record`),
+        drawChange(lane, box, 'useAgain', 'Use again', `Use what ${box.name} did not record for a new action`),
+        drawChange(lane, box, 'dismiss', 'Dismiss', `Dismiss ${box.name} from the queue, with what it did not record`),
       );
       return line;
     }
