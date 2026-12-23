@@ -2,7 +2,7 @@
 
 ## Goal
 
-Add to the Gurita VS Code extension the queue described in `ideas/vs-code-run-queue/idea.md`: a place where the user lines up the actions to run on a project's ideas and missions, one after another and across several of them, so that each starts once what it waits for is done, without the user starting it by hand. The actions within one idea or mission always run one after another, while the runs of two missions that do not depend on each other can be planned in parallel. The queue does not wait for the user, except where a task requires their presence, and goes on as normal once they have handled it. It carries a series of ideas through to finished missions: completing one mission's tasks, finishing it, preparing and completing the next, promoting the next idea to a mission, and going on with that one the same way.
+Add to the Gurita VS Code extension the queue described in `ideas/vs-code-run-queue/idea.md`: a place where the user lines up the actions to run on a project's ideas and missions, one after another and across several of them, so that each starts once what it waits for is done, without the user starting it by hand. The actions within one idea or mission always run one after another, while the runs of two missions that do not depend on each other can be planned in parallel. The queue does not wait for the user, except where a task requires their presence, and goes on as normal once they have handled it. It carries a series of ideas through to finished missions, in any project that has one: completing one mission's tasks, finishing it, preparing and completing the next, promoting the next idea to a mission, and going on with that one the same way. Beside that, it is for preparing the next mission while another mission's tasks are still being completed, for giving several answers on one mission or several inputs on one idea in one go, each recorded once the one before it is done, for reviewing several ideas in one go, and for several review rounds on one mission one after another.
 
 ## What it is for
 
@@ -18,6 +18,14 @@ One use case, and not the only one the queue is for, is the project `/Users/luca
 6. **Promote to mission** on the next idea, then go on with the mission it makes, and so on.
 
 This is the normal flow of a mission, one mission after another.
+
+Beside carrying such a series through in its order, the queue is for these uses, each of which the author wants supported:
+
+- Preparing the next mission, from **Promote to mission** through **Review requirements**, while another mission's tasks are still being completed.
+- Typing the answers to several open questions of one mission, or the inputs on several of one idea, in one go, each recorded once the one before it is done, where today the page holds its buttons back until the run ends.
+- **Review idea** on several ideas in one go, such as the four ideas of the plan to the great ship that are not promoted yet.
+- Several rounds of **Approve picks and review again** on one mission, one after another, before its tasks are derived.
+- The same series of ideas and missions, in other projects.
 
 ## What it should be like
 
@@ -40,15 +48,3 @@ The idea holds what the queue is for, what the author wants to line up in it, an
 - **Telling the author** How the author learns that a task needs them, that a run stopped, and how far the queue has come
 
 ## Open questions
-
-### Other uses of the queue
-
-What else should the queue be good for, beside carrying a series of ideas and missions through in their order, as in `/Users/lucask/workspace/bottom_up_kingdom`? Which of the extension's actions can be queued, whether they are queued from the buttons on an idea's and a mission's page as well as from the queue's own window, and which runs are planned in parallel all rest on it. One sentence naming the other uses answers it.
-
-Samples:
-
-- Preparing the next mission, from **Promote to mission** through **Review requirements**, while another mission's tasks are still being completed
-- Typing the answers to several open questions of one mission, or the inputs on several of one idea, in one go, each recorded once the one before it is done, where today the page holds its buttons back until the run ends
-- **Review idea** on several ideas in one go, such as the four ideas of the plan to the great ship that are not promoted yet
-- Several rounds of **Approve picks and review again** on one mission, one after another, before its tasks are derived
-- Nothing else: the other uses are the same series of ideas and missions, in other projects
