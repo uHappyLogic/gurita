@@ -232,5 +232,9 @@ A pause of the queue gives the page buttons no rule of its own. A click on an ac
 
 Each time a row becomes held without a run stopping at that moment, as when its run was cut off by a reload or its mission's directory was removed unfinished, one notification names the row and the cause, with a button that opens the queue's window; rows found held together as the project opens share one notification. Beside it, the side-bar row of the mission or idea shows the bell, counted in the view's badge and with the cause in its hover text, for as long as its queue row is held, by a stop or by a cause of its own, wherever the mission or idea has such a row, also after a stopped run's terminal was closed. A hold that began with a stopped run keeps that run's one notification and gets no second. Whether a hold was announced is kept with the queue, so a reload does not repeat the notification.
 
+### Terminal of a queued run
+
+A run the queue starts never shows its terminal by itself: the terminal panel, the terminal shown in it, and the keyboard focus stay as they are. The terminal is listed in the panel under its usual name, icon, and colour, and comes forward when the user picks it there, clicks Show terminal on the page of its mission or idea, or uses the button of a waiting task's notification; a mission's terminal also comes forward without the focus when its window next becomes the active editor, as today.
+
 ## Out of Scope
 

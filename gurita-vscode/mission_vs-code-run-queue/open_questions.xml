@@ -1,34 +1,4 @@
 <open-questions>
-  <open-question id="Terminal of a queued run">
-    <question>Starting a run today brings its terminal to the front and gives it the keyboard focus. The queue starts runs by itself, possibly while the user is typing elsewhere in VS Code. Does the terminal of a run the queue starts come to the front with the focus as today, come to the front without taking the focus, or stay in the background until the user opens it?</question>
-    <applied-principle>Build on what stands</applied-principle>
-    <recommendation option="Background, listed in the panel">A run nobody clicked for must not take the keyboard or change the view, least of all when several rows start together; its state already shows in the queue&apos;s window and the side bar, and its terminal stays one click away through the panel&apos;s list, Show terminal, and the waiting task&apos;s notification, all of which stand or are already decided.</recommendation>
-    <alternative id="Background, listed in the panel">
-      A run the queue starts never shows its terminal by itself: the terminal panel, the terminal shown in it, and the focus stay as they are. The terminal is listed in the panel under its usual name, icon, and colour, and comes forward when the user picks it there, clicks Show terminal on the page of its mission or idea, or uses the button of a waiting task&apos;s notification; a mission&apos;s also comes forward without the focus when its window next becomes the active editor, as today.
-      <advantage>The queue never disturbs what the user is doing, however many runs start, and the state of each run is still told by the queue&apos;s window, the spinner in the side bar, and the notifications of a stopped run and a waiting task, with every terminal one click away.</advantage>
-      <drawback>A queued run starts with nothing appearing in the terminal area, so its output is seen only by going to it, and queued runs behave differently from runs started by hand. Terminals of several runs, with those of stopped runs still open, gather in the panel&apos;s list unseen.</drawback>
-    </alternative>
-    <alternative id="Front with focus">
-      Every run the queue starts shows its terminal as a run started by hand does today: the terminal panel opens if it is closed, the run&apos;s terminal becomes the one shown in it, and it takes the keyboard focus. The same holds for each further terminal of one action, such as the Auto-assign step and the task run of Derive and complete tasks.
-      <advantage>Nothing changes: `launch` in `src/runs.ts` ends in one `terminal.show()` for every run, so queued and hand-started runs behave alike and the user always sees that something started.</advantage>
-      <drawback>A run that starts by itself takes the keyboard in the middle of a sentence, so what the user types next goes into the run&apos;s terminal, where a keypress can also reach a runner or a session waiting for input. With no limit on parallel runs, several rows starting together, also right after the project is opened, take it several times in a row.</drawback>
-    </alternative>
-    <alternative id="Front without focus">
-      Every run the queue starts opens the terminal panel if it is closed and becomes the terminal shown in it, but the keyboard focus stays where the user has it. A run started at once by the user&apos;s own click keeps today&apos;s behaviour.
-      <advantage>Each start is seen at once with its output in view, while typing in an editor goes on undisturbed; it is the same `show(true)` the extension already uses when a mission&apos;s window becomes the active editor during its run.</advantage>
-      <drawback>The view still changes unasked: a panel the user closed opens again and takes room from the editor at every start, and a terminal the user is reading or working in is replaced by the run&apos;s. Of several runs started together only the last one stays in view.</drawback>
-    </alternative>
-    <alternative id="Front only beside its own window">
-      A run the queue starts brings its terminal to the front, without the focus, only when the window of its own mission or idea is the active editor at that moment. In every other case the terminal starts in the background, listed in the terminal panel, until the user opens it or, for a mission, until its window next becomes the active editor, which brings a going run&apos;s terminal forward today.
-      <advantage>The terminal appears exactly where the user is looking at that piece of work, as after a click on a busy page whose action starts once the going run ends, and work on anything else is left alone. It extends the link between a mission&apos;s window and its terminal that the extension already has.</advantage>
-      <drawback>Whether a terminal appears depends on which editor is active at the start, which can look arbitrary, and it is one more condition to document and test. A user who keeps a mission&apos;s page open with the panel closed on purpose still has the panel opened at each start.</drawback>
-    </alternative>
-    <alternative id="Hidden until opened">
-      A run the queue starts gets a terminal created with VS Code&apos;s `hideFromUser` option: it runs as normal but is not even listed in the terminal panel until something shows it, which is Show terminal on the page of its mission or idea, the button of a waiting task&apos;s notification, or, for a mission, its window becoming the active editor. From then on it is an ordinary listed terminal.
-      <advantage>The terminal panel stays wholly the user&apos;s own: a long queue with many parallel runs adds nothing to its list, and a run&apos;s terminal turns up only when it is wanted.</advantage>
-      <drawback>A going run cannot be found where terminals are looked for, and since closing its terminal is the way to end a run, the user must first show it from another window. The terminal of a stopped run waiting for a keypress stays out of sight too, and since the bell on its row stands until that terminal closes, every such place needs a sure way to show it, while today&apos;s Show terminal reaches only a run that is still going.</drawback>
-    </alternative>
-  </open-question>
   <open-question id="Window of a promoted mission">
     <question>When a promotion started by hand makes a new mission, the extension opens that mission&apos;s window by itself. When the queue runs the promotion, possibly several in a series while the user works on something else, does the new mission&apos;s window still open by itself?</question>
     <recommendation option="Never open by itself">Today&apos;s window opens in answer to the user&apos;s own click, and a queued promotion has none: in a series it would cover the editor and leave a tab once per idea, while the new mission already shows in its side-bar row and in the queue&apos;s row that takes its name, each a click from its window.</recommendation>
