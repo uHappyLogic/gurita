@@ -160,5 +160,9 @@ The queue goes on to the next action after a finished run, after an Auto-assign 
 
 Before each start the queue reads afresh whether the action still has its subject and, if not, how that subject ended. If the mission has its `Mission-finish:` commit, or the idea was handed over, the action is skipped with a note and the row goes on. If the mission or the idea was removed without that, the row is held with the cause. On a subject that still stands the action always starts, whatever step the mission has reached.
 
+### Buttons on a busy page
+
+The action buttons of a mission's page and an idea's window stay enabled, and a click on one means as soon as possible. While nothing of that mission or idea is running, the action starts at once, ahead of what is queued. While a run goes, it is placed directly behind that run, ahead of the actions already waiting, and several clicked during one run keep the order of their clicks. Only the button of a conversation, an action holding an interactive line, stays disabled while a run goes. The end of the row is reached only through the queue itself.
+
 ## Out of Scope
 
