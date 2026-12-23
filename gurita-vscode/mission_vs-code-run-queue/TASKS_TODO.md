@@ -1,11 +1,5 @@
 # TASKS TODO
 
-## Tell Which Variants Can Be Queued
-
-Add the queue's test of whether an action can be queued in a variant: one holding an interactive line, read from the variant's lines through the existing `isInteractive` and never from the action's name, is refused with the reason, a project's own recipe included, and one whose last line goes to Claude Desktop is left out of the variants the queue offers, as a page leaves out a variant on a disabled harness, since the extension never learns of its end. An action switched to a headless form in the Settings window can therefore be queued, and both kinds are still started by hand as today. Verified by unit tests over shipped, project, and edited variants.
-
----
-
 ## Add Actions Inside The Queue Window
 
 In the queue's window, let the user add a row for an idea or a mission and add an action at any place in a row, picked from one plain list of every action of that idea or mission in the recipes' own order, whatever step the mission stands at and whatever is queued before it, with nothing refused, sorted, or marked for not fitting the step. The action keeps the name of the variant chosen as it is queued, among those that can be queued, whatever is selected for it elsewhere afterwards, and an answer, a chosen alternative, or an input takes its question and its typed text as it is added. Verified by window tests against the `vscode` stub and page tests against the DOM stand-in.

@@ -812,7 +812,7 @@ function variantEntry(recipe: Recipe, runs: Variant, fillable: readonly string[]
 }
 
 /** Whether at least one of the variant's lines runs on one of the harnesses `disabled` names. */
-function onDisabledHarness(variant: Variant, disabled: readonly Harness[]): boolean {
+export function onDisabledHarness(variant: Variant, disabled: readonly Harness[]): boolean {
   return disabled.length > 0 && variant.lines.some((line) => {
     const harness = readLine(line)?.harness;
     return harness !== undefined && disabled.includes(harness);
