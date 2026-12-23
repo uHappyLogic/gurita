@@ -248,5 +248,9 @@ The user may remove a queued Promote to mission or move it behind the mission ac
 
 For a mission whose tasks are already derived but not all completed, the step that adds a series begins the flow with the step the mission's page shows, as `nextStep` works it out. With tasks remaining and no open question, that step is execute tasks, so the row gets Complete tasks, then Finish mission, with no Auto-assign. With tasks remaining beside open questions that all carry a pick, that step is derive tasks, so the row gets Derive and complete tasks, then Finish mission, which records the picks and derives the list anew.
 
+### Series on unpicked questions
+
+For a mission that was already reviewed but holds an open question without a recommended pick, the step that adds a series gives the row Approve picks and review again, Derive and complete tasks, Finish mission. The added round records the picks that do stand, reviews the requirements again, and gives every question still open its alternatives and a recommended pick; Derive and complete tasks then records those picks and derives.
+
 ## Out of Scope
 
