@@ -441,7 +441,7 @@ with its title and described by its path, and opens the picked one's window, or 
 when it is already open; dismissing the QuickPick opens nothing, and with no mission live, or
 while the live missions cannot be read, it opens no QuickPick and says so in a notification. There
 is no other entry point: there is no status bar item or keybinding, and the one mission window that
-opens by itself is that of a mission made by a promotion started from an idea's row or window, or in a
+opens by itself is that of a mission made by a promotion started by hand from an idea's row or window, or in a
 **New idea** run's conversation, on the first full re-read that lists it while that run's terminal is
 open (see An idea's runs below); a mission made any other way gets its row through the next re-read and
 its window with a click on that row. The windows survive a
@@ -1051,12 +1051,13 @@ no idea to belong to when it starts, so it belongs to nothing.
   not the active editor or the VS Code window is not focused; its one button, **Open idea**, opens that
   window, or brings it forward when it is already open. A run of one interactive line alone notifies
   nothing.
-- **The new mission's window.** A promotion, started from the idea's row or from its window alike, opens
+- **The new mission's window.** A promotion started by hand, from the idea's row or from its window alike, opens
   the window of the mission it makes by itself, as the active editor, as a click on the mission's new
   row would. The run notes the live missions when it starts, and the window opens on the first full
   re-read, made while the run's terminal is still open, that lists a mission beyond them: the one the
   file and git watchers make as the mission's definition lands. It opens once: closed, it is not opened
-  again by a later re-read. A promotion that made no mission opens nothing, and a re-read still under
+  again by a later re-read. A promotion the queue runs opens no window, also not while another such
+  run's terminal is open. A promotion that made no mission opens nothing, and a re-read still under
   way when the terminal closes counts as made while it was open. A mission that arrives while no such
   run's terminal is open, with a pull or a branch switch or from a terminal outside the extension,
   gets its row alone.

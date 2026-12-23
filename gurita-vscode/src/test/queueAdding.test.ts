@@ -132,7 +132,7 @@ const stub = {
 const load = Module._load;
 Module._load = (request, parent, isMain) => (request === 'vscode' ? stub : load(request, parent, isMain));
 const { openQueue } = require('../queueWindow') as typeof import('../queueWindow');
-const { NO_ROW_MESSAGE } = require('../queueAdding') as typeof import('../queueAdding');
+const { NO_ROW_MESSAGE, ON_MADE_MISSION } = require('../queueAdding') as typeof import('../queueAdding');
 const { NOTHING_TO_WAIT_FOR, NO_WAIT } = require('../queueArranging') as typeof import('../queueArranging');
 const model = require('../queue') as typeof import('../queue');
 const { SELECTIONS_KEY } = require('../selections') as typeof import('../selections');
@@ -311,15 +311,40 @@ test('an answer, a chosen alternative, and an input take their question and thei
   assert.deepStrictEqual(shown[2].items.map((each) => [each.label, each.description]), [['A1', undefined], ['A2', 'Recommended']]);
   assert.deepStrictEqual(rowOf(ALPHA).actions.at(-1)?.values, { 'Short Title': 'Which cache', 'Alternative Id': 'A1' });
   const beta = rowOf(BETA).id;
-  await send({ type: 'addAction', row: beta }, [1, 'Who reads it'], ['Newcomers']);
-  assert.deepStrictEqual(shown[0].items.map((each) => each.label), ['Review idea', 'Give input', 'Ask in idea context', 'Give input', 'Promote to mission']);
-  assert.notStrictEqual(shown[0].items[1].description, shown[0].items[3].description, 'the two inputs are told apart');
+  await send({ type: 'addAction', row: beta }, ['Give input', 'Who reads it'], ['Newcomers']);
+  const own = shown[0].items.filter((each) => !each.description?.startsWith(ON_MADE_MISSION));
+  assert.deepStrictEqual(own.map((each) => each.label), ['Review idea', 'Give input', 'Ask in idea context', 'Give input', 'Promote to mission']);
+  assert.notStrictEqual(own[1].description, own[3].description, 'the two inputs are told apart');
   assert.deepStrictEqual(rowOf(BETA).actions.at(-1)?.values, { 'Short Title': 'Who reads it', 'idea input': 'Newcomers' });
   const before = queue();
   await send({ type: 'addAction', row: alpha }, ['Answer', 'Which name']);
   assert.deepStrictEqual([inputs.length, queue()], [1, before], 'a panel closed adds nothing');
   await send({ type: 'addAction', row: alpha }, ['Answer with this alternative', 'Which name']);
   assert.deepStrictEqual([errors, queue()], [['Which name has no alternative to pick.'], before]);
+});
+
+test("the actions on the mission an idea's promotion is still to make are added behind it in the idea's row, those on a question of it refused", async () => {
+  const beta = rowOf(BETA);
+  const count = beta.actions.length;
+  await send({ type: 'addAction', row: beta.id }, ['Finish mission', 'opus high']);
+  assert.strictEqual(shown[0].items.find((each) => each.label === 'Finish mission')?.description, ON_MADE_MISSION);
+  assert.deepStrictEqual(shown[1].items.map((each) => each.detail), ['Selected', undefined, undefined], "the recipe's default, none being remembered for a mission not made");
+  await send({ type: 'addAction', row: beta.id }, ['Auto-assign']);
+  assert.deepStrictEqual(recipesOf(BETA).slice(count), ['Finish mission', 'autoAssign']);
+  assert.deepStrictEqual([rowOf(BETA).kind, rowOf(BETA).title], ['idea', 'Beta']);
+  const before = queue();
+  await send({ type: 'addAction', row: beta.id }, ['Answer']);
+  assert.deepStrictEqual([errors, queue()], [['Answer cannot be queued on Beta yet: its mission is not made, so it has no open question to pick.'], before]);
+  stored.set(model.QUEUE_KEY, { ...before, rows: before.rows.map((row) => (row.id === beta.id ? beta : row)) });
+});
+
+test('a mission whose idea still has its row is not offered a second one', async () => {
+  const before = queue();
+  const handed = { id: 'handed', kind: 'idea' as const, path: HANDED, title: 'Handed', actions: [] };
+  stored.set(model.QUEUE_KEY, { ...before, rows: [handed] });
+  await send({ type: 'addRow' }, [undefined]);
+  assert.deepStrictEqual(shown[0].items.map((each) => each.label), ['Beta']);
+  stored.set(model.QUEUE_KEY, before);
 });
 
 test('what was typed is added to the queue as it stands by then, and a row gone or a write that fails is told', async () => {

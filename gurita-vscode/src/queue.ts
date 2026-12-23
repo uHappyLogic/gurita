@@ -7,6 +7,11 @@
 // again, so a wait keeps naming the one action it was set on through every move. A run the user
 // started by hand on a row's idea or mission stands in the row as an action too, from its start.
 //
+// An idea's row may hold actions on the mission its promotion is still to make. Once the idea is
+// handed over the same row goes on as that mission's, under the mission's path and title, and keeps
+// the idea's path beside them (`goOnAsMission` in `queueChanges.ts`). Which of the two an action runs
+// on is told by what it runs (`actionKind` in `queueActions.ts`) and is not stored.
+//
 // The whole queue is kept in the project's `workspaceState` under a key of its own (`QUEUE_KEY`),
 // beside the variant selections and the assignment stores, so it belongs to one machine's workspace
 // and survives a reload; nothing of it is written into the project's tree or the user's home. A
@@ -72,6 +77,8 @@ export interface QueueRow {
   readonly kind: RowKind;
   readonly path: string;
   readonly title: string;
+  /** On a mission's row that began as an idea's, the path of that idea, which its actions on the idea still run on. */
+  readonly idea?: string;
   readonly actions: readonly QueuedAction[];
 }
 
@@ -198,7 +205,7 @@ function readRow(value: unknown): QueueRow | undefined {
   if (!isRecord(value) || !isFilled(value.id) || !isFilled(value.path) || typeof value.title !== 'string' || !Array.isArray(value.actions)) {
     return undefined;
   }
-  if (value.kind !== 'mission' && value.kind !== 'idea') {
+  if ((value.kind !== 'mission' && value.kind !== 'idea') || (value.idea !== undefined && (value.kind !== 'mission' || !isFilled(value.idea)))) {
     return undefined;
   }
   const actions: QueuedAction[] = [];
@@ -213,7 +220,7 @@ function readRow(value: unknown): QueueRow | undefined {
   if (ids.size < actions.length || actions.some((action) => action.waitsFor !== undefined && ids.has(action.waitsFor))) {
     return undefined;
   }
-  return { id: value.id, kind: value.kind, path: value.path, title: value.title, actions };
+  return { id: value.id, kind: value.kind, path: value.path, title: value.title, ...(value.idea === undefined ? {} : { idea: value.idea }), actions };
 }
 
 /**

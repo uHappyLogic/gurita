@@ -22,7 +22,10 @@
 //
 // Two changes here are not asked for in the queue's window: an action clicked on a page or a side-bar
 // row while a run of its mission or idea goes is put directly behind that run (`addBehindRun`), and a
-// run started by hand is taken into the row of its mission or idea (`takeHandRun`). This module imports nothing from `vscode`.
+// run started by hand is taken into the row of its mission or idea (`takeHandRun`). Nor is a third,
+// made once an idea was handed over: its row goes on as the row of the mission made of it
+// (`goOnAsMission`), and takes in the row that mission has got meanwhile, so it never has two. This
+// module imports nothing from `vscode`.
 
 import { Queue, QueuePlace, QueueRow, QueuedAction, RowKind, countsAsDone, inState, placeOf } from './queue';
 
@@ -94,14 +97,18 @@ function standsBehind(queue: Queue, { row, action }: QueuePlace): QueuePlace[] {
   return [...(waited === undefined ? [] : [waited]), ...ahead].filter((each) => !countsAsDone(each.action.state));
 }
 
-/** The shortest circle that leads from the action of the id `id` back to it, or undefined when there is none. */
-function circleThrough(queue: Queue, id: string): QueuePlace[] | undefined {
-  const start = placeOf(queue, id);
+/**
+ * The shortest way on which the action of the id `from` stands behind the one of the id `to`, each
+ * action of it standing behind the next one and the last behind `to`, or undefined when there is
+ * none; from an action to itself it is a circle.
+ */
+function wayBehind(queue: Queue, from: string, to: string): QueuePlace[] | undefined {
+  const start = placeOf(queue, from);
   const paths: QueuePlace[][] = start === undefined ? [] : [[start]];
   const seen = new Set<string>();
   for (const path of paths) {
     for (const next of standsBehind(queue, path[path.length - 1])) {
-      if (next.action.id === id) {
+      if (next.action.id === to) {
         return path;
       }
       if (!seen.has(next.action.id)) {
@@ -118,7 +125,7 @@ function circleThrough(queue: Queue, id: string): QueuePlace[] | undefined {
  * that action, which any circle a changed wait or place closes leads through.
  */
 function withoutCircle(queue: Queue, id: string): Change {
-  const circle = circleThrough(queue, id);
+  const circle = wayBehind(queue, id, id);
   return circle === undefined ? { queue } : { refusal: { reason: 'circle', circle } };
 }
 
@@ -301,4 +308,38 @@ export function takeHandRun(queue: Queue, kind: RowKind, path: string, run: NewA
   }
   const taken: QueuedAction = { id: run.id, state: 'running', run: run.run, values: run.values };
   return withActions(queue, row, [...row.actions.slice(0, next), taken, ...row.actions.slice(next)]);
+}
+
+/**
+ * The actions of the rows `first` and `second` of `queue` as one row's: those that have started, then
+ * the waiting ones, each row's in their order and `first`'s ahead, but for one that stands behind an
+ * action of `second` by a wait, on through further rows too, which goes behind that one. So no circle
+ * is closed. A wait between the two rows is dropped, the order standing for it from now on.
+ */
+function joined(queue: Queue, first: QueueRow, second: QueueRow): QueuedAction[] {
+  const all = [...first.actions, ...second.actions];
+  const actions = all.filter((each) => each.state !== 'waiting');
+  const [ahead, behind] = [first, second].map((row) => row.actions.filter((each) => each.state === 'waiting'));
+  while (ahead.length > 0 || behind.length > 0) {
+    const later = ahead.length === 0 || (behind.length > 0 && wayBehind(queue, ahead[0].id, behind[0].id) !== undefined);
+    actions.push((later ? behind : ahead).shift() as QueuedAction);
+  }
+  const ids = new Set(all.map((each) => each.id));
+  return actions.map(({ waitsFor, ...action }) => (waitsFor === undefined || ids.has(waitsFor) ? action : { ...action, waitsFor }));
+}
+
+/**
+ * `queue` with the row of the idea at `idea` going on as the row of `mission`, the one the idea was
+ * handed over as: in its place, under its id, with every action where it stands, so each wait on one
+ * of them stays. A row the mission has already, made before its idea's handover was read, is taken
+ * into it (`joined`). Undefined where that idea has no row.
+ */
+export function goOnAsMission(queue: Queue, idea: string, mission: Pick<QueueRow, 'path' | 'title'>): Queue | undefined {
+  const row = queue.rows.find((each) => each.kind === 'idea' && each.path === idea);
+  if (row === undefined) {
+    return undefined;
+  }
+  const second = queue.rows.find((each) => each.kind === 'mission' && each.path === mission.path);
+  const made: QueueRow = { id: row.id, kind: 'mission', path: mission.path, title: mission.title, idea, actions: second === undefined ? row.actions : joined(queue, row, second) };
+  return { ...queue, rows: queue.rows.filter((each) => each !== second).map((each) => (each === row ? made : each)) };
 }

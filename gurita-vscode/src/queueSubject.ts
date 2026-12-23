@@ -6,13 +6,17 @@
 // record holds its `Mission-finish:` commit, and an idea where it was handed over, told by the mark in
 // its document, or, once the finish of its mission removed it, in the last one git holds. Anything else gone was
 // removed with its work not done, and one whose end cannot be read counts as neither, so that it only
-// holds work back. This module imports nothing from `vscode`.
+// holds work back.
+//
+// An action on a mission that its row's idea is still to become finds no mission to look at. For it
+// the idea's handover mark is read the same way (`readPromotion`), which names the mission once one
+// was made. This module imports nothing from `vscode`.
 
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { readFinishedMissions } from './finishedMissions';
 import { IDEA_NAME, readIdeaDocument } from './ideaDocument';
-import { readRemovedHandover } from './ideas';
+import { RemovedHandoverRead, readRemovedHandover } from './ideas';
 import type { QueueRow } from './queue';
 
 /**
@@ -25,6 +29,11 @@ export const MISSION_FINISHED = 'Its mission is already finished';
 export const IDEA_HANDED_OVER = 'Its idea was already handed over';
 export const MISSION_REMOVED = 'Its mission was removed without being finished';
 export const IDEA_REMOVED = 'Its idea was removed without being handed over';
+export const NOT_PROMOTED = 'Its idea was not promoted to a mission yet';
+export const NO_MISSION_NAMED = 'Its idea was handed over, but the mark names no mission';
+
+/** What an idea was handed over as: the mission `made`, with its title where only the project's record still holds it, or why the action is `held`. */
+export type PromotionRead = { readonly state: 'made'; readonly mission: string; readonly title?: string } | { readonly state: 'held'; readonly cause: string };
 
 /** Whether a file stands at `file`; one that cannot be looked at counts as standing. */
 function stands(file: string): boolean {
@@ -47,16 +56,48 @@ async function readMission(root: string, missionsTool: string, mission: string):
   return read.missions.some((each) => each.path === mission) ? { state: 'ended', note: MISSION_FINISHED } : { state: 'held', cause: MISSION_REMOVED };
 }
 
+/** What the handover of the idea at `idea` reads as, with whether its document still stands. */
+async function readHandover(root: string, idea: string): Promise<{ stands: boolean; read: RemovedHandoverRead }> {
+  const found = readIdeaDocument(path.join(root, idea, IDEA_NAME));
+  if (found.state !== 'read') {
+    return { stands: false, read: await readRemovedHandover(root, idea) };
+  }
+  const { handover } = found.document;
+  return { stands: true, read: { state: 'read', handedOver: handover !== undefined, ...handover } };
+}
+
+/** The cause that holds an action whose idea is gone with no handover known. */
+function goneCause(read: RemovedHandoverRead): string {
+  return read.state === 'failed' ? `Its idea is gone, and whether it was handed over could not be read: ${read.cause}` : IDEA_REMOVED;
+}
+
 async function readIdea(root: string, idea: string): Promise<SubjectRead> {
-  const read = readIdeaDocument(path.join(root, idea, IDEA_NAME));
-  if (read.state === 'read') {
-    return read.document.handover === undefined ? { state: 'stands' } : { state: 'ended', note: IDEA_HANDED_OVER };
+  const { stands: standing, read } = await readHandover(root, idea);
+  if (read.state === 'read' && read.handedOver) {
+    return { state: 'ended', note: IDEA_HANDED_OVER };
   }
-  const removed = await readRemovedHandover(root, idea);
-  if (removed.state === 'failed') {
-    return { state: 'held', cause: `Its idea is gone, and whether it was handed over could not be read: ${removed.cause}` };
+  return standing ? { state: 'stands' } : { state: 'held', cause: goneCause(read) };
+}
+
+/**
+ * The mission the idea at `idea` was handed over as, in the project at `root`, `missionsTool` being
+ * the plugin's missions tool: the one its mark names, whether or not that one still stands.
+ */
+export async function readPromotion(root: string, missionsTool: string, idea: string): Promise<PromotionRead> {
+  const { stands: standing, read } = await readHandover(root, idea);
+  if (read.state === 'failed' || !read.handedOver) {
+    return { state: 'held', cause: standing ? NOT_PROMOTED : goneCause(read) };
   }
-  return removed.handedOver ? { state: 'ended', note: IDEA_HANDED_OVER } : { state: 'held', cause: IDEA_REMOVED };
+  const { mission } = read;
+  if (mission === undefined) {
+    return { state: 'held', cause: NO_MISSION_NAMED };
+  }
+  if (stands(path.join(root, mission, 'requirements.md'))) {
+    return { state: 'made', mission };
+  }
+  const finished = await readFinishedMissions(root, missionsTool);
+  const title = finished.state === 'read' ? finished.missions.find((each) => each.path === mission)?.title : undefined;
+  return { state: 'made', mission, ...(title === undefined || title === '-' ? {} : { title }) };
 }
 
 /** What stands now of the mission or the idea of a row, in the project at `root`, `missionsTool` being the plugin's missions tool. */

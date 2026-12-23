@@ -377,7 +377,7 @@ async function startPromotion(context: vscode.ExtensionContext, root: string | u
   if (click === undefined || placedBehindRun(click)) {
     return;
   }
-  await startOpeningRun((closed) => startOnIdea(context, root, idea, run, {}, closed));
+  await startOpeningRun((closed) => startOnIdea(context, root, idea, run, {}, closed), { promotes: idea });
 }
 
 /**

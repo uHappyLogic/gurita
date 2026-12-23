@@ -39,6 +39,8 @@ let closeTerminal: ((terminal: StubTerminal) => void) | undefined;
 const receivers = new Map<string, (message: unknown) => void>();
 /** What was posted to each window's page last, by the window's view type. */
 const posts = new Map<string, any>();
+/** The view type and the title of every window made, in order. */
+const opened: [string, string][] = [];
 /** Tells each window that it became the active editor, by the window's view type. */
 const activations = new Map<string, () => void>();
 const errors: string[] = [];
@@ -78,7 +80,8 @@ const stub = {
   window: {
     state: { focused: true },
     activeTerminal: undefined as StubTerminal | undefined,
-    createWebviewPanel(viewType: string): unknown {
+    createWebviewPanel(viewType: string, title: string): unknown {
+      opened.push([viewType, title]);
       const panel = {
         visible: true,
         active: true,
@@ -1177,4 +1180,147 @@ test('on a mission that stands an action starts whatever step the mission has re
   await until(() => states().a3 === 'done', 'the row is done');
   fs.writeFileSync(path.join(root, ALPHA, 'open_questions.xml'), '<open-questions>\n</open-questions>\n');
   fs.writeFileSync(path.join(root, ALPHA, 'TASKS_TODO.md'), taskList());
+});
+
+const PROMOTE = ['promote-mission-idea-to-delivery', 'sonnet medium'] as const;
+const { NOT_PROMOTED } = require('../queueSubject') as typeof import('../queueSubject');
+const PLAIN_IDEA = '# An idea\n\n## Goal\n\nA goal.\n\n## Open questions\n';
+
+/** Makes the mission at `mission`, titled `title`, of the idea at `idea` in one commit, as the promotion does. */
+function promote(idea: string, mission: string, title: string): void {
+  fs.cpSync(path.join(root, ALPHA), path.join(root, mission), { recursive: true });
+  fs.writeFileSync(path.join(root, mission, 'requirements.md'), `# ${title}\n\n## Goal\n\nA goal.\n`);
+  fs.writeFileSync(path.join(root, idea, 'idea.md'), `${PLAIN_IDEA}\nHanded over as \`${mission}\`.\n`);
+  git('add', mission, idea);
+  git('commit', '-q', '-m', `Mission-definition: ${mission}`);
+}
+
+/** The titles of the mission windows made since `from` windows stood. */
+const missionWindows = (from: number): string[] => opened.slice(from).flatMap(([type, title]) => (type === 'gurita.mission' ? [title] : []));
+
+/** Clicks the promotion in the window of the idea at `idea`. */
+async function promoteByHand(idea: string): Promise<void> {
+  openIdeaWindow(context, idea);
+  receivers.get('gurita.idea')?.({ type: 'ready' });
+  await calm();
+  receivers.get('gurita.idea')?.({ type: 'runButton', idea, button: 'promoteIdea', variant: PROMOTE[1] });
+}
+
+test("an idea's row goes on as its mission's once the queued promotion lands, its actions run there, and the mission's window stays closed", async () => {
+  const [idea, mission] = ['ideas/journey/', 'mission_journey/'];
+  await define(idea, PLAIN_IDEA);
+  await begin(row(idea, act('p', ...PROMOTE), act('r', ...REVIEW), act('f', ...FINISH)), row(BETA, act('b1', ...FINISH, { waitsFor: 'r' })));
+  await until(() => states().p === 'running', 'the promotion started');
+  const from = opened.length;
+  promote(idea, mission, 'The journey');
+  pane.refreshMissions(context);
+  await calm();
+  assert.deepStrictEqual([laneOf(idea)?.kind, laneOf(mission)], ['idea', undefined], "the row is the idea's until the run ended");
+  endRun(idea);
+  await until(() => states().r === 'running', 'the first action on the mission started');
+  const lane = laneOf(mission);
+  assert.deepStrictEqual([lane?.id, lane?.kind, lane?.title, lane?.boxes.map(({ id }) => id)], [`row ${idea}`, 'mission', 'The journey', ['p', 'r', 'f']]);
+  assert.deepStrictEqual([laneOf(idea), queue().rows.length], [undefined, 2], 'there is one row for the two');
+  assert.strictEqual(runOf(mission).env.GURITA_PATH, mission);
+  assert.strictEqual(states().b1, 'waiting');
+  endRun(mission);
+  await until(() => states().f === 'running' && states().b1 === 'running', 'the row waiting for one single action of it started');
+  assert.deepStrictEqual([missionWindows(from), errors], [[], []]);
+});
+
+test('with no promotion ahead of it an action on the mission holds the row with the cause, until one is put there or it is removed', async () => {
+  const [idea, mission] = ['ideas/behind/', 'mission_behind/'];
+  await define(idea, PLAIN_IDEA);
+  await begin(row(idea, act('p', ...PROMOTE), act('r', ...REVIEW)), row(BETA, act('b1', ...FINISH, { waitsFor: 'p' })));
+  await until(() => states().p === 'running', 'the promotion started');
+  await begin(row(idea, act('r', ...REVIEW), act('p', ...PROMOTE), act('f', ...FINISH)), row(BETA, act('b1', ...FINISH, { waitsFor: 'r' })));
+  await until(() => laneOf(idea)?.boxes[0].line === NOT_PROMOTED, 'the cause is shown');
+  assert.deepStrictEqual([states(), terminals.length], [{ r: 'waiting', p: 'waiting', f: 'waiting', b1: 'waiting' }, 0]);
+  choose('p', 'earlier');
+  await until(() => states().p === 'running', 'the promotion put ahead of it started');
+  promote(idea, mission, 'Behind');
+  endRun(idea);
+  await until(() => states().r === 'running', 'the action goes on');
+  assert.deepStrictEqual(queue().rows.map((each) => each.path), [mission, BETA]);
+
+  const other = 'ideas/unmade/';
+  await define(other, PLAIN_IDEA);
+  await begin(row(other, act('r', ...REVIEW), act('i', ...REVIEW_IDEA)));
+  await until(() => laneOf(other)?.boxes[0].line === NOT_PROMOTED, 'the row is held');
+  choose('r', 'remove');
+  await until(() => states().i === 'running', 'removing the action lets the row go on');
+});
+
+test('an idea promoted by hand has its held row go on as the mission, whose window opens by itself, and a promotion left behind is passed over', async () => {
+  const [idea, mission] = ['ideas/hand/', 'mission_hand/'];
+  await define(idea, PLAIN_IDEA);
+  await begin(row(idea, act('r', ...REVIEW), act('p', ...PROMOTE)));
+  await until(() => laneOf(idea)?.boxes[0].line === NOT_PROMOTED, 'the row is held');
+  await promoteByHand(idea);
+  await until(() => rowStates(idea)[0] === 'running', 'the run by hand stands ahead of what waits');
+  const from = opened.length;
+  promote(idea, mission, 'By hand');
+  pane.refreshMissions(context);
+  await until(() => missionWindows(from).length === 1, 'the window opens');
+  endRun(idea);
+  await until(() => states().r === 'running', 'the held action started');
+  endRun(mission);
+  await until(() => states().p === 'skipped', 'the promotion has nothing left to promote');
+  assert.deepStrictEqual([notes(mission)?.at(-1), missionWindows(from).length], [['skipped', IDEA_HANDED_OVER], 1]);
+});
+
+test("the window of a mission the queue's promotion made does not open for a promotion by hand going beside it, whose own does", async () => {
+  const [queued, byHand] = ['ideas/quiet/', 'ideas/loud/'];
+  await define(queued, PLAIN_IDEA);
+  await define(byHand, PLAIN_IDEA);
+  await begin(row(queued, act('p', ...PROMOTE)));
+  await until(() => terminals.length === 1, 'the queued one started');
+  await promoteByHand(byHand);
+  await until(() => terminals.length === 2, 'the one by hand started');
+  const from = opened.length;
+  // The definition stands before the mark that tells whose it is.
+  fs.cpSync(path.join(root, ALPHA), path.join(root, 'mission_quiet/'), { recursive: true });
+  pane.refreshMissions(context);
+  await calm();
+  promote(queued, 'mission_quiet/', 'Quiet');
+  pane.refreshMissions(context);
+  await calm();
+  assert.deepStrictEqual(missionWindows(from), []);
+  promote(byHand, 'mission_loud/', 'Loud');
+  pane.refreshMissions(context);
+  await until(() => missionWindows(from).length > 0, 'its window opens');
+  endRun(queued);
+  await until(() => states().p === 'done', 'the queued one is done');
+  await calm();
+  assert.deepStrictEqual(missionWindows(from), ['Loud']);
+});
+
+test("a row the mission got while its promotion still went is taken into the idea's, also under a pause", async () => {
+  const [idea, mission] = ['ideas/joined/', 'mission_joined/'];
+  await define(idea, PLAIN_IDEA);
+  await begin(row(idea, act('p', ...PROMOTE), act('f', ...FINISH)));
+  await until(() => states().p === 'running', 'the promotion started');
+  setPaused(true);
+  promote(idea, mission, 'Joined');
+  stored.set(model.QUEUE_KEY, { ...queue(), rows: [...queue().rows, row(mission, act('r', ...REVIEW))] });
+  endRun(idea);
+  await until(() => queue().rows.length === 1, 'the two are one');
+  assert.deepStrictEqual([queue().rows[0].path, states()], [mission, { p: 'done', f: 'waiting', r: 'waiting' }]);
+  await calm();
+  assert.strictEqual(terminals.length, 1, 'nothing starts under the pause');
+});
+
+test('an action on the mission of an idea gone from the tree is passed over where that mission is finished, and held where the idea was dropped', async () => {
+  const [idea, mission, dropped] = ['ideas/past/', 'mission_past/', 'ideas/never/'];
+  await begin();
+  await define(idea, PLAIN_IDEA);
+  await define(dropped, PLAIN_IDEA);
+  promote(idea, mission, 'Past');
+  git('rm', '-r', '-q', mission, idea);
+  git('commit', '-q', '-m', `Mission-finish: ${mission}\n\nThe past title\n\n- It was built.`);
+  removeAt(dropped, 'Drop the idea');
+  await begin(row(idea, act('r', ...REVIEW)), row(dropped, act('d', ...REVIEW)));
+  await until(() => states().r === 'skipped' && laneOf(dropped)?.boxes[0].line === IDEA_REMOVED, 'the one is passed over and the other held');
+  assert.deepStrictEqual([laneOf(mission)?.title, notes(mission), states().d], ['The past title', [['skipped', MISSION_FINISHED]], 'waiting']);
+  assert.deepStrictEqual([terminals.length, errors], [0, []]);
 });

@@ -3,7 +3,7 @@ import * as assert from 'node:assert';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { Queue, readQueue } from '../queue';
-import { Change, addAction, addBehindRun, addRow, changeText, changeVariant, changeWait, clearDone, clearRow, countAsDone, insertBefore, moveAction, removeAction, runAgain, takeHandRun } from '../queueChanges';
+import { Change, addAction, addBehindRun, addRow, changeText, changeVariant, changeWait, clearDone, clearRow, countAsDone, goOnAsMission, insertBefore, moveAction, removeAction, runAgain, takeHandRun } from '../queueChanges';
 import { dueActions } from '../queueDue';
 import { action, queueOf } from './shortQueue';
 
@@ -277,4 +277,34 @@ test('a run started by hand is put, running, between what has started in its row
   }
   assert.strictEqual(taken(queueOf('a1'), 'mission_9/'), undefined);
   assert.strictEqual(taken(queueOf('a1'), 'mission_0/', 'idea'), undefined);
+});
+
+/** `queue` with its first row standing for the idea at `ideas/one/`. */
+const ofIdea = (queue: Queue): Queue => ({ ...queue, rows: queue.rows.map((row, at) => (at === 0 ? { ...row, kind: 'idea', path: 'ideas/one/', title: 'One' } : row)) });
+/** The queue after the idea of its first row was handed over as the mission of its second one, each row's actions in their short form. */
+function handedOver(...rows: string[]): string[] {
+  const queue = ofIdea(queueOf(...rows));
+  const before = structuredClone(queue);
+  const next = goOnAsMission(queue, 'ideas/one/', { path: 'mission_1/', title: 'Made' });
+  assert.ok(next !== undefined);
+  assert.deepStrictEqual(queue, before);
+  assert.deepStrictEqual(readQueue(JSON.parse(JSON.stringify(next))), next, 'it reads back whole');
+  const [{ actions: _, ...row }] = next.rows;
+  assert.deepStrictEqual(row, { id: 'row-0', kind: 'mission', path: 'mission_1/', title: 'Made', idea: 'ideas/one/' });
+  return next.rows.map((each) => each.actions.map(({ id, waitsFor }) => (waitsFor === undefined ? id : `${id}>${waitsFor}`)).join(' '));
+}
+
+test("an idea's row goes on as its mission's in its place, every action and every wait on one of them standing", () => {
+  const queue = ofIdea(queueOf('a1:done a2>c1 a3', 'b1>a3', 'c1'));
+  const next = goOnAsMission(queue, 'ideas/one/', { path: 'mission_9/', title: 'Made' });
+  assert.deepStrictEqual(next?.rows[0], { ...queue.rows[0], kind: 'mission', path: 'mission_9/', title: 'Made', idea: 'ideas/one/' });
+  assert.deepStrictEqual(next?.rows.slice(1), queue.rows.slice(1));
+  assert.strictEqual(goOnAsMission(queue, 'ideas/two/', { path: 'mission_9/', title: 'Made' }), undefined);
+});
+
+test('a row the mission has already is taken into the one that was its idea\'s, so that no action waits for one behind it', () => {
+  assert.deepStrictEqual(handedOver('a1:done a2', 'b1:running b2'), ['a1 b1 a2 b2']);
+  assert.deepStrictEqual(handedOver('a1 a2>b1 a3', 'b1 b2', 'c1>b2'), ['a1 b1 a2 a3 b2', 'c1>b2'], 'a wait between the two gives way to the order');
+  assert.deepStrictEqual(handedOver('a1 a2>c1', 'b1 b2 b3', 'c1>b2'), ['a1 b1 b2 a2>c1 b3', 'c1>b2'], 'also where it leads through a further row');
+  assert.deepStrictEqual(handedOver('a1 a2', 'b1>a2'), ['a1 a2 b1']);
 });

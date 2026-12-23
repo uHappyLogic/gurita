@@ -240,6 +240,8 @@
 // re-read, a full one or the ideas' alone, that lists an idea beyond those found at its start, that
 // window taking no keyboard focus (`onIdeaMade`). A re-read started once the terminal closed opens
 // nothing for the run, unless it is the one kept in place of a re-read still under way at the close.
+// A mission made by a promotion the queue runs (`queuedPromotion`) opens no window, whichever such
+// terminal is open.
 //
 // The live read belongs to the extension's session, not to any window: the extension reads no
 // mission and watches no file until the side-bar view is first resolved, a Gurita command first
@@ -789,6 +791,8 @@ const settingsAskedListeners: ((target: AskedSettings) => void)[] = [];
 interface OpeningRun {
   missions: Set<string>;
   ideas?: Set<string>;
+  /** The idea it promotes, left out for a New idea run. */
+  promotes?: string;
   closing: boolean;
 }
 
@@ -799,6 +803,9 @@ interface OpeningRun {
  * re-read of the ideas the window of the idea a New idea run among them made.
  */
 const openingRuns = new Set<OpeningRun>();
+
+/** The ideas whose promotion the queue started in this session. */
+const queuedPromotions = new Set<string>();
 
 /**
  * What the side-bar view's starting row and bootstrap offer row last drew, which a row's click runs,
@@ -1828,7 +1835,7 @@ async function answer(context: vscode.ExtensionContext): Promise<void> {
       }
       const waiting = opening.filter((run) => openingRuns.has(run));
       made = madeIdeas(ideas, waiting);
-      defined = definedMissions(read.missions, waiting);
+      defined = definedMissions(read.missions, ideas, waiting);
       dropClosedRuns();
       watch(read.root);
       current = {
@@ -1884,16 +1891,29 @@ export async function untilReadSettled(context: vscode.ExtensionContext): Promis
   }
 }
 
+/** Notes that the queue runs the promotion of the idea at `idea`, the window of whose mission is then not to open by itself. */
+export function queuedPromotion(idea: string): void {
+  queuedPromotions.add(idea);
+}
+
 /**
  * The paths of the live missions `live` that one of the opening runs `runs` did not find, each
  * listed once in the order printed and added to what every such run found, so each mission's window
- * opens once: none when no opening run is waiting or none of them made a mission.
+ * opens once: none when no opening run is waiting or none of them made a mission. A mission the
+ * queue's promotion of its idea made, the idea told by its mark in `ideas`, is noted as found and not
+ * given; one no mark names yet while such a promotion goes may be its, and is left to the next re-read.
  */
-function definedMissions(live: readonly LiveMission[], runs: readonly OpeningRun[]): string[] {
-  const defined = live.map((mission) => mission.path).filter((path) => runs.some((run) => !run.missions.has(path)));
-  for (const run of runs) {
-    for (const path of defined) {
-      run.missions.add(path);
+function definedMissions(live: readonly LiveMission[], ideas: IdeasRead, runs: readonly OpeningRun[]): string[] {
+  const promoting = runningIdeas().some((idea) => queuedPromotions.has(idea));
+  const defined: string[] = [];
+  for (const { path } of live.filter((mission) => runs.some((run) => !run.missions.has(mission.path)))) {
+    const idea = missionIdea(ideas, path)?.path;
+    if (idea === undefined && promoting) {
+      continue;
+    }
+    runs.forEach((run) => run.missions.add(path));
+    if (idea === undefined || !queuedPromotions.has(idea) || runs.some((run) => run.promotes === idea)) {
+      defined.push(path);
     }
   }
   return defined;
@@ -1946,14 +1966,14 @@ function closeOpeningRun(run: OpeningRun): void {
  * Starts a run through `start`, which is handed what to call once the run's terminal closes and tells
  * whether a terminal was started, as an opening run: while a successful live read stands, the live
  * missions that read lists are noted as found, and, `opensIdea` set, its ideas too, and the window of
- * what the run makes beyond them opens by itself while its terminal is open.
+ * what the run makes beyond them opens by itself while its terminal is open. `promotes` is the idea a promotion runs on.
  */
-export async function startOpeningRun(start: (closed?: () => void) => Promise<boolean>, opensIdea = false): Promise<void> {
+export async function startOpeningRun(start: (closed?: () => void) => Promise<boolean>, { opensIdea = false, promotes }: { opensIdea?: boolean; promotes?: string }): Promise<void> {
   if (current === undefined) {
     await start();
     return;
   }
-  const run: OpeningRun = { missions: new Set(current.live.map((mission) => mission.path)), closing: false };
+  const run: OpeningRun = { missions: new Set(current.live.map((mission) => mission.path)), ...(promotes === undefined ? {} : { promotes }), closing: false };
   if (opensIdea && current.ideas.state === 'read') {
     run.ideas = new Set(current.ideas.ideas.map((idea) => idea.path));
   }
@@ -3385,7 +3405,7 @@ export async function runStartingRow(context: vscode.ExtensionContext, button: M
   const root = await startingRoot();
   const start = (closed?: () => void): Promise<boolean> => startAction(context, root, undefined, offer.recipe, variant.lines, typed, closed);
   if (button === 'discussGoal') {
-    await startOpeningRun(start, true);
+    await startOpeningRun(start, { opensIdea: true });
   } else {
     await start();
   }

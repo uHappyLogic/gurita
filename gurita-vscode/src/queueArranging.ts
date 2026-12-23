@@ -12,7 +12,7 @@ import { askInPanel } from './inputPanel';
 import { readRecipeList } from './pane';
 import { OPTIONAL_PLACEHOLDERS } from './placeholders';
 import { ActionState, Queue, QueuePlace, countsAsDone } from './queue';
-import { rowActions } from './queueActions';
+import { recipeAction } from './queueActions';
 import { Choice, pick, pickVariant, refuse } from './queueAdding';
 import { actionName, placeName, rowName, subjectOf, typedName } from './queueBoxes';
 import { offeredVariants, queueRefusal } from './queueVariants';
@@ -29,8 +29,7 @@ const STATE_WORDS: Readonly<Record<ActionState, string>> = { waiting: 'Waiting',
 
 /** Asks which variant the action at `place` runs from now on, and gives back its name, or undefined where nothing is to change. */
 export async function askOtherVariant(context: vscode.ExtensionContext, queue: Queue, place: QueuePlace): Promise<string | undefined> {
-  const { row, action } = place;
-  const { run } = action;
+  const { run } = place.action;
   if (run.kind !== 'recipe') {
     return undefined;
   }
@@ -39,8 +38,7 @@ export async function askOtherVariant(context: vscode.ExtensionContext, queue: Q
     return refuse(`The variants could not be read: ${read.cause}`);
   }
   const name = actionName(run);
-  const found = rowActions(row.kind, read.recipes).find((each) => each.kind === 'recipe' && each.recipe.name === run.recipe);
-  const offered = found?.kind === 'recipe' ? offeredVariants(found.variants, read.disabled) : [];
+  const offered = offeredVariants(recipeAction(read.recipes, run.recipe)?.variants ?? [], read.disabled);
   if (offered.every((variant) => variant.name === run.variant)) {
     void vscode.window.showInformationMessage(`${name} has no other variant to be queued in.`);
     return undefined;

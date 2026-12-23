@@ -45,7 +45,7 @@ const QUEUE: Queue = {
         },
       ],
     },
-    { id: 'row-gamma', kind: 'mission', path: 'mission_gamma/', title: '', actions: [] },
+    { id: 'row-gamma', kind: 'mission', path: 'mission_gamma/', title: '', idea: 'ideas/gamma/', actions: [] },
   ],
 };
 
@@ -110,6 +110,8 @@ test('a row not in form is passed over, and every other row is kept as it stands
     (row) => (row.path = ''),
     (row) => delete row.title,
     (row) => (row.actions = {}),
+    (row) => (row.idea = ''),
+    (row) => Object.assign(row, { kind: 'idea', idea: 'ideas/alpha/' }),
   ];
   for (const each of breaks) {
     assert.deepStrictEqual(changed((stored) => each(stored.rows[0])), { paused: true, rows: [QUEUE.rows[1], QUEUE.rows[2]] }, String(each));

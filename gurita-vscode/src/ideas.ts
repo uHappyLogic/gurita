@@ -129,8 +129,8 @@ export async function readReviewed(root: string, git = 'git'): Promise<ReviewedR
   return { state: 'failed', cause: log.cause };
 }
 
-/** Whether an idea gone from the work tree had been handed over, or the cause that could not be read. */
-export type RemovedHandoverRead = { state: 'read'; handedOver: boolean } | { state: 'failed'; cause: string };
+/** Whether an idea gone from the work tree had been handed over, and as which mission where its mark names one, or the cause that could not be read. */
+export type RemovedHandoverRead = { state: 'read'; handedOver: boolean; mission?: string } | { state: 'failed'; cause: string };
 
 /**
  * Whether the idea at `ideaPath`, whose document no longer stands in the work tree of the project at
@@ -140,7 +140,10 @@ export type RemovedHandoverRead = { state: 'read'; handedOver: boolean } | { sta
  */
 export async function readRemovedHandover(root: string, ideaPath: string, git = 'git'): Promise<RemovedHandoverRead> {
   const file = `${ideaPath}${IDEA_NAME}`;
-  const marked = (text: string): RemovedHandoverRead => ({ state: 'read', handedOver: parseIdeaDocument(text).handover !== undefined });
+  const marked = (text: string): RemovedHandoverRead => {
+    const { handover } = parseIdeaDocument(text);
+    return { state: 'read', handedOver: handover !== undefined, ...handover };
+  };
   const held = await runGit(git, ['show', `HEAD:${file}`], root);
   if ('stdout' in held) {
     return marked(held.stdout);

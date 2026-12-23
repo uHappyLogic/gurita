@@ -14,6 +14,13 @@
 // action stays waiting, and so holds its row, with the cause shown in its box until it stands again
 // or the user removes the action. One that stands is started on whatever step it has reached.
 //
+// The row of an idea goes on as the row of the mission its promotion makes, whoever started that one:
+// at each re-read kept, once no run goes on the idea and its handover mark names a mission the read
+// lists (`followPromotions`), also under a pause. An action on that mission whose turn comes while
+// the row is still the idea's has the mark read afresh, and is held with the cause where no mission
+// was made (`followPromotion`). A promotion started here opens no window (`queuedPromotion` in
+// `pane.ts`).
+//
 // Nothing is started before the re-read a run's end sets off has settled, since the task run and
 // Auto-assign take their tasks from the session's live read. An action is marked running in the
 // stored queue before its run starts, so none is ever started twice, and done or stopped from its
@@ -37,16 +44,16 @@
 import * as vscode from 'vscode';
 import { AUTO_ASSIGN_ACTION } from './autoAssign';
 import { startOnIdea } from './ideaWindow';
-import { ClickBehindRun, missionAutoAssign, onClickBehindRun, onSessionRead, onStartingSelection, readRecipeList, runListed, sessionRead, sessionRoot, untilReadSettled } from './pane';
+import { ClickBehindRun, missionAutoAssign, onClickBehindRun, onSessionRead, onStartingSelection, queuedPromotion, readRecipeList, runListed, sessionRead, sessionRoot, untilReadSettled } from './pane';
 import { ActionState, Queue, QueuePlace, QueueRow, QueuedEnd, inState, keepQueue, newQueueId, passedOver, storedQueue } from './queue';
-import { PATH_PLACEHOLDERS, rowActions } from './queueActions';
+import { PATH_PLACEHOLDERS, actionKind, actionSubject, recipeAction } from './queueActions';
 import { placeName } from './queueBoxes';
-import { NewAction, addBehindRun, takeHandRun } from './queueChanges';
+import { NewAction, addBehindRun, goOnAsMission, takeHandRun } from './queueChanges';
 import { dueActions } from './queueDue';
-import { readSubject } from './queueSubject';
+import { readPromotion, readSubject } from './queueSubject';
 import { queueRefusal } from './queueVariants';
 import { changeQueue, onQueueChanged, postQueue, queueKept, showHeld } from './queueWindow';
-import { ONE_BLOCK_VARIANT, defaultVariant, variantEntry } from './recipes';
+import { BUTTON_RECIPES, ONE_BLOCK_VARIANT, defaultVariant, variantEntry } from './recipes';
 import { RunSubject, SubjectRun, SubjectRunEnd, SubjectRunListener, runningIdeas, runningMissions } from './runs';
 
 /** The id of the action each run belongs to, one the queue started or one started by hand and taken into its row. */
@@ -71,6 +78,8 @@ let again = false;
 /** Has the due actions started from now on, and gives back what `runs.ts` is to tell each run's start and end. */
 export function registerQueueEngine(context: vscode.ExtensionContext): SubjectRunListener {
   const look = (): void => {
+    // Kept before the calls after it read the queue, so a run going on a mission finds its row.
+    void followPromotions(context);
     void takeHandRuns(context);
     void advance(context);
   };
@@ -171,6 +180,42 @@ function handAction({ action: { name, variant, values } }: SubjectRun, kind: Que
   };
 }
 
+/** Has the row of each idea handed over as a mission the session's live read lists go on as that mission's, unless a run of the idea still goes. */
+async function followPromotions(context: vscode.ExtensionContext): Promise<void> {
+  const read = sessionRead();
+  if (read.state !== 'read' || read.ideas.state !== 'read') {
+    return;
+  }
+  const { ideas } = read.ideas;
+  const queue = storedQueue(context.workspaceState);
+  const followed = queue.rows.reduce((now, { kind, path }) => {
+    const made = kind === 'idea' && !runningIdeas().includes(path) ? ideas.find((idea) => idea.path === path)?.document.handover?.mission : undefined;
+    const mission = made === undefined ? undefined : read.missions.find((each) => each.mission.path === made)?.mission;
+    return (mission === undefined ? undefined : goOnAsMission(now, path, mission)) ?? now;
+  }, queue);
+  if (followed !== queue) {
+    await keep(context, followed);
+  }
+}
+
+/**
+ * Has the row of the idea at `idea`, in the project at `root`, go on as the row of the mission its
+ * mark names now, or gives back the cause its action on that mission is held for where none was made.
+ */
+async function followPromotion(context: vscode.ExtensionContext, root: string, idea: string): Promise<string | undefined> {
+  const made = await readPromotion(root, context.asAbsolutePath('bundled/missions.py'), idea);
+  if (made.state === 'held') {
+    return made.cause;
+  }
+  const { mission: path, title = titleOf({ kind: 'mission', path }) } = made;
+  const followed = goOnAsMission(storedQueue(context.workspaceState), idea, { path, title });
+  // With no such row left a re-read had it go on meanwhile, and its action is due as it is then.
+  if (followed === undefined || (await keep(context, followed))) {
+    again = true;
+  }
+  return undefined;
+}
+
 /** Starts every due action, looking again for as long as something may have made another one due meanwhile. */
 async function advance(context: vscode.ExtensionContext): Promise<void> {
   if (advancing) {
@@ -207,9 +252,9 @@ async function advance(context: vscode.ExtensionContext): Promise<void> {
   }
 }
 
-/** Whether a run goes on the mission or the idea of `row`, whoever started it. */
-function busy({ kind, path }: QueueRow): boolean {
-  return (kind === 'mission' ? runningMissions() : runningIdeas()).includes(path);
+/** Whether a run goes on the mission or the idea of `row`, or on the idea its mission was made of, whoever started it. */
+function busy({ kind, path, idea }: QueueRow): boolean {
+  return (kind === 'mission' ? runningMissions() : runningIdeas()).includes(path) || (idea !== undefined && runningIdeas().includes(idea));
 }
 
 /** The place of the action of the id `id` in `queue`, where it is due and nothing goes on its mission or idea. */
@@ -221,14 +266,19 @@ function freePlace(queue: Queue, id: string): QueuePlace | undefined {
 /**
  * Starts the action of the id `id`, in the project at `root`, where it is still due, nothing goes on
  * its mission or idea, that one still stands, and its variant can run. Where its mission or idea ended
- * it is passed over instead, and where that one is gone otherwise, the cause it is held for is given back.
+ * it is passed over instead, and where that one is gone otherwise, or the mission is not made yet, the
+ * cause it is held for is given back.
  */
 async function startDue(context: vscode.ExtensionContext, root: string, id: string): Promise<string | undefined> {
   const found = freePlace(storedQueue(context.workspaceState), id);
   if (found === undefined) {
     return undefined;
   }
-  const subject = await readSubject(root, context.asAbsolutePath('bundled/missions.py'), found.row);
+  const at = actionSubject(found.row, found.action.run);
+  if (at === undefined) {
+    return actionKind(found.action.run) === 'mission' ? followPromotion(context, root, found.row.path) : undefined;
+  }
+  const subject = await readSubject(root, context.asAbsolutePath('bundled/missions.py'), at);
   // The user or a run may have changed the queue while the subject was read.
   const queue = storedQueue(context.workspaceState);
   const place = freePlace(queue, id);
@@ -282,15 +332,19 @@ async function startDue(context: vscode.ExtensionContext, root: string, id: stri
  */
 function startOf(context: vscode.ExtensionContext, root: string, { row, action }: QueuePlace): (() => string | undefined) | undefined {
   const { run, values } = action;
-  const { kind, path } = row;
+  const at = actionSubject(row, run);
+  if (at === undefined) {
+    return undefined;
+  }
+  const { kind, path } = at;
   if (run.kind === 'autoAssign') {
-    return kind === 'mission' ? () => missionAutoAssign(context, root, path) : undefined;
+    return () => missionAutoAssign(context, root, path);
   }
   const read = readRecipeList(context, root);
   if (read.state === 'failed') {
     return undefined;
   }
-  const offered = rowActions(kind, read.recipes).flatMap((each) => (each.kind === 'recipe' && each.recipe.name === run.recipe ? [each] : []))[0];
+  const offered = recipeAction(read.recipes, run.recipe);
   if (offered === undefined) {
     return undefined;
   }
@@ -301,6 +355,9 @@ function startOf(context: vscode.ExtensionContext, root: string, { row, action }
   }
   if (kind === 'idea') {
     return () => {
+      if (recipe.name === BUTTON_RECIPES.promoteIdea) {
+        queuedPromotion(path);
+      }
       void startOnIdea(context, root, path, { name: recipe.name, variant: variant.name, lines: [...variant.lines] }, values);
       return undefined;
     };

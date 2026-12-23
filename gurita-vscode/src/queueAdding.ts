@@ -1,8 +1,10 @@
 // What the user is asked as an action is added in the queue's window, each pick in a QuickPick and
 // each typed text as a page's button asks for it (`askValues` in `pane.ts`), so all of it works by
-// keyboard. A new row's mission or idea is picked from those that have no row yet (`askRow`). An
+// keyboard. A new row's mission or idea is picked from those that have no row yet (`askRow`), a mission
+// whose idea has one being left out, since that row goes on as the mission's. An
 // action is picked from the one list `rowActions` gives, then the question, the alternative, or the
-// decision it is queued on, from those standing open in the session's live read, then its variant
+// decision it is queued on, from those standing open in the session's live read, which an action on a
+// mission still to be made has none of and is refused for, then its variant
 // where the queue offers more than one, and last its text is typed (`askAction`). The action keeps
 // all of that from then on: its variant by name, whatever is selected for it elsewhere afterwards,
 // and its text exactly as typed. A variant the queue does not take is refused with the reason, before
@@ -10,6 +12,7 @@
 // the window puts what was asked for into the queue as it stands by then.
 
 import * as vscode from 'vscode';
+import { missionIdea } from './ideas';
 import type { Harness } from './lineValues';
 import { settledRead } from './missionTree';
 import { askValues, readRecipeList, sessionRead } from './pane';
@@ -37,6 +40,9 @@ export type RowSubject = Pick<QueueRow, 'kind' | 'path' | 'title'>;
 export const PICK_ROW_TITLE = 'Queue on a Mission or an Idea';
 export const NO_ROW_MESSAGE = 'Every mission and idea of the project has its row in the queue already, or none stands.';
 
+/** What stands beside an action on a mission as it is offered in an idea's row. */
+export const ON_MADE_MISSION = 'On the mission the idea becomes';
+
 /** One entry of a QuickPick with the value it stands for. */
 export interface Choice<T> extends vscode.QuickPickItem {
   readonly value: T;
@@ -63,8 +69,12 @@ export async function askRow(context: vscode.ExtensionContext, queue: Queue): Pr
     void vscode.window.showErrorMessage(`The ideas could not be read. ${read.ideas.cause}`);
   }
   const ideas = read.ideas.state === 'read' ? read.ideas.ideas.filter((idea) => idea.document.handover === undefined) : [];
+  const promoted = (mission: string): boolean => {
+    const idea = missionIdea(read.ideas, mission)?.path;
+    return queue.rows.some((row) => row.kind === 'idea' && row.path === idea);
+  };
   const subjects: RowSubject[] = [
-    ...read.missions.map(({ mission: { path, title } }) => ({ kind: 'mission' as const, path, title })),
+    ...read.missions.filter(({ mission }) => !promoted(mission.path)).map(({ mission: { path, title } }) => ({ kind: 'mission' as const, path, title })),
     ...ideas.map(({ path, title }) => ({ kind: 'idea' as const, path, title })),
   ].filter(({ kind, path }) => !queue.rows.some((row) => row.kind === kind && row.path === path));
   if (subjects.length === 0) {
@@ -188,8 +198,11 @@ export async function askAction(context: vscode.ExtensionContext, subject: RowSu
     'The action to add',
     rowActions(subject.kind, recipes).map((value): Choice<RowAction> => {
       // Two actions of an idea share one name, and their recipes' names tell them apart.
-      const description = value.kind === 'autoAssign' || value.recipe.name === value.name ? undefined : value.recipe.name;
-      return { label: value.name, ...(description === undefined ? {} : { description }), value };
+      const description = [
+        ...(value.on === subject.kind ? [] : [ON_MADE_MISSION]),
+        ...(value.kind === 'autoAssign' || value.recipe.name === value.name ? [] : [value.recipe.name]),
+      ].join(' · ');
+      return { label: value.name, ...(description === '' ? {} : { description }), value };
     }),
   );
   if (action === undefined) {
@@ -200,14 +213,19 @@ export async function askAction(context: vscode.ExtensionContext, subject: RowSu
     return queued({ kind: 'autoAssign' }, {});
   }
   const { name, recipe, variants } = action;
+  /** Whether what it runs on stands already, and is not the mission the idea's promotion is still to make. */
+  const made = action.on === subject.kind;
   /** The variant the action stands on outside the queue: the one remembered there, else the recipe's default. */
   const selectedElsewhere = (values: Readonly<Record<string, string>>): Variant => {
-    const remembered = rememberedVariant(context, subject, recipe.name, values);
+    const remembered = made ? rememberedVariant(context, subject, recipe.name, values) : undefined;
     const standard = defaultVariant(recipe).name;
     return variants.find((each) => each.name === remembered) ?? variants.find((each) => each.name === standard) ?? variants[0];
   };
   if (variants.every((variant) => queueRefusal(name, variant, disabled) !== undefined)) {
     return refuse(queueRefusal(name, selectedElsewhere({}), disabled) as string);
+  }
+  if (!made && action.selected.length > 0) {
+    return refuse(`${name} cannot be queued on ${subject.title} yet: its mission is not made, so it has no ${SELECTED_WORDS[action.selected[0]]} to pick.`);
   }
   const title = `${name} on ${subject.title}`;
   const selected = await askSelected(subject, title, action.selected);

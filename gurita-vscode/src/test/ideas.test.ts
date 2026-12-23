@@ -207,7 +207,7 @@ test('an idea gone from the work tree had been handed over exactly when the last
   write(root, { 'ideas/handed/idea.md': idea('# Handed', marked) });
   commit(root, 'Handed over');
   const read = (at: string) => readRemovedHandover(root, at);
-  const [handed, dropped] = [{ state: 'read', handedOver: true }, { state: 'read', handedOver: false }];
+  const [handed, dropped] = [{ state: 'read', handedOver: true, mission: 'mission_guide/' }, { state: 'read', handedOver: false }];
   fs.rmSync(path.join(root, 'ideas'), { recursive: true });
   assert.deepStrictEqual([await read('ideas/handed/'), await read('ideas/dropped/')], [handed, dropped], 'the removal is not committed yet');
   commit(root, 'Both removed');

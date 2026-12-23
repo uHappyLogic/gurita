@@ -1,11 +1,5 @@
 # TASKS TODO
 
-## Carry A Promoted Idea's Row On
-
-Let the actions on a mission that a queued Promote to mission is still to make be queued further along the idea's own row, behind the promotion: the row carries the idea's name until the promotion lands, then goes on as the mission's row under the mission's name, the mission found by the idea's `Handed over as` mark, with every action where it was placed, the mission never getting a second row and another row able to wait for any single action of this one. A promotion the queue runs never opens the new mission's window, only one started by hand doing so, and the user may remove the promotion or move it behind the mission actions: when the turn of a mission action comes with no mission made, the row is held with that cause until the user puts a promotion ahead of it, promotes the idea by hand, or removes the action. Verified by engine and window tests against the `vscode` stub.
-
----
-
 ## Pass Over Answers Without Their Question
 
 Just before a queued answer, chosen alternative, or idea input would start, the queue looks its Short Title up in the mission's or idea's open questions, and for a chosen alternative its id too; where either is missing the action is passed over without a run and the row goes on, since such a run would only stop. The action is marked as not recorded, with the question it named, the reason, and its typed text or chosen alternative, which the user can read, copy, or use for a new action until they dismiss it. Verified by engine tests and page tests of the mark.
