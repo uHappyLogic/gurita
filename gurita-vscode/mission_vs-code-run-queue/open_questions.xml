@@ -1,6 +1,10 @@
 <open-questions>
   <open-question id="Waits between rows">
     <question>The queue&apos;s window holds one row per idea or mission, and runs of missions that do not depend on each other may go side by side, but nothing in the project records that one mission or idea depends on another. What makes a queued action wait for another row: a wait the user sets, a wait the queue works out by itself, such as from two missions&apos; overlapping scopes, or both, and so what holds between two rows for which nothing was set?</question>
+    <applied-principle>Guard only what breaks</applied-principle>
+    <applied-principle>One rule for every member</applied-principle>
+    <depends-on question="Held scope at start" option="Wait until the scope is free"/>
+    <recommendation option="User-set waits only">One rule explains every wait in the window, for ideas and missions alike, and only the user knows an order that follows a plan rather than scopes, as the series of ideas does; a wait forgotten between two overlapping missions does no harm, since their task work is kept apart when its turn comes.</recommendation>
     <alternative id="User-set waits only">
       Only a wait the user sets makes an action wait for another row. The queue works out nothing by itself, and two rows for which nothing was set are independent and may run side by side.
       <advantage>One rule explains the whole queue: every wait in the window is one the user put there. It covers ideas and missions alike, including an order that follows a plan rather than scopes, as the series of ideas in the idea document does.</advantage>
@@ -39,6 +43,14 @@
   </open-question>
   <open-question id="Ends of a wait">
     <question>The queue&apos;s window marks where one row, an idea&apos;s or a mission&apos;s, waits for another. Between what does such a wait hold: one whole row and another whole row, or one chosen action and one chosen action of the other row, so that a mission can be promoted and reviewed while another&apos;s tasks are completed and only its Derive and complete tasks waits for the other&apos;s Finish mission?</question>
+    <applied-principle>Goal&apos;s wording is the bar</applied-principle>
+    <depends-on question="Waits between rows" option="User-set waits only"/>
+    <recommendation option="Action waits for action">It is the one kind of wait that expresses every use the goal names, a mission promoted and reviewed beside another&apos;s task work with only its Derive and complete tasks waiting for the other&apos;s Finish mission included, and a whole row is still made to wait by choosing its first action.</recommendation>
+    <alternative id="Action waits for action">
+      Both ends are single chosen actions: the chosen action, and with it those behind it in its row, starts only once the one chosen action of the other row is done. Everything ahead of it runs freely, and a whole row is made to wait by choosing its first action.
+      <advantage>It expresses every use the goal names with one kind of wait, exactly at the points that matter: a mission is promoted and reviewed beside another&apos;s task work, and only its Derive and complete tasks waits for the other&apos;s Finish mission.</advantage>
+      <drawback>Every wait takes two picks and is tied to two particular boxes, so removing, moving, or inserting an action can leave it without an end or at the wrong place. Crossed waits between two rows can also block each other, which the queue must detect or refuse.</drawback>
+    </alternative>
     <alternative id="Row waits for row">
       Both ends of a wait are whole rows: no action of the waiting row starts until every action queued on the other row is done, those added to it later included.
       <advantage>It is the simplest wait to set, draw, and read: one mark between two lanes says that one idea or mission comes after another, which is all a strictly ordered series of ideas needs.</advantage>
@@ -53,11 +65,6 @@
       The waiting end is one chosen action, the other end a whole row: the actions ahead of the chosen one run freely, and it and those behind it start only once every action queued on the other row is done, those added to it later included.
       <advantage>The next mission can be prepared while another&apos;s tasks are completed, with only one action to pick per wait, and the wait keeps holding when actions are added to the other row.</advantage>
       <drawback>The wait ends when the other row runs out of actions, not when the needed step is done. If Finish mission was not queued there, the waiting action starts while the other mission still holds the scope, and an action unrelated to the wait prolongs it.</drawback>
-    </alternative>
-    <alternative id="Action waits for action">
-      Both ends are single chosen actions: the chosen action, and with it those behind it in its row, starts only once the one chosen action of the other row is done. Everything ahead of it runs freely, and a whole row is made to wait by choosing its first action.
-      <advantage>It expresses every use the goal names with one kind of wait, exactly at the points that matter: a mission is promoted and reviewed beside another&apos;s task work, and only its Derive and complete tasks waits for the other&apos;s Finish mission.</advantage>
-      <drawback>Every wait takes two picks and is tied to two particular boxes, so removing, moving, or inserting an action can leave it without an end or at the wrong place. Crossed waits between two rows can also block each other, which the queue must detect or refuse.</drawback>
     </alternative>
     <alternative id="Row or action at each end">
       Each end of each wait is set by the user to a whole row or to one chosen action, so all four pairings are available side by side. An end set to a row covers the actions added to that row later, an end set to an action only that action.
@@ -77,6 +84,9 @@
   </open-question>
   <open-question id="Held scope at start">
     <question>Deriving and completing a mission&apos;s tasks stops when another started mission holds an overlapping scope, which it does until its Finish mission commit lands. When a queued action&apos;s turn comes while its mission&apos;s scope is held that way, does the queue keep the action waiting until the scope is free, or start it and let it stop?</question>
+    <applied-principle>Goal&apos;s wording is the bar</applied-principle>
+    <applied-principle>Build on what stands</applied-principle>
+    <recommendation option="Wait until the scope is free">The goal has an action start once what it waits for is done, and a held scope is just that: the extension already reads the gate and its holders for every live mission, so the action starts by itself as soon as it can succeed and no session is spent on a start bound to stop, while the waiting box names the holder so that a mission nobody finishes is seen.</recommendation>
     <alternative id="Wait until the scope is free">
       When the turn comes of an action that derives, adds, or completes tasks, the queue reads the mission&apos;s scope gate first. While another started mission holds the scope, the action is not started and stays waiting in its place, for as long as the hold lasts, whether or not the holder&apos;s Finish mission is queued. It starts by itself once the holder&apos;s finish commit has landed and the gate reads free. The queue tells such an action by the skills its lines run, so reviews, alternatives, picks, answers, and Finish mission are never kept back by a held scope. The check is made once, ahead of the whole action.
       <advantage>The action starts without the user as soon as it can succeed, and no session is spent on a start that is bound to stop. The extension already reads the gate and the paths of the holders for each live mission in src/stops.ts, and reads them again after commits, so the check and the moment to go on are largely there.</advantage>
@@ -100,6 +110,9 @@
   </open-question>
   <open-question id="Limit on parallel runs">
     <question>Runs of different missions and ideas can go side by side today with no limit, all in one working tree, and the queue could start many at once, such as Review idea on four ideas. Does the queue limit how many of its runs go at the same time, and if so to what number, fixed or set by the user?</question>
+    <applied-principle>Guard only what breaks</applied-principle>
+    <applied-principle>Build on what stands</applied-principle>
+    <recommendation option="No limit">Runs of different missions and ideas go side by side without a limit today and nothing on record shows that breaking, so an action that is not running always waits for something the user can name, four idea reviews start together as the goal wants, and a setting can join later if use proves it needed.</recommendation>
     <alternative id="No limit">
       The queue counts nothing. Every row whose next action waits for nothing starts it at once, however many runs already go, as runs started by hand do today. The only thing that holds rows apart is a wait between them. No setting is added in this mission; one can be added later if it proves needed.
       <advantage>Keeps the rule simple: an action that is not running is waiting for something the window shows. Independent work is done as early as it can be, with nothing to build, set, or explain.</advantage>
@@ -138,15 +151,17 @@
   </open-question>
   <open-question id="Runs started by hand">
     <question>A user can still start a run by hand, from a page or the side bar, on a mission or an idea that has actions waiting in the queue. How does the queue treat such a run: does it only wait for the run to end before starting that row&apos;s next action, whatever the outcome, or does the run count as part of the row, so that its stopping holds the actions behind it as a queued run&apos;s would?</question>
-    <alternative id="Only wait for its end">
-      A run started by hand is outside the queue. While it goes, the row starts nothing; once it ends, finished or stopped, the row carries on exactly as it stood before: its next action starts if nothing else holds it, and a row already held stays held. This applies equally to a run that was going before the first action was queued and to one started while actions waited.
-      <advantage>The simplest rule to build and to explain: a run by hand can never stall a lined-up series, so a Discuss session whose terminal was closed early, or an Ask that stopped, does not leave the queue standing for hours. The extension already holds and releases a mission or idea on every run&apos;s end, which is all this needs.</advantage>
-      <drawback>The next action starts on whatever a stopped run left behind. After an Answer by hand that stopped, a queued Derive and complete tasks opens with the sweep that records the standing pick in place of the typed answer, with nobody asked. Starting the next run also closes the stopped run&apos;s terminal, so its output is gone before the user has read it. The skills&apos; own guards catch only some of these cases, such as Finish mission while tasks remain.</drawback>
-    </alternative>
+    <applied-principle>One rule for every member</applied-principle>
+    <recommendation option="Count every run by hand">One rule then covers every run of a mission or idea whoever started it, and nothing queued builds on a step that failed: a typed answer that stopped cannot be overtaken by a queued Derive and complete tasks recording the standing pick in its place, and Finish mission can be queued behind a task run started from the page as safely as behind a queued one.</recommendation>
     <alternative id="Count every run by hand">
       Any run started by hand on the row&apos;s mission or idea counts as part of the row from its start, whichever action it is and whether it began before or after the waiting actions were queued. The next action starts once it has finished, and an end that would hold the row for a queued run holds it here too.
       <advantage>One rule for every run of a mission or idea, whoever started it: nothing queued builds on a step that failed, and the stopped run&apos;s terminal stays open for the user to read. It lets the user start Derive and complete tasks from the page and queue Finish mission behind it with the same safety as queueing both.</advantage>
       <drawback>A side errand can hold the whole row: a Discuss or Ask session ended by closing its terminal is reported as stopped, although nothing behind it depended on it, and an unattended series then stands until the user notices. How often that happens, and how much it costs, depends on which ends hold a row and on how a held row gets going again, both asked separately.</drawback>
+    </alternative>
+    <alternative id="Only wait for its end">
+      A run started by hand is outside the queue. While it goes, the row starts nothing; once it ends, finished or stopped, the row carries on exactly as it stood before: its next action starts if nothing else holds it, and a row already held stays held. This applies equally to a run that was going before the first action was queued and to one started while actions waited.
+      <advantage>The simplest rule to build and to explain: a run by hand can never stall a lined-up series, so a Discuss session whose terminal was closed early, or an Ask that stopped, does not leave the queue standing for hours. The extension already holds and releases a mission or idea on every run&apos;s end, which is all this needs.</advantage>
+      <drawback>The next action starts on whatever a stopped run left behind. After an Answer by hand that stopped, a queued Derive and complete tasks opens with the sweep that records the standing pick in place of the typed answer, with nobody asked. Starting the next run also closes the stopped run&apos;s terminal, so its output is gone before the user has read it. The skills&apos; own guards catch only some of these cases, such as Finish mission while tasks remain.</drawback>
     </alternative>
     <alternative id="Count only workflow-step runs">
       The kind of action decides. A run by hand of an action that moves the mission or idea along its workflow, such as Review requirements, Derive tasks, Complete tasks, Finish mission, Review idea, or Promote to mission, counts as part of the row, and its stopping holds the actions behind it. Any other run by hand, such as Discuss, Ask, New task, Answer, or Give input, is only waited for, whatever its outcome.
@@ -166,6 +181,14 @@
   </open-question>
   <open-question id="Reach of a stopped run">
     <question>When a queued run stops instead of finishing, which of the other queued actions are held back: only those behind it in its own row, also those of the rows that wait for it, or the whole queue, independent rows included?</question>
+    <applied-principle>Goal&apos;s wording is the bar</applied-principle>
+    <applied-principle>One rule for every member</applied-principle>
+    <recommendation option="Own row and waiting rows">It is the goal&apos;s own rule applied to a stop: nothing starts before what it waits for is done, while unrelated missions and idea reviews keep going, with no exception by kind of action and no guess at a common cause.</recommendation>
+    <alternative id="Own row and waiting rows">
+      A stopped run holds every action behind it in its own row, and every action of another row that waits for the stopped or a held action, on through further waits. Actions that depend on none of these start as planned.
+      <advantage>It is the goal&apos;s own rule applied to a stop: nothing starts before what it waits for is done, while unrelated missions and idea reviews keep going, so an unattended queue still gets through all work the stop does not touch.</advantage>
+      <drawback>It is only as good as the waits that stand between rows, so a dependency nobody marked is not held. A cause common to all runs, such as a spent usage limit or a lost login, stops the first action of each independent row in turn. The first of several independent answers on one mission holds all the others.</drawback>
+    </alternative>
     <alternative id="Nothing held">
       A stopped run holds back no queued action. Its row goes on with its next action, rows waiting for it count the wait as over, and independent rows go on. The stop is only reported, and an action that truly needed the stopped one is left to stop on its own skill&apos;s guard, as Derive tasks does while a question is open and Finish mission does while tasks remain.
       <advantage>One failure never idles the queue, so every action that could still succeed is tried, such as the other typed answers on a mission or the other ideas&apos; reviews, with no holding rule to build or explain.</advantage>
@@ -175,11 +198,6 @@
       A stopped run holds every action behind it in its own row. A row that waits for the stopped work counts the wait as over once the run has ended, whatever its outcome, and goes on, as do independent rows.
       <advantage>The rule stays inside one mission or idea, where actions most often build on each other, and one mission&apos;s failure does not idle a whole series where the wait only spaced the runs apart.</advantage>
       <drawback>A wait then promises only that the other run ended, not that its work is done, which goes against the goal&apos;s wording. In a series with overlapping scopes the next mission&apos;s task work would stop on the scope still held by the unfinished one, or the next idea would be promoted against work that never landed.</drawback>
-    </alternative>
-    <alternative id="Own row and waiting rows">
-      A stopped run holds every action behind it in its own row, and every action of another row that waits for the stopped or a held action, on through further waits. Actions that depend on none of these start as planned.
-      <advantage>It is the goal&apos;s own rule applied to a stop: nothing starts before what it waits for is done, while unrelated missions and idea reviews keep going, so an unattended queue still gets through all work the stop does not touch.</advantage>
-      <drawback>It is only as good as the waits that stand between rows, so a dependency nobody marked is not held. A cause common to all runs, such as a spent usage limit or a lost login, stops the first action of each independent row in turn. The first of several independent answers on one mission holds all the others.</drawback>
     </alternative>
     <alternative id="Dependents, sparing separate answers">
       A stopped run holds its own row and the rows waiting for it, with one exception. When the stopped action is an answer, a chosen alternative, or an idea input, the further answers and inputs directly behind it in the row still run, each on its own question, and the row is held at the first action of another kind. Independent rows go on.
@@ -209,6 +227,15 @@
   </open-question>
   <open-question id="Going on after a stop">
     <question>Once a queued run has stopped and the actions behind it are held, how does its row get going again: does the queue ever run the stopped action again by itself, or does only the user set it going, and by which choices, such as running the action again, counting it as done, or removing it?</question>
+    <applied-principle>One name, one meaning</applied-principle>
+    <applied-principle>Build on what stands</applied-principle>
+    <depends-on question="Ends of a wait" option="Action waits for action"/>
+    <recommendation option="User only: rerun whole, done, or remove">The end file names the line that stopped and not its cause, and the runner has already tried a headless line twice, so a further unattended rerun would be a guess; Run again is a start as any other, and keeping work done by hand apart from work given up lets a waiting row go only when what it waited for really happened, a paused task run being finished with Complete tasks and then counted as done.</recommendation>
+    <alternative id="User only: rerun whole, done, or remove">
+      The queue never runs a stopped action again by itself. The stopped action offers three choices: Run again, which starts it from its first line; Count as done, which marks it done, lets the row go on, and ends any wait another row has on it; and Remove, which takes it out and lets its own row go on, while a row that waited for it stays held until the user changes that wait.
+      <advantage>The user says what really happened, so giving up one mission&apos;s Finish mission does not let go a row that was lined up behind its being finished, while a finish done by hand does.</advantage>
+      <drawback>There are three choices to tell apart where two of them do the same within the action&apos;s own row, and the difference is worth having only as far as rows wait for single actions or for whole rows. A rerun repeats the chain lines that had finished, and a stop from a passing cause holds the row until the user is back.</drawback>
+    </alternative>
     <alternative id="User only: rerun whole or skip">
       The queue never runs a stopped action again by itself. The stopped action offers two choices: Run again, which starts it from its first line, and Skip, which goes on without it, whether its work was done by hand or is given up. Either one sets the row going at once, and Skip also ends any wait another row has on that action.
       <advantage>It is the smallest set that gets a row past every stop: Run again starts the action as any start does today, and Skip covers the stops a rerun can never pass, such as an answer whose question no longer stands or a mission already finished by hand.</advantage>
@@ -218,11 +245,6 @@
       The queue never runs a stopped action again by itself. The stopped action offers two choices: Run again, which starts at the step that stopped (the chain&apos;s line, or the Auto-assign or task run step of Derive and complete tasks) and leaves out those that finished, and Skip, which goes on without it, whether its work was done by hand or is given up. Either one sets the row going at once, and Skip also ends any wait another row has on that action.
       <advantage>Nothing that finished is paid for twice: a review chain stopped on its last of four sessions runs that one session, and a stopped task run goes on with the remaining tasks without a new derivation.</advantage>
       <drawback>The extension can start a recipe only whole today, so it has to keep the stopped step and start from it, which an edit of the variant&apos;s lines in between can make wrong. Leaving out the earlier lines can also stop the rerun: a derive line stops on a question raised since, which the answer sweep before it might have closed. Skip cannot tell work done from work given up.</drawback>
-    </alternative>
-    <alternative id="User only: rerun whole, done, or remove">
-      The queue never runs a stopped action again by itself. The stopped action offers three choices: Run again, which starts it from its first line; Count as done, which marks it done, lets the row go on, and ends any wait another row has on it; and Remove, which takes it out and lets its own row go on, while a row that waited for it stays held until the user changes that wait.
-      <advantage>The user says what really happened, so giving up one mission&apos;s Finish mission does not let go a row that was lined up behind its being finished, while a finish done by hand does.</advantage>
-      <drawback>There are three choices to tell apart where two of them do the same within the action&apos;s own row, and the difference is worth having only as far as rows wait for single actions or for whole rows. A rerun repeats the chain lines that had finished, and a stop from a passing cause holds the row until the user is back.</drawback>
     </alternative>
     <alternative id="User only: rerun rest, done, or remove">
       The queue never runs a stopped action again by itself. The stopped action offers three choices: Run again, which starts at the step that stopped and leaves out those that finished; Count as done, which marks it done, lets the row go on, and ends any wait another row has on it; and Remove, which takes it out and lets its own row go on, while a row that waited for it stays held until the user changes that wait.
@@ -257,6 +279,14 @@
   </open-question>
   <open-question id="Ends that count as done">
     <question>The extension reports every run&apos;s end as finished or stopped, and counts as stopped also a task run paused on request, an Auto-assign run that left any task unassigned, and a run whose terminal was closed early. Which of these ends let the queue go on to the next action, and which hold the row as a stopped run does?</question>
+    <applied-principle>Counterpart&apos;s form for parallels</applied-principle>
+    <depends-on question="Runs started by hand" option="Count every run by hand"/>
+    <recommendation option="Closed conversation goes on">A partial Auto-assign goes on exactly as it already does inside Derive and complete tasks, and closing the terminal is an ordinary way to end a Discuss or Ask session, which has no result to check, so such an errand never holds a row, while a paused task run and any other closed run still bring it to rest.</recommendation>
+    <alternative id="Closed conversation goes on">
+      A finished run goes on, an Auto-assign run that took at least one task goes on, and so does a run made of one interactive line whose terminal the user closed. A closed terminal of any other run, a paused task run, and an Auto-assign run that took nothing hold the row as a stopped run does.
+      <advantage>Closing the terminal is an ordinary way to end a conversation such as Discuss or Ask in mission context, which has no result the runner checks even when the session is left properly, so the row does not rest over how the user left it.</advantage>
+      <drawback>A closed terminal means two different things depending on the action, and a conversation closed by accident or before it recorded anything counts as done. The rule matters only on the condition that interactive actions can be queued at all.</drawback>
+    </alternative>
     <alternative id="Only finished goes on">
       The queue takes the outcome the extension already reports: a run that ended finished lets the next action start, and every other end holds the row. A task run paused on request, an Auto-assign run that left any task or took nothing, and a run whose terminal was closed before its end was reported all hold it as a stopped run does.
       <advantage>One rule, the same words the page, the side bar, and the notification already use, read from the end file with nothing new to tell apart, and nothing ever starts behind work that is not fully done.</advantage>
@@ -271,11 +301,6 @@
       A finished run goes on, and so does a queued Auto-assign run however it ended by itself, also when it took nothing. A paused task run and a run whose terminal was closed early hold the row as a stopped run does.
       <advantage>Assigning is only a help to the task run, which has picks, kept results, and the default to fall to and already runs without the step where no guideline stands, so a long queue never rests on it.</advantage>
       <drawback>A failed Auto-assign passes with nobody deciding, and every task may then run on the default model and effort, the case in which Derive and complete tasks deliberately stops before its task run.</drawback>
-    </alternative>
-    <alternative id="Closed conversation goes on">
-      A finished run goes on, an Auto-assign run that took at least one task goes on, and so does a run made of one interactive line whose terminal the user closed. A closed terminal of any other run, a paused task run, and an Auto-assign run that took nothing hold the row as a stopped run does.
-      <advantage>Closing the terminal is an ordinary way to end a conversation such as Discuss or Ask in mission context, which has no result the runner checks even when the session is left properly, so the row does not rest over how the user left it.</advantage>
-      <drawback>A closed terminal means two different things depending on the action, and a conversation closed by accident or before it recorded anything counts as done. The rule matters only on the condition that interactive actions can be queued at all.</drawback>
     </alternative>
     <alternative id="Pause goes on">
       A finished run goes on, an Auto-assign run that took at least one task goes on, and so does a task run that ended because the user paused it. A run whose terminal was closed early and an Auto-assign run that took nothing hold the row as a stopped run does.
@@ -305,15 +330,17 @@
   </open-question>
   <open-question id="Rounds after convergence">
     <question>Several rounds of Approve picks and review again can be queued on one mission, one after another. When an earlier round leaves no open question standing, does the queue still run the rounds behind it, each a chain of four sessions with little or nothing to do, or skip them and go on with the next different action?</question>
-    <alternative id="Run every queued round">
-      The queue never looks at the mission&apos;s open questions. Each queued round of Approve picks and review again runs its whole chain of four sessions, also when none stands, and the queue then goes on with the action behind the last round.
-      <advantage>The user gets exactly the rounds they lined up, and no new rule or read is needed: the skills already end on a no-op line when they have nothing to do, which lets the chain go on. The review session in each round also still gets another look at the requirements and may surface a gap the one before it missed.</advantage>
-      <drawback>On a mission with no open question, the answer session has nothing to record, and unless the review raises something the alternatives and picks sessions have nothing to work on either. Each surplus round thus spends up to four sessions, by default on costly models at high effort, and delays the row&apos;s next action.</drawback>
-    </alternative>
+    <applied-principle>No record without a reader</applied-principle>
+    <recommendation option="Skip rounds directly behind a converged one">Only the rounds that would repeat a review just made on the same requirements fall away, up to four sessions each, judged from the question document the round left behind, while the first round of a group and any round placed behind another action still run as the user queued them.</recommendation>
     <alternative id="Skip rounds directly behind a converged one">
       When a queued round finishes and leaves no open question standing, the rounds directly behind it are skipped, up to the row&apos;s next different action. The first round of such a group always runs, and so does a round queued behind a different action, whatever the open questions.
       <advantage>It cuts only the rounds that would repeat a review just made on the same requirements. A round the user placed on purpose, such as on a mission with nothing open or behind an action that changed its requirements, still runs.</advantage>
       <drawback>One review that raises nothing ends the reviewing, though a second pass might still find a gap, or commits of another mission may have changed the project meanwhile. A round queued right behind a Review requirements that left nothing open still runs in full.</drawback>
+    </alternative>
+    <alternative id="Run every queued round">
+      The queue never looks at the mission&apos;s open questions. Each queued round of Approve picks and review again runs its whole chain of four sessions, also when none stands, and the queue then goes on with the action behind the last round.
+      <advantage>The user gets exactly the rounds they lined up, and no new rule or read is needed: the skills already end on a no-op line when they have nothing to do, which lets the chain go on. The review session in each round also still gets another look at the requirements and may surface a gap the one before it missed.</advantage>
+      <drawback>On a mission with no open question, the answer session has nothing to record, and unless the review raises something the alternatives and picks sessions have nothing to work on either. Each surplus round thus spends up to four sessions, by default on costly models at high effort, and delays the row&apos;s next action.</drawback>
     </alternative>
     <alternative id="Skip any round with nothing open">
       As each round&apos;s turn comes, the queue reads the mission&apos;s open_questions.xml and skips the round when no question stands in it, whatever ran before: an earlier round, a Review requirements, a run started by hand, or nothing at all.
@@ -343,6 +370,8 @@
   </open-question>
   <open-question id="Actions offered ahead">
     <question>A mission&apos;s page lists a workflow action only while it fits the mission&apos;s present step, so Finish mission is not offered while tasks remain, yet the queue must take it behind Derive and complete tasks. Which actions does the queue let the user line up on a row: any action in any order, or only those that fit the step the row&apos;s earlier queued actions will have led to?</question>
+    <applied-principle>Guard only what breaks</applied-principle>
+    <recommendation option="Any action in any order">The extension cannot know where a project&apos;s or a user&apos;s own recipe leads, so any forecast of steps would misjudge some rows, and a slip ends harmlessly, since Finish mission stops while tasks or questions remain and Derive tasks while a question stands open.</recommendation>
     <alternative id="Any action in any order">
       The queue offers every action of the row&apos;s idea or mission at any place in the row, in one plain list in the recipes&apos; own order, whatever step the mission stands at and whatever is queued before it. Nothing is refused, sorted, or marked for not fitting.
       <advantage>It is the simplest rule to build and to explain, and it never stands in the way of an order the user has a reason for. The extension needs no model of where each action leads, which it could not know anyway for a project&apos;s or a user&apos;s own recipe.</advantage>
@@ -371,6 +400,15 @@
   </open-question>
   <open-question id="Unfit action at its turn">
     <question>By the time a queued action&apos;s turn comes, it may no longer fit: its mission has moved past that step or was finished by hand, or its idea was already promoted or removed. Does the queue check this before starting the action, and does it then skip the action and go on, hold the row, or start the action regardless and leave the skill to stop it?</question>
+    <applied-principle>Build on what stands</applied-principle>
+    <applied-principle>Guard only what breaks</applied-principle>
+    <depends-on question="Actions offered ahead" option="Any action in any order"/>
+    <recommendation option="Gone subject judged by its end">It rests on two recorded facts the extension already reads, the Mission-finish commit and the handed-over mark, so work completed by hand passes without the user and a removal that left work undone does not; judging by the mission&apos;s step instead would drop actions queued on purpose, such as a rerun of Derive and complete tasks whose tasks already stand.</recommendation>
+    <alternative id="Gone subject judged by its end">
+      Before each start the queue reads afresh whether the action still has its subject and, if not, how it went. If the mission has its Mission-finish commit, or the idea was handed over, the action is skipped with a note and the row goes on. If the mission or the idea was removed without that, the row is held with the cause. On a subject that still stands the action always starts, whatever step the mission has reached.
+      <advantage>Work completed by hand passes without the user, while a removal that left the work undone does not let the actions waiting for it start on a false footing, all from recorded facts and with no judgement about steps.</advantage>
+      <drawback>It needs a further read of git and of the handover mark, and an idea&apos;s directory leaves the project when its mission finishes, so that case must be told apart from a plain deletion. A mission that stands but has moved on is still unprotected, so a late Derive tasks replaces its task list.</drawback>
+    </alternative>
     <alternative id="No check, skill decides">
       The queue checks nothing. Every action starts at its turn, its skill or the task run does what it does today on a mission or an idea that has moved on, and the queue reads only how the run ended.
       <advantage>It adds no second set of rules about what fits, and the plugin already handles most cases: a sweep with no pick ends on a no-op line and a task run with no task left finishes, while a finished mission, a handed-over or removed idea, and a Finish mission with work left stop without changing anything.</advantage>
@@ -385,11 +423,6 @@
       Before each start the queue reads afresh only whether the action still has its subject: a live mission at its path, or an idea that stands and is not handed over. If not, it starts nothing and holds the row, naming the cause, until the user acts. On a subject that still stands the action always starts, whatever step the mission has reached.
       <advantage>Nothing is ever dropped or passed over without the user knowing, and the same two plain facts save the sessions that would only have started in order to stop.</advantage>
       <drawback>Finishing a mission or promoting an idea by hand, the ordinary way a subject goes, halts its row and may halt what waits for it although everything wanted is done. A mission that stands but has moved on is still unprotected, so a late Derive tasks replaces its task list.</drawback>
-    </alternative>
-    <alternative id="Gone subject judged by its end">
-      Before each start the queue reads afresh whether the action still has its subject and, if not, how it went. If the mission has its Mission-finish commit, or the idea was handed over, the action is skipped with a note and the row goes on. If the mission or the idea was removed without that, the row is held with the cause. On a subject that still stands the action always starts, whatever step the mission has reached.
-      <advantage>Work completed by hand passes without the user, while a removal that left the work undone does not let the actions waiting for it start on a false footing, all from recorded facts and with no judgement about steps.</advantage>
-      <drawback>It needs a further read of git and of the handover mark, and an idea&apos;s directory leaves the project when its mission finishes, so that case must be told apart from a plain deletion. A mission that stands but has moved on is still unprotected, so a late Derive tasks replaces its task list.</drawback>
     </alternative>
     <alternative id="Skip whatever no longer fits">
       Before each start the queue reads afresh both whether the subject still stands and whether the mission has moved past the step the action&apos;s recipe declares. In either case it skips the action, notes why, and goes on. An action whose recipe declares no step is checked for its subject alone.
@@ -414,6 +447,9 @@
   </open-question>
   <open-question id="Row of a promoted idea">
     <question>A mission&apos;s path is known only once its idea&apos;s promotion has landed, yet the user is to queue actions on the mission that a queued Promote to mission is still to make. Where do those actions stand in the queue&apos;s window: further along the idea&apos;s own row, which goes on as the mission&apos;s row, or on a separate row for the mission to come, which waits for the promotion?</question>
+    <applied-principle>Counterpart&apos;s form for parallels</applied-principle>
+    <depends-on question="Ends of a wait" option="Action waits for action"/>
+    <recommendation option="One row through promotion">The order a promotion forces is told by position alone, with no wait to draw and no row for a mission that does not exist yet, and it follows the side bar, where a handed-over idea already gives way to its live mission and passes on its colour and icon; other rows can still wait for any single box of the row.</recommendation>
     <alternative id="One row through promotion">
       The mission&apos;s actions stand further along the idea&apos;s own row, behind Promote to mission. The row stands for one piece of work: it carries the idea&apos;s name until the promotion lands, then goes on as the mission&apos;s row under the mission&apos;s name, with every action staying where it was placed. The mission never gets a second row.
       <advantage>The order a promotion forces is told by position alone, by the rule that a row&apos;s actions run one after another, so no wait has to be drawn, and a promotion that stops leaves the mission&apos;s actions standing behind it like any others. It also matches the side bar, where a handed-over idea leaves the list for its live mission and passes on its colour and icon.</advantage>
@@ -432,6 +468,13 @@
   </open-question>
   <open-question id="Opening the queue window">
     <question>The queue gets a window of its own in the Gurita extension, whose Settings window is opened today by a title-bar gear in the side bar and by a Command Palette command. From where is the queue&apos;s window opened, and does it ever open by itself, such as when an action is queued?</question>
+    <applied-principle>Counterpart&apos;s form for parallels</applied-principle>
+    <recommendation option="Side bar and page title bars, never by itself">The Settings window is the extension&apos;s other single window, and its gear stands in exactly these title bars, so the queue is one click away from every page whose actions it holds, with nothing new to learn and no tab covering the page the user is working on.</recommendation>
+    <alternative id="Side bar and page title bars, never by itself">
+      The Queue icon stands beside the Settings gear everywhere that gear stands in a title bar: in the side-bar view&apos;s and in the editor title bar of every mission&apos;s and every idea&apos;s window. The palette command does the same. The window never opens by itself.
+      <advantage>The queue is one click away from every page whose actions it holds, with the side bar closed too, and it follows exactly where the Settings gear already stands, so there is one habit to learn.</advantage>
+      <drawback>Every mission and idea window carries one more title-bar icon, also for a user who never queues, and nothing leads a user to the window after an action was queued elsewhere unless the place it was queued from says so.</drawback>
+    </alternative>
     <alternative id="Side bar only, never by itself">
       A Queue icon stands in the side-bar view&apos;s title bar beside Refresh and Settings, and a Command Palette command, Gurita: Queue, does the same: each opens the one queue window or brings it forward. The window never opens by itself.
       <advantage>It is the smallest addition and follows the entry points the side bar already gives the Settings window, and no tab ever appears that the user did not ask for.</advantage>
@@ -441,11 +484,6 @@
       The same Queue icon in the side-bar view&apos;s title bar and the same palette command, and the window also opens by itself when an action is queued from outside it while it is not open. It then opens without taking the keyboard focus, and a window already open stays where it is.
       <advantage>The first queued action shows the user where it went and how it stands among the rest, so the queue is found without knowing its icon.</advantage>
       <drawback>The new tab comes in front of the page the user is queueing from, and again after every time they close it, which interrupts giving several answers in a row. It matters only if actions can be queued from outside the queue&apos;s window at all.</drawback>
-    </alternative>
-    <alternative id="Side bar and page title bars, never by itself">
-      The Queue icon stands beside the Settings gear everywhere that gear stands in a title bar: in the side-bar view&apos;s and in the editor title bar of every mission&apos;s and every idea&apos;s window. The palette command does the same. The window never opens by itself.
-      <advantage>The queue is one click away from every page whose actions it holds, with the side bar closed too, and it follows exactly where the Settings gear already stands, so there is one habit to learn.</advantage>
-      <drawback>Every mission and idea window carries one more title-bar icon, also for a user who never queues, and nothing leads a user to the window after an action was queued elsewhere unless the place it was queued from says so.</drawback>
     </alternative>
     <alternative id="Side bar and page title bars, opens on queueing">
       The Queue icon stands in the side-bar view&apos;s title bar and in the editor title bar of every mission&apos;s and every idea&apos;s window, with the palette command beside them, and the window also opens by itself, without taking the keyboard focus, when an action is queued from outside it while it is not open.
@@ -475,6 +513,14 @@
   </open-question>
   <open-question id="Places to queue from">
     <question>Where can the user add an action to the queue: only inside the queue&apos;s own window, or also where actions are started today, on a mission&apos;s page, an idea&apos;s window, their question cards, and the side bar&apos;s rows?</question>
+    <applied-principle>One rule for every member</applied-principle>
+    <applied-principle>Goal&apos;s wording is the bar</applied-principle>
+    <recommendation option="Everywhere an action starts today">Several answers or inputs in one go, a use the goal names, are given where their question is read, and one rule for the whole extension, that what can be started from a spot can be queued from it, leaves no start surface behaving differently for the price of one side-bar entry.</recommendation>
+    <alternative id="Everywhere an action starts today">
+      An action can be added inside the queue&apos;s window, from every action button of a mission&apos;s page and an idea&apos;s window, their question cards included, and from the side bar&apos;s rows for what those rows start today: the promotion on an idea&apos;s row. A mission&apos;s row, which starts no action today, gets none to queue.
+      <advantage>One rule holds in the whole extension, that whatever can be started on an idea or a mission can be queued from the same spot, so no start surface is left behaving differently, and the rows add only one entry beside the existing Promote to Mission and Choose Promotion Variant.</advantage>
+      <drawback>It carries the full cost of a second way to act on every page button and adds a third surface to build, test, and describe for a single action, while the side bar still offers nothing for reviewing several ideas or queueing on a mission, which may read as a gap.</drawback>
+    </alternative>
     <alternative id="Queue window only">
       An action is added to the queue inside the queue&apos;s own window and nowhere else: there the user picks the idea or mission, the action, and, for an answer, an alternative, or an input, the open question or decision it is on. The mission&apos;s page, the idea&apos;s window, their question cards, and the side bar&apos;s rows get no way to add to the queue and keep starting actions at once.
       <advantage>There is one place to learn and one code path that adds, the button of every page keeps its one meaning of starting a run, and the row, the order, and the waits are in view at the moment an action is added. It reaches every case, also an action the mission&apos;s page does not list yet, such as Finish mission while tasks remain, and a mission a queued promotion is still to make, which has no page.</advantage>
@@ -489,11 +535,6 @@
       An action can be added inside the queue&apos;s window and from every action button of a mission&apos;s page and an idea&apos;s window, their question cards included. The side bar&apos;s rows get no way to add to the queue, and the promotion on an idea&apos;s row keeps starting at once.
       <advantage>Every action offered on a page can be queued from the place where the user is reading its mission or idea, with the variant selected there and the question of its card already known, and both windows follow one rule for all their buttons.</advantage>
       <drawback>Every button of two dense pages, which already carries a variant dropdown and a settings jump, needs a second way to act, and an action added there lands on its row with the queue&apos;s order and waits out of view. The pages cover only what they list, so later steps and missions not made yet still need the queue&apos;s window. How a button adds depends on what action buttons do on a busy page.</drawback>
-    </alternative>
-    <alternative id="Everywhere an action starts today">
-      An action can be added inside the queue&apos;s window, from every action button of a mission&apos;s page and an idea&apos;s window, their question cards included, and from the side bar&apos;s rows for what those rows start today: the promotion on an idea&apos;s row. A mission&apos;s row, which starts no action today, gets none to queue.
-      <advantage>One rule holds in the whole extension, that whatever can be started on an idea or a mission can be queued from the same spot, so no start surface is left behaving differently, and the rows add only one entry beside the existing Promote to Mission and Choose Promotion Variant.</advantage>
-      <drawback>It carries the full cost of a second way to act on every page button and adds a third surface to build, test, and describe for a single action, while the side bar still offers nothing for reviewing several ideas or queueing on a mission, which may read as a gap.</drawback>
     </alternative>
     <alternative id="Window and side-bar rows">
       An action can be added inside the queue&apos;s window and from the row of any idea or mission in the side bar, through a menu entry that lets the user pick any queueable action of that idea or mission. The mission&apos;s page, the idea&apos;s window, and their question cards get no way to add to the queue.
@@ -513,6 +554,16 @@
   </open-question>
   <open-question id="Buttons on a busy page">
     <question>Today a mission&apos;s or an idea&apos;s page disables its action buttons while a run of it goes, and a start on it is refused. Once there is a queue, what does an action button do while a run of that mission or idea goes or actions of it wait in the queue: stay disabled, add its action to the end of the row, or, while nothing is running, start at once ahead of what is queued?</question>
+    <applied-principle>One name, one meaning</applied-principle>
+    <applied-principle>Goal&apos;s wording is the bar</applied-principle>
+    <depends-on question="Places to queue from" option="Everywhere an action starts today"/>
+    <depends-on question="Interactive actions queued" option="Headless lines only"/>
+    <recommendation option="Go ahead of the waiting actions">A button keeps one meaning, as soon as possible, whether or not a run goes, so answers given in a row during a run are recorded in the order of their clicks and before a waiting Derive and complete tasks sweeps in the standing picks; only a conversation&apos;s button stays disabled while a run goes, and the end of the row is reached in the queue&apos;s window.</recommendation>
+    <alternative id="Go ahead of the waiting actions">
+      The buttons stay enabled, and a click means as soon as possible. While nothing of the mission or idea is running, the action starts at once. While a run goes, it is placed directly behind that run, ahead of the actions already waiting, and several clicked during one run keep the order of their clicks. The end of the row is reached only through the queue itself.
+      <advantage>Answers and inputs typed while a run goes are recorded before the planned Derive and complete tasks or Finish mission, which would stop on an open question, and the button&apos;s place in the order is the same whether or not a run goes.</advantage>
+      <drawback>Every page click overtakes the plan, so a workflow step meant to follow the row, such as another round of Approve picks and review again, goes in front of it and has to be moved. The user cannot build a row from left to right on the page. It depends on pages being a place actions can be queued from.</drawback>
+    </alternative>
     <alternative id="Disabled only during a run">
       The buttons keep today&apos;s behaviour. While a run of the mission or idea goes, queued or started by hand, they are drawn disabled and a start is refused. While nothing of it runs, a click starts the action at once, ahead of whatever waits in the row. An action button never adds to the queue.
       <advantage>A button keeps the single meaning it has now, start this, so neither the pages nor the refusal beneath them change, and an accidental second click still does nothing.</advantage>
@@ -533,11 +584,6 @@
       <advantage>A click always does the most direct thing possible: it starts when the mission or idea is free, as today, and is kept rather than refused when it is not. Answers can be given in a row during a run, and a waiting or held row can still be helped along by hand.</advantage>
       <drawback>The same button puts its action ahead of the waiting ones or behind them depending only on whether a run goes at that second, so a click just as a run ends can overtake the row unintended. During a run, an answer still lands behind a waiting Derive and complete tasks. It depends on pages being a place actions can be queued from.</drawback>
     </alternative>
-    <alternative id="Go ahead of the waiting actions">
-      The buttons stay enabled, and a click means as soon as possible. While nothing of the mission or idea is running, the action starts at once. While a run goes, it is placed directly behind that run, ahead of the actions already waiting, and several clicked during one run keep the order of their clicks. The end of the row is reached only through the queue itself.
-      <advantage>Answers and inputs typed while a run goes are recorded before the planned Derive and complete tasks or Finish mission, which would stop on an open question, and the button&apos;s place in the order is the same whether or not a run goes.</advantage>
-      <drawback>Every page click overtakes the plan, so a workflow step meant to follow the row, such as another round of Approve picks and review again, goes in front of it and has to be moved. The user cannot build a row from left to right on the page. It depends on pages being a place actions can be queued from.</drawback>
-    </alternative>
     <alternative id="Placed by the kind of action">
       The buttons stay enabled and their place depends on what they do. Actions that feed the mission or idea (Answer, Answer with this alternative, Give input, New task, Discuss, and the Ask actions) go ahead of the waiting actions: at once while nothing is running, directly behind the run while one goes. Workflow actions (the reviews, Derive tasks, Complete tasks, Finish mission, Promote to mission, and Auto-assign) join the end of the row whenever anything runs or waits.
       <advantage>Each action lands where it is normally wanted with no question asked: answers before the derivation that needs them, workflow steps in the order they were lined up.</advantage>
@@ -556,6 +602,15 @@
   </open-question>
   <open-question id="Adding a series at once">
     <question>Carrying one idea to a finished mission takes four queued actions, Promote to mission, Review requirements, Derive and complete tasks, and Finish mission, and a series holds several ideas, each waiting for the one before it. Does the user add every one of these actions and waits singly, or can the whole flow be added in one step, and if so for one idea or mission at a time or for several in a given order?</question>
+    <applied-principle>Goal&apos;s wording is the bar</applied-principle>
+    <depends-on question="Ends of a wait" option="Action waits for action"/>
+    <depends-on question="Row of a promoted idea" option="One row through promotion"/>
+    <recommendation option="Normal flow for a series">Carrying a series of ideas through to finished missions is the use the goal puts first, and this lines it up whole, each row&apos;s first action waiting for the Finish mission of the row before it, where adding singly takes about twenty actions and five waits; every other use is a few single additions or a small change to what was added, so no form for choosing steps and no saved flows are needed.</recommendation>
+    <alternative id="Normal flow for a series">
+      Beside adding singly, one step takes one or several ideas and missions in an order the user gives. It adds to each row the fixed normal flow from that row&apos;s present step on, as separate actions, and sets the wait of each row for the one before it.
+      <advantage>The use the goal puts first, carrying a series of ideas through to finished missions, is lined up whole in one step, with every action and every wait in place.</advantage>
+      <drawback>It needs a picker that takes several rows and their order, which no window of the extension has today, and it gives every row the same full flow in strict sequence, so preparing the next mission during another&apos;s tasks, or a row with more review rounds, means changing what was added. Where the waits it sets begin and end depends on the question on the ends of a wait.</drawback>
+    </alternative>
     <alternative id="Everything singly">
       The queue has no step that adds more than one thing. The user adds each action to its row and sets each wait between two rows one by one, for the normal flow as for any other arrangement.
       <advantage>It is the least to build and to explain: one way of adding serves every use the goal names, extra review rounds, answers, and partial preparation included, and nothing enters the queue that the user did not place.</advantage>
@@ -570,11 +625,6 @@
       Beside adding singly, one step opens a chooser for one idea or mission, holding the normal flow from its present step on, already ticked. The user takes steps out or sets how many review rounds to run, then adds the result to the row as separate actions. Waits between rows are set singly.
       <advantage>One step covers the uses where a row&apos;s flow differs from the normal one, such as preparing a mission from Promote to mission through Review requirements only, or several rounds of Approve picks and review again before the tasks are derived.</advantage>
       <drawback>The plain flow costs a chooser to go through each time, that chooser is a further form to build beside the queue&apos;s own window, and a series still takes one pass per row and a wait for each.</drawback>
-    </alternative>
-    <alternative id="Normal flow for a series">
-      Beside adding singly, one step takes one or several ideas and missions in an order the user gives. It adds to each row the fixed normal flow from that row&apos;s present step on, as separate actions, and sets the wait of each row for the one before it.
-      <advantage>The use the goal puts first, carrying a series of ideas through to finished missions, is lined up whole in one step, with every action and every wait in place.</advantage>
-      <drawback>It needs a picker that takes several rows and their order, which no window of the extension has today, and it gives every row the same full flow in strict sequence, so preparing the next mission during another&apos;s tasks, or a row with more review rounds, means changing what was added. Where the waits it sets begin and end depends on the question on the ends of a wait.</drawback>
     </alternative>
     <alternative id="Chosen steps for a series">
       Beside adding singly, one step takes one or several ideas and missions, the steps to add to them, and whether the rows follow one another in the given order or stand side by side with no wait. The normal flow from each row&apos;s present step on is ticked already. The user changes the steps for all the rows together, and separate actions and any waits are added in one go.
@@ -594,6 +644,16 @@
   </open-question>
   <open-question id="Changes to queued actions">
     <question>Which changes can the user make to an action already in the queue: remove it, move it within its row, insert another before it, change its variant, edit its typed text, or change what it waits for, and which of these, if any, are offered on the action that is running?</question>
+    <applied-principle>One rule for every member</applied-principle>
+    <applied-principle>A person&apos;s own work survives</applied-principle>
+    <depends-on question="Waits between rows" option="User-set waits only"/>
+    <depends-on question="Variant of a queued action" option="Kept variant with current lines"/>
+    <recommendation option="Every change, nothing on the running action">What waits can be changed and what runs cannot is one rule that is easy to know: a long typed answer is corrected in the prefilled input panel instead of typed again, a forgotten step goes in without rebuilding the row, and a task run keeps its one Pause execution button on the mission&apos;s page.</recommendation>
+    <alternative id="Every change, nothing on the running action">
+      A waiting action can be changed in every way: removed, moved within its row, have another inserted before it, its variant and typed text changed in place, and what it waits for changed. Once it runs it is fixed and its box offers no change; a task run is still paused from its mission&apos;s page and any run ended by closing its terminal, as today.
+      <advantage>Everything not yet started is open to correction without rebuilding a row or retyping text, under one rule that is easy to know: what waits can be changed, what runs cannot.</advantage>
+      <drawback>The most controls on every waiting box and the most cases to build and test, among them an action whose turn comes while it is being moved or edited, and a user who sees a wrong action start must leave the window to end it; variant and wait changes have a meaning only where a queued action holds a variant of its own and waits are set by the user.</drawback>
+    </alternative>
     <alternative id="Remove only, nothing on the running action">
       A waiting action can be removed and nothing else about it can be changed: a different place, variant, typed text, or wait is had by removing it and queueing it again at the end of its row. The running action&apos;s box offers no change; a task run is still paused from its mission&apos;s page and any run ended by closing its terminal, as today.
       <advantage>The smallest queue that can still undo a mistake: no reordering, no editing form, and no state where an action is changed as its turn comes, and most workflow actions hold no typed text, so queueing them again costs a click.</advantage>
@@ -639,11 +699,6 @@
       <advantage>Every action can be corrected or called off by itself, up to and including the one running, without the window needing any means of reordering or of redrawing waits.</advantage>
       <drawback>The order of a row cannot be corrected without rebuilding it, a stop at once can leave uncommitted work in the shared working tree, and a turn can come while a text is being edited; changing the variant has a meaning only where the queued action holds one of its own.</drawback>
     </alternative>
-    <alternative id="Every change, nothing on the running action">
-      A waiting action can be changed in every way: removed, moved within its row, have another inserted before it, its variant and typed text changed in place, and what it waits for changed. Once it runs it is fixed and its box offers no change; a task run is still paused from its mission&apos;s page and any run ended by closing its terminal, as today.
-      <advantage>Everything not yet started is open to correction without rebuilding a row or retyping text, under one rule that is easy to know: what waits can be changed, what runs cannot.</advantage>
-      <drawback>The most controls on every waiting box and the most cases to build and test, among them an action whose turn comes while it is being moved or edited, and a user who sees a wrong action start must leave the window to end it; variant and wait changes have a meaning only where a queued action holds a variant of its own and waits are set by the user.</drawback>
-    </alternative>
     <alternative id="Every change, pause on the running action">
       A waiting action can be changed in every way: removed, moved within its row, have another inserted before it, its variant and typed text changed in place, and what it waits for changed. On the running action&apos;s box, a task run can be paused after its task in flight and the pause cancelled; any other running action offers nothing.
       <advantage>The whole plan can be corrected in one window and its longest kind of run brought to a clean end there too, with no way in the queue to cut a session mid-work and leave the shared working tree half changed.</advantage>
@@ -657,6 +712,9 @@
   </open-question>
   <open-question id="Arranging by drag or controls">
     <question>Nothing in the extension&apos;s windows can be dragged today, and its pages are drawn in plain DOM with no library. How does the user arrange actions and waits in the queue&apos;s window: by dragging boxes and drawing the marks between rows, by buttons and menus on each box, or by both?</question>
+    <applied-principle>Build on what stands</applied-principle>
+    <depends-on question="Changes to queued actions" option="Every change, nothing on the running action"/>
+    <recommendation option="Buttons and menus only">Buttons, selects, and VS Code&apos;s pick list are what the pages already use, so every arrangement works by keyboard, survives the redraw a run&apos;s end sets off, and is covered by the present tests, and a wait&apos;s other end is told apart in the list by naming its mission or idea beside the action.</recommendation>
     <alternative id="Buttons and menus only">
       Nothing can be dragged. Each box carries small buttons or a menu that move its action earlier or later in its row and set or remove what it waits for, the other end of a wait being picked by name from a list. The marks between rows are drawn by the window from the waits set and take no input themselves.
       <advantage>It is built entirely from what the extension&apos;s pages already use, buttons, selects, and VS Code&apos;s pick list, so it works by keyboard, keeps the focus across a page&apos;s redraw as the other pages do, and can be tested with the present DOM stand-in, which knows clicks and changes but no drag.</advantage>
@@ -695,6 +753,14 @@
   </open-question>
   <open-question id="Content of an action box">
     <question>In the queue&apos;s window each row holds its actions as boxes from left to right, with no time scale. What does a box show beside its action&apos;s name: its state, its variant, its typed answer or input, its clock or its last outcome, and which of these stand on the box itself rather than in its hover text or on a click?</question>
+    <applied-principle>In sight, detail beside</applied-principle>
+    <depends-on question="Changes to queued actions" option="Every change, nothing on the running action"/>
+    <recommendation option="Line that follows the state, rest in hover text">The window by itself then tells how far each row has come, what goes and for how long, and where a run stopped, each box in one short fixed shape that tells several answers apart, while a typed text is read whole in the panel that edits it and no details area takes room from the rows.</recommendation>
+    <alternative id="Line that follows the state, rest in hover text">
+      The box holds the action&apos;s name, its state, the shortened subject where it has one (the question&apos;s Short Title and Alternative Id, or the typed text&apos;s opening words), and one further line that follows the state: the variant&apos;s name while it waits, the clock while it runs, with the task in flight during a task run, and the outcome once it has ended, such as the recipe line it stopped on. The variant&apos;s lines and the whole typed text stand in the hover text.
+      <advantage>The window by itself says how far each row has come, what goes and for how long, and where a run stopped, across all missions and ideas at once, showing in each state only the fact that matters then.</advantage>
+      <drawback>Boxes are taller and wider, so fewer fit in view, and their content changes as runs go. The whole typed text is still read only in plain hover text that vanishes with the pointer, and the outcome line counts only as far as ended actions stay in the window.</drawback>
+    </alternative>
     <alternative id="Name and state, nothing further">
       The box holds the action&apos;s name and its state, told by a word or mark and a colour. The window shows no other fact of the action, neither in hover text nor on a click; a running action&apos;s variant, clock, and last outcome are read on its mission&apos;s or idea&apos;s own page, as today. More can be added in a later change.
       <advantage>The smallest boxes and the least to build: the most actions of a long row fit in view, and nothing is told in two places, since the page&apos;s status area already names a going run&apos;s variant and clock and how the last run ended.</advantage>
@@ -720,11 +786,6 @@
       <advantage>Boxes are told apart at a glance and stay small and steady, and the one long fact, the typed text, is read whole and at rest before its run starts.</advantage>
       <drawback>The clock and the point where a run stopped are one click away for each row, and the window needs a selection and a details area. It also needs a plain click on a box to be free, which depends on how actions are arranged.</drawback>
     </alternative>
-    <alternative id="Line that follows the state, rest in hover text">
-      The box holds the action&apos;s name, its state, the shortened subject where it has one (the question&apos;s Short Title and Alternative Id, or the typed text&apos;s opening words), and one further line that follows the state: the variant&apos;s name while it waits, the clock while it runs, with the task in flight during a task run, and the outcome once it has ended, such as the recipe line it stopped on. The variant&apos;s lines and the whole typed text stand in the hover text.
-      <advantage>The window by itself says how far each row has come, what goes and for how long, and where a run stopped, across all missions and ideas at once, showing in each state only the fact that matters then.</advantage>
-      <drawback>Boxes are taller and wider, so fewer fit in view, and their content changes as runs go. The whole typed text is still read only in plain hover text that vanishes with the pointer, and the outcome line counts only as far as ended actions stay in the window.</drawback>
-    </alternative>
     <alternative id="Line that follows the state, rest on a click">
       The box holds the action&apos;s name, its state, the shortened subject where it has one (the question&apos;s Short Title and Alternative Id, or the typed text&apos;s opening words), and one further line that follows the state: the variant&apos;s name while it waits, the clock while it runs, with the task in flight during a task run, and the outcome once it has ended. A click selects the box and shows the variant&apos;s lines, the whole typed text, and the outcome in full in one details area of the window, outside the rows.
       <advantage>Progress across all rows is read without touching anything, and the long texts, a typed answer and a variant&apos;s lines, are read whole and at rest in a place fit for them.</advantage>
@@ -743,6 +804,13 @@
   </open-question>
   <open-question id="Finished work in the window">
     <question>What becomes of an action in the queue&apos;s window once its run has finished, and of a row once all its actions have, its mission&apos;s directory perhaps removed by Finish mission: do they stay shown as done, and until when, or do they leave the window at once?</question>
+    <applied-principle>In sight, detail beside</applied-principle>
+    <recommendation option="Until the user clears them">A user back from a long unattended series finds every step that was done, in its order and with its row, a finished mission&apos;s included, and one control clears it all, whereas any rule by which done work leaves by itself hides a success nobody has seen yet or never clears for the user who keeps the queue busy.</recommendation>
+    <alternative id="Until the user clears them">
+      Finished actions and completed rows stay in place at full size, marked done, until the user removes them with a control that clears one completed row or everything done. Nothing done leaves by itself. A row whose mission&apos;s directory was removed keeps its noted title and path, and can open that finished mission&apos;s window.
+      <advantage>Nothing disappears unseen: however long the user was away, the window still shows every step that was done and in what order, until they have taken note of it.</advantage>
+      <drawback>Clearing becomes a chore, and until it is done the rows and boxes still to run are pushed to the right and down among done ones. Whether the done marks outlast a reload depends on where the queue is kept.</drawback>
+    </alternative>
     <alternative id="Leave at once">
       A finished action&apos;s box leaves the window the moment its run is counted as done, and a row leaves with its last action. The window holds only what is going, held, or waiting. How a run ended is read where it is today: the mission&apos;s or idea&apos;s page and the run&apos;s notification, and for a finished mission the side bar&apos;s Finished missions row.
       <advantage>The window stays short and the next action always stands at the left end of its row, with nothing to clear, no done state to store, and no row whose mission&apos;s directory is gone.</advantage>
@@ -757,11 +825,6 @@
       Finished actions and completed rows all stay in place, marked done, as long as any row holds work, and also after the last action has finished. They leave together, by themselves, when the user next adds an action to a queue that has nothing left to do. A row whose mission&apos;s directory was removed keeps the title and path the queue noted for it.
       <advantage>One lined-up series reads as a whole from its first step to its last, with the marks between rows intact, and the user finds the full result on coming back without ever having to clear anything.</advantage>
       <drawback>A queue that is topped up before it runs empty never clears, so done rows and boxes pile up for just the user who keeps it busy, and when it does clear the user has no say in it.</drawback>
-    </alternative>
-    <alternative id="Until the user clears them">
-      Finished actions and completed rows stay in place at full size, marked done, until the user removes them with a control that clears one completed row or everything done. Nothing done leaves by itself. A row whose mission&apos;s directory was removed keeps its noted title and path, and can open that finished mission&apos;s window.
-      <advantage>Nothing disappears unseen: however long the user was away, the window still shows every step that was done and in what order, until they have taken note of it.</advantage>
-      <drawback>Clearing becomes a chore, and until it is done the rows and boxes still to run are pushed to the right and down among done ones. Whether the done marks outlast a reload depends on where the queue is kept.</drawback>
     </alternative>
     <alternative id="Folded until cleared">
       Finished actions stay until the user clears them, but folded: in a row still at work they shrink into one box at its left end that gives their count, and a completed row moves into a collapsed Finished section beneath the rows at work. A click unfolds either one. A row whose mission&apos;s directory was removed keeps its noted title and path there, and can open that finished mission&apos;s window.
@@ -791,15 +854,18 @@
   </open-question>
   <open-question id="Starting and pausing">
     <question>Is the queue always running, so that an added action whose waits are done starts at once, or does the user start it after lining the work up and can pause it again, and if so for the whole queue or for each row?</question>
-    <alternative id="Always running, no pause">
-      The queue has no start and no pause. An action whose waits are done starts as soon as it is added, and the user holds work back only by a wait, by not adding it yet, or by taking it out of the queue. A going task run keeps its own Pause execution button.
-      <advantage>There is no state to know or forget: whatever stands in the queue will run, which fits a queue that waits for nobody and makes queueing an answer or a review as direct as starting it is today.</advantage>
-      <drawback>Work cannot be lined up before it begins: the first action of a row is running, and committing, before the wait it needed is set or a mistake is corrected, and the only way to stop what follows is to take the actions out and add them again. How far this hurts depends on whether a wait can be given in the same step that adds the action.</drawback>
-    </alternative>
+    <applied-principle>Goal&apos;s wording is the bar</applied-principle>
+    <depends-on question="Adding a series at once" option="Normal flow for a series"/>
+    <recommendation option="Always running, whole pause">The goal has each action start once what it waits for is done, without the user starting it, so a forgotten start must not leave a night&apos;s work undone; a series arrives with its waits already set, and one pause covers both arranging by hand first and stopping everything before the machine or the tree is needed for something else.</recommendation>
     <alternative id="Always running, whole pause">
       The queue runs by default, so an added action whose waits are done starts at once. One control pauses the whole queue: runs already going go on to their end, nothing new starts, and actions can still be added and arranged until the user resumes it. A row cannot be paused alone.
       <advantage>Quick additions start with no further click, while one switch covers both lining up a long series first and stopping everything before the machine, the usage limit, or the working tree is needed for something else.</advantage>
       <drawback>Lining up safely rests on remembering to pause first: a user who forgets has the first action running before its order and waits are set. Holding one mission back also holds every independent row.</drawback>
+    </alternative>
+    <alternative id="Always running, no pause">
+      The queue has no start and no pause. An action whose waits are done starts as soon as it is added, and the user holds work back only by a wait, by not adding it yet, or by taking it out of the queue. A going task run keeps its own Pause execution button.
+      <advantage>There is no state to know or forget: whatever stands in the queue will run, which fits a queue that waits for nobody and makes queueing an answer or a review as direct as starting it is today.</advantage>
+      <drawback>Work cannot be lined up before it begins: the first action of a row is running, and committing, before the wait it needed is set or a mistake is corrected, and the only way to stop what follows is to take the actions out and add them again. How far this hurts depends on whether a wait can be given in the same step that adds the action.</drawback>
     </alternative>
     <alternative id="Always running, row pause">
       The queue runs by default, so an added action whose waits are done starts at once. Each row has a pause of its own: its going run goes on to its end and its next action does not start until the user resumes that row, while the other rows go on. There is no control for the whole queue.
@@ -834,6 +900,15 @@
   </open-question>
   <open-question id="Queue shown elsewhere">
     <question>Is what is queued on a mission or an idea shown outside the queue&apos;s own window too, such as on its page&apos;s status area or its side-bar row, and if so what is shown there?</question>
+    <applied-principle>In sight, detail beside</applied-principle>
+    <applied-principle>Unused feature changes nothing</applied-principle>
+    <depends-on question="Places to queue from" option="Everywhere an action starts today"/>
+    <recommendation option="Row count and page summary line">A click that queues has to be seen to have done so on the page it was made on, and a mission between two queued runs must not look idle in the side bar; one short line and one short count say both, and a mission or idea with nothing queued looks exactly as before.</recommendation>
+    <alternative id="Row count and page summary line">
+      The side-bar row carries the short count of waiting actions, listed in its hover text, and the page carries the one line at its status area naming the next action, how many stand behind it, and what it waits for.
+      <advantage>Both places the user looks at today say that work is lined up, each as briefly as it says everything else: the side bar how much on every mission and idea, the page what comes next.</advantage>
+      <drawback>Two further views have to be redrawn on every change of the queue, the row&apos;s description gets longer, and neither shows on a question&apos;s card that its own answer is already queued.</drawback>
+    </alternative>
     <alternative id="Queue window only">
       Nothing queued is shown outside the queue&apos;s own window. The mission&apos;s page, the idea&apos;s window, and the side-bar rows tell what they tell today: the run going, how the last one ended, and whether the mission or the idea waits on the user.
       <advantage>The queue has one place to be read, so no second drawing has to be built or kept in step with it, and the pages and rows stay as their users know them.</advantage>
@@ -864,11 +939,6 @@
       <advantage>Everything lined up on that mission or idea is read in one place on its own page, without going over to the queue&apos;s window.</advantage>
       <drawback>It draws the queue window&apos;s row a second time, and with many answers or review rounds queued it grows and shrinks above the questions and tasks, moving the page&apos;s content, which the status area&apos;s kept space avoids today.</drawback>
     </alternative>
-    <alternative id="Row count and page summary line">
-      The side-bar row carries the short count of waiting actions, listed in its hover text, and the page carries the one line at its status area naming the next action, how many stand behind it, and what it waits for.
-      <advantage>Both places the user looks at today say that work is lined up, each as briefly as it says everything else: the side bar how much on every mission and idea, the page what comes next.</advantage>
-      <drawback>Two further views have to be redrawn on every change of the queue, the row&apos;s description gets longer, and neither shows on a question&apos;s card that its own answer is already queued.</drawback>
-    </alternative>
     <alternative id="Row count, page summary line, and marks">
       The side-bar row carries the short count of waiting actions, listed in its hover text. The page carries the one-line summary at its status area and a `Queued` mark on each question card, decision, and button a waiting action belongs to.
       <advantage>The queue is visible wherever a user could act on a mission or an idea by hand, from the overview in the side bar down to the single question, so nothing is queued or started twice unnoticed.</advantage>
@@ -882,6 +952,9 @@
   </open-question>
   <open-question id="Interactive actions queued">
     <question>Discuss, New task, Ask in mission context, Ask in idea context, and Give input on a decision run as interactive sessions that end only when the user leaves them, and a project&apos;s own recipe may hold such a line too, while the queue is to wait for the user only where a task requires their presence. Can actions holding an interactive line be queued?</question>
+    <applied-principle>Goal&apos;s wording is the bar</applied-principle>
+    <applied-principle>Build on what stands</applied-principle>
+    <recommendation option="Headless lines only">The goal lets the queue wait for the user only over a task, which an interactive line would break wherever it stands; every use the goal names is headless as shipped, inputs on an idea&apos;s open questions included, and the test reads the variant&apos;s lines through the existing isInteractive, so a user who gives an action a headless variant can queue it.</recommendation>
     <alternative id="Headless lines only">
       No. An action can be queued only in a variant without an interactive line, and one whose chosen variant holds such a line, a project&apos;s own recipe included, is refused with the reason and started by hand as today. The test reads the variant&apos;s lines, not the action&apos;s name, so an action whose line the user has switched to a headless form in the Settings window can be queued.
       <advantage>Every queued action then ends by itself on a fixed line the runner checks, so nothing but a task needing the user can make the queue wait, exactly as the goal states, and `isInteractive` in `src/recipes.ts` already makes the test.</advantage>
@@ -925,6 +998,9 @@
   </open-question>
   <open-question id="Claude Desktop variants queued">
     <question>A variant whose last line is sent to Claude Desktop opens a session there whose end the extension never learns of, so the queue cannot tell when such an action is done. Can such a variant be queued, and if so when does the queue go on to the action behind it?</question>
+    <applied-principle>Hold whichever way it behaves</applied-principle>
+    <applied-principle>Build on what stands</applied-principle>
+    <recommendation option="Not queueable">Every queued action then has an end the extension knows, where each way of queueing a send either starts the next action too early, waits for the user outside a task, or rests on a commit map or a transcript format nobody promises, and no shipped variant goes to Claude Desktop, so nothing is lost with the recipes as they come.</recommendation>
     <alternative id="Not queueable">
       A variant whose last line goes to Claude Desktop cannot be queued. The queue leaves it out of the variants it offers, as a page already leaves out a variant on a disabled harness, and an action whose selected variant is such a one is queued only once another variant is chosen for it. Started by hand, the variant is sent to Claude Desktop as today.
       <advantage>Every queued action has an end the extension knows, so the queue needs no second way of telling that an action is done. No shipped variant goes to Claude Desktop, so nothing is lost with the recipes as they come.</advantage>
@@ -968,6 +1044,9 @@
   </open-question>
   <open-question id="Variant of a queued action">
     <question>Each action has variants, the one its button runs is remembered per mission or per project, and a variant&apos;s lines can be edited in the Settings window at any time. Which variant does a queued action run: the one chosen as it was queued, kept with the action, or the one selected for that action when its turn comes, and are the variant&apos;s lines those of the queueing or those that stand at the start?</question>
+    <applied-principle>Fall back, never block</applied-principle>
+    <applied-principle>Counterpart&apos;s form for parallels</applied-principle>
+    <recommendation option="Kept variant with current lines">The action runs the variant the user saw when lining it up, on a mission not made yet too, and a selection made for a run by hand never redirects it, while its lines are read at the start as every run&apos;s are, so a corrected model or effort reaches what waits and a deleted variant falls back on the default as a remembered selection does.</recommendation>
     <alternative id="Kept variant with current lines">
       The queued action keeps the name of the variant chosen as it was queued, whatever is selected for that action elsewhere afterwards. The variant&apos;s lines are read from the recipes when the action starts, with every edit made in the Settings window by then. A kept variant that was deleted or renamed meanwhile falls back on the recipe&apos;s default, as a remembered selection does today.
       <advantage>Each queued action runs the variant the user saw when lining it up, so two rounds of one action on one mission can run on different variants, while a model or effort corrected in the Settings window still reaches everything that waits. It also works for a mission not made yet, which has no path to remember a selection under.</advantage>
@@ -1001,15 +1080,19 @@
   </open-question>
   <open-question id="Answer without its question">
     <question>A queued answer, chosen alternative, or idea input names its open question by Short Title, and an action before it in the row may have removed that question or replaced its alternatives, so that the run would stop without recording anything. What does the queue do with such an action and its typed text: skip it and go on, or hold the row, and is the text kept for the user?</question>
-    <alternative id="Skip and drop the text">
-      Just before the action would start, the queue looks its Short Title up in the mission&apos;s or idea&apos;s open questions, and for a chosen alternative its id too. Where either is missing, the action is passed over without a run, its text is thrown away with it, and the row goes on to the next action.
-      <advantage>The row never waits for the user over an answer, as the goal asks, and nothing is left behind to store, show, or clear away: a question leaves its document only once a decision or a statement there covers it or another question repeats it, so many of these answers have nothing left to settle.</advantage>
-      <drawback>What the user typed is lost for good, since it stands nowhere else, and it may have said more than the decision that closed the question, or the opposite of it. The actions behind it then build on a result the user meant to change.</drawback>
-    </alternative>
+    <applied-principle>A person&apos;s own work survives</applied-principle>
+    <applied-principle>Goal&apos;s wording is the bar</applied-principle>
+    <depends-on question="Finished work in the window" option="Until the user clears them"/>
+    <recommendation option="Skip and keep the text">The queue may wait for the user only over a task, so the row goes on, and what the user typed stands nowhere else, so it stays with its box, marked as not recorded with the reason, until they have read it, used it again, or cleared it.</recommendation>
     <alternative id="Skip and keep the text">
       Just before the action would start, the queue looks its Short Title up in the mission&apos;s or idea&apos;s open questions, and for a chosen alternative its id too. Where either is missing, the action is passed over without a run and the row goes on. The action is marked as not recorded, with the question it named, the reason, and its typed text or chosen alternative, which the user can read, copy, or use for a new action until they dismiss it.
       <advantage>The queue keeps going without the user and still loses nothing they wrote: they can see afterwards which answers did not land and bring what still matters back in.</advantage>
       <drawback>The user may see it only after the actions behind it, such as deriving and completing the tasks, have built on a decision that goes against their answer, when correcting it costs rework. How it is seen at all depends on what the queue&apos;s window keeps of ended actions and on what the user is notified of.</drawback>
+    </alternative>
+    <alternative id="Skip and drop the text">
+      Just before the action would start, the queue looks its Short Title up in the mission&apos;s or idea&apos;s open questions, and for a chosen alternative its id too. Where either is missing, the action is passed over without a run, its text is thrown away with it, and the row goes on to the next action.
+      <advantage>The row never waits for the user over an answer, as the goal asks, and nothing is left behind to store, show, or clear away: a question leaves its document only once a decision or a statement there covers it or another question repeats it, so many of these answers have nothing left to settle.</advantage>
+      <drawback>What the user typed is lost for good, since it stands nowhere else, and it may have said more than the decision that closed the question, or the opposite of it. The actions behind it then build on a result the user meant to change.</drawback>
     </alternative>
     <alternative id="Hold the row with the text">
       Just before the action would start, the queue looks its Short Title up in the mission&apos;s or idea&apos;s open questions, and for a chosen alternative its id too. Where either is missing, no run is started and the row is held at that action, which keeps its text and says what is missing. The row goes on once the user has dealt with it, by pointing the text at a question that stands or by removing the action.
@@ -1039,6 +1122,9 @@
   </open-question>
   <open-question id="Where the queue is kept">
     <question>Where is the queue kept, its typed answers and inputs included: in the extension&apos;s own storage for the project on this machine, as its variant selections and task picks are, in a file in the user&apos;s home, or in a file in the project&apos;s tree, where the extension itself writes nothing today?</question>
+    <applied-principle>State at its owner&apos;s scope</applied-principle>
+    <applied-principle>Counterpart&apos;s form for parallels</applied-principle>
+    <recommendation option="Workspace state">The queue is one person&apos;s clicks and typed text on one machine, which the extension already keeps this way for variant selections, task picks, and task sessions, so it survives a reload with the existing pattern, nothing is written into the project&apos;s tree, and no file needs a lock or an ignore entry.</recommendation>
     <alternative id="Workspace state">
       The whole queue, its rows, actions, waits, and typed answers and inputs, is kept in the extension&apos;s `workspaceState`, under a key of its own and read back through a check of its form. It belongs to the open workspace on this machine and is reached only by the extension.
       <advantage>It is how the extension already keeps variant selections, task picks, auto-assign results, and task sessions, so the queue survives a reload with the existing pattern, no new file, and nothing written into the project&apos;s tree.</advantage>
@@ -1077,6 +1163,10 @@
   </open-question>
   <open-question id="Run cut off by a reload">
     <question>A run&apos;s terminal does not come back after the editor is reloaded, restarted, or closed, and the extension then knows nothing of the run. What becomes of a queued run that was going at that moment: is it made to outlive the editor, or is its action afterwards counted as stopped, run again from its start, or judged done or not by the commits it left?</question>
+    <applied-principle>Hold whichever way it behaves</applied-principle>
+    <applied-principle>Build on what stands</applied-principle>
+    <depends-on question="Going on after a stop" option="User only: rerun whole, done, or remove"/>
+    <recommendation option="Dies with the editor, counted as stopped">It makes no guess and rests on nothing outside the project: nothing runs a second time on a tree the cut session may have left half edited, no editor setting for persistent terminals or tool such as tmux is relied on, and the user, back at the editor, counts work that had landed as done with one click.</recommendation>
     <alternative id="Dies with the editor, counted as stopped">
       The run ends with the editor, as today, on a window reload, a restart, and a close alike. The queue keeps a note that the action was started, and an action so noted that has no recorded end when the project is next open is counted as stopped, whatever the run had done.
       <advantage>It is the smallest change and makes no guess: run terminals stay as they are, the queue adds one kept note, and nothing runs a second time on a working tree the cut session may have left half edited.</advantage>
@@ -1135,6 +1225,11 @@
   </open-question>
   <open-question id="Queue after a restart">
     <question>When the editor comes back after a reload, a restart, or a close with actions still waiting in the queue, does the queue go on by itself as soon as the project is open, or does it stay at rest until the user sets it going again?</question>
+    <applied-principle>Goal&apos;s wording is the bar</applied-principle>
+    <applied-principle>A person&apos;s own work survives</applied-principle>
+    <depends-on question="Run cut off by a reload" option="Dies with the editor, counted as stopped"/>
+    <depends-on question="Starting and pausing" option="Always running, whole pause"/>
+    <recommendation option="Goes on by itself">The queue is not to wait for the user outside a task, so a reload or an update must not end a series in silence; the row whose run was cut off stays held, only rows that do not depend on it go on, and a user who wants nothing to start on the next opening pauses the queue, which stays paused.</recommendation>
     <alternative id="Goes on by itself">
       Whenever the project is open again, after a reload, a restart, or a close alike, the queue goes on without being asked: once the extension has activated and read the project&apos;s missions and ideas, every waiting action whose waits are done starts as it would have before.
       <advantage>A long unattended series survives an editor update, a crash, or a window reload with nobody present, which fits the goal that the queue does not wait for the user except where a task requires them.</advantage>
@@ -1168,6 +1263,9 @@
   </open-question>
   <open-question id="Telling of a waiting task">
     <question>When a task&apos;s headless session stops, the task run reopens it as an interactive session and waits there for the user, and outside a project connected to Discord nothing but that terminal tells so. How does the user learn in VS Code that a queued task run waits for them: by a notification, the bell on the side-bar row, a mark in the queue&apos;s window, or several of these?</question>
+    <applied-principle>One name, one meaning</applied-principle>
+    <applied-principle>One rule for every member</applied-principle>
+    <recommendation option="Notification, bell, and queue mark">A waiting task is the one place where the queue stands still for the user, so it calls them once and stays visible wherever they look: the bell already means that a mission waits on the user and must not be missing just here, for a run started by hand either, and the queue&apos;s window must not draw as running what stands still.</recommendation>
     <alternative id="Notification, bell, and queue mark">
       All three, from the moment the task&apos;s session is reopened. One notification names the mission and the task, with a button that brings the terminal forward. Until the task ends, the mission&apos;s side-bar row shows the bell in place of its spinner and counts in the view&apos;s badge, its page&apos;s status area says that the task waits, and its action in the queue&apos;s window is marked as waiting. The notification, the bell, and the page hold for every task run, started by hand or queued; the mark is the queue&apos;s own.
       <advantage>The user is told at once wherever they are in VS Code, and still finds the waiting task later in each place they may look, including the queue&apos;s window, where the work was lined up.</advantage>
@@ -1216,6 +1314,9 @@
   </open-question>
   <open-question id="Remote Control without Discord">
     <question>The user is to handle a task that needs them through its interactive session or through Remote Control, but today the reopened session is started with Remote Control only on a project connected to Discord. Does a queued task run start such a session with Remote Control on every project, or does that stay with the Discord connection?</question>
+    <applied-principle>Standing rule holds whole</applied-principle>
+    <applied-principle>Unused feature changes nothing</applied-principle>
+    <recommendation option="Stay with Discord">The recorded rule that only a connected project&apos;s runs get Remote Control stands, and the goal is met within it, since the user handles a waiting task through its interactive session on every project and through Remote Control where they connected the project, with no session opened to the network unasked.</recommendation>
     <alternative id="Stay with Discord">
       Nothing changes: a task session reopened for the user, in a queued run as in one started by hand, is started with Remote Control only on a project connected to Discord. On any other project the extension adds nothing to the session&apos;s line.
       <advantage>It costs no work, keeps the recorded rule in notes/discord-bridge.md that a project not connected runs as before the bridge, and opens no session to the network that the user did not ask for. A user who wants it anyway can turn on Claude Code&apos;s own user-level setting that starts sessions with Remote Control, or turn it on inside the session while at the machine.</advantage>
@@ -1254,6 +1355,9 @@
   </open-question>
   <open-question id="Rows beside a waiting task">
     <question>The queue does not wait for the user except where a task requires their presence. While a task of one row waits for the user that way, do the rows that do not wait for that row go on starting their actions, or does the whole queue start nothing new until the user has handled the task?</question>
+    <applied-principle>Goal&apos;s wording is the bar</applied-principle>
+    <applied-principle>One rule for every member</applied-principle>
+    <recommendation option="Other rows go on">Missions that do not depend on each other are planned in parallel, so a task that needs the user overnight costs only the work that depends on it, and the queue needs no special rule, the waiting run being simply a run that still goes.</recommendation>
     <alternative id="Other rows go on">
       A waiting task holds only its own row and the rows that wait for that row. Every other row goes on starting its actions, of any kind, exactly as if the task were still running headless. The queue treats the waiting run as a run that is still going and has no special rule for it.
       <advantage>A task that needs the user while they are away, overnight for instance, costs only the work that depends on it: independent missions are still completed, and the next mission is still prepared or several ideas reviewed meanwhile. It is also the least to build, since the mission&apos;s run counts as going for the whole time the task waits, so the queue needs no sign that a task is waiting to decide what may start.</advantage>
@@ -1277,6 +1381,13 @@
   </open-question>
   <open-question id="Notifications of queued runs">
     <question>Every run holding a headless line shows a notification in VS Code at its end, finished or stopped, so a long queue would raise one after another. Which ends does the user get a notification of when the runs come from the queue: every run&apos;s as today, only a stopped run&apos;s, or also the end of a row or of the whole queue?</question>
+    <applied-principle>Report only unrecoverable signals</applied-principle>
+    <recommendation option="Stopped runs and the whole queue&apos;s end">These are the two things a user who walked away has to be told, that something needs them or that everything is done, with one notification for a queue that went through however many rows it held, while the steps between are read in the window whenever the user looks.</recommendation>
+    <alternative id="Stopped runs and the whole queue&apos;s end">
+      A queued run notifies when it stopped, and one notification tells that the whole queue is done, when its last run has finished and nothing is left waiting. Finished runs before that, and the end of a single row, show none.
+      <advantage>It tells the two things a user who left the queue alone needs to know, that something stopped or that everything is done, with a single notification for a queue that went through, however many rows it held.</advantage>
+      <drawback>In a long or constantly refilled queue the end comes late or hardly ever, so a mission finished early, or an idea reviewed and ready for its inputs, goes untold until then unless the user looks. While a row stands held by a stop, the queue is not done, so its end is never told until that row is dealt with.</drawback>
+    </alternative>
     <alternative id="Every run&apos;s end, as today">
       A queued run is treated exactly like one started by hand: each run holding a headless line shows its one notification at its end, finished or stopped, while its mission&apos;s or idea&apos;s window is not the active editor or VS Code is not focused. The end of a row or of the whole queue gets no notification of its own.
       <advantage>Nothing changes: one rule covers every run however it was started, the existing `notifyEnd` in `src/runs.ts` serves as it stands, and the user can follow each step of the queue without opening its window.</advantage>
@@ -1291,11 +1402,6 @@
       A queued run notifies when it stopped, and one notification tells that a row is done, when the last action queued on that idea or mission has finished. The finished runs before it in the row, and the end of the whole queue, show none.
       <advantage>The user hears once per idea or mission, at the point where its lined-up work is complete and its result is there to look at or to queue more on, with no notification for the steps between.</advantage>
       <drawback>The saving depends on the rows&apos; length: **Review idea** queued on several ideas makes rows of one action each, so every run notifies as today. A row to which the user keeps adding actions can be told done more than once, and no notification says that nothing is left in the whole queue. What a row&apos;s end is depends on whether a promoted idea&apos;s row goes on as its mission&apos;s row.</drawback>
-    </alternative>
-    <alternative id="Stopped runs and the whole queue&apos;s end">
-      A queued run notifies when it stopped, and one notification tells that the whole queue is done, when its last run has finished and nothing is left waiting. Finished runs before that, and the end of a single row, show none.
-      <advantage>It tells the two things a user who left the queue alone needs to know, that something stopped or that everything is done, with a single notification for a queue that went through, however many rows it held.</advantage>
-      <drawback>In a long or constantly refilled queue the end comes late or hardly ever, so a mission finished early, or an idea reviewed and ready for its inputs, goes untold until then unless the user looks. While a row stands held by a stop, the queue is not done, so its end is never told until that row is dealt with.</drawback>
     </alternative>
     <alternative id="One notification when the queue comes to rest">
       No single queued run notifies, finished or stopped. One notification is shown when nothing of the queue is running and nothing more can start, whether because all of it is done or because what is left is held by stopped runs, and it says which of the two it is and names the runs that stopped.
@@ -1315,6 +1421,9 @@
   </open-question>
   <open-question id="Queue on Discord">
     <question>On a project connected to Discord the bridge already draws each mission&apos;s and idea&apos;s runs, their stops, and a task that needs the user. Does the bridge also show the queue, such as what waits behind a run and how far the queue has come, or do queued runs appear there only as runs started by hand do?</question>
+    <applied-principle>Goal&apos;s wording is the bar</applied-principle>
+    <applied-principle>Standing surfaces stay unchanged</applied-principle>
+    <recommendation option="Runs only, no queue">The goal names a queue in the extension and nothing on Discord, and the messages that call the user, a stopped run and a task that needs them, already reach the phone for queued runs as the bridge stands, so showing the queue there can be a mission of its own.</recommendation>
     <alternative id="Runs only, no queue">
       This mission leaves the bridge as it is, and a later mission may still add the queue. A queued run appears on Discord exactly as one started by hand does: a mission&apos;s post shows its run line, its last-run line and its state, `needs-you` gets a message for a stopped run or a task handed to the user, and an idea&apos;s post shows no run at all, as today. Nothing says that a run came from the queue or that more waits behind it.
       <advantage>It needs no bridge work and no new Discord text to test and document, and the messages that call the user, a stopped run and a task that needs them, already reach the phone for queued runs.</advantage>
@@ -1348,15 +1457,18 @@
   </open-question>
   <open-question id="Queue in the listing media">
     <question>The extension&apos;s listing page shows three stills and a demo GIF, recorded by scripts/capture_demo.js, and the GIF stands in the root README.md too. Does this mission add the queue to them, as a still of its own window or within the GIF&apos;s journey, or does it describe the queue in text alone and record again only what its changes make untrue?</question>
-    <alternative id="Text alone">
-      The listing describes the queue in a section of text with no picture of its window, and the root README.md names it in text too. The GIF keeps its six stops, started by hand, and no still is added. scripts/capture_demo.js is run again only if the mission changes something the present GIF or stills show, such as a new title-bar button or a changed mission page, and no picture of the queue is left as pending work.
-      <advantage>It is the least work and upkeep: no new scene in the capture script or its stand-in claude, no new file, and no picture that every later change of the queue&apos;s window would oblige someone to record again.</advantage>
-      <drawback>The queue&apos;s window, with its lanes, boxes, and marks between rows, is the extension&apos;s most visual one and would be the only major window the listing&apos;s pictures leave out, so a reader has to imagine it from prose.</drawback>
-    </alternative>
+    <applied-principle>Counterpart&apos;s form for parallels</applied-principle>
+    <applied-principle>Write for the intended reader</applied-principle>
+    <recommendation option="Still of the queue window">The listing gives each window one section and one still, and lanes with a wait between them are read at a glance from a picture where prose leaves them to be imagined, while the GIF, at 39.4 of its 45 seconds, keeps its journey and its bound.</recommendation>
     <alternative id="Still of the queue window">
       The listing gets a section on the queue with a fourth still, taken by scripts/capture_demo.js in its one session, of the queue&apos;s window holding several rows with actions lined up and a wait between two of them. The GIF keeps its six stops, started by hand, and is recorded again with the stills, as the script writes all its files together.
       <advantage>It follows the listing&apos;s present pattern, one section and one full-resolution still per window, and lanes with marks between them can be read at a glance from a single picture, with the GIF&apos;s journey and its 45-second bound untouched.</advantage>
       <drawback>A still cannot show what the queue is for, one action starting by itself after another, and the GIF, which the root README.md shows as its only picture, still presents every run as started by hand. The script also needs a scene with enough ideas and missions to fill the rows, and .vscodeignore a line for the new file.</drawback>
+    </alternative>
+    <alternative id="Text alone">
+      The listing describes the queue in a section of text with no picture of its window, and the root README.md names it in text too. The GIF keeps its six stops, started by hand, and no still is added. scripts/capture_demo.js is run again only if the mission changes something the present GIF or stills show, such as a new title-bar button or a changed mission page, and no picture of the queue is left as pending work.
+      <advantage>It is the least work and upkeep: no new scene in the capture script or its stand-in claude, no new file, and no picture that every later change of the queue&apos;s window would oblige someone to record again.</advantage>
+      <drawback>The queue&apos;s window, with its lanes, boxes, and marks between rows, is the extension&apos;s most visual one and would be the only major window the listing&apos;s pictures leave out, so a reader has to imagine it from prose.</drawback>
     </alternative>
     <alternative id="Queue stretch in the GIF">
       The GIF keeps its journey started by hand and gains one stretch showing the queue: its window opened, a few actions lined up, and one starting once the one before it is done. No still is added; the listing&apos;s section on the queue is text that refers to the GIF.
