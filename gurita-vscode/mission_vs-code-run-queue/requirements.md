@@ -256,5 +256,9 @@ For a mission that was already reviewed but holds an open question without a rec
 
 Given an idea or a mission whose row already holds actions, the step that adds a series looks for the furthest action of the flow that the row holds, waiting or running, and adds only what follows it in the flow, behind everything the row holds. A row holding Review requirements and two answers gets Derive and complete tasks and Finish mission; one holding Finish mission gets nothing. A row holding no action of the flow gets the flow from its present step on. The next row of the series waits for the row's one Finish mission, whether the row held it or the step added it.
 
+### Overlapping derivations at once
+
+Beside the scope gate, the queue checks one more thing before it starts an action that derives, adds, or completes tasks: whether a run is going, queued or started by hand from the extension, whose lines enter tasks into a mission of an overlapping scope that holds nothing yet, the overlap being read from the plugin's `missions.py live <path>`. While one is, the action is not started and stays waiting in its place, its box naming that mission, as under a held scope. The check is repeated when that run commits its task list or ends: after the commit the gate itself reads held and the action waits on until that mission is finished, and after an end without tasks it starts. Of two such actions whose turns come at the same moment, the one in the upper row starts first. Only the queue's own starts are kept back, never a run the user starts by hand.
+
 ## Out of Scope
 
