@@ -200,5 +200,9 @@ A box holds the action's name, its state, the shortened subject where it has one
 
 Beside adding actions singly, one step takes one or several ideas and missions in an order the user gives. It adds to each row the fixed normal flow (Promote to mission, Review requirements, Derive and complete tasks, Finish mission) from that row's present step on, as separate actions, and makes each row's first added action wait for the Finish mission of the row before it. There is no form for choosing the steps and there are no saved flows; what was added is changed like any other queued action.
 
+### Run cut off by a reload
+
+A queued run ends with the editor, as every run does today, on a window reload, a restart, and a close alike. The queue keeps a note that the action was started, and an action so noted that has no recorded end when the project is next open is counted as stopped, whatever the run had done. It is neither run again by itself nor judged by the commits it left; the user counts it as done where its work had landed. No persistent terminal and no outside tool is relied on to keep a run alive.
+
 ## Out of Scope
 

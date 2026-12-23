@@ -1,65 +1,4 @@
 <open-questions>
-  <open-question id="Run cut off by a reload">
-    <question>A run&apos;s terminal does not come back after the editor is reloaded, restarted, or closed, and the extension then knows nothing of the run. What becomes of a queued run that was going at that moment: is it made to outlive the editor, or is its action afterwards counted as stopped, run again from its start, or judged done or not by the commits it left?</question>
-    <applied-principle>Hold whichever way it behaves</applied-principle>
-    <applied-principle>Build on what stands</applied-principle>
-    <recommendation option="Dies with the editor, counted as stopped">It makes no guess and rests on nothing outside the project: nothing runs a second time on a tree the cut session may have left half edited, no editor setting for persistent terminals or tool such as tmux is relied on, and the user, back at the editor, counts work that had landed as done with one click.</recommendation>
-    <alternative id="Dies with the editor, counted as stopped">
-      The run ends with the editor, as today, on a window reload, a restart, and a close alike. The queue keeps a note that the action was started, and an action so noted that has no recorded end when the project is next open is counted as stopped, whatever the run had done.
-      <advantage>It is the smallest change and makes no guess: run terminals stay as they are, the queue adds one kept note, and nothing runs a second time on a working tree the cut session may have left half edited.</advantage>
-      <drawback>Every reload costs the going run and holds its row even where the work had landed, such as an answer committed a second before, so the user has to look at what was done each time. How much that costs depends on how a stopped row is set going again.</drawback>
-    </alternative>
-    <alternative id="Dies with the editor, run again from its start">
-      The run ends with the editor, as today, on a window reload, a restart, and a close alike. Its action goes back to waiting at the head of its row and is run again from its first line, with nothing checked about what the cut run had done.
-      <advantage>The row recovers with no judgement by the queue or the user, and it suits the longest action well: a task run started again takes up only the tasks that still stand in the list.</advantage>
-      <drawback>Work that had landed is done twice or trips the action: an answer, an input, a promotion, or a finish already committed makes the second run stop, and an Approve picks and review again cut after its last line would approve the new picks as an extra round. It also needs the action&apos;s typed text to be kept, and starts on whatever uncommitted edits the cut session left, on which some skills stop.</drawback>
-    </alternative>
-    <alternative id="Dies with the editor, judged, else stopped">
-      The run ends with the editor, as today, on a window reload, a restart, and a close alike. When the project is next open the queue judges the action by what it left in the project, its commits since the run&apos;s start and the state they made: the question gone, the idea handed over, the mission&apos;s directory removed, no task remaining. An action judged done counts as done; any other, one that cannot be judged included, counts as stopped.
-      <advantage>A row is held only where work is really missing or in doubt, and nothing is ever run twice.</advantage>
-      <drawback>It needs a test of being done for each action, kept in step with the skills&apos; commits, and some have none: a review that found nothing commits nothing, and a project&apos;s own recipe leaves no known mark, so these are held even when they had finished. An action cut midway, such as a long task run, still waits for the user.</drawback>
-    </alternative>
-    <alternative id="Dies with the editor, judged, else run again">
-      The run ends with the editor, as today, on a window reload, a restart, and a close alike. When the project is next open the queue judges the action by the commits it left and the state they made. An action judged done counts as done; any other, one that cannot be judged included, goes back to waiting and is run again from its first line.
-      <advantage>The row recovers by itself in every case, without the second run of an already recorded answer, promotion, or finish that would only stop.</advantage>
-      <drawback>It needs a test of being done for each action, and where that test is wrong or missing, work is repeated unasked: a review round that found nothing runs again in full, and a chain cut in its third line repeats its first two. The new run starts on the uncommitted edits the cut session left, and needs the action&apos;s typed text to be kept.</drawback>
-    </alternative>
-    <alternative id="Dies with the editor, continued at the cut line">
-      The run ends with the editor, as today, on a window reload, a restart, and a close alike. The runner leaves a lasting record of which lines of the recipe finished, and when the project is next open the queue goes on from that record: a run whose every line had finished counts as done, and any other is started again at the line that was cut, the finished lines left out. A task run goes on with its first remaining task.
-      <advantage>The least work is lost or repeated without the run having to survive, and it rests on the runner&apos;s own record rather than on reading commits, so it holds also for a review that commits nothing and for a project&apos;s own recipes.</advantage>
-      <drawback>The runner and the extension must gain a way to record and start a part of a recipe, which today always runs whole in one shell session. The cut line itself is still repeated, stopping where its commit had just landed, and it meets the uncommitted edits of its first try with nobody looking.</drawback>
-    </alternative>
-    <alternative id="Survives a reload, otherwise stopped">
-      A queued run&apos;s terminal is made one the editor brings back after a window reload, and the extension finds it again and reads its end as usual. A restart or a close of the editor still ends the run, and its action is then counted as stopped, whatever the run had done.
-      <advantage>A window reload, such as the one an extension update asks for, no longer costs a run, and a run that is really lost is never repeated on a guess.</advantage>
-      <drawback>The extension must take a run up again from kept facts, its end file and its hold on the mission or idea, which live in memory today, and it relies on the editor&apos;s persistent terminal sessions, which the user can turn off and which by default may launch a terminal&apos;s program afresh after a full restart, so that must be guarded against. Quitting the editor overnight still holds the row, even where the work had landed.</drawback>
-    </alternative>
-    <alternative id="Survives a reload, otherwise run again from its start">
-      A queued run&apos;s terminal is made one the editor brings back after a window reload, and the extension finds it again and reads its end as usual. A restart or a close of the editor still ends the run, and its action then goes back to waiting and is run again from its first line, with nothing checked about what the cut run had done.
-      <advantage>A reload costs nothing and a restart holds no row, with no test of what was done to write or keep up.</advantage>
-      <drawback>It carries the work of finding a run again through the editor&apos;s persistent terminal sessions, which the user can turn off, and after a restart it still repeats landed work: a recorded answer, promotion, or finish makes the second run stop, and a review round is run and paid for twice. It also needs the action&apos;s typed text to be kept.</drawback>
-    </alternative>
-    <alternative id="Survives a reload, otherwise judged, else stopped">
-      A queued run&apos;s terminal is made one the editor brings back after a window reload, and the extension finds it again and reads its end as usual. A restart or a close of the editor still ends the run, and its action is then judged by the commits it left and the state they made: done where they show it, and stopped where they do not or cannot.
-      <advantage>A reload costs nothing, and after a restart the user is asked only about work that is really missing or in doubt, with nothing run twice.</advantage>
-      <drawback>Two mechanisms have to be built and kept: finding a run again through the editor&apos;s persistent terminal sessions, which the user can turn off, and a test of being done for each action, which a review that found nothing and a project&apos;s own recipes do not allow. A task run cut by quitting the editor still waits for the user.</drawback>
-    </alternative>
-    <alternative id="Survives a reload, otherwise judged, else run again">
-      A queued run&apos;s terminal is made one the editor brings back after a window reload, and the extension finds it again and reads its end as usual. A restart or a close of the editor still ends the run, and its action is then judged by the commits it left and the state they made: done where they show it, and otherwise put back to waiting and run again from its first line.
-      <advantage>No reload, restart, or close holds a row, and the commonest of them, the reload, does not even interrupt the run.</advantage>
-      <drawback>Two mechanisms have to be built and kept, finding a run again through the editor&apos;s persistent terminal sessions and a test of being done for each action, and after a restart work that leaves no commit is repeated unasked, on whatever uncommitted edits the cut session left. It also needs the action&apos;s typed text to be kept.</drawback>
-    </alternative>
-    <alternative id="Survives a reload, otherwise continued at the cut line">
-      A queued run&apos;s terminal is made one the editor brings back after a window reload, and the extension finds it again and reads its end as usual. A restart or a close of the editor still ends the run, and from a lasting record the runner leaves of its finished lines the queue then counts it as done where all had finished, or starts it again at the line that was cut.
-      <advantage>A reload costs nothing and a restart costs at most the one session that was going, for every recipe alike.</advantage>
-      <drawback>It asks for the most new parts short of a run apart from the editor: finding a run again through the editor&apos;s persistent terminal sessions, a lasting record of finished lines, and starting a recipe partway. The cut line is still repeated unasked on the uncommitted edits its first try left.</drawback>
-    </alternative>
-    <alternative id="Outlives the editor">
-      A queued run is started apart from the editor, in a process with a terminal of its own that the editor&apos;s terminal only shows, so it goes on through a window reload, a restart, and a close. When the project is next open the extension shows the run again or reads the end it wrote meanwhile. Only a run that a shutdown or a crash of the machine ended has no end to read, and its action is counted as stopped.
-      <advantage>No work is lost to the editor at all: a task run of many hours goes on overnight with the editor closed, and its end is known from the run&apos;s own report rather than guessed.</advantage>
-      <drawback>It is the largest change: the runner reads the terminal&apos;s keys, reopens a stopped task as an interactive session, and asks after an interrupt, so it needs a terminal that outlasts the editor, which means a tool such as tmux the user must have or one written for the extension, working on every system it supports. A run also goes on spending and committing after the user has closed the editor to end it, and a task that needs the user waits with nothing in the editor to tell so.</drawback>
-    </alternative>
-  </open-question>
   <open-question id="Starting and pausing">
     <question>Is the queue always running, so that an added action whose waits are done starts at once, or does the user start it after lining the work up and can pause it again, and if so for the whole queue or for each row?</question>
     <applied-principle>Goal&apos;s wording is the bar</applied-principle>
@@ -109,7 +48,6 @@
     <question>When the editor comes back after a reload, a restart, or a close with actions still waiting in the queue, does the queue go on by itself as soon as the project is open, or does it stay at rest until the user sets it going again?</question>
     <applied-principle>Goal&apos;s wording is the bar</applied-principle>
     <applied-principle>A person&apos;s own work survives</applied-principle>
-    <depends-on question="Run cut off by a reload" option="Dies with the editor, counted as stopped"/>
     <depends-on question="Starting and pausing" option="Always running, whole pause"/>
     <recommendation option="Goes on by itself">The queue is not to wait for the user outside a task, so a reload or an update must not end a series in silence; the row whose run was cut off stays held, only rows that do not depend on it go on, and a user who wants nothing to start on the next opening pauses the queue, which stays paused.</recommendation>
     <alternative id="Goes on by itself">
