@@ -840,6 +840,46 @@
   </open-question>
   <open-question id="Claude Desktop variants queued">
     <question>A variant whose last line is sent to Claude Desktop opens a session there whose end the extension never learns of, so the queue cannot tell when such an action is done. Can such a variant be queued, and if so when does the queue go on to the action behind it?</question>
+    <alternative id="Not queueable">
+      A variant whose last line goes to Claude Desktop cannot be queued. The queue leaves it out of the variants it offers, as a page already leaves out a variant on a disabled harness, and an action whose selected variant is such a one is queued only once another variant is chosen for it. Started by hand, the variant is sent to Claude Desktop as today.
+      <advantage>Every queued action has an end the extension knows, so the queue needs no second way of telling that an action is done. No shipped variant goes to Claude Desktop, so nothing is lost with the recipes as they come.</advantage>
+      <drawback>A user who has set an action to Claude Desktop must choose or make a terminal variant before queueing it. If a queued action&apos;s variant or lines are read only when its turn comes, a variant switched to Claude Desktop after the queueing must still be caught then, which depends on what is settled about the variant a queued action runs.</drawback>
+    </alternative>
+    <alternative id="Run in a terminal, interactive">
+      The variant can be queued, but the queue does not send its last line to Claude Desktop. The whole variant runs in a VS Code terminal as one tracked chain, its last line&apos;s opening word replaced by `claude`, as the extension already does for a prompt past Claude Desktop&apos;s length limit. The queue goes on when that run ends, which is when the user leaves the interactive session.
+      <advantage>Any such variant can be queued with a true, tracked end, using a rewrite the extension already has (`desktopFallbackLine`) and the run handling every other action takes.</advantage>
+      <drawback>The user asked for Claude Desktop and gets a terminal, and the row stands still until they leave the session, even where the skill needed nobody. It is viable only if actions holding an interactive line can be queued at all, which is a question of its own.</drawback>
+    </alternative>
+    <alternative id="Run in a terminal, headless">
+      The variant can be queued, but the queue does not send its last line to Claude Desktop. The whole variant runs in a VS Code terminal as one tracked chain, its last line rewritten as a headless Claude Code line, and the queue goes on when that run finishes. A line that needs a conversation, such as a discussion&apos;s, has no headless form and is not queued this way.
+      <advantage>The action runs unattended with a known end, so the row goes on without the user, as the goal asks of everything but a task that requires their presence.</advantage>
+      <drawback>It changes more than the place the line runs in: the session runs with nobody able to step in and with permissions bypassed, where the user had picked an open session. The rewrite from a Claude Desktop line to a headless one does not exist today, and the line carries no model or effort, so these must come from somewhere or be left to Claude Code&apos;s defaults.</drawback>
+    </alternative>
+    <alternative id="Sent, go on at once">
+      The variant can be queued and its last line is sent to Claude Desktop. The queue counts the action as done as soon as the send went out, its earlier lines having finished first, and starts the action behind it. A send the opener reports as failed counts as a stopped action.
+      <advantage>It matches how the extension treats such an action today, a send with nothing held behind it, so it needs no new tracking and never keeps a row standing.</advantage>
+      <drawback>It breaks the rule that the actions of one idea or mission run one after another: the next action starts while the Claude Desktop session is still working on the same files, so a queued Finish mission could start before the tasks sent ahead of it are done and stop on them.</drawback>
+    </alternative>
+    <alternative id="Sent, held until marked done">
+      The variant can be queued and its last line is sent to Claude Desktop. The row then waits, shown as waiting for the user, and goes on only when the user marks the action as done in VS Code.
+      <advantage>It keeps the order within the row for every action, a discussion that leaves no commit included, and the one who judges the session over is the one who sees it.</advantage>
+      <drawback>The queue waits for the user at an action that is no task requiring their presence, against the goal&apos;s rule, and a row left unattended stands still until they come back to mark it, however long ago the session ended.</drawback>
+    </alternative>
+    <alternative id="Sent, held until its commit lands">
+      The variant can be queued and its last line is sent to Claude Desktop. The row waits until the commit that the line&apos;s skill makes on success stands in the git log for that mission or idea, such as `Mission-finish: &lt;path&gt;`, `Task-derivation:`, or `Manual-answer:` with the question&apos;s Short Title, and then goes on by itself. Where the skill leaves no commit that tells its end, or none landed, the user marks the action as done.
+      <advantage>The user keeps Claude Desktop and the row still goes on unattended in the usual case. The signal is the project&apos;s own record, which the task run already relies on when it waits for a task&apos;s `Task-completion:` commit.</advantage>
+      <drawback>The extension must hold a map from each skill to its closing commit and follow the plugin&apos;s changes to it. A session that stopped, or a skill that had nothing to do and committed nothing, looks the same as one still working, so the row then stands until the user marks it.</drawback>
+    </alternative>
+    <alternative id="Sent, held until its session&apos;s turn ends">
+      The variant can be queued and its last line is sent to Claude Desktop. The extension then finds the transcript that session writes under `~/.claude/projects/`, by the prompt it sent and the time of the send, and the row goes on once the transcript shows the session&apos;s turn ended. Where no transcript is found, the user marks the action as done.
+      <advantage>It gives the extension an end for any skill, one that commits nothing included, with no user needed and no map of commits. A Claude Desktop session on this project did leave such a transcript, ending in a turn-end record, and the extension already reads transcripts there for its Show thinking window.</advantage>
+      <drawback>It rests on a file format and a place that Claude Desktop does not promise, and must guess which session is the one it sent. A turn&apos;s end is not success: a session that ended its turn on a question or a stop reads as done, and a discussion reads as done after its first reply.</drawback>
+    </alternative>
+    <alternative id="Sent, only as the last action">
+      The variant can be queued only where nothing follows it: as the last action of its row, with no other row waiting for it. Its last line is sent to Claude Desktop when its turn comes, and the row ends with the send. The queue takes no further action behind it until the user removes it or counts it as done.
+      <advantage>The question of when to go on never arises, yet a row can prepare a mission unattended and end by opening its last step in Claude Desktop, ready for the user.</advantage>
+      <drawback>It adds a rule of place that no other action has, which the window must enforce on every add, move, and wait, and it does not serve a series carried through several missions, where nearly every action has another behind it.</drawback>
+    </alternative>
   </open-question>
   <open-question id="Variant of a queued action">
     <question>Each action has variants, the one its button runs is remembered per mission or per project, and a variant&apos;s lines can be edited in the Settings window at any time. Which variant does a queued action run: the one chosen as it was queued, kept with the action, or the one selected for that action when its turn comes, and are the variant&apos;s lines those of the queueing or those that stand at the start?</question>
