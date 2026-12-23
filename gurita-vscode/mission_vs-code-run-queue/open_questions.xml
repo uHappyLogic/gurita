@@ -4,6 +4,41 @@
   </open-question>
   <open-question id="Ends of a wait">
     <question>The queue&apos;s window marks where one row, an idea&apos;s or a mission&apos;s, waits for another. Between what does such a wait hold: one whole row and another whole row, or one chosen action and one chosen action of the other row, so that a mission can be promoted and reviewed while another&apos;s tasks are completed and only its Derive and complete tasks waits for the other&apos;s Finish mission?</question>
+    <alternative id="Row waits for row">
+      Both ends of a wait are whole rows: no action of the waiting row starts until every action queued on the other row is done, those added to it later included.
+      <advantage>It is the simplest wait to set, draw, and read: one mark between two lanes says that one idea or mission comes after another, which is all a strictly ordered series of ideas needs.</advantage>
+      <drawback>A waiting mission cannot be promoted or reviewed while the other&apos;s tasks are completed, a use the goal names. The user would have to leave the wait out and queue the task work by hand later.</drawback>
+    </alternative>
+    <alternative id="Row waits for action">
+      The waiting end is a whole row, the other end one chosen action of the other row: nothing in the waiting row starts until that one action is done, whatever stands behind it in the other row.
+      <advantage>A row can start as soon as the step it needs is over, such as another idea&apos;s Promote to mission, without waiting for the rest of a long row, while the waiting side stays one mark at the row&apos;s start.</advantage>
+      <drawback>The waiting row is still held as a whole, so its promotion and review cannot go ahead while only its Derive and complete tasks waits for the other&apos;s Finish mission.</drawback>
+    </alternative>
+    <alternative id="Action waits for row">
+      The waiting end is one chosen action, the other end a whole row: the actions ahead of the chosen one run freely, and it and those behind it start only once every action queued on the other row is done, those added to it later included.
+      <advantage>The next mission can be prepared while another&apos;s tasks are completed, with only one action to pick per wait, and the wait keeps holding when actions are added to the other row.</advantage>
+      <drawback>The wait ends when the other row runs out of actions, not when the needed step is done. If Finish mission was not queued there, the waiting action starts while the other mission still holds the scope, and an action unrelated to the wait prolongs it.</drawback>
+    </alternative>
+    <alternative id="Action waits for action">
+      Both ends are single chosen actions: the chosen action, and with it those behind it in its row, starts only once the one chosen action of the other row is done. Everything ahead of it runs freely, and a whole row is made to wait by choosing its first action.
+      <advantage>It expresses every use the goal names with one kind of wait, exactly at the points that matter: a mission is promoted and reviewed beside another&apos;s task work, and only its Derive and complete tasks waits for the other&apos;s Finish mission.</advantage>
+      <drawback>Every wait takes two picks and is tied to two particular boxes, so removing, moving, or inserting an action can leave it without an end or at the wrong place. Crossed waits between two rows can also block each other, which the queue must detect or refuse.</drawback>
+    </alternative>
+    <alternative id="Row or action at each end">
+      Each end of each wait is set by the user to a whole row or to one chosen action, so all four pairings are available side by side. An end set to a row covers the actions added to that row later, an end set to an action only that action.
+      <advantage>A plain series is set up row to row in one step and stays right as rows grow, while an overlap such as preparing one mission during another&apos;s task work can still be set precisely.</advantage>
+      <drawback>Two meanings of a wait must be told apart in the window, in the stored queue, and in the tests, and the user must know which one a mark stands for. It is the most to build, and blocked circles can arise across both kinds.</drawback>
+    </alternative>
+    <alternative id="Task work waits for finish">
+      The user links whole rows, saying only that one comes after the other, and the queue places the ends itself at fixed points: the waiting row runs up to its first action that needs the mission&apos;s scope, such as Derive and complete tasks, and that action waits for the other mission&apos;s Finish mission. Other points cannot be chosen.
+      <advantage>One link per pair of rows gives the overlap the goal asks for with no action to pick, at the same points where the plugin&apos;s scope gate already keeps two missions&apos; task work apart.</advantage>
+      <drawback>It fits only this one dependency. A user who wants the next idea promoted or reviewed only after the other mission is finished, so that it builds on the finished work, cannot say so, and a row holding no Finish mission or no task work gives the link no end.</drawback>
+    </alternative>
+    <alternative id="Action waits for a state">
+      The waiting end is one chosen action, and the other end is no queued action but a state the other idea or mission must have reached, such as promoted, tasks completed, or finished, read from its files and commits, whether the queue, a run started by hand, or a terminal brought it there.
+      <advantage>The wait holds for what is really needed, so it survives changes to the other row, works when Finish mission is not queued or is run by hand, and can be judged anew after a reload.</advantage>
+      <drawback>Only steps that leave a recognisable state can be waited for, which leaves out one review round among several or an idea&apos;s review. The queue needs its own check for each state, and a wait for a state nothing queued will bring about can stand forever without the window showing why.</drawback>
+    </alternative>
   </open-question>
   <open-question id="Held scope at start">
     <question>Deriving and completing a mission&apos;s tasks stops when another started mission holds an overlapping scope, which it does until its Finish mission commit lands. When a queued action&apos;s turn comes while its mission&apos;s scope is held that way, does the queue keep the action waiting until the scope is free, or start it and let it stop?</question>
