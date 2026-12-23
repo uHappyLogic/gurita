@@ -743,7 +743,9 @@ directory is taken away. The extension's note of the run is so split in two: the
 released from its run at the signal, while its terminal stays noted, in memory only, as the
 mission's waiting terminal until it closes, by the keypress the runner waits for or by your
 closing it. Start a new run of that mission while that terminal still waits and the extension
-first closes it for you, ending the waiting, and then starts the new run in a terminal of its own.
+first closes it for you, ending the waiting, and then starts the new run in a terminal of its own; a
+run the queue starts leaves it open, the waiting ended all the same, where it is the terminal the
+panel shows.
 A chain whose run is followed by another, as **Derive and complete tasks** is followed by its
 Auto-assign step and its task run, is not drawn ended between them: the run that follows takes the
 mission over before the one it follows is released, so the page shows the action running from the
@@ -1031,7 +1033,7 @@ no idea to belong to when it starts, so it belongs to nothing.
   released the moment that file stands, finished or stopped, its terminal still open or not. A
   terminal closed before the file stands ends the run too, as stopped. Start another run of the idea
   while the ended run's terminal still waits for a keypress and the extension closes that terminal
-  first.
+  first, unless the queue starts the run and that terminal is the one the panel shows.
 - **The run-end notification.** A run holding a headless line, such as a review pass or the promotion,
   notifies its end as a mission's run does, naming the idea by its title, while the idea's window is
   not the active editor or the VS Code window is not focused; its one button, **Open idea**, opens that

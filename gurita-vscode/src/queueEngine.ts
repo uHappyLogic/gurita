@@ -12,7 +12,8 @@
 // Auto-assign take their tasks from the session's live read. An action is marked running in the
 // stored queue before its run starts, so none is ever started twice, and done or stopped from its
 // run's end as `runs.ts` tells it, by the one `SubjectRun` both are told with. One whose run could
-// not be started is marked stopped, with the reason told as the button tells it. A pause holds back
+// not be started is marked stopped, with the reason told as the button tells it. The terminal of a run
+// started here, and of every run following it, is not shown by itself (`quiet`). A pause holds back
 // starts alone: `dueActions` gives none, and the ends of the runs going are marked all the same.
 
 import * as vscode from 'vscode';
@@ -42,6 +43,7 @@ export function registerQueueEngine(context: vscode.ExtensionContext): SubjectRu
   const look = (): void => void advance(context);
   context.subscriptions.push(onQueueChanged(look), onSessionRead(look), onStartingSelection(look));
   return {
+    quiet: () => starting !== undefined,
     started: (run) => {
       if (starting !== undefined) {
         queuedRuns.set(run, starting);

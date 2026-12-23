@@ -24,7 +24,9 @@
 // fallback, a click that still reaches the extension for that mission starts nothing and queues
 // nothing, shows a notification, and reveals that run's terminal. Each time a mission's window
 // becomes the active editor while that mission's run is going, that run's terminal is brought
-// forward without taking the focus. A run that opens a new idea, or
+// forward without taking the focus. A run is shown as it starts, save one the queue starts and the
+// runs following it, whose terminals are created in the panel and never shown by themselves
+// (`SubjectRunListener.quiet`). A run that opens a new idea, or
 // bootstraps the workflow, belongs to nothing and is refused for nothing. A run started on an idea that already exists,
 // the promotion included, is held under the idea's path exactly as a mission's is under the
 // mission's, in a note of its own (`ideaHolding`), so no reader of the missions' runs is told of it:
@@ -66,7 +68,9 @@
 // file or Auto-assign's result file, is looked at first and what it leads to is done, so a run
 // following the chain takes the mission's note over before the chain is released and the mission
 // is never drawn idle between them. A new run of a mission started while its waiting terminal is
-// still open disposes of that terminal first, ending the waiting, and then starts. A run's end is
+// still open disposes of that terminal first, ending the waiting, and then starts; a run the queue
+// starts ends the waiting too but leaves the terminal open where it is the one the panel shows
+// (`disposeWaiting`). A run's end is
 // otherwise its terminal's close, which ends the waiting too: a run that ended without the file
 // standing (one the person killed, or one whose file's directory could not be made, which starts
 // without the option), and a run belonging to no mission. At that close the extension re-reads the
@@ -511,6 +515,8 @@ interface SubjectEntry {
   took?: Promise<boolean>;
   /** Set once another run follows this one, whose end is then the one told. */
   followed?: true;
+  /** Set for a run whose terminal is not shown by itself (`SubjectRunListener.quiet`), and for every run following it. */
+  quiet?: true;
 }
 
 /** Each run of a mission or an idea by its terminal (`SubjectEntry`). */
@@ -679,6 +685,12 @@ export interface SubjectRunEnd extends Omit<RunEnd, 'outcome'> {
 
 /** What is told each run of a mission or an idea, by its subject. */
 export interface SubjectRunListener {
+  /**
+   * Asked as a run starts, before its terminal is created and not for a run following another, whether
+   * the terminal panel, the terminal it shows, and the focus are to stay as they are, for that run and
+   * every run following it. Left out, every run's terminal is shown as it starts.
+   */
+  quiet?: () => boolean;
   /** Called once a run's terminal is created and its note held, not for a run following another. */
   started: (run: SubjectRun) => void;
   /**
@@ -1023,16 +1035,19 @@ async function endRun(terminal: vscode.Terminal): Promise<void> {
 /**
  * Disposes of the terminal of the mission or the idea `subject` that waits after its run's end
  * signal, when it has one other than `follows`, ending its run as its close does, before a new run
- * of it starts.
+ * of it starts. Where that new run is `quiet`, a waiting terminal that is the one the panel shows is
+ * left open until the user closes it, since taking it away would show another or close the panel.
  */
-function disposeWaiting(subject: RunSubject, follows?: vscode.Terminal): void {
+function disposeWaiting(subject: RunSubject, follows: vscode.Terminal | undefined, quiet: boolean): void {
   const { holding, path: held } = heldUnder(subject);
   const waiting = holding.runs.waiting(held);
   if (waiting === undefined || waiting === follows) {
     return;
   }
   closeRun(waiting);
-  waiting.dispose();
+  if (!quiet || vscode.window.activeTerminal !== waiting) {
+    waiting.dispose();
+  }
 }
 
 /** The paths of the missions with a running runner, sorted. */
@@ -1676,7 +1691,8 @@ function terminalIcon(context: vscode.ExtensionContext, subject: RunSubject | un
  * with the step the `stage` listener gives for the action `recipe` and, beside it, the run's note:
  * the note of the run of `follows`, when given and noted, and otherwise the action `recipe`, the
  * variant named `variant` when given, and the moment now. Calls `held` with it, when given, before
- * the `started` listener is told, so what it notes is posted with the run's start, and shows it.
+ * the `started` listener is told, so what it notes is posted with the run's start, and shows it,
+ * unless the `runs` listener has the run, or the one it follows, stay `quiet`.
  * A run of a mission first disposes of that mission's waiting terminal, unless it is the one of
  * `follows` (`disposeWaiting`), and is handed `--end-file` naming a new end signal's file, looked
  * for as a chain's finished file is (`watchFile`), the run ended at once when it stands (`endRun`)
@@ -1713,8 +1729,10 @@ function launch(
   const mission = typeof subject === 'string' ? subject : undefined;
   const under = subject === undefined ? undefined : heldUnder(subject);
   const holding = under?.holding ?? missionHolding;
+  const before = about.follows === undefined ? undefined : subjectRuns.get(about.follows);
+  const quiet = under !== undefined && (about.follows === undefined ? listeners?.runs?.quiet?.() === true : before?.quiet === true);
   if (subject !== undefined && under !== undefined) {
-    disposeWaiting(subject, about.follows);
+    disposeWaiting(subject, about.follows, quiet);
     if (about.follows === undefined) {
       holding.lastRuns.delete(under.path);
       const history = listeners?.history;
@@ -1760,11 +1778,10 @@ function launch(
     if (title !== undefined) {
       notifying.set(terminal, title);
     }
-    const before = about.follows === undefined ? undefined : subjectRuns.get(about.follows);
     if (before !== undefined) {
       before.followed = true;
     }
-    subjectRuns.set(terminal, { run: before?.run ?? { subject: subject as RunSubject }, ...(about.rule === undefined ? {} : { rule: about.rule }) });
+    subjectRuns.set(terminal, { run: before?.run ?? { subject: subject as RunSubject }, ...(about.rule === undefined ? {} : { rule: about.rule }), ...(quiet ? { quiet } : {}) });
     runNames.set(terminal, recipe);
     notes.set(terminal, followedNote ?? { recipe, ...(about.variant === undefined ? {} : { variant: about.variant }), started: Math.floor(Date.now() / 1000) });
   }
@@ -1824,7 +1841,9 @@ function launch(
     sessionReads.set(terminal, readStepSessions(terminal, steps, stepLines(args)));
   }
   held?.(terminal);
-  terminal.show();
+  if (!quiet) {
+    terminal.show();
+  }
   listeners?.started();
   if (reported !== undefined) {
     reporting?.started(reported);

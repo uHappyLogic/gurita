@@ -1,11 +1,5 @@
 # TASKS TODO
 
-## Keep A Queued Run's Terminal Back
-
-A run the queue starts never shows its terminal by itself: the terminal panel, the terminal shown in it, and the keyboard focus stay as they are, so the queue can work while the user does something else. The terminal is listed in the panel under its usual name, icon, and colour and comes forward when the user picks it there or clicks Show terminal on the page of its mission or idea, a mission's also without the focus when its window next becomes the active editor, and a run started by hand shows its terminal as today. Verified by run tests against the `vscode` stub.
-
----
-
 ## Count Hand Runs Into Their Row
 
 A run started by hand on a row's mission or idea counts as part of that row from its start, whichever action it is and whether it began before or after the waiting actions were queued: the row's next action starts once it has finished, and an end that would hold the row for a queued run holds it here too, so nothing queued builds on a step that failed. On a row already held by a stopped action a hand run leaves that action as it is, however it ended, the row and the rows waiting for it staying held until the user picks Run again, Count as done, or Remove on the stopped action, and under a paused queue a hand run still starts at once while the row's waiting actions stay back until the queue is resumed. Verified by engine tests against the `vscode` stub.

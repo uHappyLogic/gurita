@@ -24,7 +24,12 @@ interface StubTerminal {
   args: string[];
   env: Record<string, string>;
   exitStatus?: { code: number | undefined; reason: number };
-  show(): void;
+  /** What it was created with beside its name, arguments, and environment. */
+  options: { iconPath?: { id: string }; color?: { id: string }; hideFromUser?: boolean };
+  /** The `preserveFocus` argument of every `show` call, in order. */
+  shows: (boolean | undefined)[];
+  disposed: number;
+  show(preserveFocus?: boolean): void;
   dispose(): void;
 }
 /** The terminals created since the last test began, in order. */
@@ -32,6 +37,8 @@ const terminals: StubTerminal[] = [];
 let closeTerminal: ((terminal: StubTerminal) => void) | undefined;
 /** What each window's page posts to the extension, by the window's view type. */
 const receivers = new Map<string, (message: unknown) => void>();
+/** Tells each window that it became the active editor, by the window's view type. */
+const activations = new Map<string, () => void>();
 const errors: string[] = [];
 const notices: string[] = [];
 /** The labels the next QuickPicks are answered with. */
@@ -68,8 +75,9 @@ const stub = {
   },
   window: {
     state: { focused: true },
+    activeTerminal: undefined as StubTerminal | undefined,
     createWebviewPanel(viewType: string): unknown {
-      return {
+      const panel = {
         visible: true,
         active: true,
         reveal(): void {},
@@ -83,15 +91,28 @@ const stub = {
           },
           postMessage: () => Promise.resolve(true),
         },
-        onDidChangeViewState: () => disposable,
+        onDidChangeViewState: (listener: (event: unknown) => void) => {
+          activations.set(viewType, () => listener({ webviewPanel: panel }));
+          return disposable;
+        },
         onDidDispose: () => disposable,
         dispose(): void {},
       };
+      return panel;
     },
     registerWebviewPanelSerializer: () => disposable,
     createTreeView: () => ({ ...disposable, message: undefined }),
-    createTerminal(options: { name: string; shellArgs?: string[]; env?: Record<string, string> }): StubTerminal {
-      const terminal = { name: options.name, args: options.shellArgs ?? [], env: options.env ?? {}, show(): void {}, dispose(): void {} };
+    createTerminal({ name, shellArgs, env, ...options }: { name: string; shellArgs?: string[]; env?: Record<string, string> }): StubTerminal {
+      const terminal: StubTerminal = {
+        name,
+        args: shellArgs ?? [],
+        env: env ?? {},
+        options,
+        shows: [],
+        disposed: 0,
+        show: (preserveFocus) => void terminal.shows.push(preserveFocus),
+        dispose: () => void (terminal.disposed += 1),
+      };
       terminals.push(terminal);
       return terminal;
     },
@@ -119,6 +140,7 @@ const load = Module._load;
 Module._load = (request, parent, isMain) => (request === 'vscode' ? stub : load(request, parent, isMain));
 const extension = require('../extension') as typeof import('../extension');
 const { openQueue } = require('../queueWindow') as typeof import('../queueWindow');
+const { openIdeaWindow } = require('../ideaWindow') as typeof import('../ideaWindow');
 const pane = require('../pane') as typeof import('../pane');
 const runs = require('../runs') as typeof import('../runs');
 const model = require('../queue') as typeof import('../queue');
@@ -232,9 +254,12 @@ const setPaused = (paused: boolean) => receivers.get('gurita.queue')?.({ type: '
 
 /** Lays `rows` as the whole stored queue, paused, and resumes it from the window, every run of an earlier test closed. */
 async function begin(...rows: import('../queue').QueueRow[]): Promise<void> {
+  // Emptied first, so that nothing an earlier test left waiting starts as its runs close.
+  stored.set(model.QUEUE_KEY, { paused: true, rows: [] });
   terminals.splice(0).forEach((terminal) => closeTerminal?.(terminal));
   await calm();
   terminals.length = errors.length = notices.length = 0;
+  stub.window.activeTerminal = undefined;
   stored.set(model.QUEUE_KEY, { paused: true, rows });
   setPaused(false);
 }
@@ -443,4 +468,104 @@ test('nothing starts while the queue cannot be kept', async () => {
   await until(() => errors.length > 0, 'the failure is told');
   failing = false;
   assert.deepStrictEqual([errors[0], states().i1, terminals.length], ['The queue could not be kept: the disk is full', 'waiting', 3]);
+});
+
+/** How often each terminal created since the test began was shown. */
+const shown = () => terminals.map((each) => each.shows.length);
+
+test('no run the queue starts shows its terminal, which is listed as one started by hand is, while one started by hand is shown', async () => {
+  fs.writeFileSync(path.join(root, ALPHA, 'TASKS_TODO.md'), taskList('Build It'));
+  await begin(row(ALPHA, act('a1', 'Complete tasks', 'per-task assignment')), row(BETA, act('b1', ...REVIEW), act('b2', ...FINISH)), row(IDEAS[0], act('i1', ...REVIEW_IDEA)));
+  await until(() => terminals.length === 3, 'the three rows started');
+  endRun(BETA);
+  await until(() => states().b2 === 'running', 'the second action started');
+  const queued = [...terminals];
+  assert.deepStrictEqual(shown(), [0, 0, 0, 0]);
+
+  runs.startChain(context, root, { idea: IDEAS[1] }, 'By hand', ['echo one'], {});
+  assert.deepStrictEqual(terminals.at(-1)?.shows, [undefined], 'a run started by hand meanwhile is shown, with the focus');
+  endRun(BETA);
+  await until(() => states().b2 === 'done', 'the row is done');
+  runs.startChain(context, root, BETA, 'Finish mission', ['echo one'], {});
+  const byHand = runOf(BETA);
+  assert.deepStrictEqual(byHand.shows, [undefined], 'and so is one following a queued run on the same mission');
+  assert.strictEqual(byHand.name, queued[3].name);
+  assert.deepStrictEqual(queued[3].options, byHand.options, 'both are created alike');
+  assert.ok(byHand.options.iconPath !== undefined && byHand.options.color !== undefined);
+  assert.ok(queued.every((each) => each.options.hideFromUser === undefined && each.shows.length === 0));
+  fs.writeFileSync(path.join(root, ALPHA, 'TASKS_TODO.md'), taskList());
+});
+
+test('the Auto-assign step and the task run of a queued action show no terminal either, and those of a click do', async () => {
+  const chain = ['Derive and complete tasks', 'answer, derive, assign, complete'] as const;
+  fs.writeFileSync(path.join(root, ALPHA, 'TASKS_TODO.md'), taskList('Build It'));
+  fs.writeFileSync(GUIDELINE, 'Give it to anyone.\n');
+  /** Lets the chain of `ALPHA` finish, and then its Auto-assign step with a task taken. */
+  const goOn = async (): Promise<void> => {
+    fs.writeFileSync(option(terminals[0], '--finished-file'), '');
+    endRun(ALPHA);
+    await until(() => terminals.length === 2, 'the Auto-assign step followed');
+    const [, assign] = terminals;
+    const [harness, model] = assign.args.slice(assign.args.indexOf('--model') + 1);
+    const effort = assign.args[assign.args.findIndex((each, at) => each === '--effort' && assign.args[at + 1] === harness) + 2];
+    fs.writeFileSync(option(assign, '--result-file'), JSON.stringify({ taken: [{ title: 'Build It', harness, model, effort }], left: [], refused: [], line_failure: null }));
+    endRun(ALPHA);
+    await until(() => terminals.length === 3, 'the task run followed');
+    assert.deepStrictEqual(terminals.map((each) => each.args[1]), ['chain', 'assign', 'loop']);
+  };
+  await begin(row(ALPHA, act('a1', ...chain)));
+  await until(() => terminals.length === 1, 'the chain started');
+  await goOn();
+  assert.deepStrictEqual(shown(), [0, 0, 0]);
+
+  await begin();
+  pane.openMissionWindow(context, ALPHA);
+  receivers.get('gurita.mission')?.({ type: 'ready' });
+  await calm();
+  const entry: Parameters<typeof pane.runListed>[3] = { kind: 'runnable', name: chain[0], group: 'shipped', lines: ['echo one'], endsInTaskRun: true };
+  assert.strictEqual(pane.runListed(context, root, ALPHA, entry, chain[1]), undefined);
+  await goOn();
+  assert.deepStrictEqual(shown(), [1, 1, 1]);
+  fs.rmSync(GUIDELINE);
+  fs.writeFileSync(path.join(root, ALPHA, 'TASKS_TODO.md'), taskList());
+});
+
+test("a queued run's terminal comes forward on Show terminal, and a mission's without the focus as its window becomes the active editor", async () => {
+  await begin();
+  pane.openMissionWindow(context, ALPHA);
+  receivers.get('gurita.mission')?.({ type: 'ready' });
+  openIdeaWindow(context, IDEAS[0]);
+  receivers.get('gurita.idea')?.({ type: 'ready' });
+  await calm();
+  await begin(row(ALPHA, act('a1', ...REVIEW)), row(IDEAS[0], act('i1', ...REVIEW_IDEA)));
+  await until(() => terminals.length === 2, 'both rows started');
+  await calm();
+  assert.deepStrictEqual(shown(), [0, 0], 'the open windows bring nothing forward by themselves');
+  activations.get('gurita.mission')?.();
+  assert.deepStrictEqual(runOf(ALPHA).shows, [true]);
+  receivers.get('gurita.mission')?.({ type: 'showTerminal', mission: ALPHA });
+  assert.deepStrictEqual(runOf(ALPHA).shows, [true, undefined]);
+  receivers.get('gurita.idea')?.({ type: 'showTerminal', idea: IDEAS[0] });
+  assert.deepStrictEqual(runOf(IDEAS[0]).shows, [undefined]);
+});
+
+test("a queued run leaves the ended run's terminal open where the panel shows it, and takes any other away as a click does", async () => {
+  await begin(row(ALPHA, act('a1', ...REVIEW), act('a2', ...FINISH), act('a3', ...FINISH)));
+  await until(() => terminals.length === 1, 'the row started');
+  const [read] = terminals;
+  stub.window.activeTerminal = read;
+  endRun(ALPHA);
+  await until(() => terminals.length === 2, 'the second one started');
+  assert.deepStrictEqual([read.disposed, runs.waitingMissions()], [0, []], 'left open, and no longer waiting');
+  endRun(ALPHA);
+  await until(() => terminals.length === 3, 'the third one started');
+  assert.deepStrictEqual(terminals.map((each) => each.disposed), [0, 1, 0]);
+  closeTerminal?.(read);
+  await calm();
+  assert.deepStrictEqual([states(), runs.runningMissions()], [{ a1: 'done', a2: 'done', a3: 'running' }, [ALPHA]], 'its later close ends nothing');
+  endRun(ALPHA);
+  await until(() => states().a3 === 'done', 'the row is done');
+  stub.window.activeTerminal = terminals[2];
+  runs.startChain(context, root, ALPHA, 'By hand', ['echo one'], {});
+  assert.strictEqual(terminals[2].disposed, 1, 'a run started by hand takes the shown one away as before');
 });
