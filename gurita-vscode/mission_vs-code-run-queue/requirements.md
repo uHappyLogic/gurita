@@ -192,5 +192,9 @@ The actions on a mission that a queued Promote to mission is still to make stand
 
 Nothing in the queue's window can be dragged. Each box carries small buttons or a menu that move its action earlier or later in its row and set or remove what it waits for, the other end of a wait being picked from a list that names its mission or idea beside the action. The marks between rows are drawn by the window from the waits set and take no input themselves. Every arrangement therefore works by keyboard.
 
+### Content of an action box
+
+A box holds the action's name, its state, the shortened subject where it has one (the question's Short Title and Alternative Id, or the typed text's opening words), and one further line that follows the state: the variant's name while the action waits, the clock while it runs, with the task in flight during a task run, and the outcome once it has ended, such as the recipe line it stopped on. The variant's lines and the whole typed text stand in the hover text. Every box has the same short fixed shape, and the window has no details area.
+
 ## Out of Scope
 
