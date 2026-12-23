@@ -31,6 +31,8 @@ Beside carrying such a series through in its order, the queue is for these uses,
 
 - The queue belongs to the Gurita VS Code extension, and what is queued are the extension's actions on ideas and missions.
 - The author imagines a new window of the extension, holding the interface in which such work is queued.
+- The window lays the queue out in lanes: one row per idea or mission, holding its actions from left to right in their order, with a mark where one row waits for another. A position in a row tells order alone: there is no time scale, and a box's width tells no duration.
+- A row may grow quite long, and the window scrolls along it.
 - The queue supports planning the runs of two missions in parallel, where the missions do not depend on each other.
 - The actions within one idea or mission are always sequential.
 - The queue does not wait for the author, neither over the picks standing after **Review requirements** nor over the open questions of an idea it promotes. The one exception is a task that requires the author's presence: the author handles it through the interactive or Remote Control session, and the queue then progresses as normal.
