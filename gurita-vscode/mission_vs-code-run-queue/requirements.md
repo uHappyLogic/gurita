@@ -100,5 +100,9 @@ The queue offers every action of a row's idea or mission at any place in the row
 
 A Queue icon stands beside the Settings gear everywhere that gear stands in a title bar: in the side-bar view's, and in the editor title bar of every mission's and every idea's window. A Command Palette command opens the same single window. The window never opens by itself, also not when an action is queued.
 
+### Places to queue from
+
+What can be started from a spot can be queued from it. An action can be added inside the queue's window, from every action button of a mission's page and an idea's window, their question cards included, and from the side bar's rows for what those rows start today, which is the promotion on an idea's row. A mission's side-bar row, which starts no action today, gets none to queue.
+
 ## Out of Scope
 

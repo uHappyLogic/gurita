@@ -1,45 +1,4 @@
 <open-questions>
-  <open-question id="Places to queue from">
-    <question>Where can the user add an action to the queue: only inside the queue&apos;s own window, or also where actions are started today, on a mission&apos;s page, an idea&apos;s window, their question cards, and the side bar&apos;s rows?</question>
-    <applied-principle>One rule for every member</applied-principle>
-    <applied-principle>Goal&apos;s wording is the bar</applied-principle>
-    <recommendation option="Everywhere an action starts today">Several answers or inputs in one go, a use the goal names, are given where their question is read, and one rule for the whole extension, that what can be started from a spot can be queued from it, leaves no start surface behaving differently for the price of one side-bar entry.</recommendation>
-    <alternative id="Everywhere an action starts today">
-      An action can be added inside the queue&apos;s window, from every action button of a mission&apos;s page and an idea&apos;s window, their question cards included, and from the side bar&apos;s rows for what those rows start today: the promotion on an idea&apos;s row. A mission&apos;s row, which starts no action today, gets none to queue.
-      <advantage>One rule holds in the whole extension, that whatever can be started on an idea or a mission can be queued from the same spot, so no start surface is left behaving differently, and the rows add only one entry beside the existing Promote to Mission and Choose Promotion Variant.</advantage>
-      <drawback>It carries the full cost of a second way to act on every page button and adds a third surface to build, test, and describe for a single action, while the side bar still offers nothing for reviewing several ideas or queueing on a mission, which may read as a gap.</drawback>
-    </alternative>
-    <alternative id="Queue window only">
-      An action is added to the queue inside the queue&apos;s own window and nowhere else: there the user picks the idea or mission, the action, and, for an answer, an alternative, or an input, the open question or decision it is on. The mission&apos;s page, the idea&apos;s window, their question cards, and the side bar&apos;s rows get no way to add to the queue and keep starting actions at once.
-      <advantage>There is one place to learn and one code path that adds, the button of every page keeps its one meaning of starting a run, and the row, the order, and the waits are in view at the moment an action is added. It reaches every case, also an action the mission&apos;s page does not list yet, such as Finish mission while tasks remain, and a mission a queued promotion is still to make, which has no page.</advantage>
-      <drawback>Lining up several answers or inputs, one of the stated uses, is poorly served: the question&apos;s text, its alternatives, its recommendation, or an idea&apos;s samples stand on the cards of another window, and the input panel shows none of them, so the user goes back and forth between windows or the queue&apos;s window has to draw the questions a second time.</drawback>
-    </alternative>
-    <alternative id="Window and question cards">
-      An action can be added inside the queue&apos;s window and also from the cards of a mission&apos;s page and an idea&apos;s window, where Answer, Answer with this alternative, and Give input stand on a question or a decision. The recipe buttons of both windows, such as Review requirements and Promote to mission, and the side bar&apos;s rows get no way to add to the queue.
-      <advantage>Each answer or input is queued where the text it responds to is read, with the question, the alternative, or the sample taken from the card, while the workflow actions, which need nothing from the page, are lined up only where their order and waits are seen.</advantage>
-      <drawback>The same page then treats its buttons in two ways, the cards&apos; able to queue and the recipes&apos; only to start, which has to be learned, and queueing the next workflow action from the mission being read still means changing to the queue&apos;s window. How a card adds while a run goes depends on what action buttons do on a busy page.</drawback>
-    </alternative>
-    <alternative id="Window and both pages">
-      An action can be added inside the queue&apos;s window and from every action button of a mission&apos;s page and an idea&apos;s window, their question cards included. The side bar&apos;s rows get no way to add to the queue, and the promotion on an idea&apos;s row keeps starting at once.
-      <advantage>Every action offered on a page can be queued from the place where the user is reading its mission or idea, with the variant selected there and the question of its card already known, and both windows follow one rule for all their buttons.</advantage>
-      <drawback>Every button of two dense pages, which already carries a variant dropdown and a settings jump, needs a second way to act, and an action added there lands on its row with the queue&apos;s order and waits out of view. The pages cover only what they list, so later steps and missions not made yet still need the queue&apos;s window. How a button adds depends on what action buttons do on a busy page.</drawback>
-    </alternative>
-    <alternative id="Window and side-bar rows">
-      An action can be added inside the queue&apos;s window and from the row of any idea or mission in the side bar, through a menu entry that lets the user pick any queueable action of that idea or mission. The mission&apos;s page, the idea&apos;s window, and their question cards get no way to add to the queue.
-      <advantage>The side bar already lists every idea and mission beside whatever window is open, so the same action goes onto several of them quickly, such as Review idea on four ideas, without opening their windows, and the pages keep their buttons as they are.</advantage>
-      <drawback>It adds a surface where none stands today, since a mission&apos;s row starts no action, and still leaves answers and inputs away from the cards that show their questions: a pick list can name a question by Short Title but not show its text, alternatives, or samples.</drawback>
-    </alternative>
-    <alternative id="Window, question cards, and side-bar rows">
-      An action can be added inside the queue&apos;s window, from the question and decision cards of a mission&apos;s page and an idea&apos;s window, and from the row of any idea or mission in the side bar, through a menu entry that lets the user pick any queueable action. The recipe buttons of both windows get no way to add to the queue.
-      <advantage>It gives the two stated uses that suffer most from a single window their own short way, answers and inputs queued beside the text they respond to and one action put on several ideas from the list of them, without a second way to act on every recipe button.</advantage>
-      <drawback>The gap falls at the most used spot: a mission&apos;s workflow actions can be queued from its row and from the queue&apos;s window but not from the buttons that carry their names, which is hard to explain, and there are three surfaces to build and keep in step. How a card adds depends on what action buttons do on a busy page.</drawback>
-    </alternative>
-    <alternative id="Window, both pages, and full row menus">
-      An action can be added inside the queue&apos;s window, from every action button of a mission&apos;s page and an idea&apos;s window, their question cards included, and from the row of any idea or mission in the side bar, through a menu entry that lets the user pick any queueable action, also those the row does not start today.
-      <advantage>The user never has to change windows to queue something: a question is answered from its card, a workflow action is queued from its page, the same action is put on several ideas from the side bar, and a whole series is arranged in the queue&apos;s window.</advantage>
-      <drawback>It is the largest change to build, test, and describe, with every surface having to agree on the variant, the typed text, and where in the row an action lands, and the rows gain a picker of actions that both the queue&apos;s window and the pages already offer. How a page&apos;s button adds depends on what action buttons do on a busy page.</drawback>
-    </alternative>
-  </open-question>
   <open-question id="Finished work in the window">
     <question>What becomes of an action in the queue&apos;s window once its run has finished, and of a row once all its actions have, its mission&apos;s directory perhaps removed by Finish mission: do they stay shown as done, and until when, or do they leave the window at once?</question>
     <applied-principle>In sight, detail beside</applied-principle>
@@ -635,7 +594,6 @@
     <question>Today a mission&apos;s or an idea&apos;s page disables its action buttons while a run of it goes, and a start on it is refused. Once there is a queue, what does an action button do while a run of that mission or idea goes or actions of it wait in the queue: stay disabled, add its action to the end of the row, or, while nothing is running, start at once ahead of what is queued?</question>
     <applied-principle>One name, one meaning</applied-principle>
     <applied-principle>Goal&apos;s wording is the bar</applied-principle>
-    <depends-on question="Places to queue from" option="Everywhere an action starts today"/>
     <depends-on question="Interactive actions queued" option="Headless lines only"/>
     <recommendation option="Go ahead of the waiting actions">A button keeps one meaning, as soon as possible, whether or not a run goes, so answers given in a row during a run are recorded in the order of their clicks and before a waiting Derive and complete tasks sweeps in the standing picks; only a conversation&apos;s button stays disabled while a run goes, and the end of the row is reached in the queue&apos;s window.</recommendation>
     <alternative id="Go ahead of the waiting actions">
@@ -683,7 +641,6 @@
     <question>Is what is queued on a mission or an idea shown outside the queue&apos;s own window too, such as on its page&apos;s status area or its side-bar row, and if so what is shown there?</question>
     <applied-principle>In sight, detail beside</applied-principle>
     <applied-principle>Unused feature changes nothing</applied-principle>
-    <depends-on question="Places to queue from" option="Everywhere an action starts today"/>
     <recommendation option="Row count and page summary line">A click that queues has to be seen to have done so on the page it was made on, and a mission between two queued runs must not look idle in the side bar; one short line and one short count say both, and a mission or idea with nothing queued looks exactly as before.</recommendation>
     <alternative id="Row count and page summary line">
       The side-bar row carries the short count of waiting actions, listed in its hover text, and the page carries the one line at its status area naming the next action, how many stand behind it, and what it waits for.
