@@ -209,6 +209,51 @@
   </open-question>
   <open-question id="Going on after a stop">
     <question>Once a queued run has stopped and the actions behind it are held, how does its row get going again: does the queue ever run the stopped action again by itself, or does only the user set it going, and by which choices, such as running the action again, counting it as done, or removing it?</question>
+    <alternative id="User only: rerun whole or skip">
+      The queue never runs a stopped action again by itself. The stopped action offers two choices: Run again, which starts it from its first line, and Skip, which goes on without it, whether its work was done by hand or is given up. Either one sets the row going at once, and Skip also ends any wait another row has on that action.
+      <advantage>It is the smallest set that gets a row past every stop: Run again starts the action as any start does today, and Skip covers the stops a rerun can never pass, such as an answer whose question no longer stands or a mission already finished by hand.</advantage>
+      <drawback>A long chain repeats lines that had finished: Derive and complete tasks stopped in its task run derives the remaining list anew before it goes on. Skip cannot tell work done from work given up, so a row waiting for the skipped action is let go in both cases. A stop from a passing cause, such as a usage limit, holds the row until the user is back.</drawback>
+    </alternative>
+    <alternative id="User only: rerun rest or skip">
+      The queue never runs a stopped action again by itself. The stopped action offers two choices: Run again, which starts at the step that stopped (the chain&apos;s line, or the Auto-assign or task run step of Derive and complete tasks) and leaves out those that finished, and Skip, which goes on without it, whether its work was done by hand or is given up. Either one sets the row going at once, and Skip also ends any wait another row has on that action.
+      <advantage>Nothing that finished is paid for twice: a review chain stopped on its last of four sessions runs that one session, and a stopped task run goes on with the remaining tasks without a new derivation.</advantage>
+      <drawback>The extension can start a recipe only whole today, so it has to keep the stopped step and start from it, which an edit of the variant&apos;s lines in between can make wrong. Leaving out the earlier lines can also stop the rerun: a derive line stops on a question raised since, which the answer sweep before it might have closed. Skip cannot tell work done from work given up.</drawback>
+    </alternative>
+    <alternative id="User only: rerun whole, done, or remove">
+      The queue never runs a stopped action again by itself. The stopped action offers three choices: Run again, which starts it from its first line; Count as done, which marks it done, lets the row go on, and ends any wait another row has on it; and Remove, which takes it out and lets its own row go on, while a row that waited for it stays held until the user changes that wait.
+      <advantage>The user says what really happened, so giving up one mission&apos;s Finish mission does not let go a row that was lined up behind its being finished, while a finish done by hand does.</advantage>
+      <drawback>There are three choices to tell apart where two of them do the same within the action&apos;s own row, and the difference is worth having only as far as rows wait for single actions or for whole rows. A rerun repeats the chain lines that had finished, and a stop from a passing cause holds the row until the user is back.</drawback>
+    </alternative>
+    <alternative id="User only: rerun rest, done, or remove">
+      The queue never runs a stopped action again by itself. The stopped action offers three choices: Run again, which starts at the step that stopped and leaves out those that finished; Count as done, which marks it done, lets the row go on, and ends any wait another row has on it; and Remove, which takes it out and lets its own row go on, while a row that waited for it stays held until the user changes that wait.
+      <advantage>It gives the user the most exact control with nothing started unasked: finished steps are not repeated, and work done by hand is kept apart from work given up for the rows that wait.</advantage>
+      <drawback>It is the most to build and explain of the ways that leave every restart to the user: a start from a kept step that the extension lacks today and that an edited variant can make wrong, and three choices, two of them alike within the row. A stop from a passing cause still holds the row until the user is back.</drawback>
+    </alternative>
+    <alternative id="Timed rerun whole, then rerun or skip">
+      When a headless step stopped, the queue runs the action again by itself, from its first line, after a wait and a small fixed number of times; a run the user paused, closed, or left is never started again this way. Once those reruns are used up, or at any time before, the user has two choices: Run again, from the first line, and Skip, which goes on without the action and ends any wait another row has on it.
+      <advantage>A stop from a cause that passes with time, such as a usage limit or a lost connection, clears while the user is away, which the runner&apos;s own second run of a stopped line, made right away, does not achieve.</advantage>
+      <drawback>The end file names the line that stopped and not the cause, so stops that no wait mends, such as an open question before a derive, are run again too, each time with every earlier line of the chain, nobody watching, and the user hears of a real stop later. An unattended rerun of a chain opening with the answer sweep also records picks that the stopped run itself had just made.</drawback>
+    </alternative>
+    <alternative id="Timed rerun of rest, then rerun or skip">
+      When a headless step stopped, the queue runs the action again by itself, from the step that stopped, after a wait and a small fixed number of times; a run the user paused, closed, or left is never started again this way. Once those reruns are used up, or at any time before, the user has two choices: Run again, from the stopped step, and Skip, which goes on without the action and ends any wait another row has on it.
+      <advantage>A stop from a passing cause, such as a usage limit, clears while the user is away, and each attempt costs only the step that stopped, so a hopeless one is cheap.</advantage>
+      <drawback>It needs both a timer with a count per action and a start from a kept step, neither of which the extension has. The end file does not name the cause, so stops that no wait mends are tried again as well and reach the user later. Skip cannot tell work done from work given up.</drawback>
+    </alternative>
+    <alternative id="Timed rerun whole, then rerun, done, or remove">
+      When a headless step stopped, the queue runs the action again by itself, from its first line, after a wait and a small fixed number of times; a run the user paused, closed, or left is never started again this way. Once those reruns are used up, or at any time before, the user has three choices: Run again, from the first line; Count as done, which also ends any wait another row has on the action; and Remove, which lets its own row go on while a row that waited for it stays held until the user changes that wait.
+      <advantage>Passing causes clear unattended with every start being a plain start of the whole action, and for the stops that remain the user can keep work done by hand apart from work given up for the rows that wait.</advantage>
+      <drawback>Each unattended attempt repeats the chain&apos;s finished lines, its answer sweep included, also on stops that no wait mends, since the cause is not known. The user hears of a real stop later and then has three choices to tell apart, two of them alike within the row.</drawback>
+    </alternative>
+    <alternative id="Timed rerun of rest, then rerun, done, or remove">
+      When a headless step stopped, the queue runs the action again by itself, from the step that stopped, after a wait and a small fixed number of times; a run the user paused, closed, or left is never started again this way. Once those reruns are used up, or at any time before, the user has three choices: Run again, from the stopped step; Count as done, which also ends any wait another row has on the action; and Remove, which lets its own row go on while a row that waited for it stays held until the user changes that wait.
+      <advantage>It keeps a long unattended queue moving through the most stops: passing causes clear at the cost of one step, and every other stop has a choice that fits what the user did about it.</advantage>
+      <drawback>It is the largest build: a timer with a count per action, a start from a kept step, and three choices to explain. The cause of a stop is not known, so hopeless ones are tried again too, and the user hears of them later.</drawback>
+    </alternative>
+    <alternative id="Row is cleared and queued anew">
+      A stopped row is not set going again. The stopped action and those held behind it stay shown until the user clears the row, and the user sees to the cause, starts what is needed by hand or queues it, and lines the rest up anew. The queue runs nothing again by itself and offers no choice on the stopped action.
+      <advantage>It needs no state for going on and no choices beside clearing, and nothing planned before the stop ever runs on a mission or idea whose state the stop has changed.</advantage>
+      <drawback>One stop costs the user the whole rest of the row: its actions, its waits, and any typed answers and inputs must be entered again, which weighs most on the long series the queue is for.</drawback>
+    </alternative>
   </open-question>
   <open-question id="Ends that count as done">
     <question>The extension reports every run&apos;s end as finished or stopped, and counts as stopped also a task run paused on request, an Auto-assign run that left any task unassigned, and a run whose terminal was closed early. Which of these ends let the queue go on to the next action, and which hold the row as a stopped run does?</question>
