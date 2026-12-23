@@ -31,7 +31,24 @@ This is the normal flow of a mission, one mission after another.
 
 The idea holds what the queue is for, what the author wants to line up in it, and what it should be like. How the queue works inside the extension is its mission's to decide.
 
-- **Parallel runs** How the queue tells which queued actions may run at the same time and which wait for another
-- **Stopped runs** What the queue does with the actions behind a run that stopped
+- **Parallel runs** How the queue tells which queued actions may run at the same time and which wait for another run, one started by hand included
+- **Stopped runs** What the queue does when a run stops, with that run and with the actions behind it
 - **Missions not made yet** How actions are queued on the mission that a queued promotion is still to make
 - **Queue window** What the queue's window shows and how work is added to it and changed in it
+- **Queued actions** Which of the extension's actions can be queued, and with which variant and typed text each of them runs
+- **Keeping the queue** How the queue is kept, and what becomes of it and of a run going when the editor is reloaded, restarted, or closed
+- **Telling the author** How the author learns that a task needs them, that a run stopped, and how far the queue has come
+
+## Open questions
+
+### Other uses of the queue
+
+What else should the queue be good for, beside carrying a series of ideas and missions through in their order, as in `/Users/lucask/workspace/bottom_up_kingdom`? Which of the extension's actions can be queued, whether they are queued from the buttons on an idea's and a mission's page as well as from the queue's own window, and which runs are planned in parallel all rest on it. One sentence naming the other uses answers it.
+
+Samples:
+
+- Preparing the next mission, from **Promote to mission** through **Review requirements**, while another mission's tasks are still being completed
+- Typing the answers to several open questions of one mission, or the inputs on several of one idea, in one go, each recorded once the one before it is done, where today the page holds its buttons back until the run ends
+- **Review idea** on several ideas in one go, such as the four ideas of the plan to the great ship that are not promoted yet
+- Several rounds of **Approve picks and review again** on one mission, one after another, before its tasks are derived
+- Nothing else: the other uses are the same series of ideas and missions, in other projects
