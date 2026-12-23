@@ -1,11 +1,5 @@
 # TASKS TODO
 
-## Skip Review Rounds After Convergence
-
-When a queued round of Approve picks and review again finishes and leaves no open question standing, judged from the question document it left behind, the rounds directly behind it are skipped, up to the row's next different action, so several queued rounds end once the requirements have converged. The first round of such a group always runs, and so does a round queued behind a different action, whatever the open questions, and a skipped round counts as done for any action of another row that waits for it. Verified by engine tests.
-
----
-
 ## Go On After A Reload Or Restart
 
 A queued run ends with the editor, with no persistent terminal and no outside tool relied on to keep it alive: the queue keeps a note that an action was started, and an action so noted with no recorded end when the project is next open is counted as stopped, whatever the run had done, neither run again by itself nor judged by the commits it left. Whenever the project is open again, after a reload, a restart, or a close alike, the queue goes on without being asked once the extension has activated and read the project's missions and ideas: every waiting action whose waits are done starts, a row whose run was cut off stays held with the rows that depend on it, and a paused queue stays paused. Verified by tests of an activation over a stored queue against the `vscode` stub.

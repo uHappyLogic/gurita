@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import * as assert from 'node:assert';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
-import { RowAction, TASK_SKILLS, actionKind, actionSubject, doesTaskWork, entersTasks, rowActions } from '../queueActions';
+import { RowAction, TASK_SKILLS, actionKind, actionSubject, doesTaskWork, entersTasks, isReviewRound, rowActions } from '../queueActions';
 import { mergeRecipes, parseOwnRecipes, parseProjectRecipes, parseShippedRecipes } from '../recipes';
 
 // The list of actions a row of the queue can be given, over the shipped recipes with a project's and
@@ -103,6 +103,12 @@ test('a run enters tasks by the skills its lines run, completing them entering n
   const entering = TASK_SKILLS.filter((skill) => entersTasks(['echo one', `codex exec '$gurita:${skill} --mission <path>';`]));
   assert.deepStrictEqual(entering, ['derive-tasks', 'submit-task', 'discuss-new-task']);
   assert.ok(!entersTasks([]) && !entersTasks(['claude "/gurita:discuss-in-mission-context --mission <path>";']));
+});
+
+test('one shipped action is a review round, told by its recipe in any variant', () => {
+  const rounds = rowActions('idea', SHIPPED).filter((each) => each.kind === 'recipe' && isReviewRound({ kind: 'recipe', recipe: each.recipe.name, variant: 'any' }));
+  assert.deepStrictEqual(names(rounds), ['Approve picks and review again']);
+  assert.ok(!isReviewRound({ kind: 'autoAssign' }));
 });
 
 test("the task skills are those the plugin's scope gate stops, but for the conversation that adds a task only on a confirmed plan, and the one that hands over to such a skill", () => {

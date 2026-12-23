@@ -46,6 +46,11 @@
 // started here, and of every run following it, is not shown by itself (`quiet`). A pause holds back
 // starts alone: `dueActions` gives none, and the ends of the runs going are marked all the same.
 //
+// Where a review round finishes and its mission's question document, read as the run ends, holds no
+// open question, the rounds waiting directly behind it in the row are marked skipped in the same
+// write that marks it done (`passOverRounds`), also under a pause, so nothing of the row can start in
+// between. A round is passed over at no other moment, so one behind another action always runs.
+//
 // A run started by hand on the mission or idea of a row is taken into that row as a running action,
 // ahead of the waiting ones (`takeHandRun`), and marked at its end as a queued one is, so it keeps
 // back and holds what a queued run would. It is taken in at its start, or, where nothing waited in
@@ -63,13 +68,13 @@ import { AUTO_ASSIGN_ACTION } from './autoAssign';
 import { startOnIdea } from './ideaWindow';
 import { readOverlapping } from './live';
 import { ClickBehindRun, missionAutoAssign, onClickBehindRun, onSessionRead, onStartingSelection, queuedPromotion, readRecipeList, runListed, sessionRead, sessionRoot, untilReadSettled } from './pane';
-import { ActionState, Queue, QueuePlace, QueueRow, QueuedEnd, asRunning, inState, keepQueue, newQueueId, passedOver, storedQueue } from './queue';
+import { ActionState, Queue, QueuePlace, QueueRow, asRunning, inState, keepQueue, newQueueId, passedOver, storedQueue } from './queue';
 import { PATH_PLACEHOLDERS, actionKind, actionSubject, doesTaskWork, entersTasks, recipeAction } from './queueActions';
 import { actionName, placeName } from './queueBoxes';
-import { NewAction, addBehindRun, goOnAsMission, takeHandRun } from './queueChanges';
+import { NewAction, addBehindRun, goOnAsMission, passOverRounds, takeHandRun } from './queueChanges';
 import { dueActions } from './queueDue';
 import { chosenAlternative } from './queueAdding';
-import { readOpenQuestion, readPromotion, readSubject } from './queueSubject';
+import { CONVERGED, leavesNoQuestion, readOpenQuestion, readPromotion, readSubject } from './queueSubject';
 import { variantToStart } from './queueVariants';
 import { changeQueue, onQueueChanged, postQueue, queueKept, showHeld } from './queueWindow';
 import { BUTTON_RECIPES, ONE_BLOCK_VARIANT, variantEntry } from './recipes';
@@ -184,15 +189,27 @@ async function queueBehindRun(context: vscode.ExtensionContext, { subject, run, 
   await changeQueue(context, 'The action was not queued', (queue) => addBehindRun(queue, { id: newQueueId(), ...at, title: titleOf(at) }, added, ahead));
 }
 
-/** Marks the action `run` belongs to, where it has one, as `end` says, and starts what that end, or the mission or idea now free, made due. */
+/**
+ * Marks the action `run` belongs to, where it has one, as `end` says, the review rounds directly behind
+ * a round that converged passed over with it, and starts what that end, or the mission or idea now
+ * free, made due.
+ */
 async function runEnded(context: vscode.ExtensionContext, run: SubjectRun, { done, ...stoppedOn }: SubjectRunEnd): Promise<void> {
   handRuns.delete(run);
   enteringRuns.delete(run);
   const id = queuedRuns.get(run);
   if (id !== undefined) {
-    await mark(context, id, done ? 'done' : 'stopped', stoppedOn);
+    const ended = inState(storedQueue(context.workspaceState), id, done ? 'done' : 'stopped', stoppedOn);
+    const passed = done ? passOverRounds(ended, id, CONVERGED) : ended;
+    await keep(context, passed !== ended && converged(run) ? passed : ended);
   }
   await advance(context);
+}
+
+/** Whether the mission `run` ran on holds no open question now. */
+function converged({ subject }: SubjectRun): boolean {
+  const root = sessionRoot();
+  return root !== undefined && typeof subject === 'string' && leavesNoQuestion(root, subject);
 }
 
 /** Takes every run started by hand that is going into the row of its mission or idea, where it is in none yet and that row has something for it to keep back. */
@@ -507,8 +524,8 @@ function startOf(context: vscode.ExtensionContext, root: string, { row, action }
 }
 
 /** Marks the action of the id `id` in the queue as it is stored now, and tells whether it could be kept. */
-function mark(context: vscode.ExtensionContext, id: string, state: ActionState, end?: QueuedEnd): Promise<boolean> {
-  return keep(context, inState(storedQueue(context.workspaceState), id, state, end));
+function mark(context: vscode.ExtensionContext, id: string, state: ActionState): Promise<boolean> {
+  return keep(context, inState(storedQueue(context.workspaceState), id, state));
 }
 
 /** Keeps `queue`, draws it afresh wherever it shows from what is then kept, and tells whether it could be kept, a failure told to the user. */

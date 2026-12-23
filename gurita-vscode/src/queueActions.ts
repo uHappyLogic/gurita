@@ -10,7 +10,8 @@
 // action runs on, the row's mission or its idea, is told here too (`actionSubject`), and whether it
 // derives, adds, or completes tasks (`doesTaskWork`), which a held scope keeps back, and whether the
 // lines of a run enter tasks into its mission's list (`entersTasks`), which keeps such an action back
-// too. This module imports nothing from `vscode`.
+// too, and whether an action is a review round (`isReviewRound`), of which several can stand one behind
+// another. This module imports nothing from `vscode`.
 
 import { AUTO_ASSIGN_ACTION } from './autoAssign';
 import { readSkill } from './lineValues';
@@ -66,6 +67,14 @@ const RECORDING_RECIPES: readonly string[] = [BUTTON_RECIPES.answerQuestion, BUT
 /** Whether `run` records an answer, a chosen alternative, or an input on an open question. */
 export function recordsOnQuestion(run: QueuedRun): boolean {
   return run.kind === 'recipe' && RECORDING_RECIPES.includes(run.recipe);
+}
+
+/** The shipped recipe that is one more review round of a mission. */
+const ROUND_RECIPE = 'Approve picks and review again';
+
+/** Whether `run` is a review round, Approve picks and review again in any of its variants. */
+export function isReviewRound(run: QueuedRun): boolean {
+  return run.kind === 'recipe' && run.recipe === ROUND_RECIPE;
 }
 
 /** The skills that enter tasks into a mission's list, with which the mission comes to hold its scope. */

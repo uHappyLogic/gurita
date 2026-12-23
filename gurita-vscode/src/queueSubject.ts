@@ -13,6 +13,9 @@
 // the chosen alternative on it, both matched as the skills match them. A question document that
 // cannot be read, none standing included, holds the action, since nothing then tells that the question is gone.
 //
+// Whether a review round converged is told by the same document as the round's run left it
+// (`leavesNoQuestion`), and one that cannot be read tells of no convergence.
+//
 // An action on a mission that its row's idea is still to become finds no mission to look at. For it
 // the idea's handover mark is read the same way (`readPromotion`), which names the mission once one
 // was made. This module imports nothing from `vscode`.
@@ -44,6 +47,9 @@ export type QuestionRead = { readonly state: 'stands' } | { readonly state: 'gon
 
 export const QUESTION_GONE = 'Its question is not open any more';
 export const ALTERNATIVE_GONE = 'Its question has no such alternative any more';
+
+/** The note of a review round passed over since the one before it converged. */
+export const CONVERGED = 'The round before it left no open question';
 
 /** What an idea was handed over as: the mission `made`, with its title where only the project's record still holds it, or why the action is `held`. */
 export type PromotionRead = { readonly state: 'made'; readonly mission: string; readonly title?: string } | { readonly state: 'held'; readonly cause: string };
@@ -132,6 +138,12 @@ function openQuestions(root: string, { kind, path: at }: Pick<QueueRow, 'kind' |
   }
   const { questions } = read.document;
   return questions.state === 'read' ? questions.content.map(({ title }) => ({ title, alternatives: [] })) : questions.message;
+}
+
+/** Whether the question document of the mission at `mission`, in the project at `root`, can be read and holds no open question. */
+export function leavesNoQuestion(root: string, mission: string): boolean {
+  const open = openQuestions(root, { kind: 'mission', path: mission });
+  return typeof open !== 'string' && open.length === 0;
 }
 
 /**

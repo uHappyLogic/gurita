@@ -28,10 +28,12 @@
 // row while a run of its mission or idea goes is put directly behind that run (`addBehindRun`), and a
 // run started by hand is taken into the row of its mission or idea (`takeHandRun`). Nor is a third,
 // made once an idea was handed over: its row goes on as the row of the mission made of it
-// (`goOnAsMission`), and takes in the row that mission has got meanwhile, so it never has two. This
-// module imports nothing from `vscode`.
+// (`goOnAsMission`), and takes in the row that mission has got meanwhile, so it never has two. A
+// fourth is made as a review round ends with no open question left: the rounds directly behind it are
+// passed over (`passOverRounds`). This module imports nothing from `vscode`.
 
-import { Queue, QueuePlace, QueueRow, QueuedAction, RowKind, countsAsDone, inState, isClearable, placeOf } from './queue';
+import { Queue, QueuePlace, QueueRow, QueuedAction, RowKind, countsAsDone, inState, isClearable, passedOver, placeOf } from './queue';
+import { isReviewRound } from './queueActions';
 
 /**
  * Why a change was refused: `notHeld`, the queue holds no action of an id it names; `started`, the
@@ -328,6 +330,22 @@ export function takeHandRun(queue: Queue, kind: RowKind, path: string, run: NewA
   }
   const taken: QueuedAction = { ...run, state: 'running' };
   return withActions(queue, row, [...row.actions.slice(0, next), taken, ...row.actions.slice(next)]);
+}
+
+/**
+ * `queue` with the review rounds waiting directly behind the one of the id `id` passed over for the
+ * reason `note`, up to the first action of its row that is none, whatever waits they have; `queue`
+ * itself where that action is no round or no round waits directly behind it.
+ */
+export function passOverRounds(queue: Queue, id: string, note: string): Queue {
+  const place = placeOf(queue, id);
+  if (place === undefined || !isReviewRound(place.action.run)) {
+    return queue;
+  }
+  const { row, action } = place;
+  const behind = row.actions.slice(row.actions.indexOf(action) + 1);
+  const other = behind.findIndex((each) => each.state !== 'waiting' || !isReviewRound(each.run));
+  return (other < 0 ? behind : behind.slice(0, other)).reduce((now, each) => passedOver(now, each.id, note), queue);
 }
 
 /**
