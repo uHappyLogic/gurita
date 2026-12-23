@@ -180,5 +180,9 @@ A wait holds between two single chosen actions: the waiting action, and with it 
 
 A waiting action can be changed in every way: it can be removed, moved within its row, and have another inserted before it, its variant and its typed text can be changed in place, the text in the prefilled input panel, and what it waits for can be changed. Once an action runs it is fixed and its box offers no change; a task run is still paused from its mission's page, and any run is ended by closing its terminal, as today.
 
+### Going on after a stop
+
+The queue never runs a stopped action again by itself; only the user sets its row going. The stopped action offers three choices: Run again, which starts it from its first line; Count as done, which marks it done, lets the row go on, and ends any wait another row has on it; and Remove, which takes it out and lets its own row go on, while a row that waited for it stays held until the user changes that wait.
+
 ## Out of Scope
 
