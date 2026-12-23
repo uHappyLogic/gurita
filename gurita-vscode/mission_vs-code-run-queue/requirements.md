@@ -148,5 +148,9 @@ This mission leaves the Discord bridge as it is. A queued run appears there exac
 
 The listing, `gurita-vscode/README.md`, gets a section on the queue with a fourth still, taken by `gurita-vscode/scripts/capture_demo.js` in its one session, of the queue's window holding several rows with actions lined up and a wait between two of them. The GIF keeps its six stops, started by hand, and its 45-second bound, and is recorded again with the stills, as the script writes all its files together.
 
+### Waits between rows
+
+Only a wait the user sets makes an action wait for another row. The queue works out no wait between rows by itself, from overlapping scopes or anything else, and two rows for which nothing was set are independent and may run side by side. Task work of two overlapping missions with no wait set is still kept apart by the scope gate the queue reads when such an action's turn comes.
+
 ## Out of Scope
 
