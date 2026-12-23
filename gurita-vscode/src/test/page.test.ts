@@ -1831,6 +1831,26 @@ test("during a task run the headline adds the title of the task in flight, the o
   );
 });
 
+test('while a task of the run waits for the user the headline says so in place of the task in flight, also once that task left the list, and as before once it ended', () => {
+  const page = loadPage();
+  const run = { mission: ALPHA, recipe: 'Complete tasks', started: 1764251405 };
+  const said = () => headlineParts(statusArea(page).headline).filter((each) => each.startsWith('Task'));
+  page.send({ ...(alphaPage([ALPHA]) as Record<string, unknown>), runs: [run] });
+  assert.deepStrictEqual(said(), []);
+  page.send({ type: 'running', missions: [ALPHA], runs: [{ ...run, waits: 'Ship The <b>Parser</b>' }] });
+  assert.deepStrictEqual(said(), ['Task waits for you: Ship The <b>Parser</b>'], 'told though no remaining task has that title');
+  assert.strictEqual(statusArea(page).headline.has('waits'), true);
+  assert.strictEqual(headlineParts(statusArea(page).headline)[0], 'Running', 'the run still goes');
+  assert.strictEqual(named(page, 'Show terminal').disabled, false);
+  page.send({ ...(alphaPage([ALPHA]) as Record<string, unknown>), runs: [{ ...run, waits: 'Ship It' }] });
+  assert.deepStrictEqual(said(), ['Task waits for you: Ship It'], 'a page posted afresh tells it too');
+  page.send({ type: 'running', missions: [ALPHA], runs: [run] });
+  assert.deepStrictEqual(said(), []);
+  assert.strictEqual(statusArea(page).headline.has('waits'), false);
+  page.send({ type: 'running', missions: [ALPHA], runs: [{ ...run, mission: BETA, waits: 'Ship It' }] });
+  assert.deepStrictEqual(said(), [], "another mission's waiting task shows nothing here");
+});
+
 test("the status area's Show terminal control stays enabled while the run goes and posts the mission, so the extension brings its terminal forward", () => {
   const page = loadPage();
   page.send({ ...(alphaPage([ALPHA]) as Record<string, unknown>), runs: [alphaRun(1764251405)] });

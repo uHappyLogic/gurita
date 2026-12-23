@@ -165,6 +165,16 @@ test('a mission whose every open question carries a pick, at the derive tasks st
   assert.strictEqual(missionWaits(read, derive, { running: true }), false);
 });
 
+test('a mission whose going run has a task waiting for the user waits, whatever its documents hold, its row otherwise that of a going run', () => {
+  const read = documents({ state: 'read', questions: [] }, { state: 'read', remaining: [task('One')] });
+  const execute: MissionWorkflow = { step: 'execute', defaultPane: 'tasks' };
+  const going = missionRow(MISSION, read, execute, { running: true });
+  const waits = missionRow(MISSION, read, execute, { running: true, taskWaits: true });
+  assert.strictEqual(going.state, 'running');
+  assert.deepStrictEqual(waits, { ...going, state: 'waiting' });
+  assert.strictEqual(missionRow(MISSION, documents(QUESTIONS_MISSING, TASKS_UNPARSABLE), { defaultPane: 'questions' }, { running: true, taskWaits: true }).state, 'waiting');
+});
+
 test('a mission whose last run stopped while its terminal stays open waits on the user whatever its step, and is idle once a run of it goes', () => {
   const read = documents({ state: 'read', questions: [question('A')] }, { state: 'read', remaining: [task('One')] });
   const steps: MissionWorkflow['step'][] = ['first-review', 'additional-review', 'derive', 'execute', 'finish', undefined];

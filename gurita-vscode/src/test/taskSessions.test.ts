@@ -10,6 +10,7 @@ import {
   TASK_SESSIONS_KEY,
   readReportedSessions,
   readTaskSessions,
+  readWaitingTask,
   rememberSessions,
   sessionReport,
   storedTaskSessions,
@@ -136,6 +137,18 @@ test("each entry's started moment is read beside its session when it is whole se
     { 'pkg/mission_a/': { 'First Task': { harness: 'claude', sessionId: 'session-1' } } },
     'the moment is never stored with the session',
   );
+});
+
+test('the task a session file names as reopened is the one waiting for the person, and a file naming none in form has none waiting', () => {
+  const text = (reopened?: unknown) => JSON.stringify({ sessions: [{ title: 'One', harness: 'claude', session_id: 'a' }], reopened });
+  assert.strictEqual(readWaitingTask(text({ title: 'One', harness: 'claude', ended_on: null })), 'One');
+  assert.strictEqual(readReportedSessions(text({ title: 'One', harness: 'claude', ended_on: null })).length, 1, 'the sessions beside it are read as ever');
+  for (const none of [undefined, null, 'One', [], {}, { title: ' ' }, { title: 3 }]) {
+    assert.strictEqual(readWaitingTask(text(none)), undefined, JSON.stringify(none));
+  }
+  for (const unread of ['', '{', '[]', 'null']) {
+    assert.strictEqual(readWaitingTask(unread), undefined, unread);
+  }
 });
 
 test('a reported session replaces whatever was remembered for its title on its mission, every other entry kept, so a task keeps only its newest session', () => {

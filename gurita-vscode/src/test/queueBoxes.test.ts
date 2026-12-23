@@ -149,6 +149,16 @@ test("a running action's box carries its run's start and task in flight, and no 
   }
 });
 
+test("a running action's box is marked while a task of its run waits for the user, its state staying running, and no other box is", () => {
+  const facts: QueueFacts = { ...FACTS, run: () => ({ started: 500, task: 'Build It', waits: true }) };
+  const running = boxOf({ state: 'running' }, facts);
+  assert.deepStrictEqual([running.state, running.waitsForUser, running.line], ['running', true, 'Build It']);
+  assert.strictEqual('waitsForUser' in boxOf({ state: 'running' }, { ...FACTS, run: () => ({ started: 500, task: 'Build It' }) }), false);
+  for (const state of ['waiting', 'done', 'stopped', 'skipped', 'notRecorded'] as const) {
+    assert.strictEqual('waitsForUser' in boxOf({ state }, facts), false, state);
+  }
+});
+
 test("the hover text holds the variant's lines as the recipes hold them and the whole typed text", () => {
   const typed = `First line\n\n${'long '.repeat(80)}end`;
   const { hover } = boxOf({ values: { 'Short Title': 'Which cache', 'Alternative Id': 'B', 'answer text': typed } });

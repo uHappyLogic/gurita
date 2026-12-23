@@ -1559,6 +1559,25 @@ test("a mission whose recommendations stand to be approved shows the bell and th
   assert.deepStrictEqual(view.badge, { value: 1, tooltip: '1 mission waits on you' });
 });
 
+test("a mission's row shows the bell in place of the spinner, counted in the badge, while a task of its going run waits for the user", async () => {
+  const before = view.badge?.value ?? 0;
+  runs.startTaskRun(context, root, BETA, 'Complete tasks', ['loop', '--mission', BETA, '--default', 'codex', 'gpt-5', 'medium']);
+  const terminal = terminals[terminals.length - 1];
+  const args = terminal.options.shellArgs ?? [];
+  const file = args[args.indexOf('--session-file') + 1];
+  assert.strictEqual(item('Beta mission').iconPath?.id, missionTree.RUNNING_ICON);
+  const { description, tooltip } = item('Beta mission');
+  fs.writeFileSync(file, JSON.stringify({ sessions: [], reopened: { title: 'Build it', harness: 'codex', ended_on: null } }));
+  await until(() => item('Beta mission').iconPath?.id === missionTree.WAITING_ICON, 'the bell stands');
+  assert.strictEqual(view.badge?.value, before + 1);
+  assert.deepStrictEqual([item('Beta mission').description, item('Beta mission').tooltip], [description, tooltip], 'the rest of the row is that of a going run');
+  fs.writeFileSync(file, JSON.stringify({ sessions: [] }));
+  await until(() => item('Beta mission').iconPath?.id === missionTree.RUNNING_ICON, 'the task ended and the run goes on');
+  assert.strictEqual(view.badge?.value ?? 0, before);
+  assert.ok(closeTerminal !== undefined);
+  closeTerminal(terminal);
+});
+
 test('a run that stopped keeps its mission waiting from its end signal until its terminal closes, while a finished run leaves it idle', async () => {
   assert.strictEqual(item('Beta mission').iconPath?.id, keptIcon(item('Beta mission')));
   assert.ok(closeTerminal !== undefined);

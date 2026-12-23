@@ -2,8 +2,8 @@
 // label, the mission's title; its description, the next workflow step's short name followed by the
 // counts of its open questions and its remaining tasks in a compact form such as
 // `Derive · 3 Q · 2 T`, kept short enough to fit a side bar of normal width; its state, which its
-// icon shows: running while its run is going, waiting while it waits on the user
-// (`missionWaits`), and idle otherwise; and its tooltip, the mission's title and path, then the
+// icon shows: waiting while it waits on the user (`missionWaits`), also for a task in the middle of
+// its run, running while its run is going otherwise, and idle with neither; and its tooltip, the mission's title and path, then the
 // directory it holds (`holdStatement` in `live.ts`: `Holds <dir>` once started, `Will hold <dir> once
 // started` while defined), with all five facts spelled out in full beneath them, the step under its
 // full name, giving whatever the description shortens. Each
@@ -19,8 +19,8 @@ import type { QueuedWork } from './queuedWork';
 import { MissionWorkflow, WorkflowStep } from './workflow';
 
 /**
- * What a mission's row shows of its state: `running` while its run is going, `waiting` while it
- * waits on the user, and `idle` otherwise.
+ * What a mission's row shows of its state: `waiting` while it waits on the user, also in the middle
+ * of its run, `running` while its run is going otherwise, and `idle` with neither.
  */
 export type RowState = 'idle' | 'running' | 'waiting';
 
@@ -28,6 +28,8 @@ export type RowState = 'idle' | 'running' | 'waiting';
 export interface RowRun {
   /** Whether the mission's run is going. */
   running: boolean;
+  /** Whether a task of the going run waits for the user, its session reopened for them. */
+  taskWaits?: boolean;
   /** Whether the mission's last run stopped and its terminal is still open. */
   stopped?: boolean;
   /** Whether git shows an uncommitted change in the mission's `open_questions.xml` or `requirements.md`. */
@@ -36,8 +38,8 @@ export interface RowRun {
 
 /**
  * Whether the mission waits on the user, out of its documents `documents` as read, the workflow its
- * row draws `workflow`, and its run `run`. It waits in exactly two states, both only while no run of
- * it is going: a run that stopped, from the moment it stops until its terminal is closed; and
+ * row draws `workflow`, and its run `run`. While a run of it is going it waits only as long as a task
+ * of that run waits for the user. With none going it waits in exactly two states: a run that stopped, from the moment it stops until its terminal is closed; and
  * recommendations standing to be approved, every open question carrying a pick, the step being
  * `derive` with questions still open, while every one of its documents reads and none of its
  * mission files holds an uncommitted change, a mission no run can start for being merely idle.
@@ -45,7 +47,7 @@ export interface RowRun {
  */
 export function missionWaits(documents: MissionDocuments, workflow: MissionWorkflow, run: RowRun): boolean {
   if (run.running) {
-    return false;
+    return run.taskWaits === true;
   }
   if (run.stopped === true) {
     return true;
@@ -139,14 +141,14 @@ export function stepCause(documents: MissionDocuments): string {
 /**
  * The row of the live mission `mission`, its documents `documents` and what its workflow draws
  * `workflow` as the session's live read holds them, and `run` whether its run is going, as a bare
- * boolean, or that with whether its last run stopped and whether its mission files hold an
+ * boolean, or that with whether a task of it waits for the user, whether its last run stopped, and whether its mission files hold an
  * uncommitted change, from which its state follows (`missionWaits`); `queued` is what the queue holds
  * waiting for it, if anything.
  */
 export function missionRow(mission: LiveMission, documents: MissionDocuments, workflow: MissionWorkflow, run: boolean | RowRun, queued?: QueuedWork): MissionRow {
   const facts: RowRun = typeof run === 'boolean' ? { running: run } : run;
   const running = facts.running;
-  const state: RowState = running ? 'running' : missionWaits(documents, workflow, facts) ? 'waiting' : 'idle';
+  const state: RowState = missionWaits(documents, workflow, facts) ? 'waiting' : running ? 'running' : 'idle';
   const step = workflow.step === undefined ? undefined : STEP_NAMES[workflow.step];
   const fullStep = workflow.step === undefined ? undefined : STEP_FULL_NAMES[workflow.step];
   const questions = documents.questions.state === 'read' ? documents.questions.questions.length : undefined;

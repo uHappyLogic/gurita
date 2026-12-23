@@ -4,7 +4,8 @@
 // shortened subject where it has one (the question's Short Title with the alternative's id, a
 // decision's identifier, or the typed text's opening words), and one further line that follows the
 // state: the variant's name while the action waits, or the cause that keeps it from starting where its
-// turn came and the engine holds it for one, the clock with the task in flight while it runs, and how
+// turn came and the engine holds it for one, the clock with the task in flight while it runs, its state
+// then marked where that task waits for the user, and how
 // it ended, that it was cut off, or why it was passed over, afterwards; one started in another variant than the one chosen
 // for it names both there from its start on. The whole subject, the variant's lines as the recipes hold them now,
 // the whole typed text, and the wait in words stand in the box's hover text. A waiting action's box
@@ -19,10 +20,11 @@ import { ActionState, Queue, QueuePlace, QueueRow, QueuedAction, QueuedEnd, Queu
 import type { Refusal } from './queueChanges';
 import { Recipe, buttonAction } from './recipes';
 
-/** The run going on a row's mission or idea: when it started, in whole seconds since the Unix epoch, and the task in flight during a task run. */
+/** The run going on a row's mission or idea: when it started, in whole seconds since the Unix epoch, and, during a task run, the task in flight and whether a task waits for the user. */
 export interface RowRunFacts {
   readonly started: number;
   readonly task?: string;
+  readonly waits?: true;
 }
 
 /** What the lanes are drawn from beside the queue itself. */
@@ -60,6 +62,8 @@ export interface QueueBox {
   readonly id: string;
   readonly name: string;
   readonly state: ActionState;
+  /** Set while a task of the running action waits for the user; the action's state stays `running`, as the queue treats it. */
+  readonly waitsForUser?: true;
   readonly subject?: string;
   /** The line following the state; beside a clock, the task in flight. Left out where there is nothing to say. */
   readonly line?: string;
@@ -294,6 +298,7 @@ function boxOf(queue: Queue, place: QueuePlace, facts: QueueFacts): QueueBox {
     id: action.id,
     name: actionName(action.run),
     state: action.state,
+    ...(run?.waits === undefined ? {} : { waitsForUser: run.waits }),
     ...(subject === undefined ? {} : { subject }),
     ...(line === undefined ? {} : { line }),
     ...(run === undefined ? {} : { started: run.started }),

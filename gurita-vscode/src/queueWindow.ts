@@ -420,12 +420,13 @@ function readRecipesNow(context: vscode.ExtensionContext): Recipe[] | undefined 
 
 /** The run going on the mission or the idea of `row`, undefined while none goes. */
 function rowRun({ kind, path }: QueueRow): RowRunFacts | undefined {
-  const note = kind === 'idea' ? ideaRunNote(path) : runNotes().find((each) => each.mission === path);
+  const ofMission = kind === 'mission' ? runNotes().find((each) => each.mission === path) : undefined;
+  const note = kind === 'idea' ? ideaRunNote(path) : ofMission;
   if (note === undefined) {
     return undefined;
   }
   const task = kind === 'mission' ? missionTaskInFlight(path)?.title : undefined;
-  return { started: note.started, ...(task === undefined ? {} : { task }) };
+  return { started: note.started, ...(task === undefined ? {} : { task }), ...(ofMission?.waits === undefined ? {} : { waits: true }) };
 }
 
 /** Whether an action of `row` runs. */

@@ -1147,12 +1147,12 @@ export function postRunning(): void {
   }
 }
 
-/** What is called each time the running missions are posted afresh: a run's start or end, and a pause requested or withdrawn. */
+/** What is called each time the running missions are posted afresh: a run's start or end, a task of one beginning to wait for the user or waiting no more, and a pause requested or withdrawn. */
 const runningListeners: (() => void)[] = [];
 
 /**
  * Calls `listener` each time the running missions are posted afresh (`postRunning`), at a run's
- * start and end and at a pause requested or withdrawn from the page, whether or not a window is
+ * start and end, as a task of one begins to wait for the user or waits no more, and at a pause requested or withdrawn from the page, whether or not a window is
  * open; the missions' posts in Discord are redrawn from it. Disposing removes it.
  */
 export function onRunningPosted(listener: () => void): vscode.Disposable {
@@ -3654,6 +3654,8 @@ export function pageShell(webview: vscode.Webview, scripts: vscode.Uri[], title:
   .status-headline button.show-terminal { margin-left: auto; }
   .status-headline.ended.stopped { border-color: var(--vscode-editorWarning-foreground); }
   .status-headline.ended.stopped .status-state { color: var(--vscode-editorWarning-foreground); }
+  .status-headline.waits { border-color: var(--vscode-editorWarning-foreground); }
+  .status-headline.waits .status-task { color: var(--vscode-editorWarning-foreground); font-weight: bold; }
   .status-headline .status-separator, .status-headline .status-line { color: var(--vscode-descriptionForeground); }
   .status-queued { margin: 0; padding: 0.2em 0.8em 0.3em; color: var(--vscode-descriptionForeground); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .run-controls .pause-pending { flex: 1 1 auto; min-width: 0; margin: 0; font-style: italic; color: var(--vscode-descriptionForeground); }
@@ -3906,6 +3908,8 @@ export function pageShell(webview: vscode.Webview, scripts: vscode.Uri[], title:
   .queue-clock { font-variant-numeric: tabular-nums; }
   .queue-box.running { border-color: var(--vscode-focusBorder); }
   .queue-box.running .queue-box-state { color: var(--vscode-focusBorder); font-weight: 600; }
+  .queue-box.waits-for-user { border-color: var(--vscode-editorWarning-foreground); }
+  .queue-box.waits-for-user .queue-box-state { color: var(--vscode-editorWarning-foreground); }
   .queue-box.done { border-color: var(--vscode-testing-iconPassed, var(--vscode-charts-green)); }
   .queue-box.stopped { border-color: var(--vscode-editorWarning-foreground); }
   .queue-box.stopped .queue-box-state { color: var(--vscode-editorWarning-foreground); font-weight: 600; }

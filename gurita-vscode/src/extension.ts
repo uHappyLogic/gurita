@@ -107,6 +107,10 @@ export function activate(context: vscode.ExtensionContext): void {
       tree.redraw();
       refreshMissions(context);
     },
+    waiting: () => {
+      postRunning();
+      tree.redraw();
+    },
     stage: recipeStage,
     history: gitRunHistory,
     notice: runEndNotice(context),

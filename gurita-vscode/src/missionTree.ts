@@ -13,7 +13,8 @@
 // mission's title, its description the next workflow step's name and the two counts, its tooltip
 // the five facts spelled out in full beside the mission's path and the directory it holds, both closing on
 // what waits in the queue for the mission while anything does (`queuedWork.ts`), an idea's row alike, and its icon a spinning
-// `ThemeIcon` while the mission's run is going, a bell while the mission waits on the user, as
+// `ThemeIcon` while the mission's run is going, a bell while the mission waits on the user, for a task
+// its going run reopened for them (`missionsWithWaitingTask`) too, as
 // `missionWaits` in `missionRows.ts` decides from its documents, the uncommitted changes in its
 // mission files, and whether its last run stopped with its terminal still open
 // (`stoppedMissions`), and the steady icon the project keeps for the mission (`icons.ts`) otherwise,
@@ -33,7 +34,8 @@
 // nothing; with no mission live, or while the read fails, it opens no QuickPick and says so in a
 // notification instead. The view's first resolution, its first `getChildren` call, starts the
 // session's live read when no Gurita command has started it yet, and the tree is redrawn on every
-// re-read the session keeps, at every run's start and end, and each time a change of the queue is kept. Until the read settles, and while it
+// re-read the session keeps, at every run's start and end, as a task of a run begins to wait for the
+// user or waits no more, and each time a change of the queue is kept. Until the read settles, and while it
 // fails, the tree holds no mission row. Each state in which it holds no mission row is shown through the
 // view's own `message`: `No mission is live.` with no mission live, and the failure line followed by
 // the cause as the read gave it while the read fails; a read with missions clears it. The
@@ -136,7 +138,7 @@ import {
 } from './pane';
 import { EMPTY_QUEUE, Queue, storedQueue } from './queue';
 import { queuedWork } from './queuedWork';
-import { runningIdeas, runningMissions, stoppedIdeas, stoppedMissions } from './runs';
+import { missionsWithWaitingTask, runningIdeas, runningMissions, stoppedIdeas, stoppedMissions } from './runs';
 import { PLUGIN_NOTICE_LABEL, pluginNotice } from './pluginNotice';
 import { SETTINGS_COMMAND, onHarnessCheck, refreshSettings, sessionHarnessCheck, startHarnessCheck } from './settingsWindow';
 import { BOOTSTRAP_ROW, STARTING_ROW, StartingButton, StartingOffer, StartingRow, startingRow } from './startingRows';
@@ -171,7 +173,7 @@ export const MISSIONS_VIEW = 'gurita.missions';
 /** The icon of a mission row while the mission's run is going. */
 export const RUNNING_ICON = 'loading~spin';
 
-/** The icon of a mission row while the mission waits on the user. */
+/** The icon of a mission row while the mission waits on the user, its run going or not. */
 export const WAITING_ICON = 'bell-dot';
 
 /** The hover text of the view's badge, counting the missions and the ideas that wait on the user, a kind with none left out. */
@@ -460,7 +462,7 @@ export interface MissionTree {
 
 /**
  * The rows of the session's live read as it stands: one per live mission, none until it reads, each
- * with whether its run is going, whether its last run stopped with its terminal still open, and
+ * with whether its run is going, whether a task of that run waits for the user, whether its last run stopped with its terminal still open, and
  * whether its mission files hold an uncommitted change, and with what waits for it in `queue`.
  */
 export function missionRows(queue: Queue = EMPTY_QUEUE): MissionRow[] {
@@ -469,9 +471,10 @@ export function missionRows(queue: Queue = EMPTY_QUEUE): MissionRow[] {
     return [];
   }
   const running = new Set(runningMissions());
+  const taskWaits = new Set(missionsWithWaitingTask());
   const stopped = new Set(stoppedMissions());
   return read.missions.map(({ mission, documents, workflow, stops }) => {
-    const run = { running: running.has(mission.path), stopped: stopped.has(mission.path), changed: (stops?.changes?.length ?? 0) > 0 };
+    const run = { running: running.has(mission.path), taskWaits: taskWaits.has(mission.path), stopped: stopped.has(mission.path), changed: (stops?.changes?.length ?? 0) > 0 };
     return missionRow(mission, documents, workflow, run, queuedWork(queue, { kind: 'mission', path: mission.path }));
   });
 }

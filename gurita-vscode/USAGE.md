@@ -165,12 +165,15 @@ offers) is hidden from the Command Palette.
   `Approve picks and review again`, and from the run's end the step its documents and review
   commits choose.
 - Its icon spins while a run started for the mission is going, until the run ends at its end
-  file, or its terminal closes should that come first (see When a run ends below). While no run
-  of it goes and the mission waits on you, the icon is a bell with a dot (`bell-dot`), and
+  file, or its terminal closes should that come first (see When a run ends below). While the
+  mission waits on you, the icon is a bell with a dot (`bell-dot`), and
   otherwise, the mission merely idle, it is the mission's own icon, steady (see Each mission's and
   idea's icon below). All three are drawn in the mission's colour (see Each mission's and idea's
   colour below).
-- A mission waits on you in exactly two states. One is recommendations standing to be approved:
+- While a run of it goes, a mission waits on you only for a task: from the moment the task run
+  reopens a stopped task's session for you until that task ends, the bell stands in place of the
+  spinning icon (see A task that waits for you below).
+- With no run going, a mission waits on you in exactly two states. One is recommendations standing to be approved:
   every open question carries a pick, so the step is **Derive tasks** with questions still open.
   The other is a run that stopped, from the moment it stops, at its end file, until its terminal
   is closed, by the keypress the runner waits for or by you closing it; this is held only in the
@@ -788,6 +791,20 @@ end file stands, such as one you kill mid-run, gets none. A finished run whose t
 itself the moment its end file stood, before the extension looked for the file, is notified at
 that close.
 
+**A task that waits for you.** When the task run reopens a stopped task's session for you (see The
+task run under The runner), the run stands still until you have dealt with it, so VS Code tells you
+at once, for every task run, started by you or by the queue, on a project connected to Discord or
+not. One information notification names the mission and the task, such as
+`Add a parser: the task "Write the parser" waits for you in its terminal.`, also while you are
+looking at the mission's page, and its one button, **Show terminal**, brings the run's terminal
+forward with the focus. Until the task ends, completed or stopping the run, the mission's row in the
+side bar shows the bell in place of the spinning icon and is counted in the view's badge, the
+status area on its page says `Task waits for you: Write the parser`, and in the queue's window the
+action the run belongs to reads `Waiting for you`. To the queue that run still goes: only the actions
+behind it in its row, and those of other rows that wait for them or for it, stay where they are, and
+every other row goes on. A further task the same run reopens is told in the same way. The extension reads all of it from
+the run's session file, within a fifth of a second, and holds it in memory alone.
+
 Beneath the workflow diagram stands the mission page's status area, the one place the page holds
 messages about a run, one going, ended, or waiting in the queue, and nothing else moves into it. While a run started for the mission goes,
 its headline, drawn in a bordered row with a thick left edge in the theme's focus colour, reads
@@ -796,7 +813,8 @@ its headline, drawn in a bordered row with a thick left edge in the theme's focu
 since the action started, such as `Running  Review requirements  Claude Code  2m 13s`. During a
 task run the headline adds the title of the task in flight, such as `Task: Write the parser`,
 the same task whose row under **Remaining tasks** shows its own live timer, taken from the run's
-session file as that timer is. **Derive and complete tasks** stays named, with its variant and its
+session file as that timer is, or, while a task waits for you, `Task waits for you: Write the parser`
+in the theme's warning colour. **Derive and complete tasks** stays named, with its variant and its
 clock, through its chain, its Auto-assign step, and its task run, the clock counting from the
 chain's start. At the headline's right end stands **Show terminal**, enabled while the run goes:
 a click brings the run's terminal forward and gives it the focus, so you can read it or type into
@@ -3922,7 +3940,8 @@ session for you until that task ends, completed or stopping the run, the file ho
 
 Its three fields are those the progress file holds for the same task (see The progress file below),
 but the session file needs no Discord: the extension hands it to every task run it starts, on every
-project. The run writes the file with `reopened` before your session starts and without it as the task
+project, and tells you of the task from there (see A task that waits for you under The mission
+windows). The run writes the file with `reopened` before your session starts and without it as the task
 ends, before it goes on to another task or writes its end file. A write that fails is told in one line,
 and the run goes on.
 

@@ -86,6 +86,20 @@ test('every box has the same four lines, whatever it holds, with its hover text,
   assert.deepStrictEqual((page.root.children[0] as FakeElement).children.map((each) => (each as FakeElement).className), ['queue-head', 'queue-lane', 'queue-lane']);
 });
 
+test('a running action whose task waits for the user is marked as waiting for them, apart from one still to start, in the same four lines', () => {
+  const running = { ...LANES[0].boxes[1], waitsForUser: true };
+  const page = load({ paused: false, lanes: [{ ...LANES[0], boxes: [running, WAITING] }] });
+  const boxes = parts(page.root, 'queue-box');
+  assert.deepStrictEqual(boxes.map((box) => box.children.map(text)), [
+    ['Complete tasks', 'Waiting for you', '', '1m 15s · Build It'],
+    ['Finish mission', 'Waiting', '', 'claude'],
+  ]);
+  assert.deepStrictEqual(boxes.map((box) => box.className), ['queue-box running waits-for-user', 'queue-box waiting']);
+  assert.ok(stylesheetRules().some((rule) => rule.selectors.includes('.queue-box.waits-for-user')), 'the mark has a look of its own');
+  page.send({ type: 'queue', queue: { paused: false, lanes: LANES } });
+  assert.strictEqual(parts(page.root, 'waits-for-user').length, 0, 'the mark goes with the wait');
+});
+
 test('a wait is a mark drawn ahead of the box that waits, with an arrow towards the other row, and takes no input', () => {
   const page = load();
   const marks = parts(page.root, 'queue-wait');

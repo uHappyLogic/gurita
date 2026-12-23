@@ -959,6 +959,41 @@ test('a run by hand that gets ahead of an action just being started goes ahead o
   assert.deepStrictEqual(rowStates(ALPHA), ['done', 'running', 'waiting']);
 });
 
+test("a queued run's task that waits for the user is told, marked in the window and on the page, and holds its own row and what waits for it alone", async () => {
+  const COMPLETE = ['Complete tasks', 'per-task assignment'] as const;
+  fs.writeFileSync(path.join(root, ALPHA, 'TASKS_TODO.md'), taskList('Build It'));
+  try {
+    await begin(row(ALPHA, act('a1', ...COMPLETE), act('a2', ...FINISH)), row(BETA, act('b1', ...REVIEW), act('b2', ...FINISH)), row(IDEAS[0], act('i1', ...REVIEW_IDEA, { waitsFor: 'a1' })));
+    await until(() => terminals.length === 2, 'both rows started');
+    pane.openMissionWindow(context, ALPHA);
+    receivers.get('gurita.mission')?.({ type: 'ready' });
+    await calm();
+    const boxes = () => posts.get('gurita.queue').queue.lanes.flatMap((lane: { boxes: { id: string; state: string; waitsForUser?: true }[] }) => lane.boxes.filter((box) => box.waitsForUser).map((box) => [box.id, box.state]));
+    const file = option(runOf(ALPHA), '--session-file');
+    const reopened = { title: 'Build It', harness: 'claude', ended_on: null };
+    fs.writeFileSync(file, JSON.stringify({ sessions: [], reopened }));
+    await until(() => boxes().length === 1, 'the box is marked');
+    assert.deepStrictEqual(boxes(), [['a1', 'running']]);
+    assert.strictEqual(posts.get('gurita.mission').runs.find((each: { mission: string }) => each.mission === ALPHA).waits, 'Build It');
+    assert.strictEqual(notices.length, 1);
+    assert.match(notices[0], /the task "Build It" waits for you/);
+    assert.deepStrictEqual(runOf(ALPHA).shows, [], "the queue's run still shows no terminal by itself");
+
+    endRun(BETA);
+    await until(() => states().b2 === 'running', 'another row goes on beside it');
+    await calm();
+    assert.deepStrictEqual(states(), { a1: 'running', a2: 'waiting', b1: 'done', b2: 'running', i1: 'waiting' });
+
+    fs.writeFileSync(file, JSON.stringify({ sessions: [] }));
+    await until(() => boxes().length === 0, 'the mark goes as the task ends');
+    fs.writeFileSync(path.join(root, ALPHA, 'TASKS_TODO.md'), taskList());
+    endRun(ALPHA);
+    await until(() => states().a2 === 'running' && states().i1 === 'running', 'its row and the one waiting for it go on');
+  } finally {
+    fs.writeFileSync(path.join(root, ALPHA, 'TASKS_TODO.md'), taskList());
+  }
+});
+
 const ANSWER = ['answer-open-question', 'fable high'] as const;
 const CHOOSE = ['answer-open-question-with-alternative', 'fable high'] as const;
 const NIGHTLY_FIRST = ['Nightly', 'first'] as const;

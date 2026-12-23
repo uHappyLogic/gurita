@@ -12,7 +12,8 @@
 // the project's `workspaceState` under a key of its own (`TASK_SESSIONS_KEY`), beside the variant
 // selections and the two assignment stores, so it survives the run's end and a window reload; a task
 // started again after a stopped run keeps only its newest session, a later report replacing an
-// earlier one. Nothing is written for it into the project's tree, and no commit carries it. The
+// earlier one. While a stopped task's session is reopened for the person, the file names that task
+// beside the sessions, as `reopened` (`readWaitingTask`). Nothing is written for it into the project's tree, and no commit carries it. The
 // directory is taken away once the run's terminal closes (`remove`). A stored value is read entry by
 // entry, an entry not in form passed over. Each task run is handed, too, as the runner `loop`'s
 // `--print-dir`, the directory the runner keeps every Antigravity task session's headless print in,
@@ -147,6 +148,22 @@ export function readReportedSessions(text: string): ReportedSession[] {
     }
   }
   return reported;
+}
+
+/**
+ * The title of the task whose session the run has reopened for the person, as a session file's text
+ * names it in its `reopened` field, from just before that session starts until the task ends;
+ * undefined while the field does not stand or holds no title that is not blank.
+ */
+export function readWaitingTask(text: string): string | undefined {
+  let document: unknown;
+  try {
+    document = JSON.parse(text);
+  } catch {
+    return undefined;
+  }
+  const reopened = isRecord(document) ? document.reopened : undefined;
+  return isRecord(reopened) && isFilled(reopened.title) ? reopened.title : undefined;
 }
 
 /**

@@ -1,11 +1,5 @@
 # TASKS TODO
 
-## Tell Of A Task Waiting For The User
-
-From the moment a task's session is reopened for the user, for every task run, started by hand or queued, on every project, show one notification that names the mission and the task with a button that brings the terminal forward, and until the task ends show the bell in place of the spinner on the mission's side-bar row, counted in the view's badge, and say in its page's status area that the task waits. Mark its action in the queue's window as waiting while the queue treats the run as still going, so the task holds only its own row and the rows that wait for it, and add nothing to the reopened session's line on a project not connected to Discord. Verified by run, tree, and page tests against the `vscode` stub and the DOM stand-in.
-
----
-
 ## Notify Of Queued Runs' Ends
 
 Of the ends of queued runs, show a notification of each run that stopped and one notification that the whole queue is done, shown when its last run has finished and nothing is left waiting, however many rows it held. A queued run that finished before that and the end of a single row show none, being read in the queue's window, and a run started by hand notifies as today. Verified by engine tests against the `vscode` stub counting the notifications shown.

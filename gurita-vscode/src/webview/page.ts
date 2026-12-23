@@ -201,7 +201,8 @@
 // headline, the one place the page holds run messages: `Running`, the action the run was started
 // as, the variant the click ran where it ran one, and the clock since the action started, ticking
 // each second, out of the run's note the extension posts with the running missions, during a task
-// run the title of the task in flight, as the extension posts it for the row's live timer, and a
+// run the title of the task in flight, as the extension posts it for the row's live timer, or, while the
+// run's note names a task that waits for the user, that it does, and a
 // `Show terminal` control, enabled while the run goes, whose click posts the mission and the
 // extension brings the run's terminal forward and gives it the focus, and beside it a
 // `Show thinking` button, enabled once the extension posts that the transcript of the running step,
@@ -490,6 +491,8 @@ declare function acquireVsCodeApi(): VsCodeApi;
     recipe: string;
     variant?: string;
     started: number;
+    /** The title of the task that waits for the user, its session reopened for them, while one does. */
+    waits?: string;
   }
 
   /**
@@ -559,6 +562,8 @@ declare function acquireVsCodeApi(): VsCodeApi;
   const SHOW_TERMINAL = 'Show terminal';
   /** The word before the title of a task run's task in flight on the status area's headline. */
   const TASK_WORD = 'Task:';
+  /** The words before the title of a task run's task that waits for the user, in place of `TASK_WORD`. */
+  const TASK_WAITS_WORDS = 'Task waits for you:';
   /** The word opening the status area's headline once the last run ended, by how it ended. */
   const ENDED_WORDS: Record<LastRun['outcome'], string> = { finished: 'Finished', stopped: 'Stopped' };
   /** The name the headline gives a run the extension posted no note for. */
@@ -1208,7 +1213,8 @@ declare function acquireVsCodeApi(): VsCodeApi;
    * While `busy`, a run going for `mission`, the headline names it: `Running`, the action of its note
    * `run`, the variant the click ran where it ran one, the clock since the action started, a live
    * timer, the title of the task in flight while the mission's task run has one among its remaining
-   * tasks, the one whose row draws the live timer (`taskInFlight`), and the
+   * tasks, the one whose row draws the live timer (`taskInFlight`), or, from the moment a task's session
+   * was reopened for the user until that task ends, that this task waits for them, and the
    * `Show terminal` control, whose click posts the mission so the extension brings the run's
    * terminal forward, and beside it the `Show thinking` button (`runThinkingButton`). Once no run goes and `last` tells what the mission's last run did, the
    * headline says it under the `ended` class (`drawEnded`). The headline is drawn on every page
@@ -1235,7 +1241,10 @@ declare function acquireVsCodeApi(): VsCodeApi;
         headline.append(clock);
       }
       const flying = taskInFlight(mission);
-      if (flying !== undefined) {
+      if (run?.waits !== undefined) {
+        headline.className += ' waits';
+        headline.append(element('span', `${TASK_WAITS_WORDS} ${run.waits}`, 'status-task'));
+      } else if (flying !== undefined) {
         headline.append(element('span', `${TASK_WORD} ${flying}`, 'status-task'));
       }
       const show = button(SHOW_TERMINAL, 'control show-terminal', () => vscode.postMessage({ type: 'showTerminal', mission: mission.path }));

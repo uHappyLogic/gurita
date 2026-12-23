@@ -7,7 +7,7 @@
 // finished has a button that opens that mission's window. A lane holds its actions as boxes from left to
 // right in the order they run, with no time scale, on a track of its own that scrolls along its
 // length, by keyboard too. Every box has one fixed shape, whatever it holds: the action's name, its
-// state in words, its shortened subject, and the line following the state, a running action's a clock
+// state in words, a running one's saying where a task of it waits for the user, its shortened subject, and the line following the state, a running action's a clock
 // ticking on the page with the task in flight after it; a part an action has nothing for keeps its
 // space, and everything uncut stands in the hover text. Ahead of an action waiting for one of another
 // row stands a mark drawn from that wait, with an arrow towards that row; it is no control and takes
@@ -44,6 +44,7 @@ declare function acquireVsCodeApi(): VsCodeApi;
     id: string;
     name: string;
     state: State;
+    waitsForUser?: true;
     subject?: string;
     line?: string;
     started?: number;
@@ -83,6 +84,8 @@ declare function acquireVsCodeApi(): VsCodeApi;
   const PAUSED_LINE = 'The queue is paused: runs already going go on to their end, and nothing new starts.';
   const KIND_WORDS: Record<Lane['kind'], string> = { mission: 'Mission', idea: 'Idea' };
   const STATE_WORDS: Record<State, string> = { waiting: 'Waiting', running: 'Running', done: 'Done', stopped: 'Stopped', skipped: 'Skipped', notRecorded: 'Not recorded' };
+  /** The state of a running action a task of which waits for the user, told apart from that of an action still to start. */
+  const WAITS_FOR_USER = 'Waiting for you';
   const DIRECTION_ARROWS = { above: '↑', below: '↓' };
 
   const vscode = acquireVsCodeApi();
@@ -172,7 +175,7 @@ declare function acquireVsCodeApi(): VsCodeApi;
 
   /** One action's box, its four lines standing whether or not it has something for each. */
   function drawBox(box: Box): HTMLElement {
-    const node = element('div', undefined, `queue-box ${box.state}`);
+    const node = element('div', undefined, box.waitsForUser ? `queue-box ${box.state} waits-for-user` : `queue-box ${box.state}`);
     node.title = box.hover;
     const line = element('div', undefined, 'queue-box-line');
     if (box.started !== undefined) {
@@ -186,7 +189,7 @@ declare function acquireVsCodeApi(): VsCodeApi;
     }
     node.append(
       element('div', box.name, 'queue-box-name'),
-      element('div', STATE_WORDS[box.state], 'queue-box-state'),
+      element('div', box.waitsForUser ? WAITS_FOR_USER : STATE_WORDS[box.state], 'queue-box-state'),
       element('div', box.subject ?? '', 'queue-box-subject'),
       line,
     );

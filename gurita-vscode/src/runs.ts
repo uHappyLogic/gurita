@@ -149,7 +149,12 @@
 // never taken away, and `--session-file` between them naming a session file of its own
 // (`taskSessions.ts`), made and taken away the same way, which the runner writes each time a task's
 // session id is known and the extension reads while the run goes and once more at that end, keeping
-// the latest session per mission path and task title in `workspaceState`. While a mission's held
+// the latest session per mission path and task title in `workspaceState`. The same file names, on
+// every project, a task whose session the run reopened for the person: from then until that task ends
+// the run's note says so (`PostedRun.waits`), which the side bar, the mission's page, and the queue's
+// window draw from, and one notification tells it as it begins, wherever the person is, its button
+// `Show terminal` bringing the run's terminal forward (`notifyWaiting`). The run goes on counting as
+// going all the while. While a mission's held
 // run is a task run (`taskRunMissions`), that mission's page draws its Pause execution button enabled; a click writes the file and a second,
 // on Cancel pause, removes it (`setPause`), and a pause is pending while the file stands
 // (`pausingMissions`), both posted with the running missions. Auto-assign's run, which the
@@ -213,7 +218,7 @@ import { RunningRuns } from './running';
 import type { WorkflowStep } from './workflow';
 import { RemoteSessionIdReader, antigravityPrintsDirectory, claudeTranscriptFile } from './sessionTranscript';
 import { StepSession, readRunningLine, readStepSession, runsSteps, stepLines, withStepSessionFile } from './stepSessions';
-import { ReportedSession as TaskReportedSession, SessionReport, TaskInFlight, readReportedSessions, rememberSessions, sessionReport, taskInFlight, withPrintDirectory, withSessionFile } from './taskSessions';
+import { ReportedSession as TaskReportedSession, SessionReport, TaskInFlight, readReportedSessions, rememberSessions, sessionReport, readWaitingTask, taskInFlight, withPrintDirectory, withSessionFile } from './taskSessions';
 import { TASK_LIST_NAME, readTaskList } from './tasks';
 import { ideaLook, missionLook, storedLooks } from './tints';
 
@@ -369,6 +374,8 @@ export interface RunNote {
 /** The note of a mission's running run as the mission windows are posted it, with the mission's path. */
 export interface PostedRun extends RunNote {
   mission: string;
+  /** The title of the task whose session its task run reopened for the person, until that task ends; left out while none waits. */
+  waits?: string;
 }
 
 /**
@@ -450,6 +457,29 @@ function notifyEnd(held: string, terminal: vscode.Terminal, end: RunEnd): void {
   void Promise.resolve(vscode.window.showInformationMessage(runEndMessage(title, recipe, end), openAction)).then((chosen) => {
     if (chosen === openAction) {
       notice.open(held);
+    }
+  });
+}
+
+/** The action that names the one button of a waiting task's notification, bringing the run's terminal forward. */
+export const SHOW_TERMINAL_ACTION = 'Show terminal';
+
+/** The text of the notification saying that the task `task` of the mission titled `title` waits for the person. */
+export function waitingTaskMessage(title: string, task: string): string {
+  return `${title}: the task "${task}" waits for you in its terminal.`;
+}
+
+/**
+ * Shows the notification that the task `task` of the mission at `mission` waits for the person in
+ * the session the task run of `terminal` reopened, whichever window is active, since the run stands
+ * still until the person comes. Its button brings that terminal forward with the focus, unless it
+ * was closed meanwhile.
+ */
+function notifyWaiting(mission: string, terminal: vscode.Terminal, task: string): void {
+  const title = listeners?.notice?.title(mission) ?? mission;
+  void Promise.resolve(vscode.window.showInformationMessage(waitingTaskMessage(title, task), SHOW_TERMINAL_ACTION)).then((chosen) => {
+    if (chosen === SHOW_TERMINAL_ACTION && terminal.exitStatus === undefined) {
+      terminal.show();
     }
   });
 }
@@ -578,6 +608,17 @@ export function missionTaskInFlight(mission: string): TaskInFlight | undefined {
 }
 
 /**
+ * The title of the task that waits for the person in each task run, by the run's terminal, held in
+ * memory only, from the moment its session file names the task as reopened until the task or the run ends.
+ */
+const waitingTasks = new Map<vscode.Terminal, string>();
+
+/** The paths of the missions whose task run goes with a task waiting for the person, sorted. */
+export function missionsWithWaitingTask(): string[] {
+  return runNotes().flatMap(({ mission, waits }) => (waits === undefined ? [] : [mission]));
+}
+
+/**
  * What is held of each chain and Auto-assign run handed a session file, by its terminal, in memory
  * only and until the run ends: the lines it runs, the number of the one running, and the session of
  * that step, both as its session file last told them, no number before the file stands and no session
@@ -635,6 +676,11 @@ export interface RunListeners {
    * run's terminal closed, its note, its waiting included, already cleared.
    */
   ended: () => void;
+  /**
+   * Called while a task run goes, each time a task of it begins to wait for the person or waits no
+   * more (`PostedRun.waits`). Left out, nothing is told.
+   */
+  waiting?: () => void;
   /**
    * The workflow step the recipe named `recipe` declares by its `Stage:` line, undefined when it
    * declares none: a mission's run started as the action `recipe` is noted with it beside its
@@ -1130,7 +1176,8 @@ export function runningStage(mission: string): WorkflowStep | undefined {
 
 /**
  * The note of every mission's running run, sorted by the mission's path: the action it was started
- * as, the variant the click ran where it ran one, and the moment the action started.
+ * as, the variant the click ran where it ran one, the moment the action started, and the task that
+ * waits for the person, while one does.
  */
 export function runNotes(): PostedRun[] {
   const posted: PostedRun[] = [];
@@ -1138,7 +1185,8 @@ export function runNotes(): PostedRun[] {
     const terminal = running.terminal(mission);
     const note = terminal === undefined ? undefined : notes.get(terminal);
     if (note !== undefined) {
-      posted.push({ mission, ...note });
+      const waits = terminal === undefined ? undefined : waitingTasks.get(terminal);
+      posted.push({ mission, ...note, ...(waits === undefined ? {} : { waits }) });
     }
   }
   return posted;
@@ -1558,27 +1606,30 @@ export function startTaskRun(
   const handed = withPauseFile(withSessionFile(withPrintDirectory(args, antigravityPrintsDirectory()), report.file), pause.file);
   launch(context, root, mission, recipe, [runnerFile(context), ...handed], {}, (terminal) => {
     pauses.set(terminal, pause);
-    sessionReads.set(terminal, readSessions(context, mission, report, reports.get(terminal)));
+    sessionReads.set(terminal, readSessions(context, mission, terminal, report, reports.get(terminal)));
   }, { variant, follows, headless: true, report: { tasks: true } });
   return true;
 }
 
 /**
- * Reads the session file of `report` every `FINISHED_POLL_MS` while the task run of the mission at
- * `mission` goes, remembering in the project's `workspaceState` each session it reports whenever its
+ * Reads the session file of `report` every `FINISHED_POLL_MS` while the task run of `terminal`, of the mission at
+ * `mission`, goes, remembering in the project's `workspaceState` each session it reports whenever its
  * text has changed since the last read, and holding the task it reported last, with the moment the
  * run reached it, as the mission's task in flight; the function given back stops the reading after
  * a last read, lets the task in flight go, and takes the file's directory away, as the run's
  * terminal closing does. A store that cannot be written is passed over, the next change read trying
- * again. For a run `entry` holds as reported to the `report` listener, each look then tells it the
+ * again. The task the file names as reopened for the person is held as the one waiting for them,
+ * notified once as it begins to wait (`notifyWaiting`), and let go once the file names it no more or
+ * the run ends, the last read beginning no wait. For a run `entry` holds as reported to the `report` listener, each look then tells it the
  * task in flight, each time it is another than the one last told, and, from the run's progress
  * file, read after the session file, the task whose session was reopened for the person, each time
  * it is another than the one last told, a file no longer standing letting the last go. The session
  * of a task reopened on Claude Code is opened with its transcript, the one of the session id the
  * session file reports for the task.
  */
-function readSessions(context: vscode.ExtensionContext, mission: string, report: SessionReport, entry?: ReportedEntry): () => void {
+function readSessions(context: vscode.ExtensionContext, mission: string, terminal: vscode.Terminal, report: SessionReport, entry?: ReportedEntry): () => void {
   let last: string | undefined;
+  let ending = false;
   let toldTask: string | undefined;
   let toldReopened: string | undefined;
   let reported: TaskReportedSession[] = [];
@@ -1611,6 +1662,18 @@ function readSessions(context: vscode.ExtensionContext, mission: string, report:
     }
     entry.sessions?.look();
   };
+  const holdWaiting = (task: string | undefined): void => {
+    if (ending || task === waitingTasks.get(terminal)) {
+      return;
+    }
+    if (task === undefined) {
+      waitingTasks.delete(terminal);
+    } else {
+      waitingTasks.set(terminal, task);
+      notifyWaiting(mission, terminal, task);
+    }
+    listeners?.waiting?.();
+  };
   const look = (): void => {
     const text = report.read();
     if (text === undefined || text === last) {
@@ -1629,14 +1692,17 @@ function readSessions(context: vscode.ExtensionContext, mission: string, report:
       last = undefined;
     });
     tell();
+    holdWaiting(readWaitingTask(text));
   };
   const timer = setInterval(look, FINISHED_POLL_MS);
   timer.unref?.();
   return () => {
     clearInterval(timer);
+    ending = true;
     look();
     entry?.sessions?.leave();
     inFlight.delete(mission);
+    waitingTasks.delete(terminal);
     report.remove();
   };
 }
