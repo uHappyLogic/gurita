@@ -156,5 +156,9 @@ Only a wait the user sets makes an action wait for another row. The queue works 
 
 The queue goes on to the next action after a finished run, after an Auto-assign run that took at least one task, and after a run made of one interactive line whose terminal the user closed. A closed terminal of any other run, a task run paused on request, and an Auto-assign run that took nothing hold the row as a stopped run does.
 
+### Unfit action at its turn
+
+Before each start the queue reads afresh whether the action still has its subject and, if not, how that subject ended. If the mission has its `Mission-finish:` commit, or the idea was handed over, the action is skipped with a note and the row goes on. If the mission or the idea was removed without that, the row is held with the cause. On a subject that still stands the action always starts, whatever step the mission has reached.
+
 ## Out of Scope
 
