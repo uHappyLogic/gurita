@@ -208,5 +208,9 @@ A queued run ends with the editor, as every run does today, on a window reload, 
 
 The queue runs by default, so an added action whose waits are done starts at once. One control pauses the whole queue: runs already going go on to their end, nothing new starts, and actions can still be added and arranged until the user resumes it. A row cannot be paused alone.
 
+### Queue after a restart
+
+Whenever the project is open again, after a reload, a restart, or a close alike, the queue goes on without being asked: once the extension has activated and read the project's missions and ideas, every waiting action whose waits are done starts as it would have before. A row whose run was cut off stays held, with the rows that depend on it, and a queue the user had paused stays paused.
+
 ## Out of Scope
 
