@@ -4,6 +4,21 @@
   </open-question>
   <open-question id="Wait on a skipped action">
     <question>The queue passes over some actions without running them: a review round once no question is left open, an action on a mission already finished or an idea already promoted, and an answer whose question no longer stands. When an action of another row waits for one that was passed over like this, does its wait end as if that action were done, or does it stay held until the user changes the wait?</question>
+    <alternative id="Every skip ends the wait">
+      An action that was passed over counts as done for every action of another row that waits for it, whatever the cause: a review round after convergence, a mission already finished or an idea already promoted, or an answer or input whose question no longer stands. The waiting action starts as soon as nothing else holds it, just as the skipped action&apos;s own row goes on.
+      <advantage>One rule covers all skips and matches what the row itself does: an action is only passed over when its turn has come, so everything ahead of it is done. A series added at once keeps going when the user finishes one of its missions by hand, since the next row waits for exactly that Finish mission.</advantage>
+      <drawback>A row that waited for an answer or an input to be recorded starts although that text never was, and may do its work without what the user meant it to build on. Only the not-recorded mark on the skipped action tells of it, possibly after the waiting run has gone.</drawback>
+    </alternative>
+    <alternative id="Only an unrecorded text holds">
+      The skip&apos;s effect depends on what was lost. A skipped action that carried no text or choice of the user&apos;s, such as a review round, a promotion, or a Finish mission, ends the wait as if done. A skipped answer, chosen alternative, or idea input, which is marked as not recorded, leaves the waiting action held until the user changes its wait. This also holds where the text was lost because its mission was finished or its idea promoted.
+      <advantage>The queue goes on wherever the skipped work is already done or no longer needed, series included, and stops across rows only where something the user wrote or chose did not reach its document and the waiting work may depend on it.</advantage>
+      <drawback>Skips then follow two rules, which the window has to make plain, and the skipped answer&apos;s own row goes on while the other row stands still. The hold is needless where the question went away because it was already answered in another way, and it can stall a queue left to run unattended.</drawback>
+    </alternative>
+    <alternative id="Every skip holds the wait">
+      A wait ends only when the action it names was really done, by a finished run or by the user&apos;s Count as done. Whatever the cause of the skip, the waiting action and those behind it stay held until the user changes or removes the wait, while the skipped action&apos;s own row goes on.
+      <advantage>Nothing starts in another row on work that did not run, and the rule is the one already decided for a stopped action the user removes, whose waiting rows stay held until the wait is changed.</advantage>
+      <drawback>Harmless skips stop the queue too: a mission finished by hand holds the next row of a series, and a review round skipped because the questions converged early holds whatever waited for that last round. The user has to come back and edit a wait whose purpose is already met, against the goal that the queue does not wait for the user.</drawback>
+    </alternative>
   </open-question>
   <open-question id="Overlapping derivations at once">
     <question>Two missions with overlapping scopes and no wait set between them can both reach Derive and complete tasks at about the same time. The scope reads as free for both, since a mission holds it only once its derived tasks are committed, so the later one stops at the end of its derivation and its row is held. Does the queue keep the second action waiting while a run that is about to take an overlapping scope is going, or start both and let the later one stop?</question>
