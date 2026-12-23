@@ -1,0 +1,191 @@
+// The changes the user makes to the queue's waiting actions, each a function from one queue to the
+// next that keeps nothing itself: an action is removed, moved within its row, given another before
+// it, given another variant or another typed text, and its wait on one action of another row is set,
+// changed, or removed. Only a waiting action is changed; one that runs or has ended is fixed, and no
+// waiting action is moved ahead of it. A wait stands only where the user set one: no change here
+// sets, moves, or drops a wait beside the one it was asked for, so a wait on a removed action stays,
+// holding its action until the user changes it.
+//
+// A change that cannot be made is refused with its reason, and the queue it was asked of stands as
+// it was. Of the reasons, the circle is the queue's own rule: a wait or a move after which rows would
+// wait for each other, directly or through further rows, is refused with the actions of the circle,
+// each with its row, for the user to be told. This module imports nothing from `vscode`.
+
+import { Queue, QueueRow, QueuedAction, countsAsDone } from './queue';
+
+/** One action of the queue with the row it stands in. */
+export interface QueuePlace {
+  readonly row: QueueRow;
+  readonly action: QueuedAction;
+}
+
+/**
+ * Why a change was refused: `notHeld`, the queue holds no action of an id it names; `started`, the
+ * action to change is not waiting any more; `noPlace`, the row has no such place, or an action that
+ * is not waiting stands at or behind it; `sameRow`, the wait would be on an action of its own row;
+ * `noVariant`, the action runs no recipe, or the variant has no name; `noText`, the action holds no
+ * value of that name; and `circle`, rows would wait for each other, each action of `circle` waiting
+ * for the next one and the last for the first, by a wait or by standing behind it in its row.
+ */
+export type Refusal =
+  | { readonly reason: 'notHeld' | 'started' | 'noPlace' | 'sameRow' | 'noVariant' | 'noText' }
+  | { readonly reason: 'circle'; readonly circle: readonly QueuePlace[] };
+
+/** What a change gives: the queue after it, or why it was refused. */
+export type Change = { readonly queue: Queue } | { readonly refusal: Refusal };
+
+/** An action to put into a row: its id a fresh one (`newQueueId`), waiting, with no wait set. */
+export type NewAction = Pick<QueuedAction, 'id' | 'run' | 'values'>;
+
+function refused(reason: Exclude<Refusal['reason'], 'circle'>): Change {
+  return { refusal: { reason } };
+}
+
+/** The action of the id `id` with its row, or undefined when the queue holds none. */
+function placeOf(queue: Queue, id: string): QueuePlace | undefined {
+  for (const row of queue.rows) {
+    const action = row.actions.find((each) => each.id === id);
+    if (action !== undefined) {
+      return { row, action };
+    }
+  }
+  return undefined;
+}
+
+/** `queue` with `row`'s actions replaced by `actions`. */
+function withActions(queue: Queue, row: QueueRow, actions: readonly QueuedAction[]): Queue {
+  return { ...queue, rows: queue.rows.map((each) => (each === row ? { ...row, actions } : each)) };
+}
+
+/** The change `change` makes to the action of the id `id`, refused when it is not a waiting one. */
+function onWaiting(queue: Queue, id: string, change: (place: QueuePlace) => Change): Change {
+  const place = placeOf(queue, id);
+  if (place === undefined) {
+    return refused('notHeld');
+  }
+  return place.action.state === 'waiting' ? change(place) : refused('started');
+}
+
+/** `queue` with `action` standing in the place of the one `place` names. */
+function replaced(queue: Queue, { row, action: old }: QueuePlace, action: QueuedAction): Queue {
+  return withActions(
+    queue,
+    row,
+    row.actions.map((each) => (each === old ? action : each)),
+  );
+}
+
+/**
+ * What the action at `place` still stands behind: every action ahead of it in its row and the one it
+ * waits for, those that count as done left out. An action that has started waits for nothing more.
+ */
+function standsBehind(queue: Queue, { row, action }: QueuePlace): QueuePlace[] {
+  if (action.state !== 'waiting') {
+    return [];
+  }
+  const ahead = row.actions.slice(0, row.actions.indexOf(action)).map((each) => ({ row, action: each }));
+  const waited = action.waitsFor === undefined ? undefined : placeOf(queue, action.waitsFor);
+  return [...(waited === undefined ? [] : [waited]), ...ahead].filter((each) => !countsAsDone(each.action.state));
+}
+
+/** The shortest circle that leads from the action of the id `id` back to it, or undefined when there is none. */
+function circleThrough(queue: Queue, id: string): QueuePlace[] | undefined {
+  const start = placeOf(queue, id);
+  const paths: QueuePlace[][] = start === undefined ? [] : [[start]];
+  const seen = new Set<string>();
+  for (const path of paths) {
+    for (const next of standsBehind(queue, path[path.length - 1])) {
+      if (next.action.id === id) {
+        return path;
+      }
+      if (!seen.has(next.action.id)) {
+        seen.add(next.action.id);
+        paths.push([...path, next]);
+      }
+    }
+  }
+  return undefined;
+}
+
+/**
+ * `queue` as the change of the action of the id `id` left it, refused when it holds a circle through
+ * that action, which any circle a changed wait or place closes leads through.
+ */
+function withoutCircle(queue: Queue, id: string): Change {
+  const circle = circleThrough(queue, id);
+  return circle === undefined ? { queue } : { refusal: { reason: 'circle', circle } };
+}
+
+/** Takes the waiting action out of its row; an action of another row that waits for it keeps that wait. */
+export function removeAction(queue: Queue, id: string): Change {
+  return onWaiting(queue, id, ({ row, action }) => ({
+    queue: withActions(
+      queue,
+      row,
+      row.actions.filter((each) => each !== action),
+    ),
+  }));
+}
+
+/** Moves the waiting action to the place `to` of its row, counted from 0, behind every action that is not waiting. */
+export function moveAction(queue: Queue, id: string, to: number): Change {
+  return onWaiting(queue, id, ({ row, action }) => {
+    const others = row.actions.filter((each) => each !== action);
+    if (!Number.isInteger(to) || to < 0 || to > others.length || others.slice(to).some((each) => each.state !== 'waiting')) {
+      return refused('noPlace');
+    }
+    return withoutCircle(withActions(queue, row, [...others.slice(0, to), action, ...others.slice(to)]), id);
+  });
+}
+
+/** Puts `added` into the row directly before the waiting action of the id `id`, which keeps the wait it has. */
+export function insertBefore(queue: Queue, id: string, added: NewAction): Change {
+  return onWaiting(queue, id, ({ row, action }) => {
+    const at = row.actions.indexOf(action);
+    const fresh: QueuedAction = { id: added.id, state: 'waiting', run: added.run, values: added.values };
+    return { queue: withActions(queue, row, [...row.actions.slice(0, at), fresh, ...row.actions.slice(at)]) };
+  });
+}
+
+/** Has the waiting action run its recipe in the variant named `variant`. */
+export function changeVariant(queue: Queue, id: string, variant: string): Change {
+  return onWaiting(queue, id, (place) => {
+    const { run } = place.action;
+    if (run.kind !== 'recipe' || variant.trim() === '') {
+      return refused('noVariant');
+    }
+    return { queue: replaced(queue, place, { ...place.action, run: { ...run, variant } }) };
+  });
+}
+
+/** Puts `text`, exactly as typed, in the place of the waiting action's value named `name`, its other values kept. */
+export function changeText(queue: Queue, id: string, name: string, text: string): Change {
+  return onWaiting(queue, id, (place) => {
+    const { values } = place.action;
+    if (!Object.hasOwn(values, name)) {
+      return refused('noText');
+    }
+    return { queue: replaced(queue, place, { ...place.action, values: { ...values, [name]: text } }) };
+  });
+}
+
+/**
+ * Has the waiting action wait for the action of another row whose id is `waitsFor`, in place of any
+ * wait it has, or, with `waitsFor` undefined, for none.
+ */
+export function changeWait(queue: Queue, id: string, waitsFor: string | undefined): Change {
+  return onWaiting(queue, id, (place) => {
+    const { waitsFor: _, ...action } = place.action;
+    if (waitsFor === undefined) {
+      return { queue: replaced(queue, place, action) };
+    }
+    const waited = placeOf(queue, waitsFor);
+    if (waited === undefined) {
+      return refused('notHeld');
+    }
+    if (waited.row === place.row) {
+      return refused('sameRow');
+    }
+    return withoutCircle(replaced(queue, place, { ...action, waitsFor }), id);
+  });
+}

@@ -1,0 +1,206 @@
+import { test } from 'node:test';
+import * as assert from 'node:assert';
+import * as fs from 'node:fs';
+import * as path from 'node:path';
+import { ActionState, Queue, QueuedAction, readQueue } from '../queue';
+import { Change, changeText, changeVariant, changeWait, insertBefore, moveAction, removeAction } from '../queueChanges';
+
+// The changes of the queue's waiting actions: what each gives, what each refuses, and the circles of
+// waits no change may close.
+
+/** An action from its short form: its id, a state other than waiting behind `:`, and what it waits for behind `>`. */
+function action(text: string): QueuedAction {
+  const [, id, state, waitsFor] = /^(\w+)(?::(\w+))?(?:>(\w+))?$/.exec(text)!;
+  return {
+    id,
+    state: (state ?? 'waiting') as ActionState,
+    run: { kind: 'recipe', recipe: `Recipe ${id}`, variant: 'claude' },
+    values: {},
+    ...(waitsFor === undefined ? {} : { waitsFor }),
+  };
+}
+
+/** A queue of one row per text, each row's actions in their short form. */
+function queueOf(...rows: string[]): Queue {
+  return {
+    paused: false,
+    rows: rows.map((row, at) => ({
+      id: `row-${at}`,
+      kind: 'mission',
+      path: `mission_${at}/`,
+      title: `Mission ${at}`,
+      actions: row.split(' ').filter(Boolean).map(action),
+    })),
+  };
+}
+
+/** Makes `change` on `queue`, checking that the queue it was asked of is left as it was. */
+function make(queue: Queue, change: (queue: Queue) => Change): Change {
+  const before = structuredClone(queue);
+  const result = change(queue);
+  assert.deepStrictEqual(queue, before);
+  return result;
+}
+
+/** The queue `change` gives, which must read back whole from the store. */
+function after(queue: Queue, change: (queue: Queue) => Change): Queue {
+  const result = make(queue, change);
+  assert.ok('queue' in result, JSON.stringify(result));
+  assert.deepStrictEqual(readQueue(JSON.parse(JSON.stringify(result.queue))), result.queue);
+  return result.queue;
+}
+
+/** Why `change` was refused, a circle as its actions' ids behind their rows' titles. */
+function refusal(queue: Queue, change: (queue: Queue) => Change): string | string[] {
+  const result = make(queue, change);
+  assert.ok('refusal' in result, 'the change was made');
+  return result.refusal.reason === 'circle' ? result.refusal.circle.map(({ row, action: each }) => `${row.title}: ${each.id}`) : result.refusal.reason;
+}
+
+test('the module imports nothing from vscode', () => {
+  const source = fs.readFileSync(path.join(__dirname, '..', '..', 'src', 'queueChanges.ts'), 'utf8');
+  assert.doesNotMatch(source, /['"]vscode['"]/);
+});
+
+test('a waiting action is removed, and a wait another row has on it stays', () => {
+  assert.deepStrictEqual(after(queueOf('a1 a2 a3', 'b1>a2'), (queue) => removeAction(queue, 'a2')), queueOf('a1 a3', 'b1>a2'));
+  assert.deepStrictEqual(after(queueOf('a1'), (queue) => removeAction(queue, 'a1')), queueOf(''));
+});
+
+test('a waiting action is moved to any place of its row, its wait and every other going with it', () => {
+  const queue = queueOf('a1 a2>b1 a3', 'b1 b2>a3');
+  assert.deepStrictEqual(after(queue, (each) => moveAction(each, 'a2', 0)), queueOf('a2>b1 a1 a3', 'b1 b2>a3'));
+  assert.deepStrictEqual(after(queue, (each) => moveAction(each, 'a1', 2)), queueOf('a2>b1 a3 a1', 'b1 b2>a3'));
+  assert.deepStrictEqual(after(queue, (each) => moveAction(each, 'a2', 1)), queue);
+});
+
+test('a move to a place the row does not have, or ahead of an action that is not waiting, is refused', () => {
+  for (const to of [-1, 3, 0.5, NaN]) {
+    assert.strictEqual(refusal(queueOf('a1 a2 a3'), (queue) => moveAction(queue, 'a2', to)), 'noPlace');
+  }
+  for (const state of ['running', 'done', 'stopped', 'skipped']) {
+    const queue = queueOf(`a1:${state} a2 a3`);
+    assert.strictEqual(refusal(queue, (each) => moveAction(each, 'a3', 0)), 'noPlace');
+    assert.deepStrictEqual(after(queue, (each) => moveAction(each, 'a3', 1)), queueOf(`a1:${state} a3 a2`));
+  }
+});
+
+test('an action is inserted directly before a waiting one, waiting, with no wait of its own', () => {
+  const { id, run, values } = action('new');
+  assert.deepStrictEqual(
+    after(queueOf('a1:running a2>b1', 'b1'), (queue) => insertBefore(queue, 'a2', { id, run, values })),
+    queueOf('a1:running new a2>b1', 'b1'),
+  );
+});
+
+test('the variant of a waiting action is changed, and refused on Auto-assign and for a variant with no name', () => {
+  const queue = queueOf('a1 a2>b1', 'b1');
+  const changed = after(queue, (each) => changeVariant(each, 'a2', 'codex'));
+  assert.deepStrictEqual(changed.rows[0].actions[1], { ...queue.rows[0].actions[1], run: { kind: 'recipe', recipe: 'Recipe a2', variant: 'codex' } });
+  assert.deepStrictEqual([changed.rows[0].actions[0], changed.rows[1]], [queue.rows[0].actions[0], queue.rows[1]]);
+  const assign: Queue = { ...queue, rows: [{ ...queue.rows[0], actions: [{ id: 'a1', state: 'waiting', run: { kind: 'autoAssign' }, values: {} }] }] };
+  assert.strictEqual(refusal(assign, (each) => changeVariant(each, 'a1', 'codex')), 'noVariant');
+  assert.strictEqual(refusal(queue, (each) => changeVariant(each, 'a1', ' ')), 'noVariant');
+});
+
+test('the typed text of a waiting action is changed exactly as typed, its other values kept', () => {
+  const plain = queueOf('a1');
+  const values = { 'Short Title': 'A pick', 'answer text': 'Old' };
+  const queue: Queue = { ...plain, rows: [{ ...plain.rows[0], actions: [{ ...plain.rows[0].actions[0], values }] }] };
+  const text = ' New\n\n  "second" $HOME line\n';
+  assert.deepStrictEqual(after(queue, (each) => changeText(each, 'a1', 'answer text', text)).rows[0].actions[0].values, { ...values, 'answer text': text });
+  assert.strictEqual(refusal(queue, (each) => changeText(each, 'a1', 'idea input', text)), 'noText');
+  assert.strictEqual(refusal(queue, (each) => changeText(each, 'a1', 'toString', text)), 'noText');
+});
+
+test('a wait is set, changed, and removed, on one action of another row alone', () => {
+  const queue = queueOf('a1 a2', 'b1 b2');
+  const set = after(queue, (each) => changeWait(each, 'a2', 'b1'));
+  assert.deepStrictEqual(set, queueOf('a1 a2>b1', 'b1 b2'));
+  assert.deepStrictEqual(after(set, (each) => changeWait(each, 'a2', 'b2')), queueOf('a1 a2>b2', 'b1 b2'));
+  assert.deepStrictEqual(after(set, (each) => changeWait(each, 'a2', undefined)), queue);
+  assert.strictEqual(refusal(set, (each) => changeWait(each, 'a2', 'a1')), 'sameRow');
+  assert.strictEqual(refusal(set, (each) => changeWait(each, 'a2', 'a2')), 'sameRow');
+  assert.strictEqual(refusal(set, (each) => changeWait(each, 'a2', 'gone')), 'notHeld');
+});
+
+test('an action that runs or has ended is fixed, and one the queue does not hold is not changed', () => {
+  const { id, run, values } = action('new');
+  const changes: ((queue: Queue) => Change)[] = [
+    (queue) => removeAction(queue, 'a1'),
+    (queue) => moveAction(queue, 'a1', 1),
+    (queue) => insertBefore(queue, 'a1', { id, run, values }),
+    (queue) => changeVariant(queue, 'a1', 'codex'),
+    (queue) => changeText(queue, 'a1', 'answer text', 'New'),
+    (queue) => changeWait(queue, 'a1', 'b1'),
+    (queue) => changeWait(queue, 'a1', undefined),
+  ];
+  for (const change of changes) {
+    for (const state of ['running', 'done', 'stopped', 'skipped']) {
+      assert.strictEqual(refusal(queueOf(`a1:${state} a2`, 'b1'), change), 'started', `${state}: ${change}`);
+    }
+    assert.strictEqual(refusal(queueOf('b1'), change), 'notHeld', String(change));
+  }
+});
+
+test('a wait that would make two rows wait for each other is refused, naming the rows and actions', () => {
+  assert.deepStrictEqual(refusal(queueOf('a1', 'b1>a1'), (queue) => changeWait(queue, 'a1', 'b1')), ['Mission 0: a1', 'Mission 1: b1']);
+  assert.deepStrictEqual(refusal(queueOf('a1 a2 a3', 'b1>a3 b2 b3'), (queue) => changeWait(queue, 'a1', 'b3')), [
+    'Mission 0: a1',
+    'Mission 1: b3',
+    'Mission 1: b1',
+    'Mission 0: a3',
+  ]);
+});
+
+test('a wait that would close a circle through further rows is refused, naming every row of it', () => {
+  const queue = queueOf('a1 a2', 'b1>a2 b2', 'c1>b2 c2', 'd1>c1');
+  assert.deepStrictEqual(refusal(queue, (each) => changeWait(each, 'a1', 'c2')), [
+    'Mission 0: a1',
+    'Mission 2: c2',
+    'Mission 2: c1',
+    'Mission 1: b2',
+    'Mission 1: b1',
+    'Mission 0: a2',
+  ]);
+});
+
+test('a changed wait that would close a circle is refused, and the wait it had stands', () => {
+  const queue = queueOf('a1>c1', 'b1>a1', 'c1');
+  assert.deepStrictEqual(refusal(queue, (each) => changeWait(each, 'a1', 'b1')), ['Mission 0: a1', 'Mission 1: b1']);
+  assert.strictEqual(queue.rows[0].actions[0].waitsFor, 'c1');
+});
+
+test('two rows waiting for each other in an order that can be run are no circle', () => {
+  assert.deepStrictEqual(after(queueOf('a1 a2', 'b1>a1 b2'), (queue) => changeWait(queue, 'a2', 'b2')), queueOf('a1 a2>b2', 'b1>a1 b2'));
+});
+
+test('a move that would make rows wait for each other, directly or through further rows, is refused', () => {
+  const direct = queueOf('a1 a2>b1', 'b1>a1');
+  assert.deepStrictEqual(refusal(direct, (queue) => moveAction(queue, 'a1', 1)), ['Mission 0: a1', 'Mission 0: a2', 'Mission 1: b1']);
+  assert.deepStrictEqual(refusal(direct, (queue) => moveAction(queue, 'a2', 0)), ['Mission 0: a2', 'Mission 1: b1', 'Mission 0: a1']);
+  const further = queueOf('a1 a2 a3>c1', 'b1>a1', 'c1>b1');
+  assert.deepStrictEqual(refusal(further, (queue) => moveAction(queue, 'a3', 0)), ['Mission 0: a3', 'Mission 2: c1', 'Mission 1: b1', 'Mission 0: a1']);
+  assert.deepStrictEqual(after(further, (queue) => moveAction(queue, 'a3', 1)), queueOf('a1 a3>c1 a2', 'b1>a1', 'c1>b1'));
+});
+
+test('a wait on an action already done, or passed over, counts for nothing in a circle', () => {
+  for (const state of ['done', 'skipped']) {
+    const queue = queueOf(`a1:${state} a2`, 'b1>a1');
+    assert.deepStrictEqual(after(queue, (each) => changeWait(each, 'a2', 'b1')), queueOf(`a1:${state} a2>b1`, 'b1>a1'));
+    const kept = queueOf('a1', `b1:${state}>a1 b2`);
+    assert.deepStrictEqual(after(kept, (each) => changeWait(each, 'a1', 'b1')), queueOf('a1>b1', `b1:${state}>a1 b2`));
+  }
+});
+
+test('an action that has started waits for nothing more, so a wait on it closes no circle', () => {
+  for (const state of ['running', 'stopped']) {
+    assert.deepStrictEqual(after(queueOf('a1', `b1:${state}>a1`), (queue) => changeWait(queue, 'a1', 'b1')), queueOf('a1>b1', `b1:${state}>a1`));
+  }
+});
+
+test('a wait on a removed action closes no circle, and is changed like any other', () => {
+  const queue = queueOf('a1', 'b1>gone');
+  assert.deepStrictEqual(after(queue, (each) => changeWait(each, 'a1', 'b1')), queueOf('a1>b1', 'b1>gone'));
+  assert.deepStrictEqual(after(queue, (each) => changeWait(each, 'b1', 'a1')), queueOf('a1', 'b1>a1'));
+});

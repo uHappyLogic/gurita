@@ -1,11 +1,5 @@
 # TASKS TODO
 
-## Change Waiting Actions And Their Waits
-
-On the queue's model, let a waiting action be removed, moved within its row, have another inserted before it, have its variant and its typed text changed, and have what it waits for set, changed, or removed, a wait holding between two single chosen actions of different rows and standing only where the user set one, while an action that runs is fixed. A new or changed wait or a move that would make rows wait for each other, directly or through further rows, is refused with the queue left as it was and the rows and actions of the circle named, a wait on an action already done counting for nothing. Verified by unit tests of each change and of direct and indirect circles.
-
----
-
 ## Work Out Which Queued Actions Start
 
 Add the queue's rule, with no editor in it, for which waiting actions are due: a row's actions go one after another, an action with a wait and those behind it only once the one chosen action of the other row is done while everything ahead of it runs freely, rows with no wait set are independent and any number start together, and a paused queue gives nothing due. A stopped action holds every action behind it in its row and every action of another row that waits for it or for a held one, on through further waits, with no exception by kind of action, and an action passed over without a run counts as done for whatever waits for it. Verified by unit tests of each rule.

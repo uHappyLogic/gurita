@@ -27,6 +27,11 @@ export const ACTION_STATES = ['waiting', 'running', 'done', 'stopped', 'skipped'
 /** The state of one action of the queue. */
 export type ActionState = (typeof ACTION_STATES)[number];
 
+/** Whether an action in `state` is done for whatever stands behind it or waits for it, one passed over without a run included. */
+export function countsAsDone(state: ActionState): boolean {
+  return state === 'done' || state === 'skipped';
+}
+
 /** What an action runs: the recipe of that name, in the variant chosen as it was queued, or Auto-assign, which has neither. */
 export type QueuedRun = { readonly kind: 'recipe'; readonly recipe: string; readonly variant: string } | { readonly kind: 'autoAssign' };
 
