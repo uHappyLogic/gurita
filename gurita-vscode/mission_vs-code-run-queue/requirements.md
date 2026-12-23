@@ -116,5 +116,9 @@ An action can be queued only in a variant without an interactive line. One whose
 
 A variant whose last line goes to Claude Desktop cannot be queued, since the extension never learns of its end. The queue leaves it out of the variants it offers, as a page already leaves out a variant on a disabled harness, and an action whose selected variant is such a one is queued only once another variant is chosen for it. Started by hand, the variant is sent to Claude Desktop as today.
 
+### Variant of a queued action
+
+A queued action keeps the name of the variant chosen as it was queued, whatever is selected for that action elsewhere afterwards. The variant's lines are read from the recipes when the action starts, with every edit made in the Settings window by then. A kept variant that was deleted or renamed meanwhile falls back on the recipe's default, as a remembered selection does today.
+
 ## Out of Scope
 
