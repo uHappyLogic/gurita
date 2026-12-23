@@ -244,5 +244,9 @@ A promotion the queue runs never opens the new mission's window. The mission app
 
 The user may remove a queued Promote to mission or move it behind the mission actions that stand after it in the idea's row. Both changes are allowed and touch only the action the user changed. The mission actions stay in place, and when the turn of one comes with no mission made, the row is held with that cause until the user puts a promotion ahead of it, promotes the idea by hand, or removes the action.
 
+### Series on derived tasks
+
+For a mission whose tasks are already derived but not all completed, the step that adds a series begins the flow with the step the mission's page shows, as `nextStep` works it out. With tasks remaining and no open question, that step is execute tasks, so the row gets Complete tasks, then Finish mission, with no Auto-assign. With tasks remaining beside open questions that all carry a pick, that step is derive tasks, so the row gets Derive and complete tasks, then Finish mission, which records the picks and derives the list anew.
+
 ## Out of Scope
 
