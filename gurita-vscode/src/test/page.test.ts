@@ -2169,7 +2169,7 @@ test('the stylesheet mutes a passed block with a check and a skipped one with no
   const muted = rules.find((rule) => rule.selectors.includes('.workflow .block.passed') && rule.selectors.includes('.workflow .block.skipped'));
   assert.ok(muted !== undefined, 'one rule mutes both looks');
   assert.strictEqual(muted.declarations.get('color'), 'var(--vscode-descriptionForeground)');
-  const check = rules.filter((rule) => rule.selectors.some((selector) => selector.includes('::before')));
+  const check = rules.filter((rule) => rule.selectors.some((selector) => selector.startsWith('.workflow') && selector.includes('::before')));
   assert.deepStrictEqual(check.map((rule) => rule.selectors), [['.workflow .block.passed::before']], 'only a passed block draws the check');
   assert.ok((check[0].declarations.get('content') ?? '').includes('2713'), 'the check mark');
 });

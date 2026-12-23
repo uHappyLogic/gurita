@@ -1,7 +1,7 @@
 // The extension's activation. `package.json` activates it on its side-bar view, on a mission
 // window, an idea's window, or the Settings window restored, and on `onStartupFinished`, so it
 // activates in every window shortly after the window has started. Outside native Windows, which stays inert, activation registers the side-bar
-// view, the mission windows, the ideas' windows, the commit documents, the Settings window, and the runs in every
+// view, the mission windows, the ideas' windows, the commit documents, the Settings window, the queue's window, and the runs in every
 // window, starting nothing, and then checks whether this project is connected to Discord, from the
 // bot's token in secret storage and the values kept in `workspaceState` (`discordStore.ts`). Only
 // where it is connected does it start the session's live read and open the bridge's Gateway
@@ -28,6 +28,7 @@ import { ideaRunEndNotice, redrawIdeaWindows, registerIdeaWindows } from './idea
 import { gitRunHistory } from './lastRun';
 import { registerMissionTree } from './missionTree';
 import { postPages, postRunning, recipeStage, refreshMissions, registerMissionWindows, runEndNotice, startLiveRead } from './pane';
+import { registerQueueWindow } from './queueWindow';
 import { registerRuns } from './runs';
 import { registerSettingsWindow } from './settingsWindow';
 
@@ -86,6 +87,7 @@ export function activate(context: vscode.ExtensionContext): void {
   registerIdeaWindows(context);
   registerCommitDocuments(context);
   registerSettingsWindow(context);
+  registerQueueWindow(context);
   registerMissionKeeping(context);
   registerInteractions(context);
   registerRuns(context, {

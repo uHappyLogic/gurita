@@ -926,7 +926,7 @@ test("the manifest contributes the activity-bar container with the tracked icon,
   assert.ok(fs.statSync(path.join(extensionRoot, 'media', 'activity-bar.svg')).isFile(), 'the container names a tracked icon file');
 });
 
-test('the manifest contributes no pane command and offers Refresh Missions, Settings, New idea, Open Mission…, and Open Idea… alone in the Command Palette, at all times', () => {
+test('the manifest contributes no pane command and offers Refresh Missions, Settings, Queue, New idea, Open Mission…, and Open Idea… alone in the Command Palette, at all times', () => {
   const manifest = JSON.parse(fs.readFileSync(path.join(__dirname, '..', '..', 'package.json'), 'utf8'));
   const contributed = manifest.contributes.commands.map((each: { command: string }) => each.command);
   assert.ok(contributed.includes(missionTree.OPEN_MISSION_COMMAND), 'the open-mission command is contributed');
@@ -943,11 +943,12 @@ test('the manifest contributes no pane command and offers Refresh Missions, Sett
     [
       [missionTree.REFRESH_COMMAND, 'Gurita: Refresh Missions'],
       [settingsWindow.SETTINGS_COMMAND, 'Gurita: Settings'],
+      ['gurita.openQueue', 'Gurita: Queue'],
       [missionTree.STARTING_COMMANDS.discussGoal, 'Gurita: New idea'],
       [missionTree.OPEN_MISSION_COMMAND, 'Gurita: Open Mission…'],
       [ideaWindow.OPEN_IDEA_COMMAND, 'Gurita: Open Idea…'],
     ],
-    'exactly these five carry no Command Palette entry, so they are always offered, and every other contributed command is hidden',
+    'exactly these six carry no Command Palette entry, so they are always offered, and every other contributed command is hidden',
   );
 });
 

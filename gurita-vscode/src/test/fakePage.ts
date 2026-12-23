@@ -24,6 +24,7 @@ export class FakeElement {
   selected = false;
   disabled = false;
   hidden = false;
+  scrollLeft = 0;
   checked = false;
   name = '';
   id = '';
@@ -200,9 +201,9 @@ export interface PageLoad {
   now?: () => number;
 }
 
-/** The scripts the page shell loads ahead of the page script `script`: the text renderer ahead of a mission window's, a finished mission's window's, an idea's window's, and a Show thinking window's, nothing ahead of the Settings window's or the input panel's. */
+/** The scripts the page shell loads ahead of the page script `script`: the text renderer ahead of a mission window's, a finished mission's window's, an idea's window's, a Show thinking window's, and the queue's window's, nothing ahead of the Settings window's or the input panel's. */
 function loadedBefore(script: string): string[] {
-  return ['page.js', 'finished.js', 'idea.js', 'thinking.js'].includes(script) ? ['text.js'] : [];
+  return ['page.js', 'finished.js', 'idea.js', 'thinking.js', 'queue.js'].includes(script) ? ['text.js'] : [];
 }
 
 /**

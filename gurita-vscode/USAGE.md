@@ -26,7 +26,9 @@ it re-reads the live missions, every mission's documents, the project's ideas, a
 and every open window from that fresh read, the Settings window included, in every state of the
 view. Beside it stands **Settings**, a gear icon action that opens the Settings window (see The
 Settings window below), or brings it forward when it is already open; the Command Palette offers its
-command too, as **Gurita: Settings** (`gurita.openSettings`), which does the same.
+command too, as **Gurita: Settings** (`gurita.openSettings`), which does the same. After it stands
+**Queue**, a numbered-list icon action that opens the queue's one window, or brings it forward; the
+Command Palette offers its command too, as **Gurita: Queue** (`gurita.openQueue`).
 
 ### The plugin notice row
 
@@ -447,7 +449,7 @@ already open, or whose saved state cannot be read, is closed.
 **Gurita: Refresh Missions** (`gurita.refreshMissions`) and the side-bar view's **Refresh**
 title-bar action re-read everything and redraw every open window; of the extension's own
 commands the Command Palette offers that refresh command, **Gurita: Open Mission…**,
-**Gurita: Open Idea…**, **Gurita: New idea**, and **Gurita: Settings**, each at all times, and no other.
+**Gurita: Open Idea…**, **Gurita: New idea**, **Gurita: Settings**, and **Gurita: Queue**, each at all times, and no other.
 
 The project root is the top level of the git work tree holding the first workspace folder;
 every other folder is ignored. The extension reads the live missions that `missions.py live`
@@ -455,7 +457,8 @@ prints from that root once for the whole session, and every open window draws it
 that one read. A mission's window holds no **Refresh** or **New idea**
 control: those belong to the side-bar view (see The side-bar view above). Its editor title bar
 carries **Settings**, a gear icon action that opens the Settings window, or brings it forward,
-exactly as the side-bar view's gear does (see The Settings window below); it stands there in
+exactly as the side-bar view's gear does (see The Settings window below), and beside it **Queue**,
+as the side-bar view's title bar does; both stand there in
 every state of the window, on the mission's page, the failure state, and the notice alike. The
 page itself draws no control opening the window as a whole, only a small gear beside each button
 that runs a recipe, opening it where that button's action is set (see The gear beside a button
@@ -891,7 +894,8 @@ handed over as does the same as a click on the idea's row. One idea window opens
 taking the keyboard focus (see The New idea row above).
 
 Its editor title bar carries **Settings**, the gear icon action a mission window's title bar carries,
-which opens the Settings window, or brings it forward (see The Settings window below). It stands there
+which opens the Settings window, or brings it forward (see The Settings window below), and beside it
+**Queue**, as a mission window's does. Both stand there
 in every state of the window, on the idea's page, the page of an idea handed over, and the notices alike.
 
 The command behind the click (`gurita.openIdea`) is also offered by the Command Palette, at all times,

@@ -76,6 +76,12 @@
         "icon": "$(gear)"
       },
       {
+        "command": "gurita.openQueue",
+        "title": "Queue",
+        "category": "Gurita",
+        "icon": "$(list-ordered)"
+      },
+      {
         "command": "gurita.bootstrapWorkflow",
         "title": "Bootstrap the Mission Workflow",
         "category": "Gurita"
@@ -165,6 +171,11 @@
           "command": "gurita.openSettings",
           "when": "view == gurita.missions",
           "group": "navigation@2"
+        },
+        {
+          "command": "gurita.openQueue",
+          "when": "view == gurita.missions",
+          "group": "navigation@3"
         }
       ],
       "editor/title": [
@@ -172,6 +183,11 @@
           "command": "gurita.openSettings",
           "when": "activeWebviewPanelId == gurita.mission || activeWebviewPanelId == gurita.idea",
           "group": "navigation"
+        },
+        {
+          "command": "gurita.openQueue",
+          "when": "activeWebviewPanelId == gurita.mission || activeWebviewPanelId == gurita.idea",
+          "group": "navigation@1"
         }
       ],
       "view/item/context": [

@@ -1,0 +1,180 @@
+// The queue's window: one webview panel of its own in the editor area for the whole project, opened
+// by the Queue command, which the Command Palette offers and which the side-bar view's title bar and
+// the editor title bar of every mission's and idea's window run as an icon action beside Settings,
+// and revealed when it is already open. Nothing else opens it: no run, no change of the queue, and
+// no reload does, so its view type has no serializer and a window open before a restart or a window
+// reload is not restored.
+//
+// Its `webview.html` is set once, to the page shell every window shares with the page script
+// `out/webview/queue.js`, which posts a ready message on every load and draws the queue it is
+// answered with: the one `workspaceState` holds, as `queueBoxes.ts` words it for the page, with the
+// recipes read afresh. The queue is posted again while the window is open by `postQueue`, which every
+// change of the stored queue calls once it is kept, and after a run's start or end, a re-read of the
+// session's live read, and an edit of the recipes in the Settings window. While an action runs, its
+// run is also looked at every `RUN_POLL_MS`, since nothing tells of a new task in flight. The
+// window's one control pauses the whole queue or resumes it, in the stored queue.
+
+import * as vscode from 'vscode';
+import { onRunningPosted, onSessionRead, onStartingSelection, pageShell, recipeFiles, startLiveRead, webviewOptions } from './pane';
+import { Queue, QueueRow, keepQueue, storedQueue } from './queue';
+import { PostedQueue, RowRunFacts, postedQueue } from './queueBoxes';
+import { Recipe, readRecipes } from './recipes';
+import { ideaRunNote, missionTaskInFlight, runNotes } from './runs';
+
+/** The view type of the queue's window. */
+export const QUEUE_VIEW_TYPE = 'gurita.queue';
+
+/** The command that opens the queue's window, or brings it forward. */
+export const QUEUE_COMMAND = 'gurita.openQueue';
+
+/** The title of the window's editor tab. */
+export const QUEUE_TITLE = 'Gurita Queue';
+
+/** The built-in codicon of the window's editor tab, which the Queue command carries too. */
+export const QUEUE_ICON = 'list-ordered';
+
+/** How often, in milliseconds, the runs of the running actions are looked at afresh while the window is open. */
+export const RUN_POLL_MS = 1000;
+
+/** What the window's page posts. */
+type QueuePageMessage = { type?: 'ready' | 'setPaused'; paused?: unknown };
+
+/** What the extension posts to the window's page. */
+export interface QueueMessage {
+  type: 'queue';
+  queue: PostedQueue;
+}
+
+/** The open window's panel, undefined while it is closed. */
+let queuePanel: vscode.WebviewPanel | undefined;
+
+/** The timer looking at the running actions' runs, standing while the window is open and an action runs. */
+let runTimer: ReturnType<typeof setInterval> | undefined;
+
+/** What the runs of the running actions were posted as last, as text to compare. */
+let postedRuns = '';
+
+/** Registers the Queue command and what has the open window drawn afresh. */
+export function registerQueueWindow(context: vscode.ExtensionContext): void {
+  const redraw = (): void => postQueue(context);
+  context.subscriptions.push(
+    vscode.commands.registerCommand(QUEUE_COMMAND, () => openQueue(context)),
+    onRunningPosted(redraw),
+    onSessionRead(redraw),
+    onStartingSelection(redraw),
+    { dispose: stopWatching },
+  );
+}
+
+/** Opens the queue's window in the editor area, or reveals it when it is already open, starting the session's live read when nothing has, as every Gurita command does. */
+export function openQueue(context: vscode.ExtensionContext): void {
+  startLiveRead(context);
+  if (queuePanel !== undefined) {
+    queuePanel.reveal();
+    return;
+  }
+  const panel = vscode.window.createWebviewPanel(QUEUE_VIEW_TYPE, QUEUE_TITLE, vscode.ViewColumn.Active, webviewOptions(context));
+  queuePanel = panel;
+  // A codicon as a webview panel's icon is typed from VS Code 1.108 on, above the engine floor, as
+  // the mission windows' is.
+  (panel as { iconPath?: vscode.IconPath }).iconPath = new vscode.ThemeIcon(QUEUE_ICON);
+  const scripts = vscode.Uri.joinPath(context.extensionUri, 'out', 'webview');
+  panel.webview.html = pageShell(panel.webview, [vscode.Uri.joinPath(scripts, 'text.js'), vscode.Uri.joinPath(scripts, 'queue.js')], QUEUE_TITLE);
+  panel.webview.onDidReceiveMessage(
+    (message: QueuePageMessage) => {
+      if (queuePanel !== panel) {
+        return;
+      }
+      if (message?.type === 'ready') {
+        postQueue(context);
+      } else if (message?.type === 'setPaused' && typeof message.paused === 'boolean') {
+        void setPaused(context, message.paused);
+      }
+    },
+    undefined,
+    context.subscriptions,
+  );
+  panel.onDidDispose(
+    () => {
+      if (queuePanel === panel) {
+        queuePanel = undefined;
+        stopWatching();
+      }
+    },
+    undefined,
+    context.subscriptions,
+  );
+}
+
+/** Pauses the whole queue, or resumes it, in the stored queue, and draws the window from what is then kept. */
+async function setPaused(context: vscode.ExtensionContext, paused: boolean): Promise<void> {
+  try {
+    await keepQueue(context.workspaceState, { ...storedQueue(context.workspaceState), paused });
+  } catch (error) {
+    void vscode.window.showErrorMessage(`The queue was not ${paused ? 'paused' : 'resumed'}: ${error instanceof Error ? error.message : String(error)}`);
+  }
+  postQueue(context);
+}
+
+/** Posts the queue as it is stored now to its window, while that is open. */
+export function postQueue(context: vscode.ExtensionContext): void {
+  if (queuePanel === undefined) {
+    return;
+  }
+  const queue = storedQueue(context.workspaceState);
+  const message: QueueMessage = { type: 'queue', queue: postedQueue(queue, { recipes: readRecipesNow(context), run: rowRun }) };
+  postedRuns = runsOf(queue);
+  // A window closed meanwhile has no page left to answer.
+  void Promise.resolve(queuePanel.webview.postMessage(message)).catch(() => undefined);
+  watchRuns(context, queue);
+}
+
+/** The merged recipes read afresh, undefined when they cannot be read. */
+function readRecipesNow(context: vscode.ExtensionContext): Recipe[] | undefined {
+  try {
+    const files = recipeFiles(context);
+    return readRecipes(files.shipped, files.own, files.store, files.project);
+  } catch {
+    return undefined;
+  }
+}
+
+/** The run going on the mission or the idea of `row`, undefined while none goes. */
+function rowRun({ kind, path }: QueueRow): RowRunFacts | undefined {
+  const note = kind === 'idea' ? ideaRunNote(path) : runNotes().find((each) => each.mission === path);
+  if (note === undefined) {
+    return undefined;
+  }
+  const task = kind === 'mission' ? missionTaskInFlight(path)?.title : undefined;
+  return { started: note.started, ...(task === undefined ? {} : { task }) };
+}
+
+/** Whether an action of `row` runs. */
+function runs(row: QueueRow): boolean {
+  return row.actions.some((action) => action.state === 'running');
+}
+
+/** The runs of `queue`'s running actions as text to compare. */
+function runsOf(queue: Queue): string {
+  return JSON.stringify(queue.rows.filter(runs).map((row) => [row.id, rowRun(row)]));
+}
+
+/** Looks at the running actions' runs every `RUN_POLL_MS` while `queue` holds one, posting the queue again once one changed. */
+function watchRuns(context: vscode.ExtensionContext, queue: Queue): void {
+  if (!queue.rows.some(runs)) {
+    stopWatching();
+  } else if (runTimer === undefined) {
+    runTimer = setInterval(() => {
+      if (runsOf(storedQueue(context.workspaceState)) !== postedRuns) {
+        postQueue(context);
+      }
+    }, RUN_POLL_MS);
+    runTimer.unref?.();
+  }
+}
+
+/** Ends the look at the running actions' runs. */
+function stopWatching(): void {
+  clearInterval(runTimer);
+  runTimer = undefined;
+}

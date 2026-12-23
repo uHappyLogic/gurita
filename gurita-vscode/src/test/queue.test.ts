@@ -32,6 +32,7 @@ const QUEUE: Queue = {
         {
           id: 'b1',
           state: 'stopped',
+          end: { line: 1, total: 2, skill: 'discuss-mission-idea-open-question' },
           run: { kind: 'recipe', recipe: 'discuss-mission-idea-open-question-with-input', variant: 'default' },
           values: { 'Short Title': "The author's `pick`", 'idea input': 'First line\n\n  "second" $HOME line\n' },
         },
@@ -131,6 +132,10 @@ test('a row holding an action not in form is passed over whole, so nothing behin
     (action) => (action.values = { 'answer text': 4 }),
     (action) => (action.waitsFor = null),
     (action) => (action.waitsFor = ''),
+    (action) => (action.end = 'line 2'),
+    (action) => (action.end = { line: 3, total: 2 }),
+    (action) => (action.end = { line: 1 }),
+    (action) => (action.end = { skill: '' }),
   ];
   for (const each of breaks) {
     assert.deepStrictEqual(paths(changed((stored) => each(stored.rows[0].actions[0], stored.rows[0]))), ['ideas/beta/', 'mission_gamma/'], String(each));

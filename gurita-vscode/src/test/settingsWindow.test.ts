@@ -443,8 +443,9 @@ test('the manifest contributes the Settings command with a gear icon, offered in
     [
       { command: missionTree.REFRESH_COMMAND, when: `view == ${missionTree.MISSIONS_VIEW}`, group: 'navigation@1' },
       { command: settingsWindow.SETTINGS_COMMAND, when: `view == ${missionTree.MISSIONS_VIEW}`, group: 'navigation@2' },
+      { command: 'gurita.openQueue', when: `view == ${missionTree.MISSIONS_VIEW}`, group: 'navigation@3' },
     ],
-    "the view's title bar runs Refresh and, beside it, Settings",
+    "the view's title bar runs Refresh and, beside it, Settings and then Queue",
   );
   assert.ok(commands.has(settingsWindow.SETTINGS_COMMAND), 'activation registers the Settings command');
 });
@@ -452,7 +453,7 @@ test('the manifest contributes the Settings command with a gear icon, offered in
 test("the manifest offers Settings as the gear icon action in the editor title bar of every mission's and every idea's window, keyed on the two windows' view types alone", () => {
   const manifest = JSON.parse(fs.readFileSync(path.join(__dirname, '..', '..', 'package.json'), 'utf8'));
   assert.deepStrictEqual(
-    manifest.contributes.menus['editor/title'],
+    manifest.contributes.menus['editor/title'].filter((entry: { command: string }) => entry.command === settingsWindow.SETTINGS_COMMAND),
     [
       {
         command: settingsWindow.SETTINGS_COMMAND,

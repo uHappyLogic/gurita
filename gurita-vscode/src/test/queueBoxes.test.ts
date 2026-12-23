@@ -1,0 +1,120 @@
+import { test } from 'node:test';
+import * as assert from 'node:assert';
+import * as fs from 'node:fs';
+import * as path from 'node:path';
+import type { Queue, QueuedAction } from '../queue';
+import { QueueBox, QueueFacts, SUBJECT_LENGTH, postedQueue } from '../queueBoxes';
+import { parseShippedRecipes } from '../recipes';
+import { queueOf } from './shortQueue';
+
+// What the queue's window draws of a queue: its lanes, each action's box, and the marks of the waits.
+
+const RECIPES = parseShippedRecipes(
+  [
+    '## Recipes',
+    '',
+    '### Review requirements',
+    '',
+    '#### quick',
+    '',
+    '```',
+    'claude -p "/gurita:review-mission-requirements --mission <path>"',
+    'claude -p "/gurita:recommend-all-open-questions --mission <path>"',
+    '```',
+    '',
+  ].join('\n'),
+  'recipes.md',
+);
+
+const FACTS: QueueFacts = { recipes: RECIPES, run: () => undefined };
+
+/** The box a queue holding `changes`' one action draws, with the facts `facts`. */
+function boxOf(changes: Partial<QueuedAction>, facts: QueueFacts = FACTS): QueueBox {
+  const action: QueuedAction = { id: 'a1', state: 'waiting', run: { kind: 'recipe', recipe: 'Review requirements', variant: 'quick' }, values: {}, ...changes };
+  const queue: Queue = { paused: false, rows: [{ id: 'row', kind: 'mission', path: 'mission_a/', title: 'A', actions: [action] }] };
+  return postedQueue(queue, facts).lanes[0].boxes[0];
+}
+
+test('the module imports nothing from vscode', () => {
+  const source = fs.readFileSync(path.join(__dirname, '..', '..', 'src', 'queueBoxes.ts'), 'utf8');
+  assert.doesNotMatch(source, /from\s+['"]vscode['"]|require\(\s*['"]vscode['"]\s*\)/);
+});
+
+test('each row is one lane, its actions in their order, named by its title or, with none noted, its path', () => {
+  const queue = queueOf('a1:done a2:running a3', 'b1');
+  const posted = postedQueue({ ...queue, paused: true, rows: [queue.rows[0], { ...queue.rows[1], kind: 'idea', path: 'ideas/b/', title: ' ' }] }, FACTS);
+  assert.strictEqual(posted.paused, true);
+  assert.deepStrictEqual(
+    posted.lanes.map(({ id, kind, title, path: at, boxes }) => [id, kind, title, at, boxes.map((box) => `${box.id}:${box.state}`)]),
+    [
+      ['row-0', 'mission', 'Mission 0', 'mission_0/', ['a1:done', 'a2:running', 'a3:waiting']],
+      ['row-1', 'idea', 'ideas/b/', 'ideas/b/', ['b1:waiting']],
+    ],
+  );
+});
+
+test('a box names its action as the buttons do', () => {
+  const name = (recipe: string) => boxOf({ run: { kind: 'recipe', recipe, variant: 'default' } }).name;
+  assert.strictEqual(name('Finish mission'), 'Finish mission');
+  assert.strictEqual(name('promote-mission-idea-to-delivery'), 'Promote to mission');
+  assert.strictEqual(name('answer-open-question'), 'Answer');
+  assert.strictEqual(boxOf({ run: { kind: 'autoAssign' } }).name, 'Auto-assign');
+});
+
+test("a box's subject is the Short Title with the alternative's id, the decision's identifier, or the typed text's opening words, shortened to one line", () => {
+  const subject = (values: Record<string, string>) => boxOf({ values }).subject;
+  assert.strictEqual(subject({}), undefined);
+  assert.strictEqual(subject({ note: '  ' }), undefined);
+  assert.strictEqual(subject({ 'Short Title': 'Which cache', 'answer text': 'Redis' }), 'Which cache');
+  assert.strictEqual(subject({ 'Short Title': 'Which cache', 'Alternative Id': 'B' }), 'B: Which cache');
+  assert.strictEqual(subject({ 'Decision Identifier': 'Queue window', 'idea input': 'Lanes' }), 'Queue window');
+  assert.strictEqual(subject({ 'issue description': '\n The  login\n page breaks' }), 'The login page breaks');
+  const long = subject({ 'issue description': 'word '.repeat(60) }) as string;
+  assert.ok(long.length <= SUBJECT_LENGTH && long.endsWith('…'), long);
+  assert.match(subject({ 'Short Title': 'T'.repeat(200), 'Alternative Id': 'B' }) as string, /^B: T+…$/, 'the id is never cut away');
+});
+
+test("the line after the state is the variant's name while an action waits and how it ended once it has", () => {
+  assert.strictEqual(boxOf({}).line, 'quick');
+  assert.strictEqual(boxOf({ run: { kind: 'autoAssign' } }).line, undefined, 'Auto-assign has no variant');
+  assert.strictEqual(boxOf({ state: 'done' }).line, 'Finished');
+  assert.strictEqual(boxOf({ state: 'skipped' }).line, 'Passed over without a run');
+  assert.strictEqual(boxOf({ state: 'stopped' }).line, 'Ended before it was done');
+  assert.strictEqual(boxOf({ state: 'stopped', end: { line: 2, total: 4 } }).line, 'On line 2 of 4');
+  assert.strictEqual(boxOf({ state: 'stopped', end: { line: 2, total: 4, skill: 'derive-tasks' } }).line, 'On line 2 of 4: derive-tasks');
+});
+
+test("a running action's box carries its run's start and task in flight, and no other box does", () => {
+  const facts: QueueFacts = { recipes: RECIPES, run: ({ path: at }) => (at === 'mission_a/' ? { started: 500, task: 'Build It' } : undefined) };
+  const running = boxOf({ state: 'running' }, facts);
+  assert.strictEqual(running.started, 500);
+  assert.strictEqual(running.line, 'Build It');
+  assert.strictEqual(boxOf({ state: 'running' }, { ...facts, run: () => ({ started: 500 }) }).line, undefined);
+  for (const state of ['waiting', 'done', 'stopped', 'skipped'] as const) {
+    assert.strictEqual(boxOf({ state }, facts).started, undefined, state);
+  }
+});
+
+test("the hover text holds the variant's lines as the recipes hold them and the whole typed text", () => {
+  const typed = `First line\n\n${'long '.repeat(80)}end`;
+  const { hover } = boxOf({ values: { 'Short Title': 'Which cache', 'Alternative Id': 'B', 'answer text': typed } });
+  assert.strictEqual(hover, ['Review requirements\nQuestion: Which cache\nAlternative: B', ['Variant: quick', ...RECIPES[0].variants[0].lines].join('\n'), typed].join('\n\n'));
+  assert.match(boxOf({ run: { kind: 'recipe', recipe: 'Review requirements', variant: 'gone' } }).hover, /Variant: gone\nThe recipes hold no such variant now\./);
+  assert.match(boxOf({}, { ...FACTS, recipes: undefined }).hover, /Variant: quick\nIts lines could not be read\./);
+  assert.match(boxOf({ state: 'stopped', end: { line: 1, total: 2 } }).hover, /^Review requirements\nOn line 1 of 2\n/);
+});
+
+test('an action waiting for one of another row carries the mark of its wait, naming the action and its row and pointing towards it, and no other does', () => {
+  const boxes = (...rows: string[]) => postedQueue(queueOf(...rows), FACTS).lanes.flatMap((lane) => lane.boxes);
+  const [a1, a2, b1, b2] = boxes('a1 a2>b1', 'b1 b2>a1');
+  assert.strictEqual(a1.wait, undefined);
+  assert.strictEqual(b1.wait, undefined);
+  assert.deepStrictEqual(a2.wait, { text: 'Waits for Recipe b1 of Mission 1', direction: 'below', over: false });
+  assert.deepStrictEqual(b2.wait, { text: 'Waits for Recipe a1 of Mission 0', direction: 'above', over: false });
+  assert.ok(a2.hover.endsWith('\n\nWaits for Recipe b1 of Mission 1'));
+  assert.strictEqual(boxes('a1>b1', 'b1:done')[0].wait?.over, true);
+  assert.strictEqual(boxes('a1>b1', 'b1:skipped')[0].wait?.over, true);
+  assert.strictEqual(boxes('a1>b1', 'b1:stopped')[0].wait?.over, false);
+  assert.deepStrictEqual(boxes('a1>gone')[0].wait, { text: 'Waits for an action no longer in the queue', over: false });
+  assert.strictEqual(boxes('a1:done>gone')[0].wait?.over, true);
+});

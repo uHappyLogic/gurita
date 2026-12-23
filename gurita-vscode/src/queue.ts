@@ -17,6 +17,7 @@
 
 import { randomUUID } from 'node:crypto';
 import type { WorkspaceStorage } from './assignmentStores';
+import type { RunEnd } from './lastRun';
 
 /** The `workspaceState` key the queue is kept under. */
 export const QUEUE_KEY = 'gurita.queue';
@@ -35,6 +36,9 @@ export function countsAsDone(state: ActionState): boolean {
 /** What an action runs: the recipe of that name, in the variant chosen as it was queued, or Auto-assign, which has neither. */
 export type QueuedRun = { readonly kind: 'recipe'; readonly recipe: string; readonly variant: string } | { readonly kind: 'autoAssign' };
 
+/** Where the run of an ended action stopped, as its end file says: the recipe line, the number of lines, and the skill that line runs. */
+export type QueuedEnd = Omit<RunEnd, 'outcome'>;
+
 /** One action of a row. */
 export interface QueuedAction {
   /** The action's own id, the one a wait names it by. */
@@ -52,6 +56,8 @@ export interface QueuedAction {
    * wait is changed.
    */
   readonly waitsFor?: string;
+  /** Where its run stopped, kept as the run ends and left out where that is not known; the box of a stopped action tells it. */
+  readonly end?: QueuedEnd;
 }
 
 /** What a row stands for: a live mission or an idea. */
@@ -127,6 +133,19 @@ function readValues(value: unknown): Record<string, string> | undefined {
   return entries.every((entry): entry is [string, string] => typeof entry[1] === 'string') ? Object.fromEntries(entries) : undefined;
 }
 
+/** A stored action's `end`, its known fields alone, or undefined when it is not in form. */
+function readEnd(value: unknown): QueuedEnd | undefined {
+  if (!isRecord(value)) {
+    return undefined;
+  }
+  const { line, total, skill } = value;
+  const placed = Number.isInteger(line) && Number.isInteger(total) && (line as number) >= 1 && (line as number) <= (total as number);
+  if ((!placed && (line !== undefined || total !== undefined)) || (skill !== undefined && !isFilled(skill))) {
+    return undefined;
+  }
+  return { ...(placed ? { line: line as number, total: total as number } : {}), ...(skill === undefined ? {} : { skill }) };
+}
+
 /** The action a stored value holds, its known fields alone, or undefined when it is not in form. */
 function readAction(value: unknown): QueuedAction | undefined {
   if (!isRecord(value) || !isFilled(value.id)) {
@@ -138,7 +157,11 @@ function readAction(value: unknown): QueuedAction | undefined {
   if (state === undefined || run === undefined || values === undefined || (value.waitsFor !== undefined && !isFilled(value.waitsFor))) {
     return undefined;
   }
-  return { id: value.id, state, run, values, ...(value.waitsFor === undefined ? {} : { waitsFor: value.waitsFor }) };
+  const end = value.end === undefined ? undefined : readEnd(value.end);
+  if (value.end !== undefined && end === undefined) {
+    return undefined;
+  }
+  return { id: value.id, state, run, values, ...(value.waitsFor === undefined ? {} : { waitsFor: value.waitsFor }), ...(end === undefined ? {} : { end }) };
 }
 
 /**

@@ -1,0 +1,164 @@
+import { test } from 'node:test';
+import * as assert from 'node:assert';
+import { FakeElement, FakeText, Page, loadScript, stylesheetRules } from './fakePage';
+
+// The queue's window's page script, run against the small stand-in for the DOM in `fakePage.ts`.
+
+const NOW = 1_000_000;
+
+const WAITING = { id: 'a3', name: 'Finish mission', state: 'waiting', line: 'claude', hover: 'Finish mission\n\nVariant: claude' };
+const LANES = [
+  {
+    id: 'row-a',
+    kind: 'mission',
+    title: 'Alpha <b>',
+    path: 'mission_alpha/',
+    boxes: [
+      { id: 'a1', name: 'Review requirements', state: 'done', line: 'Finished', hover: 'one' },
+      { id: 'a2', name: 'Complete tasks', state: 'running', line: 'Build It', started: NOW - 75, hover: 'two' },
+      WAITING,
+    ],
+  },
+  {
+    id: 'row-b',
+    kind: 'idea',
+    title: 'Beta',
+    path: 'ideas/beta/',
+    boxes: [
+      { id: 'b1', name: 'Give input', state: 'stopped', subject: 'Which cache', line: 'On line 1 of 2', hover: 'three' },
+      { id: 'b2', name: 'Promote to mission', state: 'waiting', line: 'default', hover: 'four', wait: { text: 'Waits for Finish mission of Alpha', direction: 'above', over: false } },
+      { id: 'b3', name: 'Answer', state: 'skipped', line: 'Passed over without a run', hover: 'five', wait: { text: 'Waits for an action no longer in the queue', over: true } },
+    ],
+  },
+];
+
+function load(queue: unknown = { paused: false, lanes: LANES }): Page {
+  const page = loadScript('queue.js', undefined, { now: () => NOW * 1000 });
+  page.send({ type: 'queue', queue });
+  return page;
+}
+
+function parts(node: FakeElement, name: string): FakeElement[] {
+  return node.all().filter((each) => each.has(name));
+}
+
+function text(node: FakeElement | FakeText): string {
+  return node instanceof FakeText ? node.textContent : node.children.length > 0 ? node.children.map(text).join('') : node.textContent;
+}
+
+test('the page posts ready on loading and draws one reading line until the first answer', () => {
+  const page = loadScript('queue.js');
+  assert.deepStrictEqual(page.posted, [{ type: 'ready' }]);
+  page.send({ type: 'other' });
+  page.send({ type: 'queue', queue: null });
+  assert.deepStrictEqual(page.root.children.map(text), ['Reading the queue…']);
+});
+
+test('one lane per row names its mission or idea and holds its actions as boxes in their order', () => {
+  const lanes = parts(load().root, 'queue-lane');
+  assert.deepStrictEqual(lanes.map((lane) => text(parts(lane, 'queue-lane-head')[0])), ['MissionAlpha <b>mission_alpha/', 'IdeaBetaideas/beta/']);
+  assert.deepStrictEqual(
+    lanes.map((lane) => parts(lane, 'queue-box-name').map(text)),
+    [['Review requirements', 'Complete tasks', 'Finish mission'], ['Give input', 'Promote to mission', 'Answer']],
+  );
+  const [track] = parts(lanes[0], 'queue-track');
+  assert.strictEqual(track.tagName, 'ol', 'the order is told to a screen reader too');
+  assert.strictEqual(track.getAttribute('tabindex'), '0', 'the track is reached and scrolled by keyboard');
+});
+
+test('every box has the same four lines, whatever it holds, with its hover text, and the window has no details area', () => {
+  const page = load();
+  const boxes = parts(page.root, 'queue-box');
+  assert.deepStrictEqual(
+    boxes.map((box) => box.children.map(text)),
+    [
+      ['Review requirements', 'Done', '', 'Finished'],
+      ['Complete tasks', 'Running', '', '1m 15s · Build It'],
+      ['Finish mission', 'Waiting', '', 'claude'],
+      ['Give input', 'Stopped', 'Which cache', 'On line 1 of 2'],
+      ['Promote to mission', 'Waiting', '', 'default'],
+      ['Answer', 'Skipped', '', 'Passed over without a run'],
+    ],
+  );
+  assert.deepStrictEqual(boxes.map((box) => box.title), ['one', 'two', WAITING.hover, 'three', 'four', 'five']);
+  assert.deepStrictEqual((page.root.children[0] as FakeElement).children.map((each) => (each as FakeElement).className), ['queue-head', 'queue-lane', 'queue-lane']);
+});
+
+test('a wait is a mark drawn ahead of the box that waits, with an arrow towards the other row, and takes no input', () => {
+  const page = load();
+  const marks = parts(page.root, 'queue-wait');
+  assert.deepStrictEqual(marks.map(text), ['↑Waits for Finish mission of Alpha', 'Waits for an action no longer in the queue']);
+  assert.deepStrictEqual(marks.map((mark) => mark.has('over')), [false, true]);
+  const step = marks[0].parentElement as FakeElement;
+  assert.deepStrictEqual(step.children.map((each) => (each as FakeElement).className), ['queue-wait', 'queue-box waiting']);
+  const before = page.posted.length;
+  for (const mark of marks) {
+    assert.ok(mark.all().every((each) => !['button', 'a', 'input', 'select'].includes(each.tagName) && each.getAttribute('tabindex') === undefined));
+    mark.click();
+  }
+  assert.strictEqual(page.posted.length, before);
+});
+
+test('the one control pauses the whole queue, and resumes it while it is paused', () => {
+  const page = load();
+  const buttons = () => page.root.all().filter((each) => each.tagName === 'button');
+  assert.deepStrictEqual(buttons().map(text), ['Pause queue']);
+  assert.match(text(parts(page.root, 'queue-status')[0]), /^The queue is running/);
+  buttons()[0].click();
+  page.send({ type: 'queue', queue: { paused: true, lanes: LANES } });
+  assert.deepStrictEqual(buttons().map(text), ['Resume queue']);
+  assert.match(text(parts(page.root, 'queue-status')[0]), /^The queue is paused/);
+  buttons()[0].click();
+  assert.deepStrictEqual(page.posted.slice(1), [{ type: 'setPaused', paused: true }, { type: 'setPaused', paused: false }]);
+});
+
+test('an empty queue and a row with no action each say so', () => {
+  const page = load({ paused: false, lanes: [] });
+  assert.deepStrictEqual(parts(page.root, 'queue-empty').map(text), ['Nothing is queued.']);
+  page.send({ type: 'queue', queue: { paused: false, lanes: [{ ...LANES[0], boxes: [] }] } });
+  assert.deepStrictEqual(parts(page.root, 'queue-lane-empty').map(text), ['No action is queued on it.']);
+});
+
+test('the clocks tick while an action runs and stop with the last one', () => {
+  let now = NOW;
+  const page = loadScript('queue.js', undefined, { now: () => now * 1000 });
+  page.send({ type: 'queue', queue: { paused: false, lanes: LANES } });
+  assert.strictEqual(page.intervals(), 1);
+  now += 10;
+  page.tick();
+  assert.deepStrictEqual(parts(page.root, 'queue-clock').map(text), ['1m 25s']);
+  page.send({ type: 'queue', queue: { paused: false, lanes: LANES } });
+  assert.strictEqual(page.intervals(), 1, 'a redraw stands no second interval');
+  page.send({ type: 'queue', queue: { paused: false, lanes: [LANES[1]] } });
+  assert.strictEqual(page.intervals(), 0);
+});
+
+test("a redraw keeps each track's scroll position, the page's, and the focus", () => {
+  const page = load();
+  const [first, second] = parts(page.root, 'queue-track');
+  first.scrollLeft = 120;
+  second.scrollLeft = 40;
+  page.scroll(30);
+  page.activate(second);
+  page.send({ type: 'queue', queue: { paused: false, lanes: [LANES[1], LANES[0]] } });
+  const tracks = parts(page.root, 'queue-track');
+  assert.deepStrictEqual(tracks.map((track) => track.scrollLeft), [40, 120], "each by its row, whatever its place");
+  assert.strictEqual(page.scrolled.at(-1), 30);
+  assert.deepStrictEqual(tracks.map((track) => track.focused), [true, false]);
+});
+
+test('the stylesheet gives every box one fixed size, scrolls a track along its length, and keeps the pointer off a mark', () => {
+  const rules = stylesheetRules();
+  const rule = (selector: string) => rules.find((each) => each.selectors.includes(selector))?.declarations;
+  assert.match(rule('.queue-box')?.get('width') ?? '', /em$/);
+  assert.match(rule('.queue-box')?.get('height') ?? '', /em$/);
+  assert.strictEqual(rule('.queue-box > div')?.get('text-overflow'), 'ellipsis');
+  for (const state of ['waiting', 'running', 'done', 'stopped', 'skipped']) {
+    const own = rule(`.queue-box.${state}`);
+    assert.ok(own === undefined || !['width', 'height', 'padding'].some((name) => own.has(name)), `${state} keeps the size`);
+  }
+  assert.strictEqual(rule('.queue-track')?.get('flex-wrap'), 'nowrap');
+  assert.strictEqual(rule('.queue-track')?.get('overflow-x'), 'auto');
+  assert.strictEqual(rule('.queue-step')?.get('flex'), 'none');
+  assert.strictEqual(rule('.queue-wait')?.get('pointer-events'), 'none');
+});
