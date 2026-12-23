@@ -1,11 +1,5 @@
 # TASKS TODO
 
-## Work Out Which Queued Actions Start
-
-Add the queue's rule, with no editor in it, for which waiting actions are due: a row's actions go one after another, an action with a wait and those behind it only once the one chosen action of the other row is done while everything ahead of it runs freely, rows with no wait set are independent and any number start together, and a paused queue gives nothing due. A stopped action holds every action behind it in its row and every action of another row that waits for it or for a held one, on through further waits, with no exception by kind of action, and an action passed over without a run counts as done for whatever waits for it. Verified by unit tests of each rule.
-
----
-
 ## Open And Draw The Queue Window
 
 Add the queue's single window, opened by a Queue icon beside the Settings gear in the side-bar view's title bar and in the editor title bar of every mission's and every idea's window and by a Command Palette command, and never by itself: it draws lanes, one row per idea or mission with its actions as boxes from left to right in their order, no time scale, a drawn mark that takes no input where one row waits for another, and a row scrolling along its length, with one control that pauses and resumes the whole queue. Every box has the same short fixed shape, with no details area: the action's name, its state, the shortened subject (the question's Short Title and Alternative Id, or the typed text's opening words), and one line following the state (the variant's name while it waits, the clock and the task in flight while it runs, the outcome once it has ended, such as the recipe line it stopped on), the variant's lines and the whole typed text standing in the hover text. Verified by page tests against the DOM stand-in and window tests against the `vscode` stub.

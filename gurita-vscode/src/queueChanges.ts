@@ -11,13 +11,7 @@
 // wait for each other, directly or through further rows, is refused with the actions of the circle,
 // each with its row, for the user to be told. This module imports nothing from `vscode`.
 
-import { Queue, QueueRow, QueuedAction, countsAsDone } from './queue';
-
-/** One action of the queue with the row it stands in. */
-export interface QueuePlace {
-  readonly row: QueueRow;
-  readonly action: QueuedAction;
-}
+import { Queue, QueuePlace, QueueRow, QueuedAction, countsAsDone, placeOf } from './queue';
 
 /**
  * Why a change was refused: `notHeld`, the queue holds no action of an id it names; `started`, the
@@ -39,17 +33,6 @@ export type NewAction = Pick<QueuedAction, 'id' | 'run' | 'values'>;
 
 function refused(reason: Exclude<Refusal['reason'], 'circle'>): Change {
   return { refusal: { reason } };
-}
-
-/** The action of the id `id` with its row, or undefined when the queue holds none. */
-function placeOf(queue: Queue, id: string): QueuePlace | undefined {
-  for (const row of queue.rows) {
-    const action = row.actions.find((each) => each.id === id);
-    if (action !== undefined) {
-      return { row, action };
-    }
-  }
-  return undefined;
 }
 
 /** `queue` with `row`'s actions replaced by `actions`. */

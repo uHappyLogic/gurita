@@ -72,8 +72,25 @@ export interface Queue {
   readonly rows: readonly QueueRow[];
 }
 
+/** One action of the queue with the row it stands in. */
+export interface QueuePlace {
+  readonly row: QueueRow;
+  readonly action: QueuedAction;
+}
+
 /** The queue of a project nothing was queued on yet: no row, and not paused, since the queue runs by default. */
 export const EMPTY_QUEUE: Queue = { paused: false, rows: [] };
+
+/** The action of the id `id` with its row, or undefined when the queue holds none. */
+export function placeOf(queue: Queue, id: string): QueuePlace | undefined {
+  for (const row of queue.rows) {
+    const action = row.actions.find((each) => each.id === id);
+    if (action !== undefined) {
+      return { row, action };
+    }
+  }
+  return undefined;
+}
 
 /** A fresh id for a row or an action, one no other row or action ever held. */
 export function newQueueId(): string {

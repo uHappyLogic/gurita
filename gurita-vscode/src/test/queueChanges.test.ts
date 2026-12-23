@@ -2,37 +2,12 @@ import { test } from 'node:test';
 import * as assert from 'node:assert';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
-import { ActionState, Queue, QueuedAction, readQueue } from '../queue';
+import { Queue, readQueue } from '../queue';
 import { Change, changeText, changeVariant, changeWait, insertBefore, moveAction, removeAction } from '../queueChanges';
+import { action, queueOf } from './shortQueue';
 
 // The changes of the queue's waiting actions: what each gives, what each refuses, and the circles of
 // waits no change may close.
-
-/** An action from its short form: its id, a state other than waiting behind `:`, and what it waits for behind `>`. */
-function action(text: string): QueuedAction {
-  const [, id, state, waitsFor] = /^(\w+)(?::(\w+))?(?:>(\w+))?$/.exec(text)!;
-  return {
-    id,
-    state: (state ?? 'waiting') as ActionState,
-    run: { kind: 'recipe', recipe: `Recipe ${id}`, variant: 'claude' },
-    values: {},
-    ...(waitsFor === undefined ? {} : { waitsFor }),
-  };
-}
-
-/** A queue of one row per text, each row's actions in their short form. */
-function queueOf(...rows: string[]): Queue {
-  return {
-    paused: false,
-    rows: rows.map((row, at) => ({
-      id: `row-${at}`,
-      kind: 'mission',
-      path: `mission_${at}/`,
-      title: `Mission ${at}`,
-      actions: row.split(' ').filter(Boolean).map(action),
-    })),
-  };
-}
 
 /** Makes `change` on `queue`, checking that the queue it was asked of is left as it was. */
 function make(queue: Queue, change: (queue: Queue) => Change): Change {
