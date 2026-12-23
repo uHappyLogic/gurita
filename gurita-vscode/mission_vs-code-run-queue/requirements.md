@@ -136,5 +136,9 @@ A task session reopened for the user, in a queued run as in one started by hand,
 
 A task that waits for the user holds only its own row and the rows that wait for that row. Every other row goes on starting its actions, of any kind, exactly as if the task were still running headless. The queue treats the waiting run as a run that is still going and has no special rule for it.
 
+### Notifications of queued runs
+
+Of the ends of queued runs, the user gets a notification of each run that stopped, and one notification that the whole queue is done, shown when its last run has finished and nothing is left waiting, however many rows it held. Runs that finished before that, and the end of a single row, show none; they are read in the queue's window.
+
 ## Out of Scope
 
