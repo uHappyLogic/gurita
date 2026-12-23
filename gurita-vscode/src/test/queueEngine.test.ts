@@ -159,6 +159,8 @@ const STORE = path.join(home, '.gurita', 'variants.json');
 const stored = new Map<string, unknown>();
 /** Whether the queue's writes fail. */
 let failing = false;
+/** Called once, right after the queue's next write is made and before whoever made it goes on. */
+let afterWrite: (() => void) | undefined;
 const context = {
   subscriptions: [],
   extensionUri: { fsPath: '/extension' },
@@ -172,6 +174,11 @@ const context = {
         return Promise.reject(new Error('the disk is full'));
       }
       stored.set(key, value);
+      if (key === model.QUEUE_KEY) {
+        const call = afterWrite;
+        afterWrite = undefined;
+        call?.();
+      }
       return Promise.resolve();
     },
   },
@@ -231,6 +238,9 @@ const row = (at: string, ...actions: Action[]): import('../queue').QueueRow => (
 const queue = () => model.storedQueue(context.workspaceState);
 /** The state of every action of the stored queue, by id. */
 const states = (): Record<string, string> => Object.fromEntries(queue().rows.flatMap((each) => each.actions.map(({ id, state }) => [id, state])));
+
+/** The states of the actions of the row of `at`, in their order. */
+const rowStates = (at: string): string[] => queue().rows.find((each) => each.path === at)?.actions.map(({ state }) => state) ?? [];
 
 /** Waits until `condition` holds, failing with `what` after a few seconds. */
 async function until(condition: () => boolean, what: string): Promise<void> {
@@ -442,7 +452,7 @@ test('an action never starts beside a run already going on its mission, nor is r
   stored.set(model.QUEUE_KEY, { paused: true, rows: [row(ALPHA, act('a1', ...FINISH))] });
   setPaused(false);
   await calm();
-  assert.deepStrictEqual([states(), terminals.length, notices], [{ a1: 'waiting' }, 1, []]);
+  assert.deepStrictEqual([rowStates(ALPHA), terminals.length, notices], [['running', 'waiting'], 1, []]);
   endRun(ALPHA);
   await until(() => states().a1 === 'running', 'it started once the run ended');
 });
@@ -568,4 +578,171 @@ test("a queued run leaves the ended run's terminal open where the panel shows it
   stub.window.activeTerminal = terminals[2];
   runs.startChain(context, root, ALPHA, 'By hand', ['echo one'], {});
   assert.strictEqual(terminals[2].disposed, 1, 'a run started by hand takes the shown one away as before');
+});
+
+/** Starts a run by hand on the mission or idea at `at`, as a click does. */
+const byHand = (at: string, lines = ['echo one']) => runs.startChain(context, root, at.startsWith('ideas/') ? { idea: at } : at, 'By hand', lines, {}, undefined, 'mine');
+
+test('a run started by hand stands in its row from its start, ahead of what waits there, and the row goes on once it finished', async () => {
+  for (const at of [ALPHA, IDEAS[0]]) {
+    const next: readonly [string, string] = at === ALPHA ? FINISH : REVIEW_IDEA;
+    await begin(row(BETA, act('b1', ...REVIEW)), row(at, act('a0', ...next, { state: 'done' }), act('a1', ...next, { waitsFor: 'b1' }), act('a2', ...next)));
+    await until(() => states().b1 === 'running', 'the other row started');
+    byHand(at);
+    assert.deepStrictEqual(rowStates(at), ['done', 'running', 'waiting', 'waiting']);
+    endRun(BETA);
+    await until(() => states().b1 === 'done', 'the wait is over');
+    await calm();
+    assert.deepStrictEqual([rowStates(at), terminals.length], [['done', 'running', 'waiting', 'waiting'], 2], 'the run by hand keeps the row back');
+    endRun(at);
+    await until(() => states().a1 === 'running', 'the row went on');
+    assert.deepStrictEqual(rowStates(at), ['done', 'done', 'running', 'waiting']);
+  }
+});
+
+test('a run by hand going as the first action is queued behind it is part of the row too, finished or stopped', async () => {
+  for (const outcome of ['finished', 'stopped']) {
+    await begin();
+    byHand(ALPHA);
+    assert.deepStrictEqual(queue().rows, [], 'nothing is queued by the run itself');
+    picks = [ALPHA, 'Finish mission'];
+    receivers.get('gurita.queue')?.({ type: 'addRow' });
+    await until(() => rowStates(ALPHA).length === 2, 'the run was taken in');
+    await calm();
+    assert.deepStrictEqual([rowStates(ALPHA), terminals.length], [['running', 'waiting'], 1]);
+    endRun(ALPHA, { outcome });
+    const after = outcome === 'finished' ? ['done', 'running'] : ['stopped', 'waiting'];
+    await until(() => rowStates(ALPHA)[0] === after[0], 'the end is marked');
+    await calm();
+    assert.deepStrictEqual(rowStates(ALPHA), after);
+  }
+});
+
+test('an end that would hold the row for a queued run holds it for one by hand, and the rows waiting for it', async () => {
+  const conversation = ['claude "/gurita:discuss-new-task --mission <path>" # interactive'];
+  const ends: [string, string[] | undefined, () => void, string][] = [
+    ['stopped', undefined, () => endRun(ALPHA, { outcome: 'stopped', line: 1, total: 2, skill: 'derive-tasks' }), 'stopped'],
+    ['closed', undefined, () => closeByUser(ALPHA), 'stopped'],
+    ['a conversation left', conversation, () => closeByUser(ALPHA), 'done'],
+  ];
+  for (const [what, lines, end, state] of ends) {
+    await begin(row(IDEAS[1], act('i1', ...REVIEW_IDEA)), row(ALPHA, act('a1', ...FINISH, { waitsFor: 'i1' })), row(BETA, act('b1', ...FINISH, { waitsFor: 'a1' })));
+    await until(() => states().i1 === 'running', 'the idea started');
+    byHand(ALPHA, lines);
+    endRun(IDEAS[1]);
+    await until(() => states().i1 === 'done', 'the wait is over');
+    end();
+    await until(() => rowStates(ALPHA)[0] === state, `${what}: the end is marked`);
+    await calm();
+    assert.deepStrictEqual([rowStates(ALPHA), states().b1], [[state, state === 'done' ? 'running' : 'waiting'], 'waiting'], what);
+    if (what === 'stopped') {
+      assert.deepStrictEqual(queue().rows[1].actions[0].end, { line: 1, total: 2, skill: 'derive-tasks' });
+    }
+  }
+});
+
+/** Closes the terminal of the run of `at` as the user does. */
+function closeByUser(at: string): void {
+  const terminal = runOf(at);
+  terminal.exitStatus = { code: undefined, reason: stub.TerminalExitReason.User };
+  closeTerminal?.(terminal);
+}
+
+test('a click on a page is kept in the row as the action it started, Auto-assign and one with values included', async () => {
+  fs.writeFileSync(path.join(root, ALPHA, 'TASKS_TODO.md'), taskList('Build It'));
+  fs.writeFileSync(GUIDELINE, 'Give it to anyone.\n');
+  /** What the run by hand that `start` makes on `at` stands in its row as. */
+  const taken = async (at: string, start: () => void): Promise<unknown> => {
+    await begin(row(BETA, act('b1', ...REVIEW)), row(at, act('a1', ...FINISH, { waitsFor: 'b1' })));
+    await until(() => states().b1 === 'running', 'the other row started');
+    pane.openMissionWindow(context, ALPHA);
+    receivers.get('gurita.mission')?.({ type: 'ready' });
+    await calm();
+    start();
+    await until(() => rowStates(at)[0] === 'running', 'the click is in the row');
+    const { run, values } = queue().rows[1].actions[0];
+    return { run, values };
+  };
+  const post = (message: object) => () => receivers.get('gurita.mission')?.({ mission: ALPHA, ...message });
+  assert.deepStrictEqual(await taken(ALPHA, post({ type: 'runRecipe', recipe: 'Complete tasks', variant: 'per-task assignment' })), {
+    run: { kind: 'recipe', recipe: 'Complete tasks', variant: 'per-task assignment' },
+    values: {},
+  });
+  assert.deepStrictEqual(await taken(ALPHA, () => pane.missionAutoAssign(context, root, ALPHA)), { run: { kind: 'autoAssign' }, values: {} });
+  endRun(ALPHA);
+  await until(() => rowStates(ALPHA)[0] === 'stopped', 'an Auto-assign run that took nothing holds the row');
+  const line = 'claude -p "/gurita:input --idea <idea path> <Short Title>. <idea input>"';
+  const typed = { 'Short Title': 'Which cache', 'idea input': 'On disk.\n\nIt lasts.' };
+  const input = { name: 'input-mission-idea-question', variant: 'fable xhigh', lines: [line] };
+  const { startOnIdea } = require('../ideaWindow') as typeof import('../ideaWindow');
+  assert.deepStrictEqual(await taken(IDEAS[2], () => void startOnIdea(context, root, IDEAS[2], input, typed)), {
+    run: { kind: 'recipe', recipe: input.name, variant: input.variant },
+    values: typed,
+  });
+  fs.rmSync(GUIDELINE);
+  fs.writeFileSync(path.join(root, ALPHA, 'TASKS_TODO.md'), taskList());
+});
+
+test('a run by hand leaves a row held by a stopped action as it is, however it ends', async () => {
+  for (const outcome of ['finished', 'stopped']) {
+    const rows = [row(ALPHA, act('a1', ...REVIEW, { state: 'stopped', end: { line: 1, total: 4 } }), act('a2', ...FINISH)), row(BETA, act('b1', ...FINISH, { waitsFor: 'a2' }))];
+    await begin(...rows);
+    byHand(ALPHA);
+    await calm();
+    assert.deepStrictEqual(queue().rows, rows);
+    endRun(ALPHA, { outcome });
+    await until(() => runs.runningMissions().length === 0, 'the run ended');
+    await calm();
+    assert.deepStrictEqual([queue().rows, terminals.length], [rows, 1], outcome);
+  }
+});
+
+test('a run by hand still going once the stopped action holds the row no more is part of the row from then on', async () => {
+  await begin(row(ALPHA, act('a1', ...REVIEW, { state: 'stopped' }), act('a2', ...FINISH)));
+  byHand(ALPHA);
+  await calm();
+  stored.set(model.QUEUE_KEY, model.inState(queue(), 'a1', 'done'));
+  setPaused(false);
+  await until(() => rowStates(ALPHA).length === 3, 'the run was taken in');
+  endRun(ALPHA, { outcome: 'stopped' });
+  await until(() => rowStates(ALPHA)[1] === 'stopped', 'the stop is marked');
+  await calm();
+  assert.deepStrictEqual([rowStates(ALPHA), terminals.length], [['done', 'stopped', 'waiting'], 1]);
+});
+
+test('under a paused queue a run by hand starts at once, and the row waits on until the queue is resumed', async () => {
+  await begin();
+  setPaused(true);
+  stored.set(model.QUEUE_KEY, { paused: true, rows: [row(ALPHA, act('a1', ...FINISH))] });
+  assert.strictEqual(byHand(ALPHA), true);
+  assert.deepStrictEqual([rowStates(ALPHA), terminals.length], [['running', 'waiting'], 1]);
+  endRun(ALPHA);
+  await until(() => rowStates(ALPHA)[0] === 'done', 'the end is marked under the pause');
+  await calm();
+  assert.deepStrictEqual([rowStates(ALPHA), terminals.length], [['done', 'waiting'], 1]);
+  setPaused(false);
+  await until(() => states().a1 === 'running', 'the row went on');
+});
+
+test('a run by hand on a mission with nothing waiting changes nothing in the queue', async () => {
+  const rows = [row(ALPHA, act('a1', ...REVIEW, { state: 'done' }))];
+  await begin(...rows);
+  byHand(ALPHA);
+  byHand(BETA);
+  endRun(ALPHA, { outcome: 'stopped' });
+  await until(() => !runs.runningMissions().includes(ALPHA), 'the run ended');
+  await calm();
+  assert.deepStrictEqual(queue().rows, rows);
+});
+
+test('a run by hand that gets ahead of an action just being started goes ahead of it in the row', async () => {
+  await begin(row(ALPHA, act('a1', ...REVIEW), act('a2', ...FINISH)));
+  // The resuming is written already; the next write marks the first action running.
+  afterWrite = () => void byHand(ALPHA);
+  await until(() => rowStates(ALPHA).length === 3, 'the run was taken in');
+  await calm();
+  assert.deepStrictEqual([rowStates(ALPHA), states().a1, terminals.length, notices], [['running', 'waiting', 'waiting'], 'waiting', 1, []]);
+  endRun(ALPHA);
+  await until(() => states().a1 === 'running', 'the row went on');
+  assert.deepStrictEqual(rowStates(ALPHA), ['done', 'running', 'waiting']);
 });

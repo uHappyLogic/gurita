@@ -3,7 +3,7 @@ import * as assert from 'node:assert';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { Queue, readQueue } from '../queue';
-import { Change, addAction, addRow, changeText, changeVariant, changeWait, insertBefore, moveAction, removeAction } from '../queueChanges';
+import { Change, addAction, addRow, changeText, changeVariant, changeWait, insertBefore, moveAction, removeAction, takeHandRun } from '../queueChanges';
 import { action, queueOf } from './shortQueue';
 
 // The changes of the queue's waiting actions: what each gives, what each refuses, and the circles of
@@ -199,4 +199,16 @@ test('a wait on a removed action closes no circle, and is changed like any other
   const queue = queueOf('a1', 'b1>gone');
   assert.deepStrictEqual(after(queue, (each) => changeWait(each, 'a1', 'b1')), queueOf('a1>b1', 'b1>gone'));
   assert.deepStrictEqual(after(queue, (each) => changeWait(each, 'b1', 'a1')), queueOf('a1', 'b1>a1'));
+});
+
+test('a run started by hand is put, running, between what has started in its row and what waits there', () => {
+  const { id, run, values } = action('h');
+  const taken = (queue: Queue, path = 'mission_0/', kind: 'mission' | 'idea' = 'mission') => takeHandRun(queue, kind, path, { id, run, values });
+  assert.deepStrictEqual(taken(queueOf('a1:done a2:running a3>b1 a4', 'b1')), queueOf('a1:done a2:running h:running a3>b1 a4', 'b1'));
+  assert.deepStrictEqual(taken(queueOf('a1', 'b1>a1'), 'mission_1/'), queueOf('a1', 'h:running b1>a1'));
+  for (const queue of [queueOf(''), queueOf('a1:done'), queueOf('a1:stopped a2')]) {
+    assert.strictEqual(taken(queue), undefined);
+  }
+  assert.strictEqual(taken(queueOf('a1'), 'mission_9/'), undefined);
+  assert.strictEqual(taken(queueOf('a1'), 'mission_0/', 'idea'), undefined);
 });

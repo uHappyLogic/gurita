@@ -44,7 +44,7 @@ const BUTTON_VALUES: Readonly<Record<RowButton, ActionValues & { readonly on: Ro
 };
 
 /** The placeholder a row's path fills, by what the row stands for. */
-const PATH_PLACEHOLDERS: Readonly<Record<RowKind, string>> = { mission: 'path', idea: 'idea path' };
+export const PATH_PLACEHOLDERS: Readonly<Record<RowKind, string>> = { mission: 'path', idea: 'idea path' };
 
 /** The values the recipe named `name` takes on a row standing for a `kind`, or undefined when it is no action of one. */
 function valuesOf(name: string, kind: RowKind): ActionValues | undefined {

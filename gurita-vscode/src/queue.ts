@@ -4,7 +4,8 @@
 // chosen as it was queued, or Auto-assign, which is no recipe), the values its run is filled with,
 // the question it was queued on and the typed text included, and, where the user set one, the one
 // action of another row it waits for. Rows and actions carry ids of their own that are never used
-// again, so a wait keeps naming the one action it was set on through every move.
+// again, so a wait keeps naming the one action it was set on through every move. A run the user
+// started by hand on a row's idea or mission stands in the row as an action too, from its start.
 //
 // The whole queue is kept in the project's `workspaceState` under a key of its own (`QUEUE_KEY`),
 // beside the variant selections and the assignment stores, so it belongs to one machine's workspace
@@ -33,7 +34,7 @@ export function countsAsDone(state: ActionState): boolean {
   return state === 'done' || state === 'skipped';
 }
 
-/** What an action runs: the recipe of that name, in the variant chosen as it was queued, or Auto-assign, which has neither. */
+/** What an action runs: the recipe of that name, in the variant chosen as it was queued or started by hand, or Auto-assign, which has neither. */
 export type QueuedRun = { readonly kind: 'recipe'; readonly recipe: string; readonly variant: string } | { readonly kind: 'autoAssign' };
 
 /** Where the run of an ended action stopped, as its end file says: the recipe line, the number of lines, and the skill that line runs. */

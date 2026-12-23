@@ -259,6 +259,8 @@ test("a running action's box follows its run: its start, and the task in flight 
   await until(() => last(panel).lanes[0].boxes[0].line === 'Build It', 'the task in flight is posted');
   closeTerminal?.(terminals[0]);
   assert.strictEqual(last(panel).lanes[0].boxes[0].started, undefined, 'the clock goes with the run');
+  // The run stood in for the queued action's own; started by no queue, it was taken into the row as one by hand.
+  stored.set(model.QUEUE_KEY, QUEUE);
 });
 
 test('the control pauses the whole queue and resumes it in the stored queue, and nothing else in it changes', async () => {

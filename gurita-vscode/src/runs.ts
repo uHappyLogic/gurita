@@ -122,7 +122,8 @@
 // ends, before the run's end is told. The page reads neither the progress file nor
 // `ended_on`: the mission's last run is noted exactly as for a run handed no progress file.
 // On every project, connected or not, the `runs` listener is told the start and the end of each run of
-// a mission or an idea by its subject, and at its end whether that counts as done (`SubjectRunEnd`).
+// a mission or an idea by its subject and the action it was started as, and at its end whether that
+// counts as done (`SubjectRunEnd`).
 // The runs of `Derive and complete tasks` are told as one: its start as its chain starts, its end at
 // the run no other followed, done only where that is its finished task run. A run of neither is told
 // to no one.
@@ -669,6 +670,15 @@ export interface RunListeners {
  */
 export interface SubjectRun {
   readonly subject: RunSubject;
+  /** What it was started as; the runs following it are part of the same action. */
+  readonly action: StartedAction;
+}
+
+/** The action a run was started as: its name, its variant's where it runs one, and the values it was filled with, the path among them, by placeholder. */
+export interface StartedAction {
+  readonly name: string;
+  readonly variant?: string;
+  readonly values: Readonly<Record<string, string>>;
 }
 
 /**
@@ -1261,6 +1271,7 @@ function launchChain(
   const interactive = finishedFile === undefined && lines.length === 1 && isInteractive(lines[0]);
   return launch(context, root, subject, recipe, [runnerFile(context), 'chain', ...finishing, '--', ...filled], sessionEnvironment(values), undefined, {
     variant,
+    values,
     headless: lines.some((line) => isHeadless(line)),
     ...(reported === 'chained' ? { rule: 'step' as const } : interactive ? { rule: 'interactive' as const } : {}),
     ...(reported === 'chained'
@@ -1706,7 +1717,8 @@ function terminalIcon(context: vscode.ExtensionContext, subject: RunSubject | un
  * idea is handled as a mission's is, its title read by the `ideaNotice` listener, but is noted with
  * no step and no HEAD. A run of neither is handed no end file, no progress file, and no session file
  * and is reported to no one, its end being its terminal's close. A run of a mission or an idea
- * following none is told to the `runs` listener last, and its end by `about.rule` (`tellEnd`).
+ * following none is told to the `runs` listener last, with the action it was started as and
+ * `about.values`, the values that filled it, and its end by `about.rule` (`tellEnd`).
  */
 function launch(
   context: vscode.ExtensionContext,
@@ -1718,6 +1730,7 @@ function launch(
   held?: (terminal: vscode.Terminal) => void,
   about: {
     variant?: string;
+    values?: Readonly<Record<string, string>>;
     follows?: vscode.Terminal;
     headless?: boolean;
     rule?: DoneRule;
@@ -1781,9 +1794,11 @@ function launch(
     if (before !== undefined) {
       before.followed = true;
     }
-    subjectRuns.set(terminal, { run: before?.run ?? { subject: subject as RunSubject }, ...(about.rule === undefined ? {} : { rule: about.rule }), ...(quiet ? { quiet } : {}) });
+    const variant = about.variant === undefined ? {} : { variant: about.variant };
+    const action: StartedAction = { name: recipe, ...variant, values: { ...about.values } };
+    subjectRuns.set(terminal, { run: before?.run ?? { subject: subject as RunSubject, action }, ...(about.rule === undefined ? {} : { rule: about.rule }), ...(quiet ? { quiet } : {}) });
     runNames.set(terminal, recipe);
-    notes.set(terminal, followedNote ?? { recipe, ...(about.variant === undefined ? {} : { variant: about.variant }), started: Math.floor(Date.now() / 1000) });
+    notes.set(terminal, followedNote ?? { recipe, ...variant, started: Math.floor(Date.now() / 1000) });
   }
   let reported: ReportedRun | undefined;
   const carried = about.follows === undefined ? undefined : reports.get(about.follows);

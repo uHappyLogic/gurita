@@ -15,21 +15,35 @@
 // not be started is marked stopped, with the reason told as the button tells it. The terminal of a run
 // started here, and of every run following it, is not shown by itself (`quiet`). A pause holds back
 // starts alone: `dueActions` gives none, and the ends of the runs going are marked all the same.
+//
+// A run started by hand on the mission or idea of a row is taken into that row as a running action,
+// ahead of the waiting ones (`takeHandRun`), and marked at its end as a queued one is, so it keeps
+// back and holds what a queued run would. It is taken in at its start, or, where nothing waited in
+// the row by then, as soon as something does. While a stopped action holds the row it is not, and one
+// that ends meanwhile leaves no trace there.
 
 import * as vscode from 'vscode';
+import { AUTO_ASSIGN_ACTION } from './autoAssign';
 import { startOnIdea } from './ideaWindow';
 import { missionAutoAssign, onSessionRead, onStartingSelection, readRecipeList, runListed, sessionRoot, untilReadSettled } from './pane';
-import { ActionState, QueuePlace, QueueRow, QueuedEnd, inState, keepQueue, storedQueue } from './queue';
-import { rowActions } from './queueActions';
+import { ActionState, Queue, QueuePlace, QueueRow, QueuedEnd, inState, keepQueue, newQueueId, storedQueue } from './queue';
+import { PATH_PLACEHOLDERS, rowActions } from './queueActions';
 import { placeName } from './queueBoxes';
+import { NewAction, takeHandRun } from './queueChanges';
 import { dueActions } from './queueDue';
 import { queueRefusal } from './queueVariants';
 import { onQueueChanged, postQueue } from './queueWindow';
-import { defaultVariant, variantEntry } from './recipes';
+import { ONE_BLOCK_VARIANT, defaultVariant, variantEntry } from './recipes';
 import { SubjectRun, SubjectRunEnd, SubjectRunListener, runningIdeas, runningMissions } from './runs';
 
-/** The id of the action each run the queue started belongs to. */
+/** The id of the action each run belongs to, one the queue started or one started by hand and taken into its row. */
 const queuedRuns = new WeakMap<SubjectRun, string>();
+
+/** The runs started by hand that are going, taken into a row or not. */
+const handRuns = new Set<SubjectRun>();
+
+/** The id of the action being marked running, whose start a run started by hand can still get ahead of. */
+let claiming: string | undefined;
 
 /** The id of the action being started, from just before its start until its run is told as started. */
 let starting: string | undefined;
@@ -40,7 +54,10 @@ let again = false;
 
 /** Has the due actions started from now on, and gives back what `runs.ts` is to tell each run's start and end. */
 export function registerQueueEngine(context: vscode.ExtensionContext): SubjectRunListener {
-  const look = (): void => void advance(context);
+  const look = (): void => {
+    void takeHandRuns(context);
+    void advance(context);
+  };
   context.subscriptions.push(onQueueChanged(look), onSessionRead(look), onStartingSelection(look));
   return {
     quiet: () => starting !== undefined,
@@ -48,19 +65,57 @@ export function registerQueueEngine(context: vscode.ExtensionContext): SubjectRu
       if (starting !== undefined) {
         queuedRuns.set(run, starting);
         starting = undefined;
+      } else {
+        handRuns.add(run);
+        void takeHandRuns(context);
       }
     },
     ended: (run, end) => void runEnded(context, run, end),
   };
 }
 
-/** Marks the action `run` belongs to, where the queue started it, as `end` says, and starts what that end, or the mission or idea now free, made due. */
+/** Marks the action `run` belongs to, where it has one, as `end` says, and starts what that end, or the mission or idea now free, made due. */
 async function runEnded(context: vscode.ExtensionContext, run: SubjectRun, { done, ...stoppedOn }: SubjectRunEnd): Promise<void> {
+  handRuns.delete(run);
   const id = queuedRuns.get(run);
   if (id !== undefined) {
     await mark(context, id, done ? 'done' : 'stopped', stoppedOn);
   }
   await advance(context);
+}
+
+/** Takes every run started by hand that is going into the row of its mission or idea, where it is in none yet and that row has something for it to keep back. */
+async function takeHandRuns(context: vscode.ExtensionContext): Promise<void> {
+  for (const run of [...handRuns]) {
+    const queue = storedQueue(context.workspaceState);
+    const { subject } = run;
+    const { kind, path } = typeof subject === 'string' ? ({ kind: 'mission', path: subject } as const) : ({ kind: 'idea', path: subject.idea } as const);
+    // An action being marked running reads as started, though this run may yet go ahead of it.
+    const claimed = queue.rows.some((row) => row.kind === kind && row.path === path && row.actions.some((each) => each.id === claiming));
+    if (!handRuns.has(run) || queuedRuns.has(run) || claimed) {
+      continue;
+    }
+    const added = handAction(run, kind);
+    const taken = takeHandRun(queue, kind, path, added);
+    if (taken === undefined) {
+      continue;
+    }
+    queuedRuns.set(run, added.id);
+    if (!(await keep(context, taken))) {
+      queuedRuns.delete(run);
+    }
+  }
+}
+
+/** The action `run`, started by hand on a `kind`, stands as in its row. */
+function handAction({ action: { name, variant, values } }: SubjectRun, kind: QueueRow['kind']): NewAction {
+  const { [PATH_PLACEHOLDERS[kind]]: _, ...others } = values;
+  return {
+    id: newQueueId(),
+    // The stored form asks for a variant's name, so a run started with none is given a recipe's only one's.
+    run: variant === undefined && name === AUTO_ASSIGN_ACTION ? { kind: 'autoAssign' } : { kind: 'recipe', recipe: name, variant: variant ?? ONE_BLOCK_VARIANT },
+    values: others,
+  };
 }
 
 /** Starts every due action, looking again for as long as something may have made another one due meanwhile. */
@@ -103,12 +158,18 @@ async function startDue(context: vscode.ExtensionContext, root: string, id: stri
     return;
   }
   const start = startOf(context, root, place);
-  if (start === undefined || !(await mark(context, id, 'running'))) {
+  if (start === undefined) {
     return;
   }
-  if (busy(place.row)) {
-    // A run started by hand while the mark was written goes first.
-    await mark(context, id, 'waiting');
+  claiming = id;
+  const marked = await mark(context, id, 'running');
+  claiming = undefined;
+  if (!marked || busy(place.row)) {
+    if (marked) {
+      // A run started by hand while the mark was written goes first.
+      await mark(context, id, 'waiting');
+    }
+    await takeHandRuns(context);
     return;
   }
   let refusal: string | undefined;
@@ -160,11 +221,16 @@ function startOf(context: vscode.ExtensionContext, root: string, { row, action }
   return entry === undefined || entry.kind === 'unknown' ? undefined : () => runListed(context, root, path, entry, variant.name, values);
 }
 
-/** Marks the action of the id `id` in the queue as it is stored now, draws the window from it, and tells whether it could be kept, a failure told to the user. */
-async function mark(context: vscode.ExtensionContext, id: string, state: ActionState, end?: QueuedEnd): Promise<boolean> {
+/** Marks the action of the id `id` in the queue as it is stored now, and tells whether it could be kept. */
+function mark(context: vscode.ExtensionContext, id: string, state: ActionState, end?: QueuedEnd): Promise<boolean> {
+  return keep(context, inState(storedQueue(context.workspaceState), id, state, end));
+}
+
+/** Keeps `queue`, draws the window from what is then kept, and tells whether it could be kept, a failure told to the user. */
+async function keep(context: vscode.ExtensionContext, queue: Queue): Promise<boolean> {
   let kept = true;
   try {
-    await keepQueue(context.workspaceState, inState(storedQueue(context.workspaceState), id, state, end));
+    await keepQueue(context.workspaceState, queue);
   } catch (error) {
     kept = false;
     void vscode.window.showErrorMessage(`The queue could not be kept: ${error instanceof Error ? error.message : String(error)}`);

@@ -10,9 +10,12 @@
 // A change that cannot be made is refused with its reason, and the queue it was asked of stands as
 // it was. Of the reasons, the circle is the queue's own rule: a wait or a move after which rows would
 // wait for each other, directly or through further rows, is refused with the actions of the circle,
-// each with its row, for the user to be told. This module imports nothing from `vscode`.
+// each with its row, for the user to be told.
+//
+// One change here is not asked for by the user in the queue: a run they started by hand is taken
+// into the row of its mission or idea (`takeHandRun`). This module imports nothing from `vscode`.
 
-import { Queue, QueuePlace, QueueRow, QueuedAction, countsAsDone, placeOf } from './queue';
+import { Queue, QueuePlace, QueueRow, QueuedAction, RowKind, countsAsDone, placeOf } from './queue';
 
 /**
  * Why a change was refused: `notHeld`, the queue holds no action of an id it names; `started`, the
@@ -199,4 +202,20 @@ export function changeWait(queue: Queue, id: string, waitsFor: string | undefine
     }
     return withoutCircle(replaced(queue, place, { ...action, waitsFor }), id);
   });
+}
+
+/**
+ * `queue` with `run`, a run started by hand on the `kind` at `path` that is still going, standing in
+ * that one's row as a running action, directly ahead of the actions waiting there; or undefined where
+ * there is nothing for it to keep back: no such row, none waiting in it, or a stopped action already
+ * holding it, which the run is to leave as it is.
+ */
+export function takeHandRun(queue: Queue, kind: RowKind, path: string, run: NewAction): Queue | undefined {
+  const row = queue.rows.find((each) => each.kind === kind && each.path === path);
+  const next = row?.actions.findIndex((each) => each.state === 'waiting') ?? -1;
+  if (row === undefined || next < 0 || row.actions.some((each) => each.state === 'stopped')) {
+    return undefined;
+  }
+  const taken: QueuedAction = { id: run.id, state: 'running', run: run.run, values: run.values };
+  return withActions(queue, row, [...row.actions.slice(0, next), taken, ...row.actions.slice(next)]);
 }

@@ -1,11 +1,5 @@
 # TASKS TODO
 
-## Count Hand Runs Into Their Row
-
-A run started by hand on a row's mission or idea counts as part of that row from its start, whichever action it is and whether it began before or after the waiting actions were queued: the row's next action starts once it has finished, and an end that would hold the row for a queued run holds it here too, so nothing queued builds on a step that failed. On a row already held by a stopped action a hand run leaves that action as it is, however it ended, the row and the rows waiting for it staying held until the user picks Run again, Count as done, or Remove on the stopped action, and under a paused queue a hand run still starts at once while the row's waiting actions stay back until the queue is resumed. Verified by engine tests against the `vscode` stub.
-
----
-
 ## Queue From Page Buttons And Side Bar
 
 Keep the action buttons of a mission's page and an idea's window, their question cards included, enabled while a run of that mission or idea goes, a click meaning as soon as possible: with nothing of it running the action starts at once, ahead of what is queued, and while a run goes it is placed directly behind that run, ahead of the actions already waiting, several clicked during one run keeping the order of their clicks, where today the click is refused. Only the button of a conversation, an action holding an interactive line, stays disabled while a run goes, the promotion on an idea's side-bar row can be queued as from its window, a mission's side-bar row gets nothing to queue, and the end of a row is reached only through the queue's window. Verified by page, window, and tree tests against the DOM stand-in and the `vscode` stub.

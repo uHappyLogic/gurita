@@ -2864,7 +2864,7 @@ test("each run of a mission or an idea is told by its subject as it starts and o
         const start = (): StubTerminal => {
           subjectsTold.length = 0;
           assert.strictEqual(runs.startChain(context, '/project', subject, 'Review', [HEADLESS_LINE, HEADLESS_LINE], { path: 'lib/mission_told/' }), true);
-          assert.deepStrictEqual(subjectsTold.map(({ told, run }) => [told, run.subject]), [['started', subject]]);
+          assert.deepStrictEqual(subjectsTold.map(({ told, run }) => [told, run]), [['started', { subject, action: { name: 'Review', values: { path: 'lib/mission_told/' } } }]]);
           return created[created.length - 1];
         };
         const finished = start();
