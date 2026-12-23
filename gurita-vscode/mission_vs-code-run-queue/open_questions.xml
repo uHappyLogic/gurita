@@ -208,6 +208,41 @@
   </open-question>
   <open-question id="Mission actions without a promotion">
     <question>Actions on a mission that does not exist yet stand in its idea&apos;s row behind the queued Promote to mission that is to make it. What becomes of them when the user removes that promotion or moves it behind them: does the queue refuse the change, remove them together with the promotion, or leave them in place and hold the row when their turn comes with no mission made?</question>
+    <alternative id="Refuse both changes">
+      While any mission action stands behind a waiting promotion, the queue lets the promotion be neither removed nor moved behind one of them, nor a mission action moved ahead of it. The box says why, and the user first removes the mission actions one by one.
+      <advantage>A waiting row can never be arranged into an order that has no mission to run on, and nothing the user lined up is lost by one click.</advantage>
+      <drawback>Dropping an idea from a series takes four removals in a fixed order, and a promotion the user would rather run by hand cannot be taken out while its follow-ups stay. It narrows the recorded freedom to remove and move any waiting action, and Remove on a stopped promotion, which is already decided to be offered, needs an exception with a rule of its own.</drawback>
+    </alternative>
+    <alternative id="Remove together, refuse the move">
+      Removing the promotion removes every mission action behind it in the same step, with no question asked; actions on the idea itself stay. A move that would put a mission action ahead of the promotion is refused.
+      <advantage>Taking an idea out of the queue is one click and leaves nothing behind that cannot run, while the only order that never makes sense is not reachable.</advantage>
+      <drawback>One click discards actions the user did not name, with their variants, typed texts, and waits, and no undo exists. In a series the next row waits for this row&apos;s Finish mission, so its removal leaves that row held until its wait is changed. Remove on a stopped promotion would clear the rest of the row too, where the recorded choice lets the row go on.</drawback>
+    </alternative>
+    <alternative id="Remove together, allow the move">
+      Removing the promotion removes every mission action behind it in the same step. Moves within the row stay free: a mission action that ends up ahead of the promotion is left there, and the row is held with the cause when its turn comes with no mission made.
+      <advantage>Dropping an idea is one click, and moving keeps the recorded rule that a waiting action can go anywhere in its row, with no check on it.</advantage>
+      <drawback>The two changes follow different rules: removal discards the unnamed actions with no undo, while a mistaken move passes silently and shows only once the row is held, which in a long series may be hours later with nobody there.</drawback>
+    </alternative>
+    <alternative id="Leave and hold">
+      Both changes are allowed and touch only the action the user changed. The mission actions stay in place, and when the turn of one comes with no mission made, the row is held with that cause until the user puts a promotion ahead of it, promotes the idea by hand, or removes the action.
+      <advantage>Nothing is lost or refused, and one rule covers every way a mission can be missing, a stopped promotion that was removed or counted as done included. A promotion taken out to be run by hand still leads into its follow-ups, since a hand run counts as part of the row and the idea&apos;s handover mark names the mission it made.</advantage>
+      <drawback>Dropping an idea takes a removal per action, and until then its row stands held, with every row that waits for it. A mistaken move or removal is noticed only by the hold, which can come long after the change.</drawback>
+    </alternative>
+    <alternative id="Leave and hold, refuse the move">
+      Removing the promotion is allowed and leaves the mission actions in place, the row being held with the cause when the turn of one comes with no mission made. A move that would put a mission action ahead of a waiting promotion is refused.
+      <advantage>Keeps the one change that has a use, taking the queued promotion out to promote by hand and go on, and blocks the one that has none, since a mission action ahead of its own promotion can only hold the row.</advantage>
+      <drawback>Needs both a check on moves and the hold at the turn, and limits the recorded freedom to move a waiting action. Dropping an idea still takes a removal per action, with the row held meanwhile.</drawback>
+    </alternative>
+    <alternative id="Leave and skip">
+      Both changes are allowed and touch only the action the user changed. When the turn of a mission action comes with no mission made, it is passed over with a note that no mission stood, and the row goes on to its next action.
+      <advantage>The row never stops for the user over a change they made themselves, in line with a queue that does not wait for them and with the recorded skipping of actions on finished missions and of answers whose question is gone.</advantage>
+      <drawback>One mistaken move spends the actions unrun: a review placed ahead of the promotion is skipped and the tasks are then derived from an unreviewed mission. After a removal the rest of the row is used up as soon as its turn comes, leaving no time to promote by hand. Whether rows waiting for this one then go on turns on how a wait on a skipped action is settled.</drawback>
+    </alternative>
+    <alternative id="Ask at the removal, refuse the move">
+      Removing a promotion with mission actions behind it opens a VS Code dialog that names how many there are and offers to remove them too, to remove the promotion alone, or to cancel. Actions left alone hold the row with the cause when their turn comes with no mission made. A move that would put a mission action ahead of the promotion is refused.
+      <advantage>Both reasons to remove a promotion, dropping the idea and promoting it by hand, take one step each, and nothing is discarded unseen. The extension already asks such a question in a modal warning before a Discord rebuild.</advantage>
+      <drawback>It is the most to build and test: the dialog, the joint removal, the check on moves, and the hold at the turn. It also puts a question in the way of a change that asks nothing on any other queued action.</drawback>
+    </alternative>
   </open-question>
   <open-question id="Series on derived tasks">
     <question>The step that adds a whole series to the queue gives each row the fixed flow Promote to mission, Review requirements, Derive and complete tasks, Finish mission, from the row&apos;s present step on. For a mission whose tasks are already derived but not all completed, does the flow begin with Complete tasks, which goes on with the standing list, or with Derive and complete tasks, which derives the list anew?</question>
