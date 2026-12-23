@@ -4,7 +4,7 @@ import { execFileSync } from 'node:child_process';
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
-import { LivePrintError, NO_FOLDER_CAUSE, PROJECT_ROOT_NAME, gitDirectories, heldDirectory, holdStatement, parseLive, projectRoot, readLive } from '../live';
+import { LivePrintError, NO_FOLDER_CAUSE, PROJECT_ROOT_NAME, gitDirectories, heldDirectory, holdStatement, parseLive, projectRoot, readLive, readOverlapping } from '../live';
 
 const MISSIONS_TOOL = path.join(__dirname, '..', '..', '..', 'core', 'tools', 'missions.py');
 
@@ -121,4 +121,17 @@ test('a folder outside any git work tree carries git\'s message', async () => {
   const read = await readLive(folder, MISSIONS_TOOL);
   assert.strictEqual(read.state, 'failed');
   assert.match((read as { cause: string }).cause, /not a git repository/);
+});
+
+test('the live missions overlapping one are those whose scope contains or lies under its own, itself left out, or the cause they could not be read', async () => {
+  const root = project();
+  fs.mkdirSync(path.join(root, 'docs', 'mission_gamma'), { recursive: true });
+  fs.writeFileSync(path.join(root, 'docs', 'mission_gamma', 'requirements.md'), '# Gamma mission\n');
+  git(root, 'add', '.');
+  git(root, 'commit', '-q', '-m', 'Mission-definition: gamma');
+  const alpha = { path: 'mission_alpha/', state: 'defined', title: 'Alpha mission' };
+  assert.deepStrictEqual(await readOverlapping(root, MISSIONS_TOOL, 'lib/mission_beta/'), { state: 'read', root, missions: [alpha] });
+  assert.deepStrictEqual(await readOverlapping(root, MISSIONS_TOOL, 'docs/mission_gamma/'), { state: 'read', root, missions: [alpha] });
+  const refused = await readOverlapping(root, MISSIONS_TOOL, 'lib/');
+  assert.ok(refused.state === 'failed' && refused.cause.startsWith('Error:'), JSON.stringify(refused));
 });

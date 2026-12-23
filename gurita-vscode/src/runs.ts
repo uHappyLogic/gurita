@@ -674,10 +674,15 @@ export interface SubjectRun {
   readonly action: StartedAction;
 }
 
-/** The action a run was started as: its name, its variant's where it runs one, and the values it was filled with, the path among them, by placeholder. */
+/**
+ * The action a run was started as: its name, its variant's where it runs one, the lines its chain
+ * runs, their placeholders not filled, left out for the task run and Auto-assign, which run no
+ * recipe's lines, and the values it was filled with, the path among them, by placeholder.
+ */
 export interface StartedAction {
   readonly name: string;
   readonly variant?: string;
+  readonly lines?: readonly string[];
   readonly values: Readonly<Record<string, string>>;
 }
 
@@ -1272,6 +1277,7 @@ function launchChain(
   return launch(context, root, subject, recipe, [runnerFile(context), 'chain', ...finishing, '--', ...filled], sessionEnvironment(values), undefined, {
     variant,
     values,
+    lines,
     headless: lines.some((line) => isHeadless(line)),
     ...(reported === 'chained' ? { rule: 'step' as const } : interactive ? { rule: 'interactive' as const } : {}),
     ...(reported === 'chained'
@@ -1717,8 +1723,9 @@ function terminalIcon(context: vscode.ExtensionContext, subject: RunSubject | un
  * idea is handled as a mission's is, its title read by the `ideaNotice` listener, but is noted with
  * no step and no HEAD. A run of neither is handed no end file, no progress file, and no session file
  * and is reported to no one, its end being its terminal's close. A run of a mission or an idea
- * following none is told to the `runs` listener last, with the action it was started as and
- * `about.values`, the values that filled it, and its end by `about.rule` (`tellEnd`).
+ * following none is told to the `runs` listener last, with the action it was started as,
+ * `about.lines`, the recipe's lines it runs, and `about.values`, the values that filled them, and its
+ * end by `about.rule` (`tellEnd`).
  */
 function launch(
   context: vscode.ExtensionContext,
@@ -1731,6 +1738,7 @@ function launch(
   about: {
     variant?: string;
     values?: Readonly<Record<string, string>>;
+    lines?: readonly string[];
     follows?: vscode.Terminal;
     headless?: boolean;
     rule?: DoneRule;
@@ -1795,7 +1803,7 @@ function launch(
       before.followed = true;
     }
     const variant = about.variant === undefined ? {} : { variant: about.variant };
-    const action: StartedAction = { name: recipe, ...variant, values: { ...about.values } };
+    const action: StartedAction = { name: recipe, ...variant, ...(about.lines === undefined ? {} : { lines: [...about.lines] }), values: { ...about.values } };
     subjectRuns.set(terminal, { run: before?.run ?? { subject: subject as RunSubject, action }, ...(about.rule === undefined ? {} : { rule: about.rule }), ...(quiet ? { quiet } : {}) });
     runNames.set(terminal, recipe);
     notes.set(terminal, followedNote ?? { recipe, ...variant, started: Math.floor(Date.now() / 1000) });

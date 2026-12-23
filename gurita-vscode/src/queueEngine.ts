@@ -19,11 +19,17 @@
 // one, or the alternative, is gone, the action is passed over as not recorded, with nothing told but
 // in its box, and its row goes on.
 //
-// An action that derives, adds, or completes tasks (`doesTaskWork`) has its mission's scope gate read
-// last of all, once, ahead of everything it runs (`closedScope`). While another started mission holds
-// the scope, or the gate could not be checked, it stays waiting with that cause, the holder named, and
-// is looked at again as any held action is, the holder's finish commit setting off a re-read. No other
-// action reads the gate, nor does a run started by hand.
+// An action that derives, adds, or completes tasks (`doesTaskWork`) has two more things looked at last
+// of all, once, ahead of everything it runs (`keptBack`). The first is whether a run is going, started
+// here or by hand, whose lines enter tasks (`entersTasks`) into a mission of an overlapping scope that
+// holds nothing yet (`enteredBeside`), which the gate cannot tell before that run commits its task
+// list. The second is its mission's scope gate (`closedScope`). While such a run goes, or another
+// started mission holds the scope, or either could not be checked, the action stays waiting with that
+// cause, the other mission named, and is looked at again as any held action is: that run's end calls
+// for a look, and its commit and a holder's finish commit each set off a re-read. As the due actions
+// are started one after another from the top row down, the upper one of two that would enter tasks side
+// by side starts, and the lower one finds its run going. No other action is looked at so, nor is a run
+// started by hand.
 //
 // The row of an idea goes on as the row of the mission its promotion makes, whoever started that one:
 // at each re-read kept, once no run goes on the idea and its handover mark names a mission the read
@@ -55,9 +61,10 @@
 import * as vscode from 'vscode';
 import { AUTO_ASSIGN_ACTION } from './autoAssign';
 import { startOnIdea } from './ideaWindow';
+import { readOverlapping } from './live';
 import { ClickBehindRun, missionAutoAssign, onClickBehindRun, onSessionRead, onStartingSelection, queuedPromotion, readRecipeList, runListed, sessionRead, sessionRoot, untilReadSettled } from './pane';
 import { ActionState, Queue, QueuePlace, QueueRow, QueuedEnd, asRunning, inState, keepQueue, newQueueId, passedOver, storedQueue } from './queue';
-import { PATH_PLACEHOLDERS, actionKind, actionSubject, doesTaskWork, recipeAction } from './queueActions';
+import { PATH_PLACEHOLDERS, actionKind, actionSubject, doesTaskWork, entersTasks, recipeAction } from './queueActions';
 import { actionName, placeName } from './queueBoxes';
 import { NewAction, addBehindRun, goOnAsMission, takeHandRun } from './queueChanges';
 import { dueActions } from './queueDue';
@@ -78,7 +85,7 @@ interface Hold {
   readonly unfit?: true;
 }
 
-/** How a due action is started: `run` starts it, `ranIn` names its variant where that is not its kept one, and `taskWork` is set where a held scope keeps it back. */
+/** How a due action is started: `run` starts it, `ranIn` names its variant where that is not its kept one, and `taskWork` is set where a held scope, or tasks being entered beside it, keep it back. */
 interface Start {
   /** Starts the action as its button does, and gives back the words a refusal is told in. */
   readonly run: () => string | undefined;
@@ -94,6 +101,9 @@ const queuedRuns = new WeakMap<SubjectRun, string>();
 
 /** The runs started by hand that are going, taken into a row or not. */
 const handRuns = new Set<SubjectRun>();
+
+/** The runs going, started here or by hand, whose lines enter tasks into their mission's list. */
+const enteringRuns = new Set<SubjectRun>();
 
 /** The actions clicked while the run now going on a mission or an idea goes, each its id and its click's place among all clicks, by `subjectKey`. */
 const clickedBehind = new Map<string, { id: string; order: number }[]>();
@@ -127,6 +137,9 @@ export function registerQueueEngine(context: vscode.ExtensionContext): SubjectRu
     quiet: () => starting !== undefined,
     started: (run) => {
       clickedBehind.delete(subjectKey(run.subject));
+      if (entersTasks(run.action.lines ?? [])) {
+        enteringRuns.add(run);
+      }
       if (starting !== undefined) {
         queuedRuns.set(run, starting);
         starting = undefined;
@@ -174,6 +187,7 @@ async function queueBehindRun(context: vscode.ExtensionContext, { subject, run, 
 /** Marks the action `run` belongs to, where it has one, as `end` says, and starts what that end, or the mission or idea now free, made due. */
 async function runEnded(context: vscode.ExtensionContext, run: SubjectRun, { done, ...stoppedOn }: SubjectRunEnd): Promise<void> {
   handRuns.delete(run);
+  enteringRuns.delete(run);
   const id = queuedRuns.get(run);
   if (id !== undefined) {
     await mark(context, id, done ? 'done' : 'stopped', stoppedOn);
@@ -305,7 +319,31 @@ function freePlace(queue: Queue, id: string): QueuePlace | undefined {
   return place === undefined || busy(place.row) ? undefined : place;
 }
 
-const HOLDERS = new Intl.ListFormat('en', { type: 'conjunction' });
+const NAMES = new Intl.ListFormat('en', { type: 'conjunction' });
+
+/** The missions at `paths` by their titles, as one list. */
+function missionNames(paths: readonly string[]): string {
+  return NAMES.format(paths.map((path) => titleOf({ kind: 'mission', path })));
+}
+
+/**
+ * Why the task work of the mission at `mission`, in the project at `root`, is kept back by tasks being
+ * entered beside it: a run going now enters them into a mission of an overlapping scope that holds
+ * nothing yet, or whether one does could not be read. Undefined while there is no such run.
+ */
+async function enteredBeside(context: vscode.ExtensionContext, root: string, mission: string): Promise<string | undefined> {
+  const entered = [...enteringRuns].map(({ subject }) => subject).filter((subject) => subject !== mission);
+  if (entered.length === 0) {
+    return undefined;
+  }
+  const read = await readOverlapping(root, context.asAbsolutePath('bundled/missions.py'), mission);
+  if (read.state === 'failed') {
+    return `Whether tasks are being entered in an overlapping scope could not be checked: ${read.cause}`;
+  }
+  // One that is started holds its scope, which is the gate's to tell.
+  const beside = read.missions.filter(({ path, state }) => state === 'defined' && entered.includes(path));
+  return beside.length === 0 ? undefined : `Tasks are being entered into ${missionNames(beside.map(({ path }) => path))}, whose scope overlaps`;
+}
 
 /** Why the scope gate of the mission at `mission`, in the project at `root`, keeps its task work back, read afresh, or undefined while it is free. */
 async function closedScope(context: vscode.ExtensionContext, root: string, mission: string): Promise<string | undefined> {
@@ -314,8 +352,21 @@ async function closedScope(context: vscode.ExtensionContext, root: string, missi
     return undefined;
   }
   return gate.state === 'held'
-    ? `Its scope is held by ${HOLDERS.format(gate.holders.map((path) => titleOf({ kind: 'mission', path })))}`
+    ? `Its scope is held by ${missionNames(gate.holders)}`
     : `Whether its scope is held could not be checked: ${gate.cause}`;
+}
+
+/** Why the task work of the mission at `mission`, in the project at `root`, cannot start now, read afresh, or undefined where it can. */
+async function keptBack(context: vscode.ExtensionContext, root: string, mission: string): Promise<string | undefined> {
+  for (;;) {
+    const looked = new Set(enteringRuns);
+    // The gate is read second, so that a task list committed between the two reads is found by one of them.
+    const cause = (await enteredBeside(context, root, mission)) ?? (await closedScope(context, root, mission));
+    // The user may have started a further such run while the two were read.
+    if (cause !== undefined || [...enteringRuns].every((run) => looked.has(run))) {
+      return cause;
+    }
+  }
 }
 
 /**
@@ -323,8 +374,8 @@ async function closedScope(context: vscode.ExtensionContext, root: string, missi
  * its mission or idea, that one still stands, with the question it records on, and a variant of its
  * recipe can be queued. Where its mission or idea ended, or that question is gone, it is passed over
  * instead, and where the mission or idea is gone otherwise, or the mission is not made yet, or the
- * questions cannot be read, or no variant can be queued, or its task work finds the scope held, the
- * cause it is held for is given back.
+ * questions cannot be read, or no variant can be queued, or its task work finds the scope held or
+ * tasks being entered into an overlapping one, the cause it is held for is given back.
  */
 async function startDue(context: vscode.ExtensionContext, root: string, id: string): Promise<Hold | undefined> {
   const found = freePlace(storedQueue(context.workspaceState), id);
@@ -364,11 +415,11 @@ async function startDue(context: vscode.ExtensionContext, root: string, id: stri
   }
   let start = startOf(context, root, place);
   if (start !== undefined && 'run' in start && start.taskWork) {
-    const cause = await closedScope(context, root, at.path);
+    const cause = await keptBack(context, root, at.path);
     if (cause !== undefined) {
       return { cause };
     }
-    // The queue may have changed while the gate was read too, and the action starts as it is now.
+    // The queue may have changed during those reads too, and the action starts as it is now.
     queue = storedQueue(context.workspaceState);
     place = freePlace(queue, id);
     if (place === undefined) {

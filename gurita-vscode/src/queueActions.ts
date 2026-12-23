@@ -8,8 +8,9 @@
 // is left out only when no variant of it could ever run there, each holding no line or a placeholder
 // nothing fills. Which of its variants the queue takes is `queueVariants.ts`'s to say. What a queued
 // action runs on, the row's mission or its idea, is told here too (`actionSubject`), and whether it
-// derives, adds, or completes tasks (`doesTaskWork`), which a held scope keeps back. This module
-// imports nothing from `vscode`.
+// derives, adds, or completes tasks (`doesTaskWork`), which a held scope keeps back, and whether the
+// lines of a run enter tasks into its mission's list (`entersTasks`), which keeps such an action back
+// too. This module imports nothing from `vscode`.
 
 import { AUTO_ASSIGN_ACTION } from './autoAssign';
 import { readSkill } from './lineValues';
@@ -67,8 +68,21 @@ export function recordsOnQuestion(run: QueuedRun): boolean {
   return run.kind === 'recipe' && RECORDING_RECIPES.includes(run.recipe);
 }
 
+/** The skills that enter tasks into a mission's list, with which the mission comes to hold its scope. */
+const ENTERING_SKILLS: readonly string[] = ['derive-tasks', 'submit-task', 'discuss-new-task'];
+
 /** The skills that derive, add, or complete a mission's tasks, and so stop while another started mission holds its scope. */
-export const TASK_SKILLS: readonly string[] = ['derive-tasks', 'submit-task', 'discuss-new-task', 'complete-task', 'complete-all-tasks'];
+export const TASK_SKILLS: readonly string[] = [...ENTERING_SKILLS, 'complete-task', 'complete-all-tasks'];
+
+/** Whether one of `lines` runs one of `skills`. */
+function runsSkill(lines: readonly string[], skills: readonly string[]): boolean {
+  return lines.some((line) => skills.includes(readSkill(line) ?? ''));
+}
+
+/** Whether a run of `lines` enters tasks into its mission's list. */
+export function entersTasks(lines: readonly string[]): boolean {
+  return runsSkill(lines, ENTERING_SKILLS);
+}
 
 /**
  * Whether an action running `variant` of `recipe` derives, adds, or completes tasks: one of its lines
@@ -76,7 +90,7 @@ export const TASK_SKILLS: readonly string[] = ['derive-tasks', 'submit-task', 'd
  * lines the extension composes itself.
  */
 export function doesTaskWork(recipe: Recipe, variant: Variant): boolean {
-  return isTaskRun(recipe, variant) || endsInTaskRun(recipe, variant) || variant.lines.some((line) => TASK_SKILLS.includes(readSkill(line) ?? ''));
+  return isTaskRun(recipe, variant) || endsInTaskRun(recipe, variant) || runsSkill(variant.lines, TASK_SKILLS);
 }
 
 /** Whether what `run` runs is an action on a mission or on an idea. */

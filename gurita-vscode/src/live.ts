@@ -4,7 +4,8 @@
 // level: one line per live mission in path order, three tab-separated fields, the path with its
 // trailing slash, `started` or `defined`, and the title. A read that fails carries its cause
 // verbatim, classified by nothing: the tool's stderr when it ran and failed, the spawn error when
-// a command could not be started, or that no folder is open. The git directory and the common
+// a command could not be started, or that no folder is open. The live missions whose scope overlaps one
+// mission's are read the same way, by `missions.py live <path>` (`readOverlapping`). The git directory and the common
 // directory a linked worktree's branch refs live in are read from the same top level, for the
 // session's watch of git state. This module imports nothing from `vscode`.
 
@@ -136,12 +137,26 @@ export async function readLive(folder: string | undefined, missionsTool: string,
   if ('cause' in top) {
     return { state: 'failed', cause: top.cause };
   }
-  const result = await run(python, [missionsTool, 'live'], top.root);
+  return readPrinted(top.root, python, [missionsTool, 'live']);
+}
+
+/**
+ * The live missions, started or defined, whose scope overlaps that of the mission at `missionPath`,
+ * itself left out, read by running `missionsTool live <missionPath>` with `python` from the project
+ * root `root`.
+ */
+export function readOverlapping(root: string, missionsTool: string, missionPath: string, python = 'python3'): Promise<LiveRead> {
+  return readPrinted(root, python, [missionsTool, 'live', missionPath]);
+}
+
+/** The live missions the missions tool, run by `python` with `args` from the project root `root`, prints. */
+async function readPrinted(root: string, python: string, args: string[]): Promise<LiveRead> {
+  const result = await run(python, args, root);
   if (!result.ok) {
     return { state: 'failed', cause: result.cause };
   }
   try {
-    return { state: 'read', root: top.root, missions: parseLive(result.stdout) };
+    return { state: 'read', root, missions: parseLive(result.stdout) };
   } catch (error) {
     return { state: 'failed', cause: error instanceof Error ? error.message : String(error) };
   }

@@ -1,11 +1,5 @@
 # TASKS TODO
 
-## Keep Overlapping Derivations Apart
-
-Beside the scope gate, before it starts an action that derives, adds, or completes tasks the queue checks whether a run is going, queued or started by hand from the extension, whose lines enter tasks into a mission of an overlapping scope that holds nothing yet, the overlap read from the plugin's `missions.py live <path>`: while one is, the action stays waiting in its place, its box naming that mission, and the check is repeated when that run commits its task list or ends, the gate holding the action on after the commit and the action starting after an end without tasks. Of two such actions whose turns come at the same moment the one in the upper row starts first, and only the queue's own starts are kept back, never a run the user starts by hand. Verified by engine tests with the missions tool's reads stubbed.
-
----
-
 ## Skip Review Rounds After Convergence
 
 When a queued round of Approve picks and review again finishes and leaves no open question standing, judged from the question document it left behind, the rounds directly behind it are skipped, up to the row's next different action, so several queued rounds end once the requirements have converged. The first round of such a group always runs, and so does a round queued behind a different action, whatever the open questions, and a skipped round counts as done for any action of another row that waits for it. Verified by engine tests.
