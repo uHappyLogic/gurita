@@ -120,3 +120,12 @@ test("a row not handed over names the promotion's variant, and while open questi
   assert.strictEqual(handed.promotable, false);
   assert.strictEqual(promotionNotice(idea(MARK + TWO_QUESTIONS, REVIEWED)), undefined);
 });
+
+test("an idea whose row of the queue is held waits on the user, also while a run of it goes, its hover text naming what holds it", () => {
+  const open = idea(TWO_QUESTIONS, REVIEWED);
+  for (const running of [false, true]) {
+    const plain = ideaRow(open, { running, stopped: false });
+    const held = ideaRow(open, { running, stopped: false }, undefined, undefined, 'Review idea · Gone');
+    assert.deepStrictEqual(held, { ...plain, state: 'waiting', tooltip: `${plain.tooltip}\nHeld in the queue: Review idea · Gone` });
+  }
+});

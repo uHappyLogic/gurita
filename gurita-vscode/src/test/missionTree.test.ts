@@ -307,6 +307,7 @@ const selections = require('../selections') as typeof import('../selections');
 const settingsWindow = require('../settingsWindow') as typeof import('../settingsWindow');
 const pluginNotice = require('../pluginNotice') as typeof import('../pluginNotice');
 const bootstrapOffer = require('../bootstrapOffer') as typeof import('../bootstrapOffer');
+const queueWindow = require('../queueWindow') as typeof import('../queueWindow');
 Module._load = load;
 
 /** The project's `workspaceState`, by key. */
@@ -1749,6 +1750,49 @@ test("an idea's row spins while its run goes and shows the bell while its stoppe
   await until(() => ideaItem('Open idea').iconPath?.id === keptIcon(ideaItem('Open idea')), 'a finished run leaves its idea idle');
   assert.strictEqual(view.badge, undefined);
   closeTerminal(finished);
+});
+
+test("a mission's and an idea's row shows the bell, counted in the badge with the cause in its hover text, for as long as its queue row is held, also once the stopped run's terminal is closed", async () => {
+  const OPEN = 'ideas/b-open/';
+  const KEY = 'gurita.queue';
+  const review = { kind: 'recipe', recipe: 'Review requirements', variant: 'starting state, review, alternatives, picks' };
+  const waiting = { id: 'a1', state: 'waiting', run: review, values: {} };
+  const lay = (...rows: object[]) => {
+    stored.set(KEY, { paused: true, rows });
+    queueWindow.queueKept(context);
+  };
+  const bell = (row: StubTreeItem) => row.iconPath?.id === missionTree.WAITING_ICON;
+  assert.ok(closeTerminal !== undefined);
+  assert.strictEqual(view.badge, undefined);
+  lay({ id: 'beta', kind: 'mission', path: BETA, title: 'Beta mission', actions: [waiting] });
+  assert.deepStrictEqual([bell(item('Beta mission')), view.badge], [false, undefined], 'an action that waits in turn holds nothing');
+
+  runs.startChain(context, root, BETA, 'By hand', ['echo review'], { path: BETA });
+  const stopped = terminals[terminals.length - 1];
+  fs.writeFileSync(endFileOf(stopped), '{"outcome": "stopped", "line": 1, "total": 2, "skill": "review-mission-requirements"}');
+  const cause = 'Held in the queue: By hand · Stopped · On line 1 of 2: review-mission-requirements';
+  await until(() => item('Beta mission').tooltip?.includes(cause) === true, 'the stopped run holds the row');
+  closeTerminal(stopped);
+  assert.deepStrictEqual([bell(item('Beta mission')), runs.stoppedMissions()], [true, []], "the bell outlives the stopped run's terminal");
+  assert.deepStrictEqual(view.badge, { value: 1, tooltip: '1 mission waits on you' });
+
+  runs.startChain(context, root, BETA, 'By hand', ['echo again'], { path: BETA });
+  assert.deepStrictEqual([bell(item('Beta mission')), view.badge], [true, { value: 1, tooltip: '1 mission waits on you' }], 'and stands while a run by hand leaves the row held');
+  closeTerminal(terminals[terminals.length - 1]);
+
+  const beta = (stored.get(KEY) as { rows: object[] }).rows[0];
+  lay(beta, { id: 'open', kind: 'idea', path: OPEN, title: 'Open idea', actions: [{ ...waiting, id: 'i1' }] });
+  assert.strictEqual(bell(ideaItem('Open idea')), false);
+  queueWindow.showHeld(context, new Map([['i1', { cause: 'Its idea was not promoted to a mission yet' }]]));
+  assert.ok(ideaItem('Open idea').tooltip?.includes('Held in the queue: Review requirements · Its idea was not promoted to a mission yet'));
+  assert.deepStrictEqual([bell(ideaItem('Open idea')), view.badge], [true, { value: 2, tooltip: '1 mission and 1 idea wait on you' }]);
+  queueWindow.showHeld(context, new Map([['i1', { cause: 'Its scope is held by Alpha', awaited: true }]]));
+  assert.deepStrictEqual([bell(ideaItem('Open idea')), view.badge], [false, { value: 1, tooltip: '1 mission waits on you' }], 'one that only waits for another mission is no wait on the user');
+  queueWindow.showHeld(context, new Map());
+
+  lay();
+  assert.deepStrictEqual([bell(item('Beta mission')), view.badge], [false, undefined], 'the bell goes with the hold');
+  assert.ok(!item('Beta mission').tooltip?.includes('Held in the queue'));
 });
 
 test('a handed-over idea has no row while its mission is live, but for the length of its run and of the wait on a stopped one, and is listed while its mark names no live mission', async () => {

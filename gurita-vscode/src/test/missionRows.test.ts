@@ -232,3 +232,13 @@ test('every other state is merely idle: questions lacking alternatives or a pick
   const questionsMissing = documents(QUESTIONS_MISSING, { state: 'read', remaining: [] });
   assert.strictEqual(missionRow(MISSION, questionsMissing, { defaultPane: 'questions' }, false).state, 'idle', 'a question document that does not read');
 });
+
+test('a mission whose row of the queue is held waits on the user, also while a run of it goes, its hover text naming what holds it', () => {
+  const read = documents({ state: 'read', questions: [] }, { state: 'read', remaining: [task('One')] });
+  const execute: MissionWorkflow = { step: 'execute', defaultPane: 'tasks' };
+  for (const running of [false, true]) {
+    const plain = missionRow(MISSION, read, execute, running);
+    const held = missionRow(MISSION, read, execute, running, undefined, 'Finish mission · Gone');
+    assert.deepStrictEqual(held, { ...plain, state: 'waiting', tooltip: `${plain.tooltip}\nHeld in the queue: Finish mission · Gone` });
+  }
+});

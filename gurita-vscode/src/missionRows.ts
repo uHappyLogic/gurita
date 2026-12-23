@@ -11,7 +11,9 @@
 // its slot, never by a zero count, the facts that did read drawn as usual, and the tooltip names
 // the cause of each: the file that is missing or does not parse, with its path, or for the step a
 // failed git read. While actions of the mission wait in the queue, the description closes on their
-// count, such as `2 queued`, and the tooltip on their list (`queuedWork.ts`). This module imports nothing from `vscode`.
+// count, such as `2 queued`, and the tooltip on their list (`queuedWork.ts`). While its row of the queue
+// is held the mission waits on the user too, also while a run of it goes, and the tooltip names what
+// holds it. This module imports nothing from `vscode`.
 
 import { DocumentNotice, MissionDocuments } from './documents';
 import { LiveMission, holdStatement } from './live';
@@ -107,12 +109,17 @@ export interface MissionRow {
   label: string;
   /** The step's short name and the two counts with their letters, each slot unread shown as the placeholder, and the count of the queued actions while any wait. */
   description: string;
-  /** The title, the path, the directory it holds, and the five facts spelled out in full, each unread one with its cause, and the queued actions while any wait. */
+  /** The title, the path, the directory it holds, and the five facts spelled out in full, each unread one with its cause, what holds its row of the queue while one does, and the queued actions while any wait. */
   tooltip: string;
   /** Whether the mission's run is going. */
   running: boolean;
   /** What its icon shows: running, waiting on the user, or idle. */
   state: RowState;
+}
+
+/** The line of a row's tooltip naming what holds its row of the queue. */
+export function heldLine(held: string): string {
+  return `Held in the queue: ${held}`;
 }
 
 /** The cause a notice names: the file with its path, and whether it is missing or does not parse. */
@@ -143,12 +150,13 @@ export function stepCause(documents: MissionDocuments): string {
  * `workflow` as the session's live read holds them, and `run` whether its run is going, as a bare
  * boolean, or that with whether a task of it waits for the user, whether its last run stopped, and whether its mission files hold an
  * uncommitted change, from which its state follows (`missionWaits`); `queued` is what the queue holds
- * waiting for it, if anything.
+ * waiting for it, if anything, and `held` what holds its row there, for as long as which it waits on
+ * the user whatever else is true of it.
  */
-export function missionRow(mission: LiveMission, documents: MissionDocuments, workflow: MissionWorkflow, run: boolean | RowRun, queued?: QueuedWork): MissionRow {
+export function missionRow(mission: LiveMission, documents: MissionDocuments, workflow: MissionWorkflow, run: boolean | RowRun, queued?: QueuedWork, held?: string): MissionRow {
   const facts: RowRun = typeof run === 'boolean' ? { running: run } : run;
   const running = facts.running;
-  const state: RowState = missionWaits(documents, workflow, facts) ? 'waiting' : running ? 'running' : 'idle';
+  const state: RowState = held !== undefined || missionWaits(documents, workflow, facts) ? 'waiting' : running ? 'running' : 'idle';
   const step = workflow.step === undefined ? undefined : STEP_NAMES[workflow.step];
   const fullStep = workflow.step === undefined ? undefined : STEP_FULL_NAMES[workflow.step];
   const questions = documents.questions.state === 'read' ? documents.questions.questions.length : undefined;
@@ -169,6 +177,7 @@ export function missionRow(mission: LiveMission, documents: MissionDocuments, wo
     `Open questions: ${documents.questions.state === 'read' ? questions : `not read (${noticeCause(documents.questions.notice)})`}`,
     `Remaining tasks: ${documents.tasks.state === 'read' ? tasks : `not read (${noticeCause(documents.tasks.notice)})`}`,
     `Run: ${running ? 'going' : 'not going'}`,
+    ...(held === undefined ? [] : [heldLine(held)]),
     ...(queued?.list ?? []),
   ].join('\n');
 

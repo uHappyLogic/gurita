@@ -1,11 +1,5 @@
 # TASKS TODO
 
-## Tell Of A Held Row
-
-Each time a queue row becomes held without a run stopping at that moment, as when its run was cut off by a reload or its mission's directory was removed unfinished, show one notification that names the row and the cause with a button that opens the queue's window, rows found held together as the project opens sharing one, a hold that began with a stopped run keeping that run's one notification, and whether a hold was announced kept with the queue so a reload does not repeat it. For as long as its queue row is held, by a stop or by a cause of its own, the side-bar row of the mission or idea shows the bell, counted in the view's badge and with the cause in its hover text, also after a stopped run's terminal was closed. Verified by engine and tree tests against the `vscode` stub.
-
----
-
 ## Add A Series In One Step
 
 Add to the queue's window one step, with no form for choosing steps and no saved flows, that takes one or several ideas and missions in an order the user gives and adds to each row, as separate actions, the fixed normal flow (Promote to mission, Review requirements, Derive and complete tasks, Finish mission) from that row's present step on, each row's first added action waiting for the one Finish mission of the row before it and the step refused where those waits would make a circle. A mission with tasks derived but not all completed begins with the step `nextStep` gives, Complete tasks then Finish mission with no Auto-assign, or, with remaining tasks beside open questions that all carry a pick, Derive and complete tasks then Finish mission; a reviewed mission holding an open question without a recommended pick gets Approve picks and review again, Derive and complete tasks, Finish mission; and a row already holding actions gets only what follows the furthest action of the flow it holds, waiting or running, behind everything it holds, so one holding Finish mission gets nothing. Verified by unit tests of each case and a window test of the step.

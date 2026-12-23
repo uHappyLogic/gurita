@@ -370,3 +370,19 @@ test('the rounds waiting directly behind a round are passed over, whatever waits
   assert.deepStrictEqual(passed('r1', 'r1:done'), []);
   assert.deepStrictEqual(passed('gone', 'r1:done r2'), []);
 });
+
+test('what was told of a held row is forgotten as its stopped action is dealt with, a run by hand joins it, or its run is cut off, and goes on with the mission', () => {
+  const noted = (...rows: string[]): Queue => ({ ...queueOf(...rows), rows: queueOf(...rows).rows.map((row) => ({ ...row, told: true as const })) });
+  const told = (queue: Queue | undefined) => queue?.rows.map((row) => row.told);
+  for (const change of [runAgain, countAsDone, removeAction]) {
+    assert.deepStrictEqual(told(after(noted('a1:stopped a2', 'b1:stopped'), (each) => change(each, 'a1'))), [undefined, true], change.name);
+  }
+  assert.deepStrictEqual(told(after(noted('a1 a2'), (each) => removeAction(each, 'a1'))), [true], 'a waiting one taken out leaves the hold of its row as it is');
+  assert.deepStrictEqual(told(takeHandRun(noted('a1', 'b1'), 'mission', 'mission_0/', { id: 'h', run: { kind: 'autoAssign' }, values: {} })), [undefined, true]);
+  assert.deepStrictEqual(told(stopCutOff(noted('a1:running', 'b1:stopped'))), [undefined, true]);
+  const { rows: [first, second] } = queueOf('a1', 'b1:stopped');
+  const idea = { ...first, kind: 'idea' as const, path: 'ideas/one/' };
+  for (const rows of [[{ ...idea, told: true as const }, second], [idea, { ...second, told: true as const }]]) {
+    assert.deepStrictEqual(told(goOnAsMission({ paused: false, rows }, 'ideas/one/', { path: 'mission_1/', title: 'One' })), [true]);
+  }
+});

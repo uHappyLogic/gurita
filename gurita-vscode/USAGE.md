@@ -170,10 +170,13 @@ offers) is hidden from the Command Palette.
   otherwise, the mission merely idle, it is the mission's own icon, steady (see Each mission's and
   idea's icon below). All three are drawn in the mission's colour (see Each mission's and idea's
   colour below).
-- While a run of it goes, a mission waits on you only for a task: from the moment the task run
+- For as long as the mission's row of the queue is held, the mission waits on you, whether or not a
+  run of it goes and also after a stopped run's terminal was closed, and the hover text names the action
+  that holds the row and the cause (see A held row of the queue below).
+- Beside that, while a run of it goes, a mission waits on you only for a task: from the moment the task run
   reopens a stopped task's session for you until that task ends, the bell stands in place of the
   spinning icon (see A task that waits for you below).
-- With no run going, a mission waits on you in exactly two states. One is recommendations standing to be approved:
+- With no run going and its row of the queue not held, a mission waits on you in exactly two states. One is recommendations standing to be approved:
   every open question carries a pick, so the step is **Derive tasks** with questions still open.
   The other is a run that stopped, from the moment it stops, at its end file, until its terminal
   is closed, by the keypress the runner waits for or by you closing it; this is held only in the
@@ -192,7 +195,7 @@ offers) is hidden from the Command Palette.
   badge.
 - Its hover text spells out all five facts in full beside the mission's path: the title, the
   next step under its full name, the number of open questions, the number of remaining tasks,
-  and whether a run is going, then, while any wait, the mission's queued actions in their order. Beneath the path, on a line of its own, it names the directory the
+  and whether a run is going, then what holds its row of the queue while one does, and, while any wait, the mission's queued actions in their order. Beneath the path, on a line of its own, it names the directory the
   mission holds, the parent of the mission's path, the same statement the mission page shows
   beneath its title (see The mission windows below): `Holds gurita-vscode/` for a started
   mission, `Will hold gurita-vscode/ once started` for one only defined, and `the project root`
@@ -262,11 +265,12 @@ read, with no mission live too, and not while they cannot be read.
   changed after its last review is not told.
 - Its icon spins while a run started on the idea goes, and is a bell with a dot (`bell-dot`) while
   the idea waits on you: a run of it stopped, none is going, and the stopped run's terminal is still
-  open (see An idea's runs below). Otherwise it is the idea's own icon, steady, however many open
+  open (see An idea's runs below), or its row of the queue is held, whether or not a run goes (see A held
+  row of the queue below). Otherwise it is the idea's own icon, steady, however many open
   questions stand (see Each mission's and idea's icon below). All three are drawn in the idea's colour
   (see Each mission's and idea's colour below). An idea that waits counts in the view's badge.
 - Its hover text gives the title, the path, the state in words, the number of open questions, and
-  whether a run is going, then, while any wait, the idea's queued actions in their order. For an idea with no review recorded it adds that a review pass that found
+  whether a run is going, then what holds its row of the queue while one does, and, while any wait, the idea's queued actions in their order. For an idea with no review recorded it adds that a review pass that found
   nothing to raise or list leaves no record.
 - What could not be read shows as `?` in its own slot, with the cause in the hover text. Open
   questions that depart from the form read `? · ? Q` on a reviewed idea, whose state rests on them,
@@ -800,6 +804,21 @@ finished and nothing in the queue is left waiting or stopped, one notification s
 `The whole queue is done.`, however many rows it held, its one button, **Open queue**, opening the
 queue's window or bringing it forward. A run you start by hand notifies as told above, also where it
 stands in a row of the queue.
+
+**A held row of the queue.** A row can become held with no run stopping at that moment, and then one
+notification names the row, the action that holds it, and the cause, such as
+`Add a parser is held in the queue: Finish mission · Cut off as VS Code closed or reloaded.`, its one
+button, **Open queue**, opening the queue's window or bringing it forward. That is so where a run was cut off
+by a reload or a restart, where the mission or the idea was removed without being finished or handed
+over, where the idea of an action on its mission was not promoted yet, where an answer's open
+questions, a removed mission's finish, or a task action's scope gate cannot be read, where an action's
+run could not be started, and where the action it waits for was removed from the queue. Rows found held together as the
+project opens share one notification. A row held by a run that stopped gets none beside that run's own,
+and neither does a row that only waits for a held one. Each hold is told once: that it was told is
+kept with the queue, so a reload does not repeat it, and only a row that went on and became held again
+is told of again. An action that waits for another mission's scope to be free, for tasks being
+entered beside it, or for a variant it can be queued in starts by itself once it can, so it is told in its
+box and on its page alone. Until the row goes on, the side-bar row of its mission or idea shows the bell.
 
 **A task that waits for you.** When the task run reopens a stopped task's session for you (see The
 task run under The runner), the run stands still until you have dealt with it, so VS Code tells you

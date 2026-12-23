@@ -17,7 +17,8 @@
 // its going run reopened for them (`missionsWithWaitingTask`) too, as
 // `missionWaits` in `missionRows.ts` decides from its documents, the uncommitted changes in its
 // mission files, and whether its last run stopped with its terminal still open
-// (`stoppedMissions`), and the steady icon the project keeps for the mission (`icons.ts`) otherwise,
+// (`stoppedMissions`), and for as long as its row of the queue is held (`rowHold` in `queuedWork.ts`),
+// an idea's row alike, what holds it then named in the tooltip, and the steady icon the project keeps for the mission (`icons.ts`) otherwise,
 // each of the three drawn in the colour kept for it (`colours.ts`), as a `ThemeColor`. The view's badge counts the missions
 // and the ideas that wait, and is taken away while none does. A click on a
 // mission row does nothing beyond running the open-mission command with the mission's path, which
@@ -137,7 +138,7 @@ import {
   startingOffersDrawn,
 } from './pane';
 import { EMPTY_QUEUE, Queue, storedQueue } from './queue';
-import { queuedWork } from './queuedWork';
+import { queuedWork, rowHold } from './queuedWork';
 import { missionsWithWaitingTask, runningIdeas, runningMissions, stoppedIdeas, stoppedMissions } from './runs';
 import { PLUGIN_NOTICE_LABEL, pluginNotice } from './pluginNotice';
 import { SETTINGS_COMMAND, onHarnessCheck, refreshSettings, sessionHarnessCheck, startHarnessCheck } from './settingsWindow';
@@ -463,7 +464,7 @@ export interface MissionTree {
 /**
  * The rows of the session's live read as it stands: one per live mission, none until it reads, each
  * with whether its run is going, whether a task of that run waits for the user, whether its last run stopped with its terminal still open, and
- * whether its mission files hold an uncommitted change, and with what waits for it in `queue`.
+ * whether its mission files hold an uncommitted change, and with what waits for it in `queue` and what holds its row there.
  */
 export function missionRows(queue: Queue = EMPTY_QUEUE): MissionRow[] {
   const read = sessionRead();
@@ -475,7 +476,7 @@ export function missionRows(queue: Queue = EMPTY_QUEUE): MissionRow[] {
   const stopped = new Set(stoppedMissions());
   return read.missions.map(({ mission, documents, workflow, stops }) => {
     const run = { running: running.has(mission.path), taskWaits: taskWaits.has(mission.path), stopped: stopped.has(mission.path), changed: (stops?.changes?.length ?? 0) > 0 };
-    return missionRow(mission, documents, workflow, run, queuedWork(queue, { kind: 'mission', path: mission.path }));
+    return missionRow(mission, documents, workflow, run, queuedWork(queue, { kind: 'mission', path: mission.path }), rowHold(queue, { kind: 'mission', path: mission.path }));
   });
 }
 
@@ -483,7 +484,7 @@ export function missionRows(queue: Queue = EMPTY_QUEUE): MissionRow[] {
  * The rows of the project's ideas as the session's live read holds them: one per idea that is not
  * hidden, as `ideaHidden` decides, none until it reads or while `ideas/` cannot be read, each with
  * whether a run of it is going and whether its last run stopped with its terminal still open, and,
- * `promotion` given, what its promotion's control runs, and with what waits for it in `queue`.
+ * `promotion` given, what its promotion's control runs, and with what waits for it in `queue` and what holds its row there.
  */
 export function ideaRows(promotion?: StartingOffer, queue: Queue = EMPTY_QUEUE): IdeaRow[] {
   const read = sessionRead();
@@ -495,7 +496,7 @@ export function ideaRows(promotion?: StartingOffer, queue: Queue = EMPTY_QUEUE):
   const live = new Set(read.missions.map(({ mission }) => mission.path));
   return read.ideas.ideas.flatMap((idea) => {
     const run = { running: running.has(idea.path), stopped: stopped.has(idea.path) };
-    return ideaHidden(idea, live, run) ? [] : [ideaRow(idea, run, promotion, queuedWork(queue, { kind: 'idea', path: idea.path }))];
+    return ideaHidden(idea, live, run) ? [] : [ideaRow(idea, run, promotion, queuedWork(queue, { kind: 'idea', path: idea.path }), rowHold(queue, { kind: 'idea', path: idea.path }))];
   });
 }
 
@@ -750,7 +751,8 @@ export function registerMissionTree(context: vscode.ExtensionContext): MissionTr
   const redraw = (): void => {
     forgetStartingOffers();
     view.message = viewMessage();
-    view.badge = waitingBadge(missionRows(), ideaRows());
+    const queue = storedQueue(context.workspaceState);
+    view.badge = waitingBadge(missionRows(queue), ideaRows(undefined, queue));
     changed.fire();
   };
   context.subscriptions.push(

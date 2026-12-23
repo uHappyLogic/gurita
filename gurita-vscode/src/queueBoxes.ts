@@ -199,7 +199,7 @@ export function refusalText(queue: Queue, refusal: Refusal, gone: string): strin
 }
 
 /** How a stopped run ended: the recipe line it stopped on, where one is known, with the skill that line runs. */
-function stoppedLine(end: QueuedEnd | undefined): string {
+export function stoppedLine(end: QueuedEnd | undefined): string {
   if (end?.line === undefined || end.total === undefined) {
     return 'Ended before it was done';
   }

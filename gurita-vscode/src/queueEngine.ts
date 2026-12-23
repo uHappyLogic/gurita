@@ -42,7 +42,7 @@
 // Auto-assign take their tasks from the session's live read. An action is marked running in the
 // stored queue before its run starts, so none is ever started twice, and done or stopped from its
 // run's end as `runs.ts` tells it, by the one `SubjectRun` both are told with. One whose run could
-// not be started is marked stopped, with the reason told as the button tells it. The terminal of a run
+// not be started is marked stopped, with the reason its button would tell kept as its note. The terminal of a run
 // started here, and of every run following it, is not shown by itself (`quiet`). A pause holds back
 // starts alone: `dueActions` gives none, and the ends of the runs going are marked all the same.
 //
@@ -55,6 +55,15 @@
 // open question, the rounds waiting directly behind it in the row are marked skipped in the same
 // write that marks it done (`passOverRounds`), also under a pause, so nothing of the row can start in
 // between. A round is passed over at no other moment, so one behind another action always runs.
+//
+// A row that becomes held with no run stopping at that moment is told of in one notification naming the
+// row and what holds it, its button opening the queue's window (`tellHolds`): one whose run was cut off,
+// whose mission or idea is gone or not made yet, whose question document cannot be read, whose run could not be
+// started, or whose wait names an action the user removed. It is looked for at the end of every look at
+// the due actions, so that what each row's action is held for is known, and the rows the first look
+// since the project was opened finds held share one notification. That a row was told of is kept with it
+// (`told`), as is, in the write that marks the stop, that a run told of its own. An action that waits
+// for another mission's work or for a variant, and starts by itself (`awaited`), is told of nowhere but in its box.
 //
 // A run ends with the editor, so as the project is opened the engine first marks every action still
 // noted as running stopped, whatever its run had done, and then starts what is due as after any other
@@ -78,15 +87,16 @@ import { AUTO_ASSIGN_ACTION } from './autoAssign';
 import { startOnIdea } from './ideaWindow';
 import { readOverlapping } from './live';
 import { ClickBehindRun, missionAutoAssign, onClickBehindRun, onSessionRead, onStartingSelection, queuedPromotion, readRecipeList, runListed, sessionRead, sessionRoot, untilReadSettled } from './pane';
-import { ActionState, Queue, QueuePlace, QueueRow, asRunning, inState, keepQueue, newQueueId, passedOver, storedQueue } from './queue';
+import { ActionState, Queue, QueuePlace, QueueRow, asRunning, inState, keepQueue, newQueueId, notStarted, passedOver, storedQueue, withTold } from './queue';
 import { PATH_PLACEHOLDERS, actionKind, actionSubject, doesTaskWork, entersTasks, recipeAction } from './queueActions';
-import { actionName, placeName } from './queueBoxes';
+import { actionName } from './queueBoxes';
 import { NewAction, addBehindRun, goOnAsMission, passOverRounds, stopCutOff, takeHandRun } from './queueChanges';
 import { dueActions, isQueueDone } from './queueDue';
 import { chosenAlternative } from './queueAdding';
 import { CONVERGED, leavesNoQuestion, readOpenQuestion, readPromotion, readSubject } from './queueSubject';
 import { variantToStart } from './queueVariants';
 import { changeQueue, onQueueChanged, openQueue, postQueue, queueKept, showHeld } from './queueWindow';
+import { Hold, heldMessage, holdsToTell } from './queuedWork';
 import { BUTTON_RECIPES, ONE_BLOCK_VARIANT, variantEntry } from './recipes';
 import { RunSubject, SubjectRun, SubjectRunEnd, SubjectRunListener, runningIdeas, runningMissions } from './runs';
 import { readGate } from './stops';
@@ -97,13 +107,21 @@ export const UNFIT_POLL_MS = 2000;
 /** The notification that the whole queue is done. */
 export const QUEUE_DONE_MESSAGE = 'The whole queue is done.';
 
-/** The action that names that notification's one button, opening the queue's window. */
+/** The action that names the one button of that notification and of a held row's, opening the queue's window. */
 export const OPEN_QUEUE_ACTION = 'Open queue';
 
-/** Why a due action is not started, `unfit` where that is for want of a recipe or a variant it can be queued in. */
-interface Hold {
-  readonly cause: string;
-  readonly unfit?: true;
+/** What the box of an action tells whose run did not start with nothing told of why. */
+export const NOT_STARTED = 'Its run could not be started';
+
+/** Why a due action is not started for want of a recipe or a variant it can be queued in, which is looked at again by a timer. */
+interface Unfit extends Hold {
+  readonly unfit: true;
+  readonly awaited: true;
+}
+
+/** An action held as unfit for `cause`. */
+function unfitFor(cause: string): Unfit {
+  return { cause, unfit: true, awaited: true };
 }
 
 /** How a due action is started: `run` starts it, `ranIn` names its variant where that is not its kept one, and `taskWork` is set where a held scope, or tasks being entered beside it, keep it back. */
@@ -138,6 +156,9 @@ let starting: string | undefined;
 /** Whether the due actions are being started, and whether something may have made another one due since. */
 let advancing = false;
 let again = false;
+
+/** Whether the held rows were looked for since the project was opened. */
+let toldOnce = false;
 
 /** Has the due actions started from now on, and gives back what `runs.ts` is to tell each run's start and end. */
 export function registerQueueEngine(context: vscode.ExtensionContext): SubjectRunListener {
@@ -229,7 +250,9 @@ async function runEnded(context: vscode.ExtensionContext, run: SubjectRun, { don
   enteringRuns.delete(run);
   const id = queuedRuns.get(run);
   if (id !== undefined) {
-    const ended = inState(storedQueue(context.workspaceState), id, done ? 'done' : 'stopped', stoppedOn);
+    const marked = inState(storedQueue(context.workspaceState), id, done ? 'done' : 'stopped', stoppedOn);
+    // The run tells of its own stop, or is not to be told of, so the row it holds is not told of again.
+    const ended = done ? marked : withTold(marked, (row) => row.actions.some((each) => each.id === id), true);
     const passed = done ? passOverRounds(ended, id, CONVERGED) : ended;
     await keepMarked(context, passed !== ended && converged(run) ? passed : ended);
   }
@@ -312,7 +335,7 @@ async function followPromotion(context: vscode.ExtensionContext, root: string, i
   return undefined;
 }
 
-/** Starts every due action, looking again for as long as something may have made another one due meanwhile. */
+/** Starts every due action, looking again for as long as something may have made another one due meanwhile, and then tells of the rows found held. */
 async function advance(context: vscode.ExtensionContext): Promise<void> {
   if (advancing) {
     again = true;
@@ -322,37 +345,70 @@ async function advance(context: vscode.ExtensionContext): Promise<void> {
   try {
     do {
       again = false;
-      clearTimeout(unfitTimer);
-      const queue = storedQueue(context.workspaceState);
-      if (dueActions(queue).length === 0) {
-        if (!queue.paused) {
-          showHeld(context, new Map());
-        }
-        continue;
-      }
-      await untilReadSettled(context);
-      const root = sessionRoot();
-      if (root === undefined) {
-        continue;
-      }
-      const held = new Map<string, string>();
-      let unfit = false;
-      for (const { action } of dueActions(storedQueue(context.workspaceState))) {
-        const hold = await startDue(context, root, action.id);
-        if (hold !== undefined) {
-          held.set(action.id, hold.cause);
-          unfit ||= hold.unfit === true;
-        }
-      }
-      showHeld(context, held);
-      if (unfit) {
-        unfitTimer = setTimeout(() => void advance(context), UNFIT_POLL_MS);
-        unfitTimer.unref?.();
+      await startAllDue(context);
+      if (!again) {
+        await tellHolds(context);
       }
     } while (again);
   } finally {
     advancing = false;
   }
+}
+
+/** Looks once at every due action, starting each that can start and having the others shown as held. */
+async function startAllDue(context: vscode.ExtensionContext): Promise<void> {
+  clearTimeout(unfitTimer);
+  const queue = storedQueue(context.workspaceState);
+  if (dueActions(queue).length === 0) {
+    if (!queue.paused) {
+      showHeld(context, new Map());
+    }
+    return;
+  }
+  await untilReadSettled(context);
+  const root = sessionRoot();
+  if (root === undefined) {
+    return;
+  }
+  const held = new Map<string, Hold>();
+  for (const { action } of dueActions(storedQueue(context.workspaceState))) {
+    const hold = await startDue(context, root, action.id);
+    if (hold !== undefined) {
+      held.set(action.id, hold);
+    }
+  }
+  showHeld(context, held);
+  if ([...held.values()].some((hold) => 'unfit' in hold)) {
+    unfitTimer = setTimeout(() => void advance(context), UNFIT_POLL_MS);
+    unfitTimer.unref?.();
+  }
+}
+
+/**
+ * Tells of each held row nothing was told of yet, once that is kept with the queue, so that no reload
+ * repeats it: in a notification each, or in one for all of them at the first look since the project
+ * was opened.
+ */
+async function tellHolds(context: vscode.ExtensionContext): Promise<void> {
+  const together = !toldOnce;
+  toldOnce = true;
+  const now = storedQueue(context.workspaceState);
+  const { rows, queue } = holdsToTell(now);
+  if (queue === now || !(await keep(context, queue)) || rows.length === 0) {
+    return;
+  }
+  for (const each of together ? [rows] : rows.map((row) => [row])) {
+    notifyQueue(context, heldMessage(each));
+  }
+}
+
+/** Shows `message` as an information notification whose one button opens the queue's window. */
+function notifyQueue(context: vscode.ExtensionContext, message: string): void {
+  void Promise.resolve(vscode.window.showInformationMessage(message, OPEN_QUEUE_ACTION)).then((chosen) => {
+    if (chosen === OPEN_QUEUE_ACTION) {
+      openQueue(context);
+    }
+  });
 }
 
 /** Whether a run goes on the mission or the idea of `row`, or on the idea its mission was made of, whoever started it. */
@@ -378,40 +434,40 @@ function missionNames(paths: readonly string[]): string {
  * entered beside it: a run going now enters them into a mission of an overlapping scope that holds
  * nothing yet, or whether one does could not be read. Undefined while there is no such run.
  */
-async function enteredBeside(context: vscode.ExtensionContext, root: string, mission: string): Promise<string | undefined> {
+async function enteredBeside(context: vscode.ExtensionContext, root: string, mission: string): Promise<Hold | undefined> {
   const entered = [...enteringRuns].map(({ subject }) => subject).filter((subject) => subject !== mission);
   if (entered.length === 0) {
     return undefined;
   }
   const read = await readOverlapping(root, context.asAbsolutePath('bundled/missions.py'), mission);
   if (read.state === 'failed') {
-    return `Whether tasks are being entered in an overlapping scope could not be checked: ${read.cause}`;
+    return { cause: `Whether tasks are being entered in an overlapping scope could not be checked: ${read.cause}` };
   }
   // One that is started holds its scope, which is the gate's to tell.
   const beside = read.missions.filter(({ path, state }) => state === 'defined' && entered.includes(path));
-  return beside.length === 0 ? undefined : `Tasks are being entered into ${missionNames(beside.map(({ path }) => path))}, whose scope overlaps`;
+  return beside.length === 0 ? undefined : { cause: `Tasks are being entered into ${missionNames(beside.map(({ path }) => path))}, whose scope overlaps`, awaited: true };
 }
 
 /** Why the scope gate of the mission at `mission`, in the project at `root`, keeps its task work back, read afresh, or undefined while it is free. */
-async function closedScope(context: vscode.ExtensionContext, root: string, mission: string): Promise<string | undefined> {
+async function closedScope(context: vscode.ExtensionContext, root: string, mission: string): Promise<Hold | undefined> {
   const gate = await readGate(root, context.asAbsolutePath('bundled/missions.py'), mission);
   if (gate.state === 'free') {
     return undefined;
   }
   return gate.state === 'held'
-    ? `Its scope is held by ${missionNames(gate.holders)}`
-    : `Whether its scope is held could not be checked: ${gate.cause}`;
+    ? { cause: `Its scope is held by ${missionNames(gate.holders)}`, awaited: true }
+    : { cause: `Whether its scope is held could not be checked: ${gate.cause}` };
 }
 
 /** Why the task work of the mission at `mission`, in the project at `root`, cannot start now, read afresh, or undefined where it can. */
-async function keptBack(context: vscode.ExtensionContext, root: string, mission: string): Promise<string | undefined> {
+async function keptBack(context: vscode.ExtensionContext, root: string, mission: string): Promise<Hold | undefined> {
   for (;;) {
     const looked = new Set(enteringRuns);
     // The gate is read second, so that a task list committed between the two reads is found by one of them.
-    const cause = (await enteredBeside(context, root, mission)) ?? (await closedScope(context, root, mission));
+    const hold = (await enteredBeside(context, root, mission)) ?? (await closedScope(context, root, mission));
     // The user may have started a further such run while the two were read.
-    if (cause !== undefined || [...enteringRuns].every((run) => looked.has(run))) {
-      return cause;
+    if (hold !== undefined || [...enteringRuns].every((run) => looked.has(run))) {
+      return hold;
     }
   }
 }
@@ -462,9 +518,9 @@ async function startDue(context: vscode.ExtensionContext, root: string, id: stri
   }
   let start = startOf(context, root, place);
   if (start !== undefined && 'run' in start && start.taskWork) {
-    const cause = await keptBack(context, root, at.path);
-    if (cause !== undefined) {
-      return { cause };
+    const hold = await keptBack(context, root, at.path);
+    if (hold !== undefined) {
+      return hold;
     }
     // The queue may have changed during those reads too, and the action starts as it is now.
     queue = storedQueue(context.workspaceState);
@@ -498,8 +554,8 @@ async function startDue(context: vscode.ExtensionContext, root: string, id: stri
   const refused = starting !== undefined;
   starting = undefined;
   if (refused) {
-    void vscode.window.showErrorMessage(refusal ?? `${placeName(queue, place)} was not started.`);
-    await mark(context, id, 'stopped');
+    // Told with its row, as any hold no run told of.
+    await keep(context, notStarted(storedQueue(context.workspaceState), id, refusal ?? NOT_STARTED));
   }
   return undefined;
 }
@@ -521,16 +577,16 @@ function startOf(context: vscode.ExtensionContext, root: string, { row, action }
   }
   const read = readRecipeList(context, root);
   if (read.state === 'failed') {
-    return { cause: `The recipes could not be read: ${read.cause}`, unfit: true };
+    return unfitFor(`The recipes could not be read: ${read.cause}`);
   }
   const recipe = read.recipes.find((each) => each.name === run.recipe);
   if (recipe === undefined) {
-    return { cause: `The recipes hold no variant of ${actionName(run)} any more`, unfit: true };
+    return unfitFor(`The recipes hold no variant of ${actionName(run)} any more`);
   }
   const filled = [PATH_PLACEHOLDERS[kind], ...Object.keys(values)];
   const found = variantToStart(recipe, recipeAction(read.recipes, run.recipe)?.variants ?? [], run.variant, filled, read.disabled);
   if ('cause' in found) {
-    return { cause: found.cause, unfit: true };
+    return unfitFor(found.cause);
   }
   const { variant } = found;
   const ranIn = variant.name === run.variant ? {} : { ranIn: variant.name };
@@ -548,7 +604,7 @@ function startOf(context: vscode.ExtensionContext, root: string, { row, action }
   }
   const entry = variantEntry(recipe, variant, filled);
   if (entry === undefined || entry.kind === 'unknown') {
-    return { cause: `Its variant ${variant.name} cannot run here`, unfit: true };
+    return unfitFor(`Its variant ${variant.name} cannot run here`);
   }
   return { run: () => runListed(context, root, path, entry, variant.name, values), ...ranIn, ...(doesTaskWork(recipe, variant) ? { taskWork: true } : {}) };
 }
@@ -566,11 +622,7 @@ function mark(context: vscode.ExtensionContext, id: string, state: ActionState):
 async function keepMarked(context: vscode.ExtensionContext, queue: Queue): Promise<boolean> {
   const kept = await keep(context, queue);
   if (kept && isQueueDone(queue)) {
-    void Promise.resolve(vscode.window.showInformationMessage(QUEUE_DONE_MESSAGE, OPEN_QUEUE_ACTION)).then((chosen) => {
-      if (chosen === OPEN_QUEUE_ACTION) {
-        openQueue(context);
-      }
-    });
+    notifyQueue(context, QUEUE_DONE_MESSAGE);
   }
   return kept;
 }

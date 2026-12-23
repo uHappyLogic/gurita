@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import * as assert from 'node:assert';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
-import { ACTION_STATES, EMPTY_QUEUE, QUEUE_KEY, Queue, asRunning, inState, keepQueue, newQueueId, passedOver, placeOf, readQueue, storedQueue } from '../queue';
+import { ACTION_STATES, EMPTY_QUEUE, QUEUE_KEY, Queue, asRunning, inState, keepQueue, newQueueId, notStarted, passedOver, placeOf, readQueue, storedQueue } from '../queue';
 
 // The run queue's model and its store in `workspaceState`: a kept queue read back whole, and a
 // stored value not in form passed over, so that what is lost of it can only hold work back.
@@ -36,6 +36,7 @@ const QUEUE: Queue = {
       kind: 'idea',
       path: 'ideas/beta/',
       title: 'Beta',
+      told: true,
       actions: [
         {
           id: 'b1',
@@ -209,4 +210,14 @@ test('the variant an action ran in instead of its own is kept through its end, a
   assert.strictEqual(noted(inState(running, 'a4', 'waiting')), undefined);
   assert.strictEqual(placeOf(inState(passedOver(QUEUE, 'a4', 'Gone'), 'a4', 'done'), 'a4')?.action.note, undefined, 'nor does the note of an earlier state stay');
   assert.deepStrictEqual(asRunning(QUEUE, 'a4'), inState(QUEUE, 'a4', 'running'), 'none is noted where its own ran');
+});
+
+test('a note of what was told of a row that is not in form is dropped, and its row is read', () => {
+  const read = changed((stored) => (stored.rows[1].told = 'yes'));
+  assert.deepStrictEqual([paths(read), read.rows[1].told], [paths(QUEUE), undefined]);
+});
+
+test('an action no run began for is stopped with the reason as its note', () => {
+  const { action } = placeOf(notStarted(QUEUE, 'a3', 'No task remains'), 'a3')!;
+  assert.deepStrictEqual([action.state, action.note], ['stopped', 'No task remains']);
 });

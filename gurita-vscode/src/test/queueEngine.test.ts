@@ -477,11 +477,13 @@ test('Auto-assign and the chain ending in the task run start as their buttons st
   assert.strictEqual(states().a2, 'done');
 });
 
-test('an action whose run could not be started is stopped, told as its button tells it', async () => {
+test('an action whose run could not be started is stopped, its held row told of once with the words its button tells it in', async () => {
   await begin(row(ALPHA, act('a1', '', '', { run: { kind: 'autoAssign' } }), act('a2', ...FINISH)));
   await until(() => states().a1 === 'stopped', 'the refusal is marked');
-  assert.deepStrictEqual(errors, [`Auto-assign of ${ALPHA} was not started: no task_assignment_guideline.md stands in the project root.`]);
   await calm();
+  const refusal = `Auto-assign of ${ALPHA} was not started: no task_assignment_guideline.md stands in the project root.`;
+  assert.deepStrictEqual([notices, errors], [[`${ALPHA} is held in the queue: Auto-assign · ${refusal}`], []]);
+  assert.strictEqual(firstBox(ALPHA)?.line, refusal, 'its box tells it too');
   assert.deepStrictEqual([terminals.length, states().a2], [0, 'waiting']);
 });
 
@@ -821,7 +823,7 @@ test('a click on a page is kept in the row as the action it started, Auto-assign
 
 test('a run by hand leaves a row held by a stopped action as it is, however it ends', async () => {
   for (const outcome of ['finished', 'stopped']) {
-    const rows = [row(ALPHA, act('a1', ...REVIEW, { state: 'stopped', end: { line: 1, total: 4 } }), act('a2', ...FINISH)), row(BETA, act('b1', ...FINISH, { waitsFor: 'a2' }))];
+    const rows = [{ ...row(ALPHA, act('a1', ...REVIEW, { state: 'stopped', end: { line: 1, total: 4 } }), act('a2', ...FINISH)), told: true as const }, row(BETA, act('b1', ...FINISH, { waitsFor: 'a2' }))];
     await begin(...rows);
     byHand(ALPHA);
     await calm();
@@ -2044,6 +2046,64 @@ test('a run by hand in a row notifies its end as one outside the queue does, als
   }
 });
 
+test('each row that becomes held with no run stopping is told of once, with its cause and a button opening the window, and anew only once it was held no more', async () => {
+  const [mission, unmade] = ['mission_theta/', 'ideas/unmade-yet/'];
+  await define(mission);
+  await define(unmade, PLAIN_IDEA);
+  removeAt(mission, 'Drop the mission');
+  pressed = OPEN_QUEUE_ACTION;
+  revealed.length = 0;
+  const gone = `${mission} is held in the queue: Review requirements · ${MISSION_REMOVED}.`;
+  const notMade = `${unmade} is held in the queue: Finish mission · ${NOT_PROMOTED}.`;
+  try {
+    await begin(row(mission, act('z1', ...REVIEW), act('z2', ...FINISH)), row(unmade, act('u1', ...FINISH), act('u2', ...REVIEW_IDEA)), row(BETA, act('b1', ...FINISH, { waitsFor: 'z2' })));
+    await until(() => notices.length === 2, 'both rows are told of');
+    await calm();
+    assert.deepStrictEqual([notices, revealed], [[gone, notMade], ['gurita.queue', 'gurita.queue']], 'one each, and none for the row that waits for a held one');
+  } finally {
+    pressed = undefined;
+  }
+  pane.refreshMissions(context);
+  await calm();
+  choose('z1', 'remove');
+  await until(() => states().z1 === undefined, 'the held action is removed');
+  await calm();
+  assert.strictEqual(notices.length, 2, 'neither a further look nor another action held in the same row tells of it again');
+
+  git('revert', '--no-edit', 'HEAD');
+  pane.refreshMissions(context);
+  await until(() => states().z2 === 'running', 'the mission stands again, and its row goes on');
+  endRun(mission);
+  await until(() => states().z2 === 'done' && states().b1 === 'running', 'what it held is over');
+  await calm();
+  removeAt(mission, 'Drop the mission again');
+  stored.set(model.QUEUE_KEY, { ...queue(), rows: queue().rows.map((each) => (each.path === mission ? { ...each, actions: [act('z3', ...REVIEW)] } : each)) });
+  pane.refreshMissions(context);
+  await until(() => notices.length === 3, 'held anew it is told of anew');
+  assert.deepStrictEqual([notices[2], errors], [gone, []]);
+});
+
+test("a hold that began with a stopped run keeps that run's one notification, and one that comes after the user set the row going is told", async () => {
+  await stopFirst();
+  const stops = [`${ALPHA}: Review requirements stopped at line 2 of 4 (review-mission-requirements).`];
+  assert.deepStrictEqual(notices, stops, 'the run alone tells of it');
+  choose('a1', 'remove');
+  await until(() => notices.length === 2, 'the row that waited for the removed action is told of');
+  assert.strictEqual(notices[1], `${BETA} is held in the queue: Finish mission · The action it waits for is no longer in the queue.`);
+  await withQuestions(undefined, async () => {
+    await begin(row(ALPHA, act('a1', ...REVIEW), act('a2', ...ANSWER, { values: { 'Short Title': 'Which cache', 'answer text': 'On disk.' } })));
+    await until(() => terminals.length === 1, 'the row started');
+    endRun(ALPHA, { outcome: 'stopped' });
+    await until(() => states().a1 === 'stopped', 'its run stopped');
+    await calm();
+    assert.deepStrictEqual(notices, [`${ALPHA}: Review requirements stopped.`]);
+    choose('a1', 'countAsDone');
+    await until(() => notices.length === 2, 'the hold that follows the counted one is a new one');
+    assert.strictEqual(notices[1], `${ALPHA} is held in the queue: Answer (Which cache) · The open questions could not be read: open_questions.xml is missing.`);
+  });
+  await begin();
+});
+
 const OUT = path.join(__dirname, '..');
 const { CUT_OFF } = require('../queueChanges') as typeof import('../queueChanges');
 
@@ -2167,4 +2227,45 @@ test('a run cut off whose mark cannot be kept is told, and its row stays held al
     failing = false;
   }
   assert.deepStrictEqual([errors, states(), terminals.length], [['The queue could not be kept: the disk is full'], { a1: 'running', a2: 'waiting' }, 0]);
+});
+
+test('rows found held together as the project is opened share one notification, and no later opening repeats it, also from under a pause', async () => {
+  const gone = 'mission_iota/';
+  fs.cpSync(path.join(root, ALPHA), path.join(root, gone), { recursive: true });
+  git('add', gone);
+  git('commit', '-q', '-m', `Define ${gone}`);
+  removeAt(gone, 'Drop the mission');
+  const rows = [
+    row(ALPHA, act('a1', ...REVIEW, { state: 'running' }), act('a2', ...FINISH)),
+    row(gone, act('g1', ...REVIEW)),
+    row(BETA, act('b1', ...FINISH, { waitsFor: 'removed' })),
+    // A run that stopped before the editor closed told of itself.
+    { ...row(IDEAS[0], act('i1', ...REVIEW_IDEA, { state: 'stopped' })), told: true as const },
+    row(IDEAS[1], act('j1', ...REVIEW_IDEA, { waitsFor: 'a2' })),
+  ];
+  stored.set(model.QUEUE_KEY, { paused: false, rows });
+  await calmAgain(reopen());
+  await until(() => notices.length > 0, 'the held rows are told of');
+  const held = [`${ALPHA}: Review requirements · ${CUT_OFF}`, `${gone}: Review requirements · ${MISSION_REMOVED}`, `${BETA}: Finish mission · The action it waits for is no longer in the queue`];
+  assert.deepStrictEqual([notices, errors], [[`3 rows are held in the queue. ${held.join('; ')}.`], []]);
+  assert.deepStrictEqual(queue().rows.map((each) => each.told), [true, true, true, true, undefined]);
+
+  await calmAgain(reopen());
+  await new Promise((resolve) => setTimeout(resolve, 300));
+  assert.deepStrictEqual(notices, [], 'the next opening repeats nothing');
+
+  stored.set(model.QUEUE_KEY, { ...queue(), paused: true });
+  const fresh = reopen();
+  openQueueAgain();
+  await calmAgain(fresh);
+  setPaused(false);
+  await until(() => laneOf(gone)?.boxes[0].line === MISSION_REMOVED, 'the cause is found again as the queue is resumed');
+  await calmAgain(fresh);
+  assert.deepStrictEqual([notices, terminals.length], [[], 0], 'nor does resuming a queue opened under a pause');
+
+  press('a1', 'runAgain');
+  await until(() => states().a1 === 'running', 'the user set the row cut off going');
+  await calmAgain(reopen());
+  await until(() => notices.length > 0, 'its run cut off again is a new hold');
+  assert.deepStrictEqual(notices, [`${ALPHA} is held in the queue: Review requirements · ${CUT_OFF}.`]);
 });

@@ -92,6 +92,12 @@ export interface QueueRow {
   readonly title: string;
   /** On a mission's row that began as an idea's, the path of that idea, which its actions on the idea still run on. */
   readonly idea?: string;
+  /**
+   * Set while the row is held and nothing more is to be told of it: the notification of a held row was
+   * shown, or the run whose stop began the hold told of itself. It holds nothing back, and goes once
+   * the row is held no more.
+   */
+  readonly told?: true;
   readonly actions: readonly QueuedAction[];
 }
 
@@ -147,6 +153,18 @@ export function asRunning(queue: Queue, id: string, ranIn?: string): Queue {
 export function passedOver(queue: Queue, id: string, note: string, state: 'skipped' | 'notRecorded' = 'skipped'): Queue {
   const skipped = (action: QueuedAction): QueuedAction => ({ ...action, state, note });
   return { ...queue, rows: queue.rows.map((row) => ({ ...row, actions: row.actions.map((each) => (each.id === id ? skipped(each) : each)) })) };
+}
+
+/** `queue` with its action of the id `id` stopped though no run of it began, for the reason `note`. */
+export function notStarted(queue: Queue, id: string, note: string): Queue {
+  const stopped = inState(queue, id, 'stopped');
+  return { ...stopped, rows: stopped.rows.map((row) => ({ ...row, actions: row.actions.map((each) => (each.id === id ? { ...each, note } : each)) })) };
+}
+
+/** `queue` with every row `rows` holds for noted as told of its hold, or, with `told` false, as not. */
+export function withTold(queue: Queue, rows: (row: QueueRow) => boolean, told: boolean): Queue {
+  const noted = ({ told: _, ...row }: QueueRow): QueueRow => (told ? { ...row, told } : row);
+  return { ...queue, rows: queue.rows.map((row) => (rows(row) ? noted(row) : row)) };
 }
 
 /** A fresh id for a row or an action, one no other row or action ever held. */
@@ -249,7 +267,7 @@ function readRow(value: unknown): QueueRow | undefined {
   if (ids.size < actions.length || actions.some((action) => action.waitsFor !== undefined && ids.has(action.waitsFor))) {
     return undefined;
   }
-  return { id: value.id, kind: value.kind, path: value.path, title: value.title, ...(value.idea === undefined ? {} : { idea: value.idea }), actions };
+  return { id: value.id, kind: value.kind, path: value.path, title: value.title, ...(value.idea === undefined ? {} : { idea: value.idea }), ...(value.told === true ? { told: true } : {}), actions };
 }
 
 /**

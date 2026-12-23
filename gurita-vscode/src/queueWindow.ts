@@ -41,7 +41,7 @@ import { askAction, askRow } from './queueAdding';
 import { againRefusal, askOtherText, askOtherVariant, askWait } from './queueArranging';
 import { PostedQueue, RowRunFacts, keptText, postedQueue, refusalText, rowName } from './queueBoxes';
 import { Change, addAction, addRow, changeText, changeVariant, changeWait, clearDone, clearRow, countAsDone, dismissAction, moveAction, removeAction, runAgain } from './queueChanges';
-import { heldCause, setHeld } from './queuedWork';
+import { Hold, heldCause, setHeld } from './queuedWork';
 import { Recipe, readRecipes } from './recipes';
 import { ideaRunNote, missionTaskInFlight, runNotes } from './runs';
 
@@ -92,9 +92,9 @@ let postedRuns = '';
 /** The missions gone from the live read that the project's record was found to hold as finished, by path. */
 const finishes = new Set<string>();
 
-/** Has the actions that `causes` names shown as held, each for its cause, and no other one, wherever the queue shows. */
-export function showHeld(context: vscode.ExtensionContext, causes: ReadonlyMap<string, string>): void {
-  if (setHeld(causes)) {
+/** Has the actions that `holds` names shown as held, each for its cause, and no other one, wherever the queue shows. */
+export function showHeld(context: vscode.ExtensionContext, holds: ReadonlyMap<string, Hold>): void {
+  if (setHeld(holds)) {
     queueKept(context);
   }
 }

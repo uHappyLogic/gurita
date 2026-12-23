@@ -33,7 +33,7 @@
 // passed over (`passOverRounds`). A fifth is made as the project is opened: every action still marked
 // running then is stopped (`stopCutOff`). This module imports nothing from `vscode`.
 
-import { Queue, QueuePlace, QueueRow, QueuedAction, RowKind, countsAsDone, inState, isClearable, passedOver, placeOf } from './queue';
+import { Queue, QueuePlace, QueueRow, QueuedAction, RowKind, countsAsDone, inState, isClearable, passedOver, placeOf, withTold } from './queue';
 import { isReviewRound } from './queueActions';
 
 /**
@@ -74,13 +74,20 @@ function onWaiting(queue: Queue, id: string, change: (place: QueuePlace) => Chan
   return place.action.state === 'waiting' ? change(place) : refused('started');
 }
 
-/** The change `change` makes to the action of the id `id`, refused when it is not a stopped one. */
+/**
+ * The change `change` makes to the action of the id `id`, refused when it is not a stopped one. The
+ * hold of its row ends with it, so a hold that comes after it is told anew.
+ */
 function onStopped(queue: Queue, id: string, change: (place: QueuePlace) => Change): Change {
   const place = placeOf(queue, id);
   if (place === undefined) {
     return refused('notHeld');
   }
-  return place.action.state === 'stopped' ? change(place) : refused('notStopped');
+  if (place.action.state !== 'stopped') {
+    return refused('notStopped');
+  }
+  const changed = change(place);
+  return 'queue' in changed ? { queue: withTold(changed.queue, (row) => row.id === place.row.id, false) } : changed;
 }
 
 /** `queue` with `action` standing in the place of the one `place` names. */
@@ -330,7 +337,7 @@ export function takeHandRun(queue: Queue, kind: RowKind, path: string, run: NewA
     return undefined;
   }
   const taken: QueuedAction = { ...run, state: 'running' };
-  return withActions(queue, row, [...row.actions.slice(0, next), taken, ...row.actions.slice(next)]);
+  return withTold(withActions(queue, row, [...row.actions.slice(0, next), taken, ...row.actions.slice(next)]), (each) => each.id === row.id, false);
 }
 
 /**
@@ -355,14 +362,17 @@ export const CUT_OFF = 'Cut off as VS Code closed or reloaded';
 /**
  * `queue` with every running action stopped, noted as cut off, or undefined where none runs. It is
  * for the moment the project is opened, when no run goes yet: a run ends with the editor, so one whose
- * end was not marked by then was cut off, whatever it had done.
+ * end was not marked by then was cut off, whatever it had done. No run told of that stop, so its row
+ * is to be told of.
  */
 export function stopCutOff(queue: Queue): Queue | undefined {
-  if (!queue.rows.some((row) => row.actions.some((each) => each.state === 'running'))) {
+  const runs = (row: QueueRow): boolean => row.actions.some((each) => each.state === 'running');
+  if (!queue.rows.some(runs)) {
     return undefined;
   }
   const stopped = (action: QueuedAction): QueuedAction => (action.state === 'running' ? { ...action, state: 'stopped', note: CUT_OFF } : action);
-  return { ...queue, rows: queue.rows.map((row) => ({ ...row, actions: row.actions.map(stopped) })) };
+  const untold = withTold(queue, runs, false);
+  return { ...untold, rows: untold.rows.map((row) => ({ ...row, actions: row.actions.map(stopped) })) };
 }
 
 /**
@@ -395,6 +405,15 @@ export function goOnAsMission(queue: Queue, idea: string, mission: Pick<QueueRow
     return undefined;
   }
   const second = queue.rows.find((each) => each.kind === 'mission' && each.path === mission.path);
-  const made: QueueRow = { id: row.id, kind: 'mission', path: mission.path, title: mission.title, idea, actions: second === undefined ? row.actions : joined(queue, row, second) };
+  const told = row.told ?? second?.told;
+  const made: QueueRow = {
+    id: row.id,
+    kind: 'mission',
+    path: mission.path,
+    title: mission.title,
+    idea,
+    ...(told === undefined ? {} : { told }),
+    actions: second === undefined ? row.actions : joined(queue, row, second),
+  };
   return { ...queue, rows: queue.rows.filter((each) => each !== second).map((each) => (each === row ? made : each)) };
 }
