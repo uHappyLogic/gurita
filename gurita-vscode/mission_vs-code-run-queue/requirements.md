@@ -120,5 +120,9 @@ A variant whose last line goes to Claude Desktop cannot be queued, since the ext
 
 A queued action keeps the name of the variant chosen as it was queued, whatever is selected for that action elsewhere afterwards. The variant's lines are read from the recipes when the action starts, with every edit made in the Settings window by then. A kept variant that was deleted or renamed meanwhile falls back on the recipe's default, as a remembered selection does today.
 
+### Where the queue is kept
+
+The whole queue, its rows, actions, waits, and typed answers and inputs, is kept in the extension's `workspaceState`, under a key of its own and read back through a check of its form. It belongs to the open workspace on this machine and is reached only by the extension; nothing of it is written into the project's tree or the user's home.
+
 ## Out of Scope
 
