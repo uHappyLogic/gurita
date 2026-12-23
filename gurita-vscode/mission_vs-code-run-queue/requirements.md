@@ -176,5 +176,9 @@ Just before a queued answer, chosen alternative, or idea input would start, the 
 
 A wait holds between two single chosen actions: the waiting action, and with it those behind it in its row, starts only once the one chosen action of the other row is done. Everything ahead of the waiting action runs freely, so a mission can be promoted and reviewed while another's tasks are completed and only its Derive and complete tasks waits for the other's Finish mission. A whole row is made to wait by choosing its first action; there is no separate wait between whole rows.
 
+### Changes to queued actions
+
+A waiting action can be changed in every way: it can be removed, moved within its row, and have another inserted before it, its variant and its typed text can be changed in place, the text in the prefilled input panel, and what it waits for can be changed. Once an action runs it is fixed and its box offers no change; a task run is still paused from its mission's page, and any run is ended by closing its terminal, as today.
+
 ## Out of Scope
 
