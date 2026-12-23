@@ -860,6 +860,36 @@
   </open-question>
   <open-question id="Queue after a restart">
     <question>When the editor comes back after a reload, a restart, or a close with actions still waiting in the queue, does the queue go on by itself as soon as the project is open, or does it stay at rest until the user sets it going again?</question>
+    <alternative id="Goes on by itself">
+      Whenever the project is open again, after a reload, a restart, or a close alike, the queue goes on without being asked: once the extension has activated and read the project&apos;s missions and ideas, every waiting action whose waits are done starts as it would have before.
+      <advantage>A long unattended series survives an editor update, a crash, or a window reload with nobody present, which fits the goal that the queue does not wait for the user except where a task requires them.</advantage>
+      <drawback>Opening the project, even days later and only to read something, starts agent sessions that spend usage and commit to the shared working tree before the user has looked at it, where a run cut off by the close may have left uncommitted changes. How safe this is depends on what becomes of such a cut-off run and which actions it holds back. The extension must also start its live read at activation wherever a queue waits, which it does today only on a project connected to Discord.</drawback>
+    </alternative>
+    <alternative id="Goes on after a cancellable delay">
+      After a reload, a restart, or a close alike, the queue announces in a notification that it will go on in a short while, such as half a minute, and names what will start. It then goes on by itself unless the user chooses there to keep it at rest, in which case it stays so until they set it going.
+      <advantage>The queue still recovers with nobody present, while a user who has just opened the project for something else gets a moment to stop it before any session starts.</advantage>
+      <drawback>The protection holds only if the user notices the notification in time: one that is missed ends in the same unwanted start as going on at once. It also adds a timed state between resting and going, which the extension has nowhere today and which must be built, shown, and tested.</drawback>
+    </alternative>
+    <alternative id="Goes on after a reload only">
+      The kind of return decides. After a window reload, or a return within moments of the editor&apos;s going away, the queue goes on by itself; after a restart or a close that lasted longer, it stays at rest, and a notification says what waits and offers to set it going.
+      <advantage>A reload, which interrupts work the user is still in the middle of, costs the queue nothing, while a project opened afresh later starts no sessions unasked.</advantage>
+      <drawback>VS Code does not tell an extension why its window went away, so the kind must be inferred, for example from how long ago the extension last noted itself alive, and a wrong guess starts or rests the queue unexpectedly. An overnight restart for an update still leaves the queue standing until the user is back, and the user has two behaviours to learn.</drawback>
+    </alternative>
+    <alternative id="Asks on return">
+      After a reload, a restart, or a close alike, the queue stays at rest and a notification, shown as soon as the project is open, says how many actions wait and offers to set the queue going. Dismissed or left unanswered, it changes nothing, and the queue can be set going later from its window.
+      <advantage>No session ever starts without the user&apos;s word after an interruption, yet a resting queue cannot be forgotten and takes one click to go on.</advantage>
+      <drawback>Every reload stops the whole series until someone answers, so an editor that restarts while the user is away leaves the queue idle, a wait for the user beyond the one exception the goal allows. The message also comes back at each opening of the project for as long as actions wait.</drawback>
+    </alternative>
+    <alternative id="Rests until set going">
+      After a reload, a restart, or a close alike, the queue stays at rest with its actions kept in their places, and nothing is raised about it: the queue&apos;s window shows that it rests, and the user sets it going there.
+      <advantage>It is the simplest and most predictable behaviour and matches the extension today, where opening a project starts no run, so the user can look over the working tree and the queue before anything goes on.</advantage>
+      <drawback>A user who reloads and does not open the queue&apos;s window can take the queue to be going while nothing happens, and a series left alone ends at the first restart. How soon this is noticed depends on whether the queue is shown anywhere outside its own window.</drawback>
+    </alternative>
+    <alternative id="User setting decides">
+      A choice in the extension&apos;s Settings window says whether a queue goes on by itself after a reload, a restart, or a close. It is off at first, so the queue stays at rest until the user sets it going; turned on, the queue goes on as soon as the project is open.
+      <advantage>Users who leave long series unattended and users who want nothing started unasked each get their behaviour, and starting sessions on opening a project is something the user has expressly agreed to.</advantage>
+      <drawback>Both behaviours have to be built, tested, and described in USAGE.md, and a user who has not met the setting finds the queue stopped after the first restart, just when it was meant to run alone.</drawback>
+    </alternative>
   </open-question>
   <open-question id="Telling of a waiting task">
     <question>When a task&apos;s headless session stops, the task run reopens it as an interactive session and waits there for the user, and outside a project connected to Discord nothing but that terminal tells so. How does the user learn in VS Code that a queued task run waits for them: by a notification, the bell on the side-bar row, a mark in the queue&apos;s window, or several of these?</question>
