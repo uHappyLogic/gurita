@@ -1,40 +1,4 @@
 <open-questions>
-  <open-question id="Queue on Discord">
-    <question>On a project connected to Discord the bridge already draws each mission&apos;s and idea&apos;s runs, their stops, and a task that needs the user. Does the bridge also show the queue, such as what waits behind a run and how far the queue has come, or do queued runs appear there only as runs started by hand do?</question>
-    <applied-principle>Goal&apos;s wording is the bar</applied-principle>
-    <applied-principle>Standing surfaces stay unchanged</applied-principle>
-    <recommendation option="Runs only, no queue">The goal names a queue in the extension and nothing on Discord, and the messages that call the user, a stopped run and a task that needs them, already reach the phone for queued runs as the bridge stands, so showing the queue there can be a mission of its own.</recommendation>
-    <alternative id="Runs only, no queue">
-      This mission leaves the bridge as it is, and a later mission may still add the queue. A queued run appears on Discord exactly as one started by hand does: a mission&apos;s post shows its run line, its last-run line and its state, `needs-you` gets a message for a stopped run or a task handed to the user, and an idea&apos;s post shows no run at all, as today. Nothing says that a run came from the queue or that more waits behind it.
-      <advantage>It needs no bridge work and no new Discord text to test and document, and the messages that call the user, a stopped run and a task that needs them, already reach the phone for queued runs.</advantage>
-      <drawback>Away from the machine the user cannot tell how far the queue has come. A mission with actions still queued reads `Idle at its next step` between its runs, just like one with nothing planned, and a stopped run&apos;s message does not say that queued work is held behind it.</drawback>
-    </alternative>
-    <alternative id="Held work in needs-you only">
-      The queue appears on Discord only where it is held up. The `needs-you` message of a queued run that stopped, or of a queued task handed to the user, gains one sentence saying how many queued actions wait behind it and which comes next. The posts of missions and ideas stay as they are, and nothing shows the queue while it goes on normally.
-      <advantage>The message that already notifies the user says what their absence is costing, so they can judge from the phone how urgent the stop or the task is, for one added sentence and no new place to look.</advantage>
-      <drawback>Progress stays invisible while all goes well, so an empty inbox does not tell a queue that is working from one that has run out. What the sentence counts depends on which actions a stopped run holds back, which is the subject of Reach of a stopped run.</drawback>
-    </alternative>
-    <alternative id="Queue line on each post">
-      The first message of each mission&apos;s and idea&apos;s post gains one line while actions of it are queued, saying how many wait, which comes next, and what the row waits for if it waits for another, such as `Queue: 3 waiting, next Finish mission`. The `needs-you` message of a stopped run or a handed-over task says how many actions wait behind it. The state tags stay as they are, and there is no view of the whole queue.
-      <advantage>Each post tells whether its mission or idea is going on by itself, in the message the bridge already edits silently in place, so no new channel, post, or layout and no rebuild is needed.</advantage>
-      <drawback>The queue as a whole has to be pieced together post by post across two forums, whose lists still show a queued mission under the tag `idle`. Work on a mission not made yet has no mission post to stand on, so where it is drawn depends on Row of a promoted idea.</drawback>
-    </alternative>
-    <alternative id="Whole row on each post">
-      The first message of each mission&apos;s and idea&apos;s post lists that row&apos;s queued actions in order, the ones done, the one running, and the ones waiting, with a mark where the row waits for another. The `needs-you` message of a stopped run or a handed-over task says how many actions wait behind it. The state tags stay as they are, and there is no view of the whole queue.
-      <advantage>A mission&apos;s or idea&apos;s post shows its full plan and its progress through it, as its row in the queue&apos;s window does, still within a message the bridge already keeps and with no rebuild.</advantage>
-      <drawback>Rows may grow long while a Discord message holds 2,000 characters, so the list needs a cut of its own and pushes the step, the counts, and the session link into a longer text. The order across rows still has to be pieced together from several posts, and which done actions are listed depends on Finished work in the window.</drawback>
-    </alternative>
-    <alternative id="One overview post">
-      The project gets one standing post for the queue in `active-missions`, beside the missions&apos; posts. Its first message, edited silently in place, holds every row with the action running, those waiting in short form, and what each row waits for. The posts of missions and ideas and the `needs-you` messages stay as they are.
-      <advantage>One message answers from the phone how far the whole queue has come and what goes next, across all missions and ideas and including work on a mission not made yet.</advantage>
-      <drawback>It puts a post that is no mission into a forum defined as one post per live mission, with its own making, repair, reopening, and removal to build and test, and a long queue has to be cut to fit one message. A mission&apos;s own post still reads as idle while its actions are queued.</drawback>
-    </alternative>
-    <alternative id="Overview post and queue lines">
-      Both levels are drawn. One standing post in `active-missions` holds every row of the queue in short form, and the first message of each mission&apos;s and idea&apos;s post gains one line saying how many of its actions wait, which comes next, and what the row waits for. The `needs-you` message of a stopped run or a handed-over task says how many actions wait behind it.
-      <advantage>Discord then answers both questions, how far the whole queue has come and what is still planned for the mission or idea being looked at, wherever the user happens to open it.</advantage>
-      <drawback>It is the most bridge work of all, in an optional part of the extension: a new kind of post plus changed texts in the mission posts, the idea posts, and the inbox, all redrawn as the queue changes and all to be kept in agreement and documented.</drawback>
-    </alternative>
-  </open-question>
   <open-question id="Queue in the listing media">
     <question>The extension&apos;s listing page shows three stills and a demo GIF, recorded by scripts/capture_demo.js, and the GIF stands in the root README.md too. Does this mission add the queue to them, as a still of its own window or within the GIF&apos;s journey, or does it describe the queue in text alone and record again only what its changes make untrue?</question>
     <applied-principle>Counterpart&apos;s form for parallels</applied-principle>
