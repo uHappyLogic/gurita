@@ -1,24 +1,4 @@
 <open-questions>
-  <open-question id="Row of a promoted idea">
-    <question>A mission&apos;s path is known only once its idea&apos;s promotion has landed, yet the user is to queue actions on the mission that a queued Promote to mission is still to make. Where do those actions stand in the queue&apos;s window: further along the idea&apos;s own row, which goes on as the mission&apos;s row, or on a separate row for the mission to come, which waits for the promotion?</question>
-    <applied-principle>Counterpart&apos;s form for parallels</applied-principle>
-    <recommendation option="One row through promotion">The order a promotion forces is told by position alone, with no wait to draw and no row for a mission that does not exist yet, and it follows the side bar, where a handed-over idea already gives way to its live mission and passes on its colour and icon; other rows can still wait for any single box of the row.</recommendation>
-    <alternative id="One row through promotion">
-      The mission&apos;s actions stand further along the idea&apos;s own row, behind Promote to mission. The row stands for one piece of work: it carries the idea&apos;s name until the promotion lands, then goes on as the mission&apos;s row under the mission&apos;s name, with every action staying where it was placed. The mission never gets a second row.
-      <advantage>The order a promotion forces is told by position alone, by the rule that a row&apos;s actions run one after another, so no wait has to be drawn, and a promotion that stops leaves the mission&apos;s actions standing behind it like any others. It also matches the side bar, where a handed-over idea leaves the list for its live mission and passes on its colour and icon.</advantage>
-      <drawback>One row then spans two subjects, which loosens the stated shape of one row per idea or mission: the queue must switch the row from the idea&apos;s path to the mission&apos;s in mid-row, by the idea&apos;s `Handed over as` mark, and the rows grow longest here, a series taking each idea from review to Finish mission. If waits hold only between whole rows, no other row can wait for the promotion alone or for the mission&apos;s part alone.</drawback>
-    </alternative>
-    <alternative id="Separate row from the start">
-      Queueing Promote to mission gives the mission to come a row of its own at once, named as the mission of that idea, with a fixed mark showing that it waits for the promotion. The mission&apos;s actions are queued on that row, which takes the mission&apos;s path and name once the promotion lands, while the idea&apos;s row ends with its promotion.
-      <advantage>Every row stands for exactly one idea or one mission from the moment of queueing, as the window&apos;s stated shape has it and as the extension holds runs, under the idea&apos;s path and the mission&apos;s path apart, so other rows can be set to wait for the mission itself before it exists.</advantage>
-      <drawback>Each idea in a series takes two rows and a mark between them for work that can only run in one order, so the window doubles in height and fills with marks that tell nothing new. A promotion that stops or is removed from the queue leaves a row for a mission that does not exist, which the queue must hold or clear along with it.</drawback>
-    </alternative>
-    <alternative id="One row that splits at promotion">
-      Until the promotion lands, the mission&apos;s actions stand further along the idea&apos;s own row, behind Promote to mission. Once it has landed, the actions still waiting move to a new row of the mission&apos;s own, under its path and name, and the idea&apos;s row ends with its promotion.
-      <advantage>Queueing ahead is plain adding to the end of one row, with no row for a mission that does not exist yet and nothing left over if the promotion stops, and still every mission that does exist has a row of its own, the same whether the queue promoted it or it was live before.</advantage>
-      <drawback>The layout the user arranged changes by itself while the queue runs: boxes leave one row for another, possibly while the user is editing them, and every wait set on them has to move along. If waits hold only between whole rows, a wait on the idea&apos;s row becomes ambiguous at the split, since it may have meant the promotion or the mission&apos;s work.</drawback>
-    </alternative>
-  </open-question>
   <open-question id="Arranging by drag or controls">
     <question>Nothing in the extension&apos;s windows can be dragged today, and its pages are drawn in plain DOM with no library. How does the user arrange actions and waits in the queue&apos;s window: by dragging boxes and drawing the marks between rows, by buttons and menus on each box, or by both?</question>
     <applied-principle>Build on what stands</applied-principle>
@@ -112,7 +92,6 @@
   <open-question id="Adding a series at once">
     <question>Carrying one idea to a finished mission takes four queued actions, Promote to mission, Review requirements, Derive and complete tasks, and Finish mission, and a series holds several ideas, each waiting for the one before it. Does the user add every one of these actions and waits singly, or can the whole flow be added in one step, and if so for one idea or mission at a time or for several in a given order?</question>
     <applied-principle>Goal&apos;s wording is the bar</applied-principle>
-    <depends-on question="Row of a promoted idea" option="One row through promotion"/>
     <recommendation option="Normal flow for a series">Carrying a series of ideas through to finished missions is the use the goal puts first, and this lines it up whole, each row&apos;s first action waiting for the Finish mission of the row before it, where adding singly takes about twenty actions and five waits; every other use is a few single additions or a small change to what was added, so no form for choosing steps and no saved flows are needed.</recommendation>
     <alternative id="Normal flow for a series">
       Beside adding singly, one step takes one or several ideas and missions in an order the user gives. It adds to each row the fixed normal flow from that row&apos;s present step on, as separate actions, and sets the wait of each row for the one before it.

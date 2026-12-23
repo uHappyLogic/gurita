@@ -184,5 +184,9 @@ A waiting action can be changed in every way: it can be removed, moved within it
 
 The queue never runs a stopped action again by itself; only the user sets its row going. The stopped action offers three choices: Run again, which starts it from its first line; Count as done, which marks it done, lets the row go on, and ends any wait another row has on it; and Remove, which takes it out and lets its own row go on, while a row that waited for it stays held until the user changes that wait.
 
+### Row of a promoted idea
+
+The actions on a mission that a queued Promote to mission is still to make stand further along the idea's own row, behind the promotion. The row stands for one piece of work: it carries the idea's name until the promotion lands, then goes on as the mission's row under the mission's name, with every action staying where it was placed. The mission never gets a second row, and another row can wait for any single action of this one.
+
 ## Out of Scope
 
