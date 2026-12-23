@@ -112,5 +112,9 @@ Finished actions and completed rows stay in place in the queue's window at full 
 
 An action can be queued only in a variant without an interactive line. One whose chosen variant holds such a line, a project's own recipe included, is refused with the reason and is started by hand as today. The test reads the variant's lines through the existing `isInteractive`, not the action's name, so an action whose line the user has switched to a headless form in the Settings window can be queued.
 
+### Claude Desktop variants queued
+
+A variant whose last line goes to Claude Desktop cannot be queued, since the extension never learns of its end. The queue leaves it out of the variants it offers, as a page already leaves out a variant on a disabled harness, and an action whose selected variant is such a one is queued only once another variant is chosen for it. Started by hand, the variant is sent to Claude Desktop as today.
+
 ## Out of Scope
 
