@@ -228,5 +228,9 @@ When the turn comes of an action whose kept variant can no longer be queued, the
 
 A pause of the queue gives the page buttons no rule of its own. A click on an action button of a mission's page or an idea's window with nothing running starts the action at once as a run started by hand, ahead of whatever its row holds, exactly as while the queue runs. The pause holds back only the actions that stand in the queue, so the row's waiting actions still do not start after that run until the user resumes the queue.
 
+### Telling of a held row
+
+Each time a row becomes held without a run stopping at that moment, as when its run was cut off by a reload or its mission's directory was removed unfinished, one notification names the row and the cause, with a button that opens the queue's window; rows found held together as the project opens share one notification. Beside it, the side-bar row of the mission or idea shows the bell, counted in the view's badge and with the cause in its hover text, for as long as its queue row is held, by a stop or by a cause of its own, wherever the mission or idea has such a row, also after a stopped run's terminal was closed. A hold that began with a stopped run keeps that run's one notification and gets no second. Whether a hold was announced is kept with the queue, so a reload does not repeat the notification.
+
 ## Out of Scope
 
