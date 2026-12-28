@@ -1,1 +1,56 @@
-<open-questions/>
+<open-questions>
+  <open-question id="Where the definition stands">
+    <question>The recommendation pass is to mark the one-way doors among a mission&apos;s open questions, and for that it needs the definition of one: an answer that many other decisions build on, that takes relatively much time or resources, or that leaves the repository, with a question marked in doubt. Today neither the recommendation skill nor the shared pick procedure it follows, which discuss-open-question follows too, holds any such definition. Where does the definition stand: in the plugin, the same for every project, and there in which file, or in a file of the project that its owner can change, as the principle store is?</question>
+  </open-question>
+  <open-question id="What the mark judges">
+    <question>The recommendation pass picks one of a question&apos;s alternatives and is to mark the question as a one-way door when its answer will be hard to reverse. Is a question judged by its recommended answer alone, so that it stays unmarked when its pick is easy to reverse though another of its alternatives would not be, or by every answer it could get, so that one alternative that is hard to reverse is enough to mark it?</question>
+  </open-question>
+  <open-question id="Mark form and earlier copies">
+    <question>The mark of a one-way door and the one sentence naming what cannot be undone are to be kept in the question&apos;s block of a mission&apos;s open_questions.xml, beside its pick. Today the open-question tool and Gurita for VS Code each refuse a whole document that holds an element or attribute they do not know, and the plugin and the extension are released apart. In what form are the mark and its reason written into a block, as an element or attribute of their own or within what a block holds already, and with that, what does an earlier copy of the plugin or of the extension make of a document holding them: must it still read the document, or may it refuse it?</question>
+  </open-question>
+  <open-question id="Record of a two-way door">
+    <question>The recommendation pass is to judge, with every pick it makes, whether the question is a one-way door, and a path is planned that records the pick of every question that is not one without the user reading it. Does a block judged a two-way door carry a record of that judgment, or is a two-way door simply any block that carries a pick and no mark, so that a pick made without a judgment, by an earlier copy of the plugin for instance, counts as a two-way door too?</question>
+  </open-question>
+  <open-question id="Hand change of the mark">
+    <question>The mark of a one-way door is made by the recommendation pass, and is cleared and made again together with the question&apos;s pick. Is that pass the only thing that sets the mark, or can a user who disagrees also put it on a question the pass left unmarked, or take it off one, while the pick stands?</question>
+  </open-question>
+  <open-question id="Re-judging a standing mark">
+    <question>The recommendation pass never picks again for a question whose pick stands, and the mark of a one-way door is cleared and made again only together with that pick. A mark can go stale while its pick still holds: an answer recorded since, or questions a later review added, can make a question that was easy to reverse hard to reverse, or the other way round. Is a standing mark judged again only once its pick has been cleared, or also when something changes what is reversible while the pick stands?</question>
+  </open-question>
+  <open-question id="Running the middle path">
+    <question>Today a user answers open questions one at a time, or has the answer sweep, answer-all-open-questions-with-recommendation, record every standing pick; the sweep takes no Short Title and cannot leave a pick unrecorded. A third path is to record the pick of every question not marked a one-way door and leave the marked ones open for the user. How is that path run: as a skill of its own beside the sweep, or as the sweep itself invoked in another way, and in that case which of the two does the sweep do when it is invoked as today?</question>
+  </open-question>
+  <open-question id="Picks resting on one-way doors">
+    <question>A pick can assume that a sibling question settles on one of its alternatives, and the answer sweep records picks in an order that puts each one after the picks it assumed. On the path that records the picks of the unmarked questions and leaves the one-way doors open, an unmarked question&apos;s pick can assume an answer to a one-way door the user has not given yet. Is such a pick recorded all the same, or is that question left open too until the one-way door it rests on is answered?</question>
+  </open-question>
+  <open-question id="Middle path in the chains">
+    <question>The headless chains kept in snippets/GURITA_USAGE.md, docs/ways-of-using.md, and the extension&apos;s shipped recipes run the answer sweep in three places: Approve picks and review again, Derive tasks, and Derive and complete tasks each open by recording every standing pick, whatever the question. Once a path exists that records only the picks of the questions not marked one-way doors, how do the chains offer it: do the present chains change so that they leave the marked questions to the user, or do they stay as they are with a new chain beside them?</question>
+  </open-question>
+  <open-question id="Name of the mark">
+    <question>The open questions whose answer will be hard to reverse are to be marked, and the concept behind the mark is the one-way door decision, as used at Amazon, with the two-way door as its opposite. What is a marked question called where a user meets the mark, in what the skills print, on the user pages, and in the extension: a one-way door, or a plainer name such as hard to reverse?</question>
+  </open-question>
+  <open-question id="Mark and document order">
+    <question>The recommendation pass sorts the question document: the questions carrying a pick come first, each after the questions its pick depends on, which is the order the answer sweep records them in and the order the extension shows its cards in. The questions marked one-way doors are to be seen first, yet a one-way door can depend on a question that is not one. Does the mark change the order the document is kept in, or does that order stay as it is, so that only what shows the questions puts the marked ones first?</question>
+  </open-question>
+  <open-question id="Mark without the extension">
+    <question>A user of the plugin alone meets the open questions through what the skills print and through the question document itself: the recommendation pass prints one fixed line and names no question, the review pass lists the open questions by Short Title alone, and the open-question tool&apos;s list has no filter for a mark. Where does such a user, working without the extension, see which open questions are marked one-way doors and the reason each mark carries?</question>
+  </open-question>
+  <open-question id="Mark in a discussion">
+    <question>discuss-open-question talks one open question through: it forms a pick of its own and shows it beside the pick standing in the question&apos;s block, with the principles and sibling answers that pick rests on. Once a block can also carry the mark of a one-way door and its reason, what does a discussion do with it: show the standing mark, judge afresh whether the question is a one-way door as it does for the pick, both, or neither?</question>
+  </open-question>
+  <open-question id="Marked cards in the pane">
+    <question>The Open questions pane of a mission&apos;s page in Gurita for VS Code shows one fully opened card at a time, in the question document&apos;s order, under a counter with First, Previous, and Next; nothing filters or reorders the cards, and no card carries a mark of its own. How does the pane let a user go through the questions marked one-way doors alone: by putting their cards first in the one sequence, by a switch that shows only them, or only by a mark and its reason on each such card?</question>
+  </open-question>
+  <open-question id="Step with one-way doors open">
+    <question>Gurita for VS Code chooses a mission&apos;s next step from its question document: a review round while any open question lacks alternatives or a pick, and Derive tasks once every open question carries a pick, where the recipes offered open by recording all those picks. When every open question carries a pick and some of them are marked one-way doors, which step and which recipes does the mission&apos;s page offer: Derive tasks as today, or something that keeps the marked questions for the user first?</question>
+  </open-question>
+  <open-question id="Marked count beside the page">
+    <question>In Gurita for VS Code a mission&apos;s side-bar row shows the count of its open questions and counts the mission as waiting on the user once every open question carries a pick, and the Discord bridge posts the same count and that the recommendations stand to be approved. Do the row and the Discord message also tell how many of the open questions are marked one-way doors, or do they go on giving the one count?</question>
+  </open-question>
+  <open-question id="Queue and one-way doors">
+    <question>The queue of Gurita for VS Code runs the recipes queued for a mission one after another, and when a round of Approve picks and review again ends leaving no open question it passes over the rounds waiting directly behind it; the live mission gurita-vscode/mission_visual-nodes-for-the-queue/ is rebuilding the queue&apos;s window as a canvas of nodes whose flows branch on one condition alone, whether an open question is left. Does this mission change what the queue does for a mission whose open questions include one-way doors, such as holding the actions behind them until the user has answered, or does the queue stay as it is?</question>
+  </open-question>
+  <open-question id="Mark and principle training">
+    <question>Once a mission is finished, the missions tool&apos;s answers query prints each answered question&apos;s block as it stood, and the digest agent reads those blocks for train-principle-store, which weighs an accepted recommendation by how early in its mission it was accepted, taking an early one as a conscious acceptance. Once a block can carry the mark of a one-way door, does the training take the mark into account, for instance by weighing a pick the user accepted on a marked question differently from one recorded unread, or does it pass over the mark?</question>
+  </open-question>
+</open-questions>
