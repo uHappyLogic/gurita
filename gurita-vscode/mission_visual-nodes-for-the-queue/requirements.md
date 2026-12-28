@@ -88,5 +88,9 @@ A flow branches on one condition only: whether the node's mission or idea holds 
 
 The condition is a node of its own, added with the `+` or by drawing a line like any other node, with a look that tells it from an action. It stands behind the node whose outcome is asked about, runs nothing, and shows its condition in words, such as "Open questions left?", chosen in its settings. It has one way in and two exits on its edge, each with its outcome in words beside it, such as Yes and No, and the user draws a line from each exit to the node that follows on that outcome. Both exits belong to the one condition, so the two ways cannot be given the same outcome. Action nodes keep a single plain exit.
 
+### Way not taken
+
+As a branch is decided, every node of the same idea or mission that can be reached only through the way not taken is marked skipped with a note naming the branch, also one that has a further wait on something outside the way. The node where both ways meet starts once the way taken has reached it. A node of another idea or mission is never skipped by the branch: it takes its wait for a skipped node as done. So a branch steers its own idea or mission alone, and the skipped state is used with its note and its clearing as they stand.
+
 ## Out of Scope
 
