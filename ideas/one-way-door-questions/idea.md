@@ -30,5 +30,7 @@ The process of asking the user questions is not dropped. A user who wants to go 
 
 The idea holds what the mark is for, what must stay, and the ways already chosen. How the mark is written, kept, shown, and used inside the skills, the tools, and the extension is its mission's to decide.
 
-- **Showing the mark** Where and how the mark and its reason are shown to a user, and how it stands beside the order the questions are kept in
+- **Showing the mark** Where and how the mark and its reason are shown to a user, what the mark is called there, and how it stands beside the order the questions are kept in
 - **Answering by mark** How the skills that answer questions take the mark into account, and how the path that leaves the one-way doors to the user is run
+- **Keeping the mark** How the mark and its reason are written into a mission's question document, what writes and clears them, and what an earlier copy of the plugin or the extension makes of a document holding them
+- **Judging the mark** Where the definition of a one-way door stands for the pass that makes the mark, and whether a question is judged by its recommended answer or by every answer it could get
