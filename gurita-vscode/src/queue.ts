@@ -172,11 +172,11 @@ export function newQueueId(): string {
   return randomUUID();
 }
 
-function isRecord(value: unknown): value is Record<string, unknown> {
+export function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
-function isFilled(value: unknown): value is string {
+export function isFilled(value: unknown): value is string {
   return typeof value === 'string' && value.trim() !== '';
 }
 
@@ -216,7 +216,7 @@ function readEnd(value: unknown): QueuedEnd | undefined {
 }
 
 /** The action a stored value holds, its known fields alone, or undefined when it is not in form. */
-function readAction(value: unknown): QueuedAction | undefined {
+export function readAction(value: unknown): QueuedAction | undefined {
   if (!isRecord(value) || !isFilled(value.id)) {
     return undefined;
   }

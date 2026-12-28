@@ -1,11 +1,5 @@
 # TASKS TODO
 
-## Stored Form of the Canvas Queue
-
-Add the stored form of the canvas's queue to `gurita-vscode/src/`: kept in `workspaceState` under a new key of its own, in a form free of today's rows and empty at first, it holds whether the queue is paused and, for every node, its idea or mission, its state, what it runs with its values, every node it waits for, its place on the surface, whether it is released, and its turn among the nodes as they were added, and nothing in it reads, converts, tells of, or removes the old value under `gurita.queue`. The mission needs it because a row can hold neither a node dragged anywhere, nor a wait for several others, nor a line between two nodes of one mission; the present queue's modules stay beside it and go on running until the engine and the window move over. It is verified by unit tests under `src/test/` showing that a stored value not in form, or a wait naming a node the queue does not hold, only ever holds work back, and that a pause not in form reads as paused.
-
----
-
 ## Due Rule for the Canvas Nodes
 
 Work out from the canvas's stored queue alone which waiting nodes are due: a node is due once it is released and every node it waits for counts as done; of two nodes of one idea or mission free at the same moment the one added first goes first, and a free node is not kept back by an earlier-added one still waiting for something else; none is due while another node of its idea or mission runs, a stopped node holds what stands behind it, and a paused queue has none. The mission needs it so that the lines set the order wherever they are drawn while the actions of one mission still run one after another, and it tells too whether the whole queue is done, beside the present rule, which goes on running until the engine moves over. It is verified by unit tests over laid-out queues, a node waiting for several others and two unjoined nodes of one mission among them.
