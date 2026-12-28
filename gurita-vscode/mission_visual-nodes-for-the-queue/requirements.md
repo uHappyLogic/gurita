@@ -148,5 +148,9 @@ A saved flow holds the nodes of one idea or mission and only the lines between t
 
 The extension ships no flow and offers no example. The list of saved flows is empty at first, and the user adds the four nodes of the normal flow, connects them, and saves the flow once before using it. So the extension has no flow to keep in step with the recipes, and every saved flow is one the user made.
 
+### Flow on work under way
+
+Every node of the flow is added, waiting, exactly as the flow was saved, whatever step the idea or mission stands at and whatever the canvas already holds for it. The extension makes no forecast of where a mission will lead and leaves nothing out for not fitting the step; the user removes the nodes not wanted.
+
 ## Out of Scope
 
