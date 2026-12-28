@@ -92,5 +92,9 @@ The condition is a node of its own, added with the `+` or by drawing a line like
 
 As a branch is decided, every node of the same idea or mission that can be reached only through the way not taken is marked skipped with a note naming the branch, also one that has a further wait on something outside the way. The node where both ways meet starts once the way taken has reached it. A node of another idea or mission is never skipped by the branch: it takes its wait for a skipped node as done. So a branch steers its own idea or mission alone, and the skipped state is used with its note and its clearing as they stand.
 
+### Lines leading back
+
+Every flow only leads onward. No line may lead back and no node repeats itself: a line that would close a circle is refused as it is drawn, with the nodes of the circle named, and a node that is done never runs again. This is a standing rule of the canvas, not a postponement. A part that may be needed several times is laid out as that many nodes, for example three nodes of Approve picks and review again one behind the other, and a further round is a further node the user adds.
+
 ## Out of Scope
 
