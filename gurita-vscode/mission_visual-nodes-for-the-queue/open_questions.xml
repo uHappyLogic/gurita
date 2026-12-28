@@ -642,6 +642,36 @@
   </open-question>
   <open-question id="Queue kept before the canvas">
     <question>The present queue, rows of actions with no place on a canvas, is kept in the project&apos;s workspaceState and has been published in no release. When the extension with the canvas first opens a project holding such a queue, are its rows carried over and laid out on the canvas by the extension, or is that queue left out?</question>
+    <alternative id="Carry over and go on">
+      At the first opening the extension converts the stored queue once, without asking. Every row becomes nodes on the canvas in a computed layout, with its actions&apos; order, waits, states, variants, and typed texts kept, and the queue&apos;s pause stays as it was. An unpaused queue goes on from there as it does after any reload.
+      <advantage>Nothing the user queued is lost or has to be drawn again, and work under way goes on over the update as it does over a reload today.</advantage>
+      <drawback>A one-time conversion and its layout have to be written, tested, and kept for a form that no release ever held, so only someone who ran a build from the source can have such a queue. A mistake in it could also start runs before the user has seen the canvas. How rows become nodes depends on what fixes the order within one mission.</drawback>
+    </alternative>
+    <alternative id="Carry over paused">
+      At the first opening the extension converts the stored queue once, without asking, into nodes in a computed layout, with order, waits, states, variants, and typed texts kept. It sets the queue to paused, whatever it was before, and nothing starts until the user lets it go on.
+      <advantage>Nothing queued is lost, and the user sees how the old rows were laid out and joined before any of them starts a run.</advantage>
+      <drawback>It needs the same conversion for an unreleased form, and work that was going on by itself stands still until the user notices the pause. Whether the pause of the whole queue is the right hold depends on when nodes start.</drawback>
+    </alternative>
+    <alternative id="Place whatever has no place">
+      There is no conversion step. The canvas&apos;s queue stays under the present key in a form that extends today&apos;s, and as a lasting rule of reading, any action stored without a place gets a computed one, and a row&apos;s order and its single waits are read as they stand. An old queue so appears on the canvas like any other and goes on.
+      <advantage>The old queue is carried over by a rule that is not tied to the update: it also covers a node whose stored place is missing or not in form, which would otherwise cost its whole row under today&apos;s reader.</advantage>
+      <drawback>The new stored form is bound to today&apos;s rows of actions with one wait each, although nodes are to wait for several others and to branch, and the reader accepts the old form for good. It works only if the order within one mission can still be read from a row.</drawback>
+    </alternative>
+    <alternative id="Ask the user once">
+      At the first opening of a project whose old queue still holds actions, the extension asks once whether to lay them out on the canvas or discard them, and does what is chosen. Until the user answers, the old queue is kept and nothing of it starts.
+      <advantage>The user decides for each project, so a queue still wanted is kept and one left over from trying out the old window never reaches the canvas.</advantage>
+      <drawback>It costs the most for the fewest users: the full conversion, plus a question, a discarding path, and a state for a question not yet answered, all for a form no release held.</drawback>
+    </alternative>
+    <alternative id="Leave out and show it once">
+      The canvas starts empty. At the first opening of a project whose old queue still holds actions not done, the extension says once that they were not carried over and shows them as plain text, each with its idea or mission and its typed text to copy, and then removes the old queue.
+      <advantage>No layout or conversion is needed, yet the user learns that queued work will not run and keeps the typed answers and inputs, which stand nowhere else.</advantage>
+      <drawback>The user has to add and join the actions again by hand, and the old form still needs a reader and a one-time message that serve only builds from the source.</drawback>
+    </alternative>
+    <alternative id="Leave out silently">
+      Nothing is done for the old queue. The canvas&apos;s queue is kept under a new key and starts empty, and the old value is neither read, told of, nor removed. Whoever has such a queue lets it finish or notes what it holds before updating.
+      <advantage>No code, test, or message is spent on a form that was published in no release, and the new stored form is free of today&apos;s rows. A new key also makes sure that no old action starts unseen.</advantage>
+      <drawback>Actions still waiting, and the answers and inputs typed for them, vanish from view without a word. The old value also stays behind in workspaceState, so a return to an older build would find that queue and go on starting its due actions.</drawback>
+    </alternative>
   </open-question>
   <open-question id="Listing still of the canvas">
     <question>The listing&apos;s section on the queue shows the present window in the still media/queue-window.png, which scripts/capture_demo.js takes last in its session by pressing that window&apos;s buttons and waiting for its lanes and boxes. Is that still taken again of the canvas by the capture script, or is the listing left with what it shows today?</question>
