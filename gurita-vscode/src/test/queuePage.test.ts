@@ -7,7 +7,7 @@ import { FakeElement, FakeText, Page, loadScript, stylesheetRules } from './fake
 
 // The queue's window's page script, run against the small stand-in for the DOM in `fakePage.ts`: the
 // canvas it draws, how it is panned and zoomed, how its nodes are dragged, added, and removed, how
-// its lines are drawn and cut, and what is brought out on it.
+// its lines are drawn and cut, what is brought out on it, and the settings area at its side.
 
 const NOW = 1_000_000;
 
@@ -15,10 +15,10 @@ const ALPHA = { kind: 'mission', path: 'mission_alpha/', title: 'Alpha <b>' };
 const BETA = { kind: 'idea', path: 'ideas/beta/', title: 'Beta' };
 
 const NODES = [
-  { id: 'a1', ...ALPHA, place: { x: 0, y: 0 }, name: 'Review requirements', state: 'done', line: 'Finished', hover: 'one' },
-  { id: 'a2', ...ALPHA, place: { x: 300, y: 40 }, name: 'Complete tasks', state: 'running', line: 'Build It', started: NOW - 75, hover: 'two' },
-  { id: 'b1', ...BETA, place: { x: -100.5, y: 300 }, name: 'Give input', state: 'stopped', subject: 'Which cache', line: 'On line 1 of 2', hover: 'three' },
-  { id: 'a3', ...ALPHA, place: { x: 600, y: 0 }, name: 'Finish mission', state: 'waiting', line: 'claude', hover: 'four' },
+  { id: 'a1', ...ALPHA, place: { x: 0, y: 0 }, name: 'Review requirements', state: 'done', line: 'Finished', hover: 'one', settings: [] },
+  { id: 'a2', ...ALPHA, place: { x: 300, y: 40 }, name: 'Complete tasks', state: 'running', line: 'Build It', started: NOW - 75, hover: 'two', settings: [] },
+  { id: 'b1', ...BETA, place: { x: -100.5, y: 300 }, name: 'Give input', state: 'stopped', subject: 'Which cache', line: 'On line 1 of 2', hover: 'three', settings: [] },
+  { id: 'a3', ...ALPHA, place: { x: 600, y: 0 }, name: 'Finish mission', state: 'waiting', line: 'claude', hover: 'four', settings: [] },
 ];
 const LINES = [
   { from: 'a1', to: 'a2', progress: 'done' },
@@ -677,6 +677,169 @@ test('the focus stays on a control of a node through a redraw, and goes to its n
   assert.ok(nodeOf(page, 'a3').focused);
 });
 
+/** What `a3` holds, of every kind of field. */
+const FIELDS = [
+  { label: 'Mission', text: 'Alpha <b>\nmission_alpha/' },
+  { label: 'Variant', text: 'claude', change: { asks: 'changeVariant', choices: [{ label: 'claude', value: 'claude', chosen: true }, { label: 'codex', value: 'codex' }] } },
+  { label: 'Runs', text: 'claude -p "one"\nclaude -p "two"', code: true },
+  { label: 'Question', text: 'Which cache' },
+  {
+    label: 'Alternative',
+    text: 'A2',
+    change: {
+      asks: 'changeSelected',
+      choices: [
+        { label: 'A1: In memory.', group: 'Which cache', value: { 'Short Title': 'Which cache', 'Alternative Id': 'A1' } },
+        { label: 'A2: On disk.', group: 'Which cache', value: { 'Short Title': 'Which cache', 'Alternative Id': 'A2' }, chosen: true },
+        { label: 'A1: Gurita.', group: 'Which name', value: { 'Short Title': 'Which name', 'Alternative Id': 'A1' } },
+      ],
+    },
+  },
+  { label: 'Text', text: ' On <b>disk</b>,\n\n  always', edits: true },
+  { label: 'Decision', text: 'Page order', note: 'It does not stand open any more.' },
+];
+const WITH_FIELDS = NODES.map((node) => (node.id === 'a3' ? { ...node, told: 'Its scope is held', settings: FIELDS } : node.id === 'b1' ? { ...node, told: 'On line 1 of 2', settings: [{ label: 'Text', text: '' }] } : node));
+const area = (page: Page): FakeElement | undefined => parts(page, 'canvas-settings')[0];
+/** Each field the settings area shows, its name with the words beneath it. */
+const fields = (page: Page): string[][] => {
+  const drawn = area(page)?.all() ?? [];
+  const names = drawn.filter(({ tagName }) => tagName === 'dt').map(text);
+  return drawn.filter(({ tagName }) => tagName === 'dd').map((each, at) => [names[at], ...each.children.map(text)]);
+};
+const click = (page: Page, id: string, at = nodeOf(page, id)): void => {
+  at.fire('pointerdown', { clientX: 50, clientY: 50 });
+  frame(page).fire('pointerup', { clientX: 50, clientY: 50 });
+};
+const picked = (page: Page, asks: string): FakeElement => area(page)?.all().find((each) => each.dataset.focus?.startsWith(`${asks}-`)) as FakeElement;
+
+test('a click on a node opens the settings area beside the canvas, showing its state and everything it holds as text, and it stays open and goes on to each node clicked', () => {
+  const page = load({ ...CANVAS, nodes: WITH_FIELDS });
+  assert.strictEqual(area(page), undefined);
+  click(page, 'a3');
+  const [body] = parts(page, 'queue-body');
+  assert.deepStrictEqual(body.children, [frame(page), area(page)], 'at the side of the frame, not over it');
+  assert.deepStrictEqual([text(parts(page, 'canvas-settings-head')[0].children[0]), area(page)?.getAttribute('aria-label')], ['Finish mission', 'Settings of Finish mission of Alpha <b>']);
+  assert.deepStrictEqual(fields(page), [
+    ['State', 'Waiting · Its scope is held'],
+    ['Mission', 'Alpha <b>\nmission_alpha/'],
+    ['Variant', 'claudecodex'],
+    ['Runs', 'claude -p "one"\nclaude -p "two"'],
+    ['Question', 'Which cache'],
+    ['Alternative', 'A1: In memory.A2: On disk.A1: Gurita.'],
+    ['Text', ' On <b>disk</b>,\n\n  always', 'Edit text'],
+    ['Decision', 'Page order', 'It does not stand open any more.'],
+  ]);
+  assert.deepStrictEqual(area(page)?.all().filter(({ tagName }) => tagName === 'textarea' || tagName === 'input'), [], 'the text is only shown');
+  assert.deepStrictEqual(parts(page, 'shown').map((each) => each.dataset.node), ['a3']);
+  assert.deepStrictEqual(page.posted, [{ type: 'ready' }], 'opening it asks for nothing');
+  const standing = area(page);
+  click(page, 'b1', nodeOf(page, 'b1').children[1] as FakeElement);
+  assert.strictEqual(area(page), standing);
+  assert.deepStrictEqual(fields(page), [['State', 'Stopped · On line 1 of 2'], ['Text', 'Nothing typed']]);
+  click(page, 'a1');
+  assert.deepStrictEqual([fields(page), parts(page, 'shown').map((each) => each.dataset.node)], [[['State', 'Done']], ['a1']]);
+});
+
+test('neither a drag, a press on a control, an exit, or the empty canvas, nor the focus going on opens the settings area or has it show another node', () => {
+  const page = load({ ...CANVAS, nodes: WITH_FIELDS });
+  const others = () => {
+    nodeOf(page, 'a1').fire('pointerdown', { clientX: 50, clientY: 50 });
+    frame(page).fire('pointermove', { clientX: 90, clientY: 90 });
+    frame(page).fire('pointerup', { clientX: 90, clientY: 90 });
+    nodeOf(page, 'a1').fire('pointerdown');
+    frame(page).fire('pointercancel');
+    click(page, 'a1', controlOf(page, 'a1', 'addBehind'));
+    click(page, 'a1', nodeOf(page, 'a1').all().find((each) => each.has('canvas-exit')));
+    click(page, 'a1', frame(page));
+    nodeOf(page, 'a1').fire('focusin');
+  };
+  others();
+  assert.strictEqual(area(page), undefined);
+  click(page, 'a3');
+  others();
+  assert.strictEqual(area(page)?.dataset.node, 'a3');
+});
+
+test('the variant and what a node is queued on are picked in the settings area, which shows what the node holds until the queue says otherwise, and its text is asked to be edited', () => {
+  const page = load({ ...CANVAS, nodes: WITH_FIELDS });
+  click(page, 'a3');
+  page.posted.length = 0;
+  const [variant, selected] = ['changeVariant', 'changeSelected'].map((asks) => picked(page, asks));
+  assert.deepStrictEqual([variant, selected].map((each) => [each.tagName, each.value]), [['select', '0'], ['select', '1']]);
+  const groups = selected.children as FakeElement[];
+  assert.deepStrictEqual(groups.map((each) => [each.tagName, each.getAttribute('label'), each.childElementCount]), [['optgroup', 'Which cache', 2], ['optgroup', 'Which name', 1]]);
+  variant.change('1');
+  selected.change('2');
+  assert.deepStrictEqual(page.posted.splice(0), [
+    { type: 'changeVariant', id: 'a3', value: 'codex' },
+    { type: 'changeSelected', id: 'a3', value: { 'Short Title': 'Which name', 'Alternative Id': 'A1' } },
+  ]);
+  assert.deepStrictEqual([variant.value, selected.value], ['0', '1'], 'a refused one leaves nothing wrong standing');
+  picked(page, 'editText').click();
+  assert.deepStrictEqual(page.posted, [{ type: 'editText', id: 'a3' }]);
+});
+
+test('a redraw leaves the settings area alone until something it shows changes, keeps its focus then, and closes it once its node is gone', () => {
+  const page = load({ ...CANVAS, nodes: WITH_FIELDS });
+  click(page, 'a3');
+  const open = picked(page, 'changeVariant');
+  post(page, { nodes: WITH_FIELDS.map((node) => ({ ...node, ...(node.id === 'a3' ? { place: { x: 610, y: 5 } } : { line: 'other' }) })) });
+  assert.strictEqual(picked(page, 'changeVariant'), open, 'a select standing open is not taken away');
+  page.activate(open);
+  const change = (changes: object) => post(page, { nodes: WITH_FIELDS.map((node) => (node.id === 'a3' ? { ...node, ...changes } : node)) });
+  change({ told: undefined });
+  assert.notStrictEqual(picked(page, 'changeVariant'), open);
+  assert.ok(picked(page, 'changeVariant').focused);
+  assert.deepStrictEqual(fields(page)[0], ['State', 'Waiting']);
+  page.activate(picked(page, 'changeVariant'));
+  change({ state: 'running', told: 'Build It', settings: [FIELDS[0]] });
+  assert.deepStrictEqual(fields(page), [['State', 'Running · Build It'], ['Mission', FIELDS[0].text]]);
+  assert.ok(nodeOf(page, 'a3').focused, 'the focus goes to the node where the control is gone');
+  post(page, { nodes: WITH_FIELDS.slice(0, 3), lines: [] });
+  assert.strictEqual(area(page), undefined);
+  post(page, { nodes: WITH_FIELDS });
+  assert.strictEqual(area(page), undefined, 'it does not come back by itself');
+});
+
+test('the settings area is opened by Enter on a node, the focus going into it, and closed by its control or Escape, the focus going back', () => {
+  const page = load({ ...CANVAS, nodes: WITH_FIELDS });
+  controlOf(page, 'a3', 'addBehind')?.fire('keydown', { key: 'Enter' });
+  assert.strictEqual(area(page), undefined, 'on a control the key is that one\'s');
+  for (const close of [() => area(page)?.fire('keydown', { key: 'Escape' }), () => area(page)?.all().find((each) => each.dataset.focus === 'close-settings')?.click()]) {
+    const node = nodeOf(page, 'a3');
+    node.focused = false;
+    node.fire('keydown', { key: 'Enter' });
+    assert.deepStrictEqual([area(page)?.dataset.node, area(page)?.focused, node.focused], ['a3', true, false]);
+    close();
+    assert.deepStrictEqual([area(page), node.focused, parts(page, 'shown')], [undefined, true, []]);
+  }
+  click(page, 'a3');
+  nodeOf(page, 'a3').fire('keydown', { key: 'Escape' });
+  assert.strictEqual(area(page), undefined);
+});
+
+test('a node the opened area would push out of the frame is panned into it, and a page loaded anew stands open on the node it showed, in view', () => {
+  // The area takes 300 of the 800 pixels.
+  let page: Page;
+  const measure = (element: FakeElement) => (element.has('canvas') ? { width: element.parentElement?.childElementCount === 2 ? 500 : 800, height: 600 } : 0);
+  page = loadScript('queue.js', measure);
+  post(page, { nodes: WITH_FIELDS });
+  const [x, y] = view(page);
+  click(page, 'a1');
+  assert.deepStrictEqual(view(page), [x, y, 1], 'one still in the frame stays under the pointer');
+  nodeOf(page, 'a1').fire('keydown', { key: 'Escape' });
+  click(page, 'a2');
+  const right = () => view(page)[0] + placeOf(page, 'a2')[0] + parseFloat(nodeOf(page, 'a2').style.width);
+  assert.strictEqual(right(), 500 - 24);
+  const state = page.saved.at(-1);
+  page = loadScript('queue.js', measure, { state });
+  post(page, { nodes: WITH_FIELDS });
+  assert.deepStrictEqual([area(page)?.dataset.node, right(), parts(page, 'selected').map((each) => each.dataset.node)], ['a2', 500 - 24, ['a2']]);
+  page = loadScript('queue.js', measure, { state });
+  post(page, { nodes: [WITH_FIELDS[0]], lines: [] });
+  assert.deepStrictEqual([area(page), parts(page, 'selected')], [undefined, []], 'not on one gone meanwhile');
+});
+
 test('the clocks tick while a node runs and stop with the last one', () => {
   let now = NOW;
   const page = loadScript('queue.js', undefined, { now: () => now * 1000 });
@@ -702,7 +865,9 @@ test('the stylesheet cuts each line of a node to one, colours nodes and lines by
   assert.strictEqual(rule('.canvas')?.get('overflow'), 'clip', 'a focused node scrolls nothing');
   assert.strictEqual(rule('.canvas-lines')?.get('pointer-events'), 'none');
   assert.strictEqual(rule('.canvas-surface')?.get('transform-origin'), '0 0');
-  for (const name of ['dimmed', 'selected', 'target', 'to-cut']) {
+  assert.deepStrictEqual([rule('.queue-body')?.get('display'), rule('.canvas-settings')?.get('position'), rule('.canvas-settings')?.get('overflow-y')], ['flex', undefined, 'auto'], 'the settings stand beside the canvas and scroll by themselves');
+  assert.strictEqual(rule('.canvas-settings-text')?.get('white-space'), 'pre-wrap', 'a text shows with its own lines');
+  for (const name of ['dimmed', 'selected', 'shown', 'target', 'to-cut']) {
     const own = [rule(`.canvas-node.${name}`), rule(`.canvas-line.${name}`)].flatMap((each) => [...(each?.keys() ?? [])]);
     assert.ok(own.length > 0 && own.every((each) => ['opacity', 'outline', 'outline-offset', 'stroke-width'].includes(each)), `${name} takes no colour from the state`);
   }

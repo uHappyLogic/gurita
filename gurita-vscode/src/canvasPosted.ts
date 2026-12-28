@@ -12,27 +12,69 @@
 // user cuts it. A flow is all nodes joined by lines, and each node stands in exactly one.
 // A node whose mission is finished says so, for the page to offer that mission's window.
 //
+// With each node goes everything it holds, field by field and uncut, for the settings area the page opens
+// beside the canvas (`PostedField`). On a waiting node the variant and what it is queued on carry what can
+// be picked in their place, the variants the queue offers for its recipe now and the questions,
+// alternatives, or decisions standing open now, and its typed text says that it can be edited.
+//
 // Why a change of the canvas was refused is worded here too (`canvasRefusalText`). This module imports
 // nothing from `vscode`: the window hands it the recipes and what it knows of each run.
 
 import type { CanvasRefusal } from './canvasChanges';
 import { subjectKey } from './canvasDue';
 import { flowOf } from './canvasLines';
-import { ActionState, CanvasNode, CanvasQueue, NodePlace, NodeSubject, SubjectKind, isClearable } from './canvasQueue';
-import { RunFacts, actionName, hoverOf, lineOf, named, subjectName, subjectOf } from './canvasWords';
+import { ActionState, CanvasNode, CanvasQueue, NodePlace, NodeSubject, SubjectKind, countsAsDone, isClearable } from './canvasQueue';
+import { RunFacts, SELECTED_VALUES, actionName, hoverOf, lineOf, named, shortened, subjectName, subjectOf, typedName, variantLines } from './canvasWords';
 import { LIST, NODE_GONE, goneAhead, isLaidOut, waitsOf } from './canvasWork';
+import type { Harness } from './lineValues';
+import { recipeAction } from './queueActions';
+import { offeredVariants } from './queueVariants';
 import type { Recipe } from './recipes';
 
 /** What the canvas is worded from beside its queue. */
 export interface CanvasFacts {
   /** The recipes as merged now, undefined when they could not be read. */
   readonly recipes: readonly Recipe[] | undefined;
+  /** The harnesses disabled in the Settings window, no variant with a line on one of which is offered. */
+  readonly disabled: readonly Harness[];
   /** The run going on the idea or mission `subject`, undefined while none is known. */
   run(subject: NodeSubject): RunFacts | undefined;
   /** Why the engine holds the waiting node of the id `id` though its turn came, undefined where it does not. */
   held(id: string): string | undefined;
   /** Whether the mission `subject` was removed by its finish, so that it has a finished mission's window. */
   finished(subject: NodeSubject): boolean;
+  /** Everything the waiting `node` could be queued on now, or, in words, why that is not known; undefined for one queued on neither a question nor a decision. */
+  standing(node: CanvasNode): readonly StandingValues[] | string | undefined;
+}
+
+/** One thing a node could be queued on: its selected values by placeholder, and, with an alternative among them, what that one says and whether it is the recommended one. */
+export interface StandingValues {
+  readonly values: Readonly<Record<string, string>>;
+  readonly says?: string;
+  readonly recommended?: true;
+}
+
+/** One entry to pick in a field: its words, the question it stands under where that is not the entry itself, and the value posted back as it is picked. */
+export interface PostedChoice {
+  readonly label: string;
+  readonly group?: string;
+  readonly value: string | Readonly<Record<string, string>>;
+  /** Set on the one the node holds now. */
+  readonly chosen?: true;
+}
+
+/** One thing a node holds, as its settings show it: `text` whole, whatever its length and its lines. */
+export interface PostedField {
+  readonly label: string;
+  readonly text: string;
+  /** Set where the text is lines of a recipe. */
+  readonly code?: true;
+  /** What can be picked in its place, `asks` being the type of the message that asks for it; left out where nothing else can be. */
+  readonly change?: { readonly asks: 'changeVariant' | 'changeSelected'; readonly choices: readonly PostedChoice[] };
+  /** Set on a typed text that can be edited. */
+  readonly edits?: true;
+  /** What is to be known of it beside its value. */
+  readonly note?: string;
 }
 
 /** One node as the page shows it. */
@@ -57,6 +99,10 @@ export interface PostedNode {
   /** When the going run started, in whole seconds since the Unix epoch, which the page's clock counts from. */
   readonly started?: number;
   readonly hover: string;
+  /** What its settings tell beside its state: why it is held while it waits, the task in flight, or how it ended. */
+  readonly told?: string;
+  /** Everything it holds, for the settings area. */
+  readonly settings: readonly PostedField[];
 }
 
 /**
@@ -100,6 +146,79 @@ const PROGRESS: Readonly<Record<ActionState, LineProgress>> = {
   notRecorded: 'passedOver',
 };
 
+/** What is noted beside a variant and beside a question, an alternative, or a decision that a waiting node holds and that could not be picked for it now. */
+export const NOT_OFFERED = 'The queue does not offer this variant any more.';
+export const NOT_OPEN = 'It does not stand open any more.';
+
+/** Whether `values` holds every one of the values `picked`. */
+export function holdsValues(values: Readonly<Record<string, string>>, picked: Readonly<Record<string, string>>): boolean {
+  return Object.entries(picked).every(([name, value]) => values[name] === value);
+}
+
+/** What `asks` changes a field to, out of `choices`, `kept` standing for what the node holds where none of them is that; `note` tells of that. */
+function changeTo(asks: 'changeVariant' | 'changeSelected', choices: readonly PostedChoice[], kept: PostedChoice, note: string): Pick<PostedField, 'change' | 'note'> {
+  const held = choices.some(({ chosen }) => chosen);
+  return {
+    ...(choices.some(({ chosen }) => !chosen) ? { change: { asks, choices: held ? choices : [{ ...kept, chosen: true }, ...choices] } } : {}),
+    ...(held ? {} : { note }),
+  };
+}
+
+/** The recipe, the variant, and the lines `node` runs, none for Auto-assign. */
+function variantFields({ run, ranIn, state }: CanvasNode, { recipes, disabled }: CanvasFacts): PostedField[] {
+  if (run.kind !== 'recipe') {
+    return [];
+  }
+  const { recipe, variant } = run;
+  const offered = state !== 'waiting' || recipes === undefined ? undefined : offeredVariants(recipeAction(recipes, recipe)?.variants ?? [], disabled);
+  const choices = offered?.map(({ name }): PostedChoice => ({ label: name, value: name, ...(name === variant ? { chosen: true } : {}) }));
+  return [
+    ...(recipe === actionName(run) ? [] : [{ label: 'Recipe', text: recipe }]),
+    { label: 'Variant', text: variant, ...(choices === undefined ? {} : changeTo('changeVariant', choices, { label: variant, value: variant }, NOT_OFFERED)) },
+    ...(ranIn === undefined ? [] : [{ label: 'Ran in', text: ranIn }]),
+    { label: 'Runs', text: variantLines(run, ranIn, recipes).join('\n'), code: true },
+  ];
+}
+
+/** What `node` is queued on, the last of its values carrying what can be picked for all of them at once, so that no alternative is ever left beside another question. */
+function selectedFields(node: CanvasNode, facts: CanvasFacts): PostedField[] {
+  const names = Object.keys(SELECTED_VALUES).filter((name) => Object.hasOwn(node.values, name));
+  const standing = node.state === 'waiting' && names.length > 0 ? facts.standing(node) : undefined;
+  const choice = ({ values, says, recommended }: StandingValues): PostedChoice => {
+    const alternative = values['Alternative Id'];
+    const text = names.map((name) => values[name]).at(-1) ?? '';
+    return {
+      label: `${text}${says === undefined ? '' : `: ${shortened(says)}`}${recommended ? ' (recommended)' : ''}`,
+      ...(alternative === undefined ? {} : { group: values['Short Title'] }),
+      value: values,
+      ...(holdsValues(node.values, values) ? { chosen: true } : {}),
+    };
+  };
+  const kept = { values: Object.fromEntries(names.map((name) => [name, node.values[name]])), says: node.alternative };
+  const change = standing === undefined ? {} : typeof standing === 'string' ? { note: standing } : changeTo('changeSelected', standing.map(choice), choice(kept), NOT_OPEN);
+  return [
+    ...names.map((name, at) => ({ label: SELECTED_VALUES[name], text: node.values[name], ...(at === names.length - 1 ? change : {}) })),
+    ...(node.alternative === undefined ? [] : [{ label: 'What it says', text: node.alternative }]),
+  ];
+}
+
+/** Everything `node` holds, `waits` being what it still waits for in words. */
+function settingsOf(queue: CanvasQueue, node: CanvasNode, facts: CanvasFacts, waits: readonly string[]): PostedField[] {
+  const { subject, values, waitsFor, state } = node;
+  const title = subjectName(subject);
+  const typed = typedName(node);
+  const after = queue.nodes.filter((each) => waitsFor.includes(each.id) && countsAsDone(each.state));
+  return [
+    { label: subject.kind === 'mission' ? 'Mission' : 'Idea', text: title === subject.path ? title : `${title}\n${subject.path}` },
+    ...(subject.idea === undefined ? [] : [{ label: 'Made of the idea', text: subject.idea }]),
+    ...variantFields(node, facts),
+    ...selectedFields(node, facts),
+    ...(typed === undefined ? [] : [{ label: 'Text', text: values[typed], ...(state === 'waiting' ? { edits: true as const } : {}) }]),
+    ...(waits.length === 0 ? [] : [{ label: 'Waits for', text: waits.join('\n') }]),
+    ...(after.length === 0 ? [] : [{ label: 'Comes after', text: after.map((each) => nodeName(queue, each)).join('\n') }]),
+  ];
+}
+
 /** `node` as the page shows it. */
 function postedNode(queue: CanvasQueue, node: CanvasNode, facts: CanvasFacts): PostedNode {
   const { id, place, subject: of, state } = node;
@@ -110,6 +229,7 @@ function postedNode(queue: CanvasQueue, node: CanvasNode, facts: CanvasFacts): P
   const subject = subjectOf(node);
   const line = lineOf(node, run, held);
   const waits = waiting ? waitsOf(queue, node) : [];
+  const told = waiting ? held : line;
   return {
     id,
     place,
@@ -124,7 +244,9 @@ function postedNode(queue: CanvasQueue, node: CanvasNode, facts: CanvasFacts): P
     ...(subject === undefined ? {} : { subject }),
     ...(line === undefined ? {} : { line }),
     ...(run === undefined ? {} : { started: run.started }),
-    hover: hoverOf(node, { title, told: waiting ? held : line, wait: waits.length === 0 ? undefined : `Waits for ${LIST.format(waits)}` }, facts.recipes),
+    hover: hoverOf(node, { title, told, wait: waits.length === 0 ? undefined : `Waits for ${LIST.format(waits)}` }, facts.recipes),
+    ...(told === undefined ? {} : { told }),
+    settings: settingsOf(queue, node, facts, waits),
   };
 }
 

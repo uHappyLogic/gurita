@@ -152,7 +152,7 @@ const load = Module._load;
 Module._load = (request, parent, isMain) => (request === 'vscode' ? stub : load(request, parent, isMain));
 const pane = require('../pane') as typeof import('../pane');
 const { NO_SUBJECT_MESSAGE, ON_MADE_MISSION, askAction, askSubject } = require('../queueAdding') as typeof import('../queueAdding');
-const { NOTHING_TO_WAIT_FOR, REMOVED_NODE, WAITED_FOR, againRefusal, askOtherText, askOtherVariant, askWait } = require('../queueArranging') as typeof import('../queueArranging');
+const { NOTHING_TO_WAIT_FOR, REMOVED_NODE, WAITED_FOR, againRefusal, askOtherText, askWait } = require('../queueArranging') as typeof import('../queueArranging');
 const { ADDED_ALONE, openQueue, registerQueueWindow } = require('../queueWindow') as typeof import('../queueWindow');
 const { CANVAS_QUEUE_KEY, storedCanvasQueue } = require('../canvasQueue') as typeof import('../canvasQueue');
 const { SELECTIONS_KEY } = require('../selections') as typeof import('../selections');
@@ -338,21 +338,6 @@ function laid(text: string, changes: Record<string, Partial<CanvasNode>> = {}): 
 }
 const nodeOf = (queue: CanvasQueue, id: string): CanvasNode => queue.nodes.find((each) => each.id === id) as CanvasNode;
 
-test("a node's other variant is picked from those the queue offers, one it cannot take refused", async () => {
-  const queue = laid('a1 a2 a3', { a1: { run: recipe('Finish mission', 'on codex') }, a2: { run: recipe('No such recipe', 'gone') }, a3: { run: { kind: 'autoAssign' } } });
-  const other = (id: string, answers: (string | undefined)[] = []) => asked(() => askOtherVariant(context, queue, nodeOf(queue, id)), answers);
-  assert.strictEqual(await other('a1', ['opus high']), 'opus high');
-  assert.strictEqual(shown[0].title, 'Variant of Finish mission of Mission a');
-  assert.deepStrictEqual(shown[0].items.map((each) => [each.label, each.detail]), [['opus high', undefined], ['on codex', 'Kept now'], ['by hand', undefined]]);
-  assert.strictEqual(await other('a1', ['on codex']), undefined, 'the kept one is no change');
-  assert.strictEqual(await other('a1', ['by hand']), undefined);
-  assert.match(errors.join(), /^Finish mission cannot be queued in its variant by hand: it holds an interactive line/);
-  assert.strictEqual(await other('a1', [undefined]), undefined);
-  assert.strictEqual(await other('a2'), undefined);
-  assert.deepStrictEqual(notices, ['No such recipe has no other variant to be queued in.']);
-  assert.deepStrictEqual([await other('a3'), notices], [undefined, []]);
-});
-
 test("a node's typed text is edited in the input panel, opened on the text it holds, and given back exactly as typed", async () => {
   const text = ' On disk,\n\n  "always"\n';
   const queue = laid('a1 a2 a3', { a1: { values: { 'Short Title': 'Which name', 'answer text': text } }, a2: { values: { 'Short Title': 'Which name', note: 'why' } } });
@@ -534,6 +519,78 @@ test('a stopped run by hand in a variant the queue does not take is not run agai
   assert.deepStrictEqual(await sent({ type: 'runAgain', id: 'a1' }), before);
   assert.match(errors.join(), /^The action was not run again: Finish mission cannot be queued in its variant by hand: it holds an interactive line/);
   assert.strictEqual(errors.length, 1);
+});
+
+/** The settings of the node of the id `id` as the page was posted them last, by their labels. */
+const settingsOf = (id: string) => Object.fromEntries((queuePosts.at(-1)?.queue.nodes.find((node) => node.id === id)?.settings ?? []).map(({ label, ...field }) => [label, field]));
+
+test('the variant of a waiting node is changed from its settings to any the queue takes, and nothing else of it', async () => {
+  const start = laid('a1:done a2>a1', { a1: { run: recipe('Finish mission', 'opus high') }, a2: { subject: ON_ALPHA, run: recipe('Finish mission', 'on codex') } });
+  keep(start);
+  await sent({ type: 'ready' });
+  assert.deepStrictEqual(settingsOf('a2').Variant.change?.choices.map(({ label, chosen }) => [label, chosen]), [['opus high', undefined], ['on codex', true], ['by hand', undefined]], 'none for Claude Desktop');
+  const { nodes } = await sent({ type: 'changeVariant', id: 'a2', value: 'opus high' });
+  assert.deepStrictEqual([nodes, errors], [[start.nodes[0], { ...start.nodes[1], run: recipe('Finish mission', 'opus high') }], []]);
+  assert.strictEqual(settingsOf('a2').Variant.text, 'opus high');
+  const failed = 'The variant was not changed';
+  const before = queueNow();
+  assert.deepStrictEqual(await sent({ type: 'changeVariant', id: 'a2', value: 'by hand' }), before);
+  assert.match(errors.join(), /^The variant was not changed: Finish mission cannot be queued in its variant by hand: it holds an interactive line/);
+  assert.strictEqual(queuePosts.length, 1);
+  await refusedWith({ type: 'changeVariant', id: 'a2', value: 'gone' }, `${failed}: the action has no such variant any more.`);
+  await refusedWith({ type: 'changeVariant', id: 'a1', value: 'on codex' }, `${failed}: the action is not waiting any more.`);
+  await refusedWith({ type: 'changeVariant', id: 'z9', value: 'on codex' }, `${failed}: the action is no longer in the queue.`);
+  assert.deepStrictEqual([await sent({ type: 'changeVariant', id: 'a2' }), errors, queuePosts], [before, [], []], 'a message not in form is passed over');
+});
+
+test('what a waiting node is queued on is changed from its settings to what stands open then, with what the alternative says', async () => {
+  const start = laid('a1 a2 a3:running', {
+    a1: { subject: ON_ALPHA, run: recipe('answer-open-question-with-alternative', 'opus high'), values: { 'Short Title': 'Which cache', 'Alternative Id': 'A1' }, alternative: 'In memory.' },
+    a2: { subject: ON_ALPHA, run: recipe('answer-open-question', 'opus high'), values: { 'Short Title': 'Which cache', 'answer text': ' Mine ' } },
+    a3: { subject: ON_ALPHA, values: { 'Short Title': 'Which cache' } },
+  });
+  keep(start);
+  await sent({ type: 'ready' });
+  const choices = (id: string, label: string) => settingsOf(id)[label].change?.choices.map((each) => each.label);
+  assert.deepStrictEqual(choices('a1', 'Alternative'), ['A1: In memory.', 'A2: On disk. (recommended)']);
+  assert.deepStrictEqual(choices('a2', 'Question'), ['Which cache', 'Which name']);
+  assert.deepStrictEqual(settingsOf('a3').Question, { text: 'Which cache' });
+  const value = { 'Short Title': 'Which cache', 'Alternative Id': 'A2' };
+  assert.deepStrictEqual((await sent({ type: 'changeSelected', id: 'a1', value })).nodes[0], { ...start.nodes[0], values: value, alternative: 'On disk.' });
+  assert.deepStrictEqual((await sent({ type: 'changeSelected', id: 'a2', value: { 'Short Title': 'Which name' } })).nodes[1].values, { 'Short Title': 'Which name', 'answer text': ' Mine ' }, 'the typed text stays');
+  assert.deepStrictEqual(errors, []);
+  const failed = 'What the action is queued on was not changed';
+  await refusedWith({ type: 'changeSelected', id: 'a2', value: { 'Short Title': 'Which door' } }, `${failed}: what was picked does not stand open any more.`);
+  await refusedWith({ type: 'changeSelected', id: 'a1', value: { 'Short Title': 'Which name' } }, `${failed}: what was picked does not stand open any more.`);
+  await refusedWith({ type: 'changeSelected', id: 'a3', value: { 'Short Title': 'Which name' } }, `${failed}: the action is not waiting any more.`);
+  await refusedWith({ type: 'changeSelected', id: 'z9', value }, `${failed}: the action is no longer in the queue.`);
+});
+
+test('an action on the idea its mission was made of is put on what stands on that idea', async () => {
+  keep(laid('a1', { a1: { subject: { ...ON_ALPHA, idea: BETA }, run: recipe('discuss-in-mission-idea-context-on-decision', 'opus high'), values: { 'Decision Identifier': 'Gone', 'idea input': 'x' } } }));
+  await sent({ type: 'ready' });
+  assert.deepStrictEqual(settingsOf('a1').Decision.change?.choices.map(({ label, chosen }) => [label, chosen]), [['Gone', true], ['Page order', undefined]]);
+  assert.strictEqual((await sent({ type: 'changeSelected', id: 'a1', value: { 'Decision Identifier': 'Page order' } })).nodes[0].values['Decision Identifier'], 'Page order');
+});
+
+test("a waiting node's text is opened in the input panel from its settings and kept exactly as typed, a panel closed or a node started meanwhile changing nothing", async () => {
+  const text = ' On disk,\n\n  "always"\n';
+  const start = laid('a1 a2', { a1: { subject: ON_ALPHA, values: { 'Short Title': 'Which name', 'answer text': text } } });
+  keep(start);
+  const { nodes } = await sent({ type: 'editText', id: 'a1' }, [], [`${text}twice `]);
+  assert.deepStrictEqual([inputs, opened.map((each) => each.start)], [['Gurita: Answer'], [text]]);
+  assert.deepStrictEqual(nodes, [{ ...start.nodes[0], values: { 'Short Title': 'Which name', 'answer text': `${text}twice ` } }, start.nodes[1]]);
+  assert.deepStrictEqual([settingsOf('a1').Text, errors], [{ text: `${text}twice `, edits: true }, []]);
+  const before = queueNow();
+  assert.deepStrictEqual([await sent({ type: 'editText', id: 'a1' }), inputs.length, errors], [before, 1, []]);
+  const started = { ...before, nodes: before.nodes.map((node) => ({ ...node, state: 'running' as const })) };
+  whileTyping = () => keep(started);
+  assert.deepStrictEqual(await sent({ type: 'editText', id: 'a1' }, [], ['late']), started);
+  whileTyping = undefined;
+  assert.deepStrictEqual(errors, ['The text was not changed: the action is not waiting any more.']);
+  await refusedWith({ type: 'editText', id: 'a1' }, 'The text was not changed: the action is not waiting any more.');
+  assert.deepStrictEqual(inputs, [], 'one that started is asked for no text');
+  await refusedWith({ type: 'editText', id: 'z9' }, 'The text was not changed: the action is no longer in the queue.');
 });
 
 test('what a node did not record is copied, used for a new action in its place, and kept until it is dismissed', async () => {

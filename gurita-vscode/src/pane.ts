@@ -3600,7 +3600,8 @@ function nonce(): string {
  * its canvas beneath one row of controls, the canvas cutting off what stands outside it and never
  * scrolling, since its page script alone moves the surface in it; a node's font, its five lines, and its controls are
  * set in px, as its size is by that script, so that all of it grows with the zoom alone, and a node's
- * and a line's colour follows from its state, what is dimmed only fading.
+ * and a line's colour follows from its state, what is dimmed only fading. A clicked node's settings stand
+ * beside the canvas in an area scrolling by itself, which takes its room from the canvas.
  */
 export function pageShell(webview: vscode.Webview, scripts: vscode.Uri[], title: string, carried: { mission?: string; idea?: string } = {}): string {
   const token = nonce();
@@ -3890,7 +3891,8 @@ export function pageShell(webview: vscode.Webview, scripts: vscode.Uri[], title:
   .queue-status.paused { color: var(--vscode-editorWarning-foreground); }
   button.queue-clear-done[aria-disabled="true"] { opacity: 0.5; cursor: default; }
   .queue-empty { margin: 1em; color: var(--vscode-descriptionForeground); }
-  .canvas { position: relative; flex: 1 1 0; min-height: 0; overflow: clip; touch-action: none; user-select: none; cursor: grab; }
+  .queue-body { flex: 1 1 0; min-height: 0; display: flex; }
+  .canvas { position: relative; flex: 1 1 0; min-width: 0; overflow: clip; touch-action: none; user-select: none; cursor: grab; }
   .canvas.panning, .canvas.dragging { cursor: grabbing; }
   .canvas.drawing { cursor: crosshair; }
   .canvas-surface { position: absolute; left: 0; top: 0; width: 0; height: 0; transform-origin: 0 0; }
@@ -3933,11 +3935,28 @@ export function pageShell(webview: vscode.Webview, scripts: vscode.Uri[], title:
   .canvas-node.notRecorded { border-style: dashed; border-color: var(--vscode-editorWarning-foreground); }
   .canvas-node.notRecorded .canvas-node-state { color: var(--vscode-editorWarning-foreground); font-weight: 600; }
   .canvas-node.selected { outline: 1px solid var(--vscode-foreground); outline-offset: 3px; }
+  .canvas-node.shown { outline: 3px double var(--vscode-foreground); outline-offset: 3px; }
   .canvas-node.target { outline: 2px dashed var(--vscode-foreground); outline-offset: 3px; }
   .canvas.dragging .canvas-node.selected { z-index: 1; }
   .canvas-node:focus-visible { outline: 2px solid var(--vscode-focusBorder); outline-offset: 3px; }
   .canvas-node.dimmed, .canvas-line.dimmed, .canvas-control.dimmed { opacity: 0.3; }
   .canvas-line.dimmed.to-cut, .canvas-control.cutLine:hover { opacity: 1; }
+  .canvas-settings { flex: none; box-sizing: border-box; width: 24em; max-width: 50%; overflow-y: auto; padding: 0.8em 1em; border-left: 1px solid var(--vscode-panel-border); }
+  .canvas-settings:focus-visible { outline: 1px solid var(--vscode-focusBorder); outline-offset: -1px; }
+  .canvas-settings-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 0.8em; }
+  .canvas-settings h2 { margin: 0; font-size: 1.2em; overflow-wrap: anywhere; }
+  .canvas-settings-close { flex: none; padding: 0 0.4em; font: inherit; color: inherit; background: none; border: none; cursor: pointer; }
+  .canvas-settings-close:hover { background: var(--vscode-toolbar-hoverBackground); }
+  .canvas-settings-close:focus-visible, .canvas-settings-choice:focus-visible { outline: 1px solid var(--vscode-focusBorder); }
+  .canvas-settings dl { margin: 0.6em 0 0; }
+  .canvas-settings dt { margin-top: 0.8em; font-size: 0.9em; color: var(--vscode-descriptionForeground); }
+  .canvas-settings dd { margin: 0.2em 0 0; }
+  .canvas-settings p { margin: 0; }
+  .canvas-settings-text { white-space: pre-wrap; overflow-wrap: anywhere; }
+  .canvas-settings-text.code { font-family: var(--vscode-editor-font-family); font-size: 0.9em; }
+  .canvas-settings-note { font-style: italic; color: var(--vscode-descriptionForeground); }
+  .canvas-settings-choice { box-sizing: border-box; width: 100%; padding: 0.2em; font: inherit; color: var(--vscode-dropdown-foreground); background: var(--vscode-dropdown-background); border: 1px solid var(--vscode-dropdown-border, var(--vscode-foreground)); }
+  .canvas-settings button.control { margin-top: 0.4em; }
   button.link { background: none; border: none; padding: 0; color: var(--vscode-textLink-foreground); cursor: pointer; font: inherit; text-decoration: underline; }
 </style>
 </head>

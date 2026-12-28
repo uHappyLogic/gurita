@@ -1,8 +1,8 @@
-// What the user is asked as a node of the canvas is changed: the variant a waiting one runs, picked from
-// those the queue offers for its recipe now, its typed text, edited in the input panel opened on the text
-// it holds, and the other node a wait on is to be set or taken away, picked from a list naming each
-// node's mission or idea beside it. All of it works by keyboard. Whether a stopped node can be run again
-// in the variant it holds is told here too, with nothing asked. As in `queueAdding.ts`, nothing here
+// What the user is asked as a node of the canvas is changed: its typed text, edited in the input panel
+// opened on the text it holds, and the other node a wait on is to be set or taken away, picked from a list
+// naming each node's mission or idea beside it. All of it works by keyboard. Whether a waiting node can
+// run in a variant picked in its settings, and whether a stopped one can be run again in the variant it
+// holds, is told here too, with nothing asked. As in `queueAdding.ts`, nothing here
 // changes the queue: the change is made on the queue as it stands once all was given. A pick dismissed or
 // a panel closed changes nothing.
 
@@ -14,8 +14,8 @@ import { actionName, subjectName, subjectOf, typedName } from './canvasWords';
 import { goneAhead } from './canvasWork';
 import { readRecipeList } from './pane';
 import { recipeAction } from './queueActions';
-import { Choice, askText, pick, pickVariant, refuse } from './queueAdding';
-import { offeredVariants, queueRefusal } from './queueVariants';
+import { Choice, askText, pick } from './queueAdding';
+import { queueRefusal } from './queueVariants';
 
 /** The entry of a wait on a node removed since, what stands beside each node waited for now, and what is told when there is none to pick. */
 export const REMOVED_NODE = 'An action no longer in the queue';
@@ -24,24 +24,14 @@ export const NOTHING_TO_WAIT_FOR = 'The queue holds no other action still to be 
 
 const STATE_WORDS: Readonly<Record<ActionState, string>> = { waiting: 'Waiting', running: 'Running', done: 'Done', stopped: 'Stopped', skipped: 'Skipped', notRecorded: 'Not recorded' };
 
-/** Asks which variant `node` runs from now on, and gives back its name, or undefined where nothing is to change. */
-export async function askOtherVariant(context: vscode.ExtensionContext, queue: CanvasQueue, node: CanvasNode): Promise<string | undefined> {
-  const { run } = node;
-  if (run.kind !== 'recipe') {
-    return undefined;
-  }
+/** Why the waiting `node` cannot run its recipe in the variant named `name` from now on, in words for the user, or undefined where it can. */
+export function variantRefusal(context: vscode.ExtensionContext, { run }: Pick<CanvasNode, 'run'>, name: string): string | undefined {
   const read = readRecipeList(context);
   if (read.state === 'failed') {
-    return refuse(`The variants could not be read: ${read.cause}`);
+    return `the variants could not be read. ${read.cause}`;
   }
-  const name = actionName(run);
-  const offered = offeredVariants(recipeAction(read.recipes, run.recipe)?.variants ?? [], read.disabled);
-  if (offered.every((variant) => variant.name === run.variant)) {
-    void vscode.window.showInformationMessage(`${name} has no other variant to be queued in.`);
-    return undefined;
-  }
-  const variant = await pickVariant(`Variant of ${nodeName(queue, node)}`, name, offered, read.disabled, run.variant, 'Kept now');
-  return variant?.name === run.variant ? undefined : variant?.name;
+  const variant = run.kind === 'recipe' ? recipeAction(read.recipes, run.recipe)?.variants.find((each) => each.name === name) : undefined;
+  return variant === undefined ? 'the action has no such variant any more.' : queueRefusal(actionName(run), variant, read.disabled);
 }
 
 /**

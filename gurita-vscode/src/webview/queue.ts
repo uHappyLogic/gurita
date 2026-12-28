@@ -26,6 +26,16 @@
 // nothing. A line to a waiting node has a `✕` at its middle that cuts it. The page draws or takes away no
 // line of its own: the next canvas posted tells which ones stand.
 //
+// A click on a node, a press that moves nothing, opens the settings area at the canvas's side, and so does
+// Enter on a node, which has the focus go on into it. It shows the node's state and every field posted of
+// what the node holds, and stays open from node to node until its `✕` or Escape closes it or its node is gone. It stands beside the
+// frame, which gives up the room, so that it covers no node. What can be picked in place of a waiting
+// node's variant, or of what it is queued on, is picked there in a select, and a button has the typed text
+// opened in the input panel; the page changes nothing by itself, a select going back to what the node holds
+// until the next canvas posted tells otherwise. The area is drawn anew only once something it shows has
+// changed, so that no other redraw closes a select standing open in it. Which node it shows is saved with
+// `setState`, since the input panel hides the page, which is then loaded anew.
+//
 // The canvas is one surface under a frame that cuts it off. Each node is an element placed on the
 // surface by a transform of its own, and the lines are paths in one SVG layer lying on the same surface,
 // so the one transform of the surface pans and zooms all of them as a whole. Dragging the empty canvas
@@ -55,6 +65,8 @@
 
 interface VsCodeApi {
   postMessage(message: unknown): void;
+  getState(): unknown;
+  setState(state: unknown): void;
 }
 
 declare function acquireVsCodeApi(): VsCodeApi;
@@ -82,6 +94,26 @@ declare function acquireVsCodeApi(): VsCodeApi;
     line?: string;
     started?: number;
     hover: string;
+    told?: string;
+    settings: Field[];
+  }
+
+  /** One entry to pick in a field, `value` going back to the extension as it came. */
+  interface Choice {
+    label: string;
+    group?: string;
+    value: unknown;
+    chosen?: true;
+  }
+
+  /** One thing a node holds, as the settings area shows it. */
+  interface Field {
+    label: string;
+    text: string;
+    code?: true;
+    change?: { asks: string; choices: Choice[] };
+    edits?: true;
+    note?: string;
   }
 
   interface Line {
@@ -131,6 +163,11 @@ declare function acquireVsCodeApi(): VsCodeApi;
   const WAITS_FOR_USER = 'Waiting for you';
   /** The state of a waiting action that is only laid out, told apart from that of one the user has started. */
   const LAID_OUT = 'Not started';
+
+  const SETTINGS = 'Settings';
+  const CLOSE_SETTINGS = 'Close the settings';
+  const EDIT_TEXT = 'Edit text';
+  const NO_TEXT = 'Nothing typed';
 
   /** What a control on a node has posted, beside the node's id. */
   type NodeAsk = 'addBehind' | 'removeNode' | 'startFlow' | 'runAgain' | 'countAsDone' | 'copyText' | 'useAgain' | 'dismissNode' | 'clearSubject' | 'openFinished';
@@ -183,6 +220,12 @@ declare function acquireVsCodeApi(): VsCodeApi;
   const head = element('div', undefined, 'queue-head');
   const frame = element('div', undefined, 'canvas');
   const surface = element('div', undefined, 'canvas-surface');
+  /** What stands beneath the head: the frame and, while it is open, the settings area at its side. */
+  const body = element('div', undefined, 'queue-body');
+  const area = element('aside', undefined, 'canvas-settings');
+  // The focus goes to the area itself as it is opened by a key, and to a control of it from there.
+  area.setAttribute('tabindex', '-1');
+  area.dataset.focus = 'settings';
 
   /** Where the surface's origin stands in the frame, and how large the surface is drawn. */
   let pan: Place = { x: 0, y: 0 };
@@ -208,6 +251,9 @@ declare function acquireVsCodeApi(): VsCodeApi;
   /** The ids of the node pointed at and of the one selected. */
   let pointed: string | undefined;
   let selected: string | undefined;
+  /** The id of the node the settings area shows, undefined while it is closed, and that node as the area was drawn from it, as text to compare. */
+  let shown = savedShown();
+  let shownAs = '';
   /** The `data-focus` of the control pointed at that cuts a line. */
   let pointedCut: string | undefined;
   /** Set while the canvas is drawn anew, when the focus is only given back. */
@@ -226,6 +272,12 @@ declare function acquireVsCodeApi(): VsCodeApi;
       node.className = className;
     }
     return node;
+  }
+
+  /** The id of the node whose settings the page saved as open, before its tab was hidden. */
+  function savedShown(): string | undefined {
+    const saved = vscode.getState() as { shown?: unknown } | null | undefined;
+    return typeof saved?.shown === 'string' ? saved.shown : undefined;
   }
 
   /** The time since `started`, whole seconds since the Unix epoch, by the page's clock. */
@@ -343,9 +395,14 @@ declare function acquireVsCodeApi(): VsCodeApi;
     );
   }
 
+  /** The state of `node` in words. */
+  function stateOf({ state, waitsForUser, laidOut }: CanvasNode): string {
+    return waitsForUser ? WAITS_FOR_USER : laidOut ? LAID_OUT : STATE_WORDS[state];
+  }
+
   /** One node, its five lines standing whether or not it has something for each, with its exit and its controls after them, the one starting its flow among them where `starts` is set. */
   function drawNode(node: CanvasNode, starts: boolean): HTMLElement {
-    const state = node.waitsForUser ? WAITS_FOR_USER : node.laidOut ? LAID_OUT : STATE_WORDS[node.state];
+    const state = stateOf(node);
     const drawn = element('div', undefined, `canvas-node ${node.state}${node.waitsForUser ? ' waits-for-user' : ''}${node.laidOut ? ' laid-out' : ''}`);
     drawn.dataset.node = node.id;
     drawn.dataset.focus = `node-${node.id}`;
@@ -380,6 +437,115 @@ declare function acquireVsCodeApi(): VsCodeApi;
       ...(node.finished ? [nodeControl(node, OPEN_FINISHED, 'openFinished', OPEN_FINISHED_HINT)] : []),
     );
     return drawn;
+  }
+
+  /** The select that has one of `choices` picked for the field `label` of `node`, standing on what the node holds until a canvas posted tells otherwise. */
+  function fieldChoice(node: CanvasNode, label: string, asks: string, choices: readonly Choice[]): HTMLSelectElement {
+    const drawn = element('select', undefined, 'canvas-settings-choice');
+    drawn.dataset.focus = `${asks}-${node.id}`;
+    drawn.setAttribute('aria-label', `${label} of ${node.name} of ${node.title}`);
+    const groups = new Map<string, HTMLOptGroupElement>();
+    choices.forEach((choice, at) => {
+      const option = element('option', choice.label);
+      option.value = String(at);
+      if (choice.group === undefined) {
+        drawn.append(option);
+        return;
+      }
+      let group = groups.get(choice.group);
+      if (group === undefined) {
+        group = element('optgroup');
+        group.setAttribute('label', choice.group);
+        groups.set(choice.group, group);
+        drawn.append(group);
+      }
+      group.append(option);
+    });
+    const held = String(choices.findIndex(({ chosen }) => chosen));
+    drawn.value = held;
+    drawn.addEventListener('change', () => {
+      const { value } = choices[Number(drawn.value)];
+      drawn.value = held;
+      vscode.postMessage({ type: asks, id: node.id, value });
+    });
+    return drawn;
+  }
+
+  /** The name of `field` and what stands for it: its text whole, or the select standing on it, with its button and its note. */
+  function drawField(node: CanvasNode, { label, text, code, change, edits, note }: Field): HTMLElement[] {
+    const value = element('dd');
+    if (change !== undefined) {
+      value.append(fieldChoice(node, label, change.asks, change.choices));
+    } else if (text === '') {
+      value.append(element('p', NO_TEXT, 'canvas-settings-note'));
+    } else {
+      value.append(element('p', text, code ? 'canvas-settings-text code' : 'canvas-settings-text'));
+    }
+    if (edits) {
+      value.append(control(EDIT_TEXT, 'canvas-settings-edit', `editText-${node.id}`, { type: 'editText', id: node.id }));
+    }
+    if (note !== undefined) {
+      value.append(element('p', note, 'canvas-settings-note'));
+    }
+    return [element('dt', label), value];
+  }
+
+  /** Has the settings area show the node it stands open for as posted last, and takes it away with none, or once that node is gone. */
+  function drawSettings(): void {
+    const node = nodes.get(shown ?? '')?.node;
+    if (node === undefined) {
+      if (shown !== undefined) {
+        shown = undefined;
+        vscode.setState({});
+      }
+      area.remove();
+      shownAs = '';
+      return;
+    }
+    // Where the node stands is seen on the canvas, and a drag is to leave the area alone.
+    const as = JSON.stringify({ ...node, place: undefined });
+    if (as !== shownAs) {
+      const scrolled = area.dataset.node === node.id ? area.scrollTop : 0;
+      shownAs = as;
+      area.dataset.node = node.id;
+      area.setAttribute('aria-label', `${SETTINGS} of ${node.name} of ${node.title}`);
+      const close = element('button', '✕', 'canvas-settings-close');
+      close.type = 'button';
+      close.title = CLOSE_SETTINGS;
+      close.dataset.focus = 'close-settings';
+      close.setAttribute('aria-label', CLOSE_SETTINGS);
+      close.addEventListener('click', leaveSettings);
+      const top = element('div', undefined, 'canvas-settings-head');
+      top.append(element('h2', node.name), close);
+      const fields = element('dl');
+      const state: Field = { label: 'State', text: [stateOf(node), node.told].filter((each) => each !== undefined).join(' · ') };
+      fields.append(...[state, ...node.settings].flatMap((field) => drawField(node, field)));
+      area.replaceChildren(top, fields);
+      area.scrollTop = scrolled;
+    }
+    if (area.parentElement === null) {
+      body.append(area);
+    }
+  }
+
+  /** Opens the settings area on the node of the id `id`, or has it go on to that one, and closes it with none. */
+  function showSettings(id: string | undefined): void {
+    const opens = shown === undefined && id !== undefined;
+    shown = id;
+    vscode.setState(id === undefined ? {} : { shown: id });
+    drawSettings();
+    showBroughtOut();
+    if (opens) {
+      // The area has taken room from the frame, the node's own place perhaps.
+      bringIntoView(id);
+    }
+  }
+
+  /** Closes the settings area from within, the focus going back to the node it showed. */
+  function leaveSettings(): void {
+    const node = nodes.get(shown ?? '')?.drawn;
+    showSettings(undefined);
+    node?.focus({ preventScroll: true });
   }
 
   /** The path of a line leading to `to`: from the middle of the right edge of `from` to that of its left edge, or, from no node, a short way ahead of it, with an arrow at its end. */
@@ -497,7 +663,7 @@ declare function acquireVsCodeApi(): VsCodeApi;
   }
 
   /**
-   * Marks the selected node, the waiting one a line being drawn would lead to, and the line whose control
+   * Marks the selected node, the one the settings area shows, the waiting one a line being drawn would lead to, and the line whose control
    * is pointed at, and dims all but the nodes of the idea or mission of the one pointed at, or else
    * selected, with the lines between them; while a line is drawn nothing is dimmed, since it may lead to
    * any node.
@@ -512,6 +678,7 @@ declare function acquireVsCodeApi(): VsCodeApi;
     for (const [id, { drawn }] of nodes) {
       drawn.classList.toggle('dimmed', !belongs(id));
       drawn.classList.toggle('selected', id === selected);
+      drawn.classList.toggle('shown', id === shown);
       drawn.classList.toggle('target', id === target?.id && target.state === 'waiting');
     }
     for (const { line, drawn, cut } of lines) {
@@ -584,9 +751,16 @@ declare function acquireVsCodeApi(): VsCodeApi;
     }
     surface.replaceChildren(layer, ...lines.flatMap(({ cut }) => (cut === undefined ? [] : [cut])), ...[...nodes.values()].map(({ drawn }) => drawn));
     frame.replaceChildren(surface, ...(posted.nodes.length === 0 ? [element('p', EMPTY_LINE, 'queue-empty')] : []));
+    // Ahead of what looks at the frame's size, which it bears on.
+    drawSettings();
     if (!framed && posted.nodes.length > 0) {
       const least = (of: (place: Place) => number): number => Math.min(...posted.nodes.map(({ place }) => of(place)));
       pan = { x: MARGIN - least(({ x }) => x) * zoom, y: MARGIN - least(({ y }) => y) * zoom };
+      if (shown !== undefined) {
+        // The page was loaded anew with the area open.
+        selected = shown;
+        bringIntoView(shown);
+      }
     }
     framed = posted.nodes.length > 0;
     showView();
@@ -678,7 +852,13 @@ declare function acquireVsCodeApi(): VsCodeApi;
       return;
     }
     const place = nodes.get(node.id)?.node.place;
-    if (!moved || place === undefined) {
+    if (place === undefined) {
+      return;
+    }
+    if (!moved) {
+      if (dropped) {
+        showSettings(node.id);
+      }
       return;
     }
     if (dropped) {
@@ -740,7 +920,18 @@ declare function acquireVsCodeApi(): VsCodeApi;
   });
   frame.addEventListener('keydown', (event) => {
     if (event.key === 'Escape') {
+      showSettings(undefined);
       select(undefined);
+    } else if (event.key === 'Enter' && event.target instanceof HTMLElement && event.target.dataset.node !== undefined) {
+      // On a control of the node the key presses that one.
+      event.preventDefault();
+      showSettings(event.target.dataset.node);
+      area.focus({ preventScroll: true });
+    }
+  });
+  area.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape') {
+      leaveSettings();
     }
   });
 
@@ -751,7 +942,8 @@ declare function acquireVsCodeApi(): VsCodeApi;
     if (message?.type === 'queue' && typeof message.queue === 'object' && message.queue !== null) {
       if (canvas === undefined) {
         const page = element('div', undefined, 'queue');
-        page.append(head, frame);
+        body.append(frame);
+        page.append(head, body);
         root.replaceChildren(page);
       }
       draw(message.queue as Canvas, typeof message.show === 'string' ? message.show : undefined);

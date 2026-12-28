@@ -24,26 +24,27 @@
 // node done clears what is done of its idea or mission alone. One whose mission is gone from the live read
 // and stands finished in the project's record opens that finished mission's window; the record is read
 // while the queue's window is open and holds such a node not yet found there, as its page loads and after
-// each re-read (`lookForFinishes`). A line drawn
+// each re-read (`lookForFinishes`). From the settings area the page opens beside the canvas a waiting node
+// is given another variant, checked as one added is, or put on another question, alternative, or decision
+// standing open by then, and its typed text is edited in the input panel. A line drawn
 // on the page from one node to another has the second wait for the first, and one cut there ends that
 // wait. A change is made on the queue as it is stored by then, through `changeCanvas`, so the engine
 // hears of it; one the queue refuses, as a line that would close a circle, is told with its reason and
 // leaves the queue as it was.
 
 import * as vscode from 'vscode';
-import { CanvasChange, NewNode, addNode, clearDone, countAsDone, dismissNode, moveNode, refused, removeNode, runAgain } from './canvasChanges';
+import { CanvasChange, NewNode, addNode, changeSelected, changeText, changeVariant, clearDone, countAsDone, dismissNode, moveNode, refused, removeNode, runAgain } from './canvasChanges';
 import { changeCanvas, onCanvasKept } from './canvasKeeping';
 import { addBehind, addInPlace, cutLine, drawLine, startFlow } from './canvasLines';
-import { PostedCanvas, canvasRefusalText, postedCanvas } from './canvasPosted';
+import { PostedCanvas, canvasRefusalText, holdsValues, postedCanvas } from './canvasPosted';
 import { CanvasNode, CanvasQueue, NodePlace, NodeSubject, storedCanvasQueue } from './canvasQueue';
 import { RunFacts, keptText, subjectName } from './canvasWords';
 import { heldCause } from './canvasWork';
 import { readFinishedMissions } from './finishedMissions';
 import { openFinishedWindow } from './finishedWindow';
-import { onRunningPosted, onSessionRead, onStartingSelection, pageShell, recipeFiles, sessionRead, sessionRoot, startLiveRead, webviewOptions } from './pane';
-import { askAction, askSubject } from './queueAdding';
-import { againRefusal } from './queueArranging';
-import { Recipe, readRecipes } from './recipes';
+import { onRunningPosted, onSessionRead, onStartingSelection, pageShell, readRecipeList, sessionRead, sessionRoot, startLiveRead, webviewOptions } from './pane';
+import { askAction, askSubject, standingValues } from './queueAdding';
+import { againRefusal, askOtherText, variantRefusal } from './queueArranging';
 import { ideaRunNote, missionTaskInFlight, runNotes } from './runs';
 
 /** The view type of the queue's window. */
@@ -70,6 +71,8 @@ type QueuePageMessage = {
   from?: unknown;
   to?: unknown;
   place?: { x?: unknown; y?: unknown } | null;
+  /** What was picked in a node's settings: a variant's name, or selected values by placeholder. */
+  value?: unknown;
 };
 
 /** What the extension posts to the window's page. */
@@ -138,6 +141,10 @@ export function openQueue(context: vscode.ExtensionContext): void {
         void addNew(context);
       } else if (typeof message?.type === 'string' && Object.hasOwn(NODE_ASKS, message.type) && typeof message.id === 'string') {
         void NODE_ASKS[message.type](context, message.id);
+      } else if (message?.type === 'changeVariant' && typeof message.id === 'string' && typeof message.value === 'string') {
+        void changeNodeVariant(context, message.id, message.value);
+      } else if (message?.type === 'changeSelected' && typeof message.id === 'string' && typeof message.value === 'object' && message.value !== null) {
+        void changeNodeSelected(context, message.id, message.value as Record<string, string>);
       } else if (message?.type === 'drawLine' && typeof message.from === 'string' && typeof message.to === 'string') {
         const { from, to } = message;
         void change(context, 'The line was not drawn', (queue) => drawLine(queue, from, to));
@@ -263,6 +270,47 @@ async function runNodeAgain(context: vscode.ExtensionContext, id: string): Promi
   }
 }
 
+/** Has the waiting node of the id `id` run in the variant named `variant`, unless the queue does not take that one, which is told. */
+async function changeNodeVariant(context: vscode.ExtensionContext, id: string, variant: string): Promise<void> {
+  const failed = 'The variant was not changed';
+  const node = storedNode(context, id);
+  const refusal = node?.state === 'waiting' ? variantRefusal(context, node, variant) : undefined;
+  if (refusal === undefined) {
+    await change(context, failed, (queue) => changeVariant(queue, id, variant));
+  } else {
+    tellRefused(context, failed, refusal);
+  }
+}
+
+/** Puts the waiting node of the id `id` on the question, alternative, or decision that `picked` names, unless that one stands open no more, which is told. */
+async function changeNodeSelected(context: vscode.ExtensionContext, id: string, picked: Readonly<Record<string, string>>): Promise<void> {
+  const failed = 'What the action is queued on was not changed';
+  const node = storedNode(context, id);
+  if (node?.state !== 'waiting') {
+    return change(context, failed, () => refused(node === undefined ? 'notHeld' : 'started'));
+  }
+  const standing = standingValues(node);
+  const found = typeof standing === 'string' ? undefined : standing?.find(({ values }) => holdsValues(picked, values));
+  if (found === undefined) {
+    tellRefused(context, failed, typeof standing === 'string' ? standing : 'what was picked does not stand open any more.');
+  } else {
+    await change(context, failed, (queue) => changeSelected(queue, id, found.values, found.says));
+  }
+}
+
+/** Has the typed text of the waiting node of the id `id` edited in the input panel, and keeps it as typed; a panel closed changes nothing. */
+async function editText(context: vscode.ExtensionContext, id: string): Promise<void> {
+  const failed = 'The text was not changed';
+  const node = storedNode(context, id);
+  if (node?.state !== 'waiting') {
+    return change(context, failed, () => refused(node === undefined ? 'notHeld' : 'started'));
+  }
+  const typed = await askOtherText(context, node);
+  if (typed !== undefined) {
+    await change(context, failed, (queue) => changeText(queue, id, typed.name, typed.text));
+  }
+}
+
 /** Has `use` take the text the node of the id `id` did not record, or tells behind `failed` that it stands there no more. */
 async function useKeptText(context: vscode.ExtensionContext, id: string, failed: string, use: (text: string) => PromiseLike<void>): Promise<void> {
   const node = storedNode(context, id);
@@ -304,6 +352,7 @@ const NODE_ASKS: Readonly<Record<string, (context: vscode.ExtensionContext, id: 
   dismissNode: (context, id) => change(context, 'The action was not dismissed', (queue) => dismissNode(queue, id)),
   clearSubject,
   openFinished,
+  editText,
 };
 
 /** Keeps the node of the id `id` at `place`, where it was dropped. The page shows it there already, so where it could not be kept the page is posted what stands. */
@@ -321,7 +370,9 @@ export function postQueue(context: vscode.ExtensionContext, show?: string): void
     return;
   }
   const queue = storedCanvasQueue(context.workspaceState);
-  const message: QueueMessage = { type: 'queue', queue: postedCanvas(queue, { recipes: readRecipesNow(context), run: runOf, held: heldCause, finished: isFinished }), ...(show === undefined ? {} : { show }) };
+  const read = readRecipeList(context);
+  const recipes = read.state === 'read' ? read : { recipes: undefined, disabled: [] };
+  const message: QueueMessage = { type: 'queue', queue: postedCanvas(queue, { ...recipes, run: runOf, held: heldCause, finished: isFinished, standing: standingValues }), ...(show === undefined ? {} : { show }) };
   postedRuns = runsOf(queue);
   // A window closed meanwhile has no page left to answer.
   void Promise.resolve(queuePanel.webview.postMessage(message)).catch(() => undefined);
@@ -355,16 +406,6 @@ async function lookForFinishes(context: vscode.ExtensionContext): Promise<void> 
   if (found.length > 0) {
     found.forEach(({ path }) => finishes.add(path));
     postQueue(context);
-  }
-}
-
-/** The merged recipes read afresh, undefined when they cannot be read. */
-function readRecipesNow(context: vscode.ExtensionContext): Recipe[] | undefined {
-  try {
-    const files = recipeFiles(context);
-    return readRecipes(files.shipped, files.own, files.store, files.project);
-  } catch {
-    return undefined;
   }
 }
 

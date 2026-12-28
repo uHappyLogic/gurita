@@ -9,19 +9,21 @@
 // afterwards, and its text exactly as typed. A variant the queue does not take is refused with the
 // reason, before anything is typed. The text an action not recorded kept can be given for the new one,
 // whose own is then typed in the input panel, opened on it. With a chosen alternative goes what it says
-// (`chosenAlternative`). A pick dismissed or a panel closed adds nothing. Nothing here changes the queue:
+// (`chosenAlternative`). What a node added so could be queued on instead is told here too, for its settings
+// (`standingValues`). A pick dismissed or a panel closed adds nothing. Nothing here changes the queue:
 // what was asked for is put into the queue as it stands by then.
 
 import * as vscode from 'vscode';
 import type { NewNode } from './canvasChanges';
-import { NodeSubject, QueuedAction, QueuedRun, newQueueId } from './canvasQueue';
+import type { StandingValues } from './canvasPosted';
+import { CanvasNode, NodeSubject, QueuedAction, QueuedRun, newQueueId } from './canvasQueue';
 import type { Idea } from './ideas';
 import { askInPanel } from './inputPanel';
 import type { Harness } from './lineValues';
 import { settledRead } from './missionTree';
 import { SessionRead, askValues, readRecipeList, sessionRead } from './pane';
 import { OPTIONAL_PLACEHOLDERS } from './placeholders';
-import { NodeAction, nodeActions } from './queueActions';
+import { NodeAction, actionSubject, nodeActions } from './queueActions';
 import { offeredVariants, queueRefusal } from './queueVariants';
 import { BUTTON_RECIPES, Variant, defaultVariant } from './recipes';
 import {
@@ -157,6 +159,36 @@ function standing({ kind, path, title }: NodeSubject, placeholder: string, value
     detail: text,
     value: id,
   }));
+}
+
+/**
+ * Everything the action of `node` could be queued on as the session's live read stands: each open
+ * question or decision of what it runs on or, where it is queued on an alternative, each alternative
+ * of each of these questions. Told in words where that cannot be read, undefined for an action
+ * queued on none of these or on a mission not made yet.
+ */
+export function standingValues({ subject, run, values }: Pick<CanvasNode, 'subject' | 'run' | 'values'>): StandingValues[] | string | undefined {
+  const on = actionSubject(subject, run);
+  const name = ['Short Title', 'Decision Identifier'].find((each) => Object.hasOwn(values, each));
+  if (on === undefined || name === undefined) {
+    return undefined;
+  }
+  const of = { ...on, title: subject.title.trim() === '' ? on.path : subject.title };
+  const first = standing(of, name, {});
+  if (typeof first === 'string' || !Object.hasOwn(values, 'Alternative Id')) {
+    return typeof first === 'string' ? first : first.map(({ value }) => ({ values: { [name]: value } }));
+  }
+  return first.flatMap(({ value }) => {
+    const alternatives = standing(of, 'Alternative Id', { [name]: value });
+    return typeof alternatives === 'string'
+      ? []
+      : alternatives.map(({ value: id, detail, description }) => ({
+          values: { [name]: value, 'Alternative Id': id },
+          // One saying nothing is noted as saying nothing, an empty note being none the stored queue takes.
+          ...(detail === undefined || detail === '' ? {} : { says: detail }),
+          ...(description === undefined ? {} : { recommended: true }),
+        }));
+  });
 }
 
 /** What each value picked from the mission or the idea is called to the user. */

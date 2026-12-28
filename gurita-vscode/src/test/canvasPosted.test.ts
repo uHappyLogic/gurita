@@ -4,7 +4,7 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { CanvasChange, addNode, changeSelected, changeText, changeVariant, clearDone, countAsDone, dismissNode, moveNode, removeNode } from '../canvasChanges';
 import { cutLine, drawLine, startFlow } from '../canvasLines';
-import { CanvasFacts, PostedNode, canvasRefusalText, postedCanvas } from '../canvasPosted';
+import { CanvasFacts, NOT_OFFERED, NOT_OPEN, PostedNode, StandingValues, canvasRefusalText, postedCanvas } from '../canvasPosted';
 import { ACTION_STATES, CanvasNode, CanvasQueue } from '../canvasQueue';
 import { SUBJECT_LENGTH } from '../canvasWords';
 import { parseShippedRecipes } from '../recipes';
@@ -16,7 +16,7 @@ const LINES = ['claude -p "/gurita:review-mission-requirements --mission <path>"
 
 const RECIPES = parseShippedRecipes(['## Recipes', '', '### Review requirements', '', '#### quick', '', '```', ...LINES, '```', ''].join('\n'), 'recipes.md');
 
-const FACTS: CanvasFacts = { recipes: RECIPES, run: () => undefined, held: () => undefined, finished: () => false };
+const FACTS: CanvasFacts = { recipes: RECIPES, run: () => undefined, held: () => undefined, finished: () => false, disabled: [], standing: () => undefined };
 
 const REVIEW: CanvasNode['run'] = { kind: 'recipe', recipe: 'Review requirements', variant: 'quick' };
 
@@ -54,7 +54,90 @@ test('a node is posted with its place, its idea or mission, its name, its state,
     subject: 'B: Which cache',
     line: 'quick',
     hover: ['Review requirements\nMission a\nQuestion: Which cache\nAlternative: B', ['Variant: quick', ...LINES].join('\n')].join('\n\n'),
+    settings: [
+      { label: 'Mission', text: 'Mission a\nmission_a/' },
+      { label: 'Variant', text: 'quick' },
+      { label: 'Runs', text: LINES.join('\n'), code: true },
+      { label: 'Question', text: 'Which cache' },
+      { label: 'Alternative', text: 'B' },
+    ],
   });
+});
+
+/** The fields of the settings of the node of the short form `text` with `changes`, by their labels. */
+function fieldsOf(text: string, changes: Partial<CanvasNode> = {}, facts: CanvasFacts = FACTS) {
+  return Object.fromEntries(posted(text, changes, facts).settings.map(({ label, ...field }) => [label, field]));
+}
+
+test('the settings of a node hold everything it holds, whole, in every state, and only those of a waiting one can be changed', () => {
+  const text = ` First  line\n\n${'long '.repeat(40)}end`;
+  const says = 'On disk. '.repeat(20);
+  const changes: Partial<CanvasNode> = {
+    subject: { kind: 'mission', path: 'mission_a/', title: '', idea: 'ideas/a/' },
+    run: { kind: 'recipe', recipe: 'answer-open-question', variant: 'quick' },
+    values: { 'Short Title': 'Which cache', 'answer text': text },
+    alternative: says,
+  };
+  const standing = () => [{ values: { 'Short Title': 'Which cache' } }, { values: { 'Short Title': 'Which name' } }];
+  for (const state of ACTION_STATES) {
+    const fields = fieldsOf(`a1:${state}`, { ...changes, ranIn: 'other' }, { ...FACTS, standing });
+    assert.deepStrictEqual(Object.entries(fields).map(([label, field]) => [label, field.text]), [
+      ['Mission', 'mission_a/'],
+      ['Made of the idea', 'ideas/a/'],
+      ['Recipe', 'answer-open-question'],
+      ['Variant', 'quick'],
+      ['Ran in', 'other'],
+      ['Runs', 'The recipes hold no such variant now.'],
+      ['Question', 'Which cache'],
+      ['What it says', says],
+      ['Text', text],
+    ], state);
+    assert.strictEqual(Object.values(fields).some(({ change, edits, note }) => change !== undefined || edits !== undefined || note !== undefined), state === 'waiting', state);
+  }
+  assert.strictEqual(fieldsOf('a1', { values: { note: '' } }).Text.text, '', 'a text left empty can be edited too');
+  assert.deepStrictEqual(Object.keys(fieldsOf('a1', { run: { kind: 'autoAssign' } })), ['Mission'], 'Auto-assign has no variant');
+  assert.strictEqual(posted('a1:stopped', { note: 'Cut off' }).told, 'Cut off');
+  assert.strictEqual(posted('a1').told, undefined);
+  assert.strictEqual(posted('a1', {}, { ...FACTS, held: () => 'Its mission was removed' }).told, 'Its mission was removed');
+});
+
+test('the settings of a waiting node tell what it waits for and what it comes after', () => {
+  const settings = (of: string, id: string) => Object.fromEntries(nodesOf(of)[id].settings.map(({ label, text }) => [label, text]));
+  const waits = settings('a1:done b1:running a2>a1,b1,z9', 'a2');
+  assert.deepStrictEqual([waits['Waits for'], waits['Comes after']], ['the running Recipe b1 of Mission b\nan action no longer in the queue', 'Recipe a1 of Mission a']);
+  const over = settings('a1:done a2:done>a1', 'a2');
+  assert.deepStrictEqual([over['Waits for'], over['Comes after']], [undefined, 'Recipe a1 of Mission a']);
+});
+
+test('the variants the queue offers for the recipe now can be picked, those for Claude Desktop and on a disabled harness left out, and a kept one that is none of them is said to be', () => {
+  const recipes = parseShippedRecipes(['## Recipes', '', '### Review requirements', '', ...[['quick', LINES[0]], ['codex', "codex exec '$gurita:review-mission-requirements --mission <path>'"], ['desk', 'claude-desktop "/gurita:review-mission-requirements --mission <path>"; # interactive']].flatMap(([name, line]) => [`#### ${name}`, '', '```', line, '```', ''])].join('\n'), 'recipes.md');
+  const facts = { ...FACTS, recipes };
+  assert.deepStrictEqual(fieldsOf('a1', {}, facts).Variant, { text: 'quick', change: { asks: 'changeVariant', choices: [{ label: 'quick', value: 'quick', chosen: true }, { label: 'codex', value: 'codex' }] } });
+  assert.deepStrictEqual(fieldsOf('a1', {}, { ...facts, disabled: ['codex'] }).Variant, { text: 'quick' }, 'with nothing else to pick it is only shown');
+  const gone = fieldsOf('a1', { run: { ...REVIEW, variant: 'gone' } as CanvasNode['run'] }, facts).Variant;
+  assert.deepStrictEqual([gone.note, gone.change?.choices.map(({ label, chosen }) => [label, chosen])], [NOT_OFFERED, [['gone', true], ['quick', undefined], ['codex', undefined]]]);
+  assert.deepStrictEqual(fieldsOf('a1', {}, { ...facts, recipes: undefined }).Variant, { text: 'quick' }, 'recipes that cannot be read offer nothing and blame no variant');
+});
+
+test('what a node is queued on can be picked anew among what stands open, an alternative only together with its question', () => {
+  const at = (title: string, id: string, more: Partial<StandingValues> = {}): StandingValues => ({ values: { 'Short Title': title, 'Alternative Id': id }, ...more });
+  const open = [at('Which cache', 'A1', { says: 'In memory.' }), at('Which cache', 'A2', { says: 'On disk.', recommended: true }), at('Which name', 'A1')];
+  const chosen = { values: { 'Short Title': 'Which cache', 'Alternative Id': 'A2' }, alternative: 'On disk.' };
+  const { Question, Alternative } = fieldsOf('a1', chosen, { ...FACTS, standing: () => open });
+  assert.deepStrictEqual(Question, { text: 'Which cache' });
+  assert.deepStrictEqual(Alternative.change, {
+    asks: 'changeSelected',
+    choices: [
+      { label: 'A1: In memory.', group: 'Which cache', value: open[0].values },
+      { label: 'A2: On disk. (recommended)', group: 'Which cache', value: open[1].values, chosen: true },
+      { label: 'A1', group: 'Which name', value: open[2].values },
+    ],
+  });
+  const gone = fieldsOf('a1', chosen, { ...FACTS, standing: () => [open[2]] }).Alternative;
+  assert.deepStrictEqual([gone.note, gone.change?.choices.map((each) => [each.label, each.group, each.chosen])], [NOT_OPEN, [['A2: On disk.', 'Which cache', true], ['A1', 'Which name', undefined]]]);
+  assert.deepStrictEqual(fieldsOf('a1', chosen, { ...FACTS, standing: () => [] }).Alternative, { text: 'A2', note: NOT_OPEN });
+  assert.deepStrictEqual(fieldsOf('a1', chosen, { ...FACTS, standing: () => 'It could not be read.' }).Alternative, { text: 'A2', note: 'It could not be read.' });
+  assert.deepStrictEqual(fieldsOf('a1', { values: { 'Decision Identifier': 'Page order' } }, { ...FACTS, standing: () => [{ values: { 'Decision Identifier': 'Page order' } }] }).Decision, { text: 'Page order' });
 });
 
 test('nodes are posted in the order they were added in, each in its state, and only a waiting one the user has not started as laid out', () => {

@@ -1,11 +1,5 @@
 # TASKS TODO
 
-## Node Settings Area Beside the Canvas
-
-Open, at a click on a node, an area at the side of the canvas's page that stays open from node to node with the flow still in view and shows everything the node holds; the variant and the selected values of a waiting node are changed in it, while the typed text is only shown there, with a button that opens it in the input panel. The mission needs it because a node is edited on the canvas itself, which withdraws for the canvas the rule that the window has no details area. It is verified by page tests of the area opening, staying open, and following the node clicked, and by the window's tests of each change made from it.
-
----
-
 ## Keyboard Commands on a Focused Node
 
 Make whatever changes what runs and when possible by keyboard alone, through commands on a focused node: a list of the other nodes from which a wait is picked or taken away, with a circle refused as when a line is drawn, and a command that fixes the node's order against another node of its idea or mission, as a line drawn between the two does, while adding, removing, and starting are reached by keyboard too and a node added by keyboard gets its place from the extension. The mission needs it because of the rule in force only the ban on dragging is lifted: the keyboard keeps reaching every arrangement that bears on a run, and only where a node stands is changed by dragging alone. It is verified by page tests that make each change with key presses alone, the focus staying on the node through the redraw.
