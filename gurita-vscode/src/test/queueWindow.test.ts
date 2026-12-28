@@ -140,7 +140,7 @@ const pane = require('../pane') as typeof import('../pane');
 const ideaWindow = require('../ideaWindow') as typeof import('../ideaWindow');
 const missionTree = require('../missionTree') as typeof import('../missionTree');
 const runs = require('../runs') as typeof import('../runs');
-const model = require('../queue') as typeof import('../queue');
+const model = require('../canvasQueue') as typeof import('../canvasQueue');
 Module._load = load;
 
 const PACKAGE = path.join(__dirname, '..', '..');
@@ -168,19 +168,14 @@ const context = {
 } as unknown as import('vscode').ExtensionContext;
 
 const ALPHA = 'mission_alpha/';
-const QUEUE: import('../queue').Queue = {
-  paused: false,
-  rows: [
-    {
-      id: 'row-a',
-      kind: 'mission',
-      path: ALPHA,
-      title: 'Alpha',
-      actions: [
-        { id: 'a1', state: 'running', run: { kind: 'recipe', recipe: 'Complete tasks', variant: 'per-task assignment' }, values: {} },
-        { id: 'a2', state: 'waiting', run: { kind: 'recipe', recipe: 'Finish mission', variant: 'nowhere' }, values: {} },
-      ],
-    },
+const subject = { kind: 'mission', path: ALPHA, title: 'Alpha' } as const;
+/** A queue left paused, so that its opening starts nothing, of a node done, one running, and one only laid out. */
+const QUEUE: import('../canvasQueue').CanvasQueue = {
+  paused: true,
+  nodes: [
+    { id: 'a0', subject, state: 'done', run: { kind: 'autoAssign' }, values: {}, waitsFor: [], place: { x: 0, y: 0 }, released: true },
+    { id: 'a1', subject, state: 'running', run: { kind: 'recipe', recipe: 'Complete tasks', variant: 'per-task assignment' }, values: {}, waitsFor: ['a0'], place: { x: 260, y: 0 }, released: true },
+    { id: 'a2', subject, state: 'waiting', run: { kind: 'recipe', recipe: 'Finish mission', variant: 'nowhere' }, values: {}, waitsFor: ['a1'], place: { x: 520, y: 0 }, released: false },
   ],
 };
 
@@ -196,7 +191,7 @@ async function until(condition: () => boolean, what: string): Promise<void> {
 }
 
 /** The queue `panel`'s page was posted last. */
-function last(panel: StubPanel): import('../queueBoxes').PostedQueue {
+function last(panel: StubPanel): import('../canvasPosted').PostedCanvas {
   const message = panel.posted.at(-1);
   assert.strictEqual(message?.type, 'queue');
   return message.queue;
@@ -222,7 +217,7 @@ test('the manifest offers the Queue command in the Command Palette and as an ico
 });
 
 test('the window never opens by itself: not at activation, at a change of the queue, or after a reload', () => {
-  stored.set(model.QUEUE_KEY, QUEUE);
+  stored.set(model.CANVAS_QUEUE_KEY, QUEUE);
   queueWindow.postQueue(context);
   pane.postRunning();
   assert.deepStrictEqual(panels, []);
@@ -242,41 +237,67 @@ test('the command opens the single window, revealing it while it is open, and it
   assert.deepStrictEqual(scripts, ['/extension/out/webview/text.js', '/extension/out/webview/queue.js']);
   panel.receive?.({ type: 'ready' });
   const posted = last(panel);
-  assert.strictEqual(posted.paused, false);
-  assert.deepStrictEqual(posted.lanes.map((lane) => [lane.title, lane.boxes.map((box) => box.name)]), [['Alpha', ['Complete tasks', 'Finish mission']]]);
-  assert.match(posted.lanes[0].boxes[1].hover, /The recipes hold no such variant now\./, 'the recipes were read');
+  assert.strictEqual(posted.paused, true);
+  assert.deepStrictEqual(posted.nodes.map(({ id, title, name, place }) => [id, title, name, place.x]), [['a0', 'Alpha', 'Auto-assign', 0], ['a1', 'Alpha', 'Complete tasks', 260], ['a2', 'Alpha', 'Finish mission', 520]]);
+  assert.deepStrictEqual(posted.lines.map(({ from, to, progress }) => [from, to, progress]), [['a0', 'a1', 'done'], ['a1', 'a2', 'running']]);
+  assert.match(posted.nodes[2].hover, /The recipes hold no such variant now\./, 'the recipes were read');
 });
 
-test("a running action's box follows its run: its start, and the task in flight as the run reaches it", async () => {
+test("a running node follows its run: its start, and the task in flight as the run reaches it", async () => {
   const [panel] = panels;
-  assert.strictEqual(last(panel).lanes[0].boxes[0].started, undefined, 'no run is going yet');
+  const running = () => last(panel).nodes.find(({ id }) => id === 'a1');
+  assert.strictEqual(running()?.started, undefined, 'no run is going yet');
   const before = Math.floor(Date.now() / 1000);
   assert.ok(runs.startTaskRun(context, home, ALPHA, 'Complete tasks', ['loop'], undefined, 'per-task assignment'));
-  const started = last(panel).lanes[0].boxes[0].started;
+  const started = running()?.started;
   assert.ok(started !== undefined && started >= before, "the run's start is posted at once");
   const { args } = terminals[0];
   fs.writeFileSync(args[args.indexOf('--session-file') + 1], JSON.stringify({ sessions: [{ title: 'Build It', harness: 'claude', session_id: 'one', started: before }] }));
-  await until(() => last(panel).lanes[0].boxes[0].line === 'Build It', 'the task in flight is posted');
+  await until(() => running()?.line === 'Build It', 'the task in flight is posted');
   closeTerminal?.(terminals[0]);
-  assert.strictEqual(last(panel).lanes[0].boxes[0].started, undefined, 'the clock goes with the run');
-  assert.deepStrictEqual(stored.get(model.QUEUE_KEY), QUEUE, 'the rows are no longer marked by a run');
+  assert.strictEqual(running()?.started, undefined, 'the clock goes with the run');
 });
 
 test('the control pauses the whole queue and resumes it in the stored queue, and nothing else in it changes', async () => {
   const [panel] = panels;
-  panel.receive?.({ type: 'setPaused', paused: 'yes' });
-  panel.receive?.({ type: 'setPaused', paused: true });
-  await until(() => last(panel).paused, 'the pause is posted');
-  assert.deepStrictEqual(model.storedQueue(context.workspaceState), { ...QUEUE, paused: true });
-  failing = true;
-  panel.receive?.({ type: 'setPaused', paused: false });
-  await until(() => errors.length > 0, 'the failure is told');
-  failing = false;
-  assert.deepStrictEqual(errors, ['The queue was not resumed: the disk is full']);
-  assert.strictEqual(last(panel).paused, true, 'the window shows what is kept');
+  stored.set(model.CANVAS_QUEUE_KEY, QUEUE);
+  panel.receive?.({ type: 'setPaused', paused: 'no' });
   panel.receive?.({ type: 'setPaused', paused: false });
   await until(() => !last(panel).paused, 'the resumption is posted');
-  assert.deepStrictEqual(model.storedQueue(context.workspaceState), QUEUE);
+  assert.deepStrictEqual(model.storedCanvasQueue(context.workspaceState), { ...QUEUE, paused: false });
+  failing = true;
+  panel.receive?.({ type: 'setPaused', paused: true });
+  await until(() => errors.length > 0, 'the failure is told');
+  failing = false;
+  assert.deepStrictEqual(errors, ['The queue was not paused: the disk is full']);
+  assert.strictEqual(last(panel).paused, false, 'the window shows what is kept');
+  panel.receive?.({ type: 'setPaused', paused: true });
+  await until(() => last(panel).paused, 'the pause is posted');
+  assert.deepStrictEqual(model.storedCanvasQueue(context.workspaceState), QUEUE);
+});
+
+test('the control clears everything done with the lines from it, and with nothing done any more tells so and changes nothing', async () => {
+  const [panel] = panels;
+  assert.strictEqual(last(panel).clearable, true);
+  panel.receive?.({ type: 'clearDone' });
+  await until(() => !last(panel).clearable, 'what is left is posted');
+  const left = model.storedCanvasQueue(context.workspaceState);
+  assert.deepStrictEqual(left.nodes.map(({ id, waitsFor }) => [id, waitsFor]), [['a1', []], ['a2', ['a1']]]);
+  errors.length = 0;
+  const posts = panel.posted.length;
+  panel.receive?.({ type: 'clearDone' });
+  await until(() => errors.length > 0, 'the refusal is told');
+  assert.deepStrictEqual(errors, ['What is done was not cleared: nothing there is done.']);
+  assert.strictEqual(panel.posted.length, posts + 1, 'the page is drawn from what stands');
+  assert.deepStrictEqual(model.storedCanvasQueue(context.workspaceState), left);
+});
+
+test('a change of the queue made anywhere is posted to the open window at once', async () => {
+  const [panel] = panels;
+  const { changeCanvas } = require('../canvasKeeping') as typeof import('../canvasKeeping');
+  const { moveNode } = require('../canvasChanges') as typeof import('../canvasChanges');
+  await changeCanvas(context, 'It was not moved', (queue) => moveNode(queue, 'a2', { x: 7, y: 9 }));
+  assert.deepStrictEqual(last(panel).nodes.find(({ id }) => id === 'a2')?.place, { x: 7, y: 9 });
 });
 
 test('a closed window is posted nothing, and the command opens it afresh', () => {
@@ -284,9 +305,9 @@ test('a closed window is posted nothing, and the command opens it afresh', () =>
   panel.close?.();
   const count = panel.posted.length;
   queueWindow.postQueue(context);
-  panel.receive?.({ type: 'setPaused', paused: true });
+  panel.receive?.({ type: 'setPaused', paused: false });
   assert.strictEqual(panel.posted.length, count);
-  assert.strictEqual(model.storedQueue(context.workspaceState).paused, false);
+  assert.strictEqual(model.storedCanvasQueue(context.workspaceState).paused, true);
   commands.get(queueWindow.QUEUE_COMMAND)?.();
   assert.strictEqual(panels.length, 2);
 });

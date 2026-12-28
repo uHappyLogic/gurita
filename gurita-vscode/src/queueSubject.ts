@@ -16,7 +16,7 @@
 // Whether a review round converged is told by the same document as the round's run left it
 // (`leavesNoQuestion`), and one that cannot be read tells of no convergence.
 //
-// An action on a mission that its row's idea is still to become finds no mission to look at. For it
+// An action on a mission that its node's idea is still to become finds no mission to look at. For it
 // the idea's handover mark is read the same way (`readPromotion`), which names the mission once one
 // was made. This module imports nothing from `vscode`.
 
@@ -26,7 +26,7 @@ import { readFinishedMissions } from './finishedMissions';
 import { IDEA_NAME, readIdeaDocument } from './ideaDocument';
 import { RemovedHandoverRead, readRemovedHandover } from './ideas';
 import { DOCUMENT_NAME, isSameId, readQuestionDocument } from './questions';
-import type { QueueRow, QueuedAction } from './queue';
+import type { NodeSubject, QueuedAction } from './canvasQueue';
 import { recordsOnQuestion } from './queueActions';
 
 /**
@@ -119,13 +119,13 @@ export async function readPromotion(root: string, missionsTool: string, idea: st
   return { state: 'made', mission, ...(title === undefined || title === '-' ? {} : { title }) };
 }
 
-/** What stands now of the mission or the idea of a row, in the project at `root`, `missionsTool` being the plugin's missions tool. */
-export function readSubject(root: string, missionsTool: string, { kind, path: at }: Pick<QueueRow, 'kind' | 'path'>): Promise<SubjectRead> {
+/** What stands now of the mission or the idea of a node, in the project at `root`, `missionsTool` being the plugin's missions tool. */
+export function readSubject(root: string, missionsTool: string, { kind, path: at }: Pick<NodeSubject, 'kind' | 'path'>): Promise<SubjectRead> {
   return kind === 'mission' ? readMission(root, missionsTool, at) : readIdea(root, at);
 }
 
 /** The open questions standing on the mission or the idea now, each its Short Title and the ids of its alternatives, or why they cannot be read. */
-function openQuestions(root: string, { kind, path: at }: Pick<QueueRow, 'kind' | 'path'>): { title: string; alternatives: string[] }[] | string {
+function openQuestions(root: string, { kind, path: at }: Pick<NodeSubject, 'kind' | 'path'>): { title: string; alternatives: string[] }[] | string {
   if (kind === 'mission') {
     const read = readQuestionDocument(path.join(root, at, DOCUMENT_NAME));
     return read.state === 'read'
@@ -151,7 +151,7 @@ export function leavesNoQuestion(root: string, mission: string): boolean {
  * on, on the mission or the idea `subject` in the project at `root`; one that records on none has
  * nothing to look at and stands.
  */
-export function readOpenQuestion(root: string, subject: Pick<QueueRow, 'kind' | 'path'>, { run, values }: Pick<QueuedAction, 'run' | 'values'>): QuestionRead {
+export function readOpenQuestion(root: string, subject: Pick<NodeSubject, 'kind' | 'path'>, { run, values }: Pick<QueuedAction, 'run' | 'values'>): QuestionRead {
   const { 'Short Title': title, 'Alternative Id': alternative } = values;
   if (!recordsOnQuestion(run) || title === undefined) {
     return { state: 'stands' };

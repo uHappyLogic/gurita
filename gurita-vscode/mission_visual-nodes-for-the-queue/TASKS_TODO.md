@@ -1,11 +1,5 @@
 # TASKS TODO
 
-## Canvas in Place of the Lanes
-
-Make the canvas the whole content of the one Gurita Queue panel, opened as before by the queue icon and `gurita.openQueue` and by the user alone: written in the extension itself with no library, it draws each node as an HTML element placed by a transform on one surface that is panned and zoomed as a whole by pointer and wheel handlers in the queue's page script, and the lines as paths in one SVG layer lying on the same surface, node and line coloured by their state alone, each node carrying the title of its idea or mission as a line of its own cut to one line, pointing at or selecting a node bringing out the other nodes of the same idea or mission and dimming the rest, and Pause queue and Clear everything done offered on the page. In the same change the lanes, their boxes, the buttons beneath the boxes, Add a series with its button, its pick lists, and its fixed flow, and every module and test of the row form and its stored value are removed, so that no other view of the queue is kept, while what asks for a mission or an idea, an action, a variant, a text, or a wait stays for the canvas's coming controls. It is verified by the page tests running the compiled page script against `fakePage.ts`, by the window's tests, and by `tsc` compiling the page within the content policy of `pageShell`.
-
----
-
 ## Dragging Nodes on the Canvas
 
 Let a node be dragged anywhere on the canvas by the pointer, its lines following it, and keep the place it is dropped at in the stored queue, so that it stands there again after a redraw, a hidden tab, and a reload. The mission needs it because the user lays a flow out freely, in the manner of n8n, and where a node stands is changed by dragging only: moving a node never changes what runs. It is verified by page tests that drag a node across the surface at more than one zoom and by the window's tests of the place kept.

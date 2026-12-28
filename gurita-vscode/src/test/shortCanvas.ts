@@ -1,5 +1,4 @@
-import { CanvasNode, CanvasQueue } from '../canvasQueue';
-import { ActionState } from '../queue';
+import { ActionState, CanvasNode, CanvasQueue } from '../canvasQueue';
 
 // Canvas queues written short for the tests of their rules: `canvasOf('a1:done b1 a2>a1,b1 a3?')` is
 // four nodes in the order they were added in, three of mission `a` and one of mission `b`, the third

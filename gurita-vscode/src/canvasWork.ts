@@ -1,8 +1,8 @@
-// What the canvas's queue holds back for one mission or idea, as it shows outside the queue's window,
-// in the form `queuedWork.ts` gives it for the rows: the count and the list of the waiting nodes for the
-// side-bar row, and the one line of its page's status area, which names the next node and all it waits
-// for (`canvasWork`). A node only laid out waits as any other, for its flow to be started too. A mission
-// or an idea with no node waiting gives nothing here and shows as if there were no queue.
+// What the canvas's queue holds back for one mission or idea, as it shows outside the queue's window:
+// the count and the list of the waiting nodes for the side-bar row, and the one line of its page's status
+// area, which names the next node and all it waits for (`canvasWork`). A node only laid out waits as any
+// other, for its flow to be started too. A mission or an idea with no node waiting gives nothing here and
+// shows as if there were no queue.
 //
 // The nodes of one idea or mission are told in the order they are to run in, as far as it can be known:
 // no node ahead of one it stands behind, one that is free ahead of one that still waits, one that comes
@@ -19,15 +19,58 @@
 // (`canvasHoldsToTell`).
 //
 // All of it is worked out from the stored queue and from the causes the engine holds nodes for, which
-// stand in `queuedWork.ts`, as do the words shared with the rows. This module imports nothing from
-// `vscode`.
+// stand here, in memory alone (`setHeld`), since the engine finds them again at each look. This module
+// imports nothing from `vscode`.
 
 import { subjectKey } from './canvasDue';
-import { CanvasNode, CanvasQueue, NodeSubject, withNodesTold } from './canvasQueue';
+import { CanvasNode, CanvasQueue, NodeSubject, QueuedAction, countsAsDone, withNodesTold } from './canvasQueue';
 import { behindThese } from './canvasUpkeep';
-import { countsAsDone } from './queue';
-import { rowName, stoppedLine } from './queueBoxes';
-import { QueuedWork, engineHold, named, withState } from './queuedWork';
+import { named, stoppedLine, subjectName } from './canvasWords';
+
+/** The waiting actions of one mission or idea in the words its row and its page tell them in. */
+export interface QueuedWork {
+  /** The slot its row's description closes on, such as `2 queued`. */
+  readonly count: string;
+  /** The lines its row's hover text closes on: how many wait, then each one in its order. */
+  readonly list: readonly string[];
+  /** The line of its page's status area. */
+  readonly line: string;
+}
+
+/**
+ * Why the engine does not start an action whose turn came. With `awaited` set the action only stays
+ * waiting, for another mission's work or for a variant it can be queued in, and starts by itself, so it
+ * does not hold its mission or idea and nobody is told.
+ */
+export interface Hold {
+  readonly cause: string;
+  readonly awaited?: true;
+}
+
+/** Why the engine holds each node whose turn came and that it cannot start for a cause of its own, by the node's id. */
+let heldFor: ReadonlyMap<string, Hold> = new Map();
+
+/** Takes the nodes `holds` names as held, each for its cause, and no other one, and tells whether that changed anything. */
+export function setHeld(holds: ReadonlyMap<string, Hold>): boolean {
+  const same = holds.size === heldFor.size && [...holds].every(([id, { cause, awaited }]) => heldFor.get(id)?.cause === cause && heldFor.get(id)?.awaited === awaited);
+  heldFor = holds;
+  return !same;
+}
+
+/** Why the engine holds the node of the id `id`, or undefined where it does not. */
+export function engineHold(id: string): Hold | undefined {
+  return heldFor.get(id);
+}
+
+/** The cause the engine holds the node of the id `id` for, or undefined where it does not. */
+export function heldCause(id: string): string | undefined {
+  return engineHold(id)?.cause;
+}
+
+/** `name` led by the state of the action it names, where that says more than that it waits too. */
+function withState(name: string, { state }: Pick<QueuedAction, 'state'>): string {
+  return state === 'waiting' ? name : `the ${state} ${name}`;
+}
 
 /** The nodes of `queue` that belong to the idea or mission `subject`, in their turns. */
 function nodesOf({ nodes }: CanvasQueue, subject: Pick<NodeSubject, 'kind' | 'path'>): CanvasNode[] {
@@ -98,7 +141,7 @@ export function waitsOf(queue: CanvasQueue, next: CanvasNode): string[] {
   // A node laid out anywhere ahead is of the same flow, and that flow's start lets it go on.
   const laidOut = [next, ...behindThese(queue, next.waitsFor, true)].some(isLaidOut);
   return [
-    ...[...ahead].map((node) => withState(own.includes(node) ? named(node) : `${named(node)} of ${rowName(node.subject)}`, node)),
+    ...[...ahead].map((node) => withState(own.includes(node) ? named(node) : `${named(node)} of ${subjectName(node.subject)}`, node)),
     ...(goneAhead(queue, next).length === 0 ? [] : ['an action no longer in the queue']),
     ...(laidOut ? ['its flow to be started'] : []),
     ...(queue.paused ? ['the queue to be resumed'] : []),
@@ -176,7 +219,7 @@ export function canvasHoldsToTell(queue: CanvasQueue): { readonly held: readonly
   }
   const held = [...new Set(untold.map(({ subject }) => subjectKey(subject)))].map((key) => {
     const nodes = untold.filter(({ subject }) => subjectKey(subject) === key);
-    return { name: rowName(nodes[0].subject), hold: holdsBy(queue, nodes).join('; ') };
+    return { name: subjectName(nodes[0].subject), hold: holdsBy(queue, nodes).join('; ') };
   });
   return { held, queue: withNodesTold(withNodesTold(queue, (node) => over.has(node), false), (node) => untold.includes(node), true) };
 }

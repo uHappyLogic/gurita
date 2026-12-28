@@ -340,7 +340,6 @@ import {
 import { IdeasRead, missionIdea, readIdeas } from './ideas';
 import { OPTIONAL_PLACEHOLDERS } from './placeholders';
 import { askInPanel } from './inputPanel';
-import type { QueuedRun } from './queue';
 import { queueRefusal } from './queueVariants';
 import { bridgeState, onBridgeState } from './discordBridge';
 import { GatewayState } from './discordGateway';
@@ -420,7 +419,7 @@ import {
   sessionNotReported,
   transcriptNotWritten,
 } from './thinkingWindow';
-import { storedCanvasQueue } from './canvasQueue';
+import { QueuedRun, storedCanvasQueue } from './canvasQueue';
 import { canvasWork } from './canvasWork';
 import { keepColours } from './colours';
 import { keepIcons } from './icons';
@@ -3597,10 +3596,11 @@ function nonce(): string {
  * the promotion saying how many questions stand open takes the warning colour; a question's samples stand apart by a line down each
  * one's left edge, each with its button beneath its text, and the entries of the decisions list are cards one beneath the other, each its
  * identifier, wrapping where it is long, with its button at the right, and its text beneath, a card
- * brought into view stopping clear of the sticky status area. The queue's window sets each row as a
- * bordered lane whose track never wraps and scrolls sideways by itself, its boxes all of one width and
- * height in em, each of a box's four lines one line high and cut with an ellipsis, the mark of a
- * wait taking no pointer, and the small buttons adding an action standing between the boxes.
+ * brought into view stopping clear of the sticky status area. The queue's window fills the whole page with
+ * its canvas beneath one row of controls, the canvas cutting off what stands outside it and never
+ * scrolling, since its page script alone moves the surface in it; a node's font and its five lines are
+ * set in px, as its size is by that script, so that all of it grows with the zoom alone, and a node's
+ * and a line's colour follows from its state, what is dimmed only fading.
  */
 export function pageShell(webview: vscode.Webview, scripts: vscode.Uri[], title: string, carried: { mission?: string; idea?: string } = {}): string {
   const token = nonce();
@@ -3884,46 +3884,40 @@ export function pageShell(webview: vscode.Webview, scripts: vscode.Uri[], title:
   .input-panel textarea.input-value { box-sizing: border-box; width: 100%; min-height: 12em; resize: vertical; padding: 0.4em; font-family: var(--vscode-editor-font-family); font-size: var(--vscode-editor-font-size); color: var(--vscode-input-foreground); background: var(--vscode-input-background); border: 1px solid var(--vscode-input-border, var(--vscode-panel-border)); }
   .input-panel textarea.input-value:focus { outline: 1px solid var(--vscode-focusBorder); outline-offset: -1px; }
   .input-panel .input-refusal { margin: 0; min-height: 1.2em; color: var(--vscode-errorForeground); }
-  .queue-head { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4em 0.8em; margin: 1em 0; }
+  .queue { position: fixed; inset: 0; display: flex; flex-direction: column; }
+  .queue-head { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 0.4em 0.8em; padding: 0.6em 1em; border-bottom: 1px solid var(--vscode-panel-border); }
   .queue-status { color: var(--vscode-descriptionForeground); }
   .queue-status.paused { color: var(--vscode-editorWarning-foreground); }
-  .queue-lane { margin: 0 0 1em; padding: 0.6em 0.8em; border: 1px solid var(--vscode-panel-border); border-radius: 4px; }
-  .queue-lane-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.2em 0.6em; margin: 0 0 0.5em; }
-  .queue-lane-kind, .queue-lane-path { color: var(--vscode-descriptionForeground); }
-  .queue-lane-title { margin: 0; font-size: 1.05em; overflow-wrap: anywhere; }
-  .queue-lane-path { font-family: var(--vscode-editor-font-family); font-size: 0.9em; overflow-wrap: anywhere; }
-  .queue-lane-done { color: var(--vscode-testing-iconPassed, var(--vscode-charts-green)); font-weight: 600; }
-  button.queue-lane-control { flex: none; padding: 0 0.45em; font-size: 0.85em; }
-  .queue-lane-empty { margin: 0; color: var(--vscode-descriptionForeground); }
-  .queue-track { display: flex; flex-wrap: nowrap; align-items: center; margin: 0; padding: 0.2em 0 0.6em; list-style: none; overflow-x: auto; }
-  .queue-track:focus-visible { outline: 1px solid var(--vscode-focusBorder); }
-  .queue-step { flex: none; display: flex; align-items: center; }
-  .queue-step + .queue-step::before { content: '\\2192'; padding: 0 0.5em; opacity: 0.7; }
-  button.queue-add { flex: none; margin-right: 0.4em; padding: 0.1em 0.5em; }
-  .queue-end { flex: none; margin-left: 0.6em; }
-  .queue-end button.queue-add { margin-right: 0; }
-  .queue-changes { display: flex; gap: 0.25em; height: 1.9em; margin-top: 0.3em; font-size: 0.85em; }
-  button.queue-change { flex: none; padding: 0 0.45em; }
-  button.queue-change[aria-disabled="true"], button.queue-clear-done[aria-disabled="true"] { opacity: 0.5; cursor: default; }
-  .queue-box { box-sizing: border-box; flex: none; width: 15em; height: 6.6em; padding: 0.4em 0.7em; line-height: 1.4; border: 1px solid var(--vscode-descriptionForeground); border-left-width: 4px; border-radius: 4px; }
-  .queue-box > div { height: 1.4em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .queue-box-name { font-weight: 600; }
-  .queue-box-subject, .queue-box-line { color: var(--vscode-descriptionForeground); }
-  .queue-clock { font-variant-numeric: tabular-nums; }
-  .queue-box.running { border-color: var(--vscode-focusBorder); }
-  .queue-box.running .queue-box-state { color: var(--vscode-focusBorder); font-weight: 600; }
-  .queue-box.waits-for-user { border-color: var(--vscode-editorWarning-foreground); }
-  .queue-box.waits-for-user .queue-box-state { color: var(--vscode-editorWarning-foreground); }
-  .queue-box.done { border-color: var(--vscode-testing-iconPassed, var(--vscode-charts-green)); }
-  .queue-box.stopped { border-color: var(--vscode-editorWarning-foreground); }
-  .queue-box.stopped .queue-box-state { color: var(--vscode-editorWarning-foreground); font-weight: 600; }
-  .queue-box.skipped { border-style: dashed; }
-  .queue-box.notRecorded { border-style: dashed; border-color: var(--vscode-editorWarning-foreground); }
-  .queue-box.notRecorded .queue-box-state { color: var(--vscode-editorWarning-foreground); font-weight: 600; }
-  .queue-wait { flex: none; display: flex; align-items: center; gap: 0.3em; box-sizing: border-box; width: 11em; margin-right: 0.4em; padding: 0.2em 0.5em; font-size: 0.9em; border-right: 3px solid var(--vscode-editorWarning-foreground); pointer-events: none; user-select: none; }
-  .queue-wait.over { border-right-color: var(--vscode-descriptionForeground); opacity: 0.6; }
-  .queue-wait-arrow { flex: none; font-weight: bold; }
-  .queue-wait-text { min-width: 0; max-height: 5.6em; overflow: hidden; overflow-wrap: anywhere; }
+  button.queue-clear-done[aria-disabled="true"] { opacity: 0.5; cursor: default; }
+  .queue-empty { margin: 1em; color: var(--vscode-descriptionForeground); }
+  .canvas { position: relative; flex: 1 1 0; min-height: 0; overflow: clip; touch-action: none; user-select: none; cursor: grab; }
+  .canvas.panning { cursor: grabbing; }
+  .canvas-surface { position: absolute; left: 0; top: 0; width: 0; height: 0; transform-origin: 0 0; }
+  .canvas-lines { position: absolute; left: 0; top: 0; width: 1px; height: 1px; overflow: visible; pointer-events: none; }
+  .canvas-line { fill: none; stroke: var(--vscode-descriptionForeground); stroke-width: 2px; }
+  .canvas-line.running { stroke: var(--vscode-focusBorder); }
+  .canvas-line.done { stroke: var(--vscode-testing-iconPassed, var(--vscode-charts-green)); }
+  .canvas-line.stopped { stroke: var(--vscode-editorWarning-foreground); }
+  .canvas-line.passedOver { stroke-dasharray: 6 4; }
+  .canvas-line.gone { stroke: var(--vscode-editorWarning-foreground); stroke-dasharray: 6 4; }
+  .canvas-node { position: absolute; left: 0; top: 0; box-sizing: border-box; padding: 5px 10px; font-size: 13px; line-height: 20px; cursor: default; background: var(--vscode-editor-background); border: 1px solid var(--vscode-descriptionForeground); border-left-width: 4px; border-radius: 4px; }
+  .canvas-node > div { height: 20px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .canvas-node-title, .canvas-node-subject, .canvas-node-line { color: var(--vscode-descriptionForeground); }
+  .canvas-node-name { font-weight: 600; }
+  .canvas-node-clock { font-variant-numeric: tabular-nums; }
+  .canvas-node.running { border-color: var(--vscode-focusBorder); }
+  .canvas-node.running .canvas-node-state { color: var(--vscode-focusBorder); font-weight: 600; }
+  .canvas-node.waits-for-user { border-color: var(--vscode-editorWarning-foreground); }
+  .canvas-node.waits-for-user .canvas-node-state { color: var(--vscode-editorWarning-foreground); }
+  .canvas-node.done { border-color: var(--vscode-testing-iconPassed, var(--vscode-charts-green)); }
+  .canvas-node.stopped { border-color: var(--vscode-editorWarning-foreground); }
+  .canvas-node.stopped .canvas-node-state { color: var(--vscode-editorWarning-foreground); font-weight: 600; }
+  .canvas-node.skipped { border-style: dashed; }
+  .canvas-node.notRecorded { border-style: dashed; border-color: var(--vscode-editorWarning-foreground); }
+  .canvas-node.notRecorded .canvas-node-state { color: var(--vscode-editorWarning-foreground); font-weight: 600; }
+  .canvas-node.selected { outline: 1px solid var(--vscode-foreground); outline-offset: 3px; }
+  .canvas-node:focus-visible { outline: 2px solid var(--vscode-focusBorder); outline-offset: 3px; }
+  .canvas-node.dimmed, .canvas-line.dimmed { opacity: 0.3; }
   button.link { background: none; border: none; padding: 0; color: var(--vscode-textLink-foreground); cursor: pointer; font: inherit; text-decoration: underline; }
 </style>
 </head>

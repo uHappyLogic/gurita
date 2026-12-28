@@ -2,8 +2,7 @@ import { test } from 'node:test';
 import * as assert from 'node:assert';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
-import { CANVAS_QUEUE_KEY, CanvasNode, CanvasQueue, EMPTY_CANVAS_QUEUE, keepCanvasQueue, readCanvasQueue, storedCanvasQueue } from '../canvasQueue';
-import { ACTION_STATES, QUEUE_KEY } from '../queue';
+import { ACTION_STATES, CANVAS_QUEUE_KEY, CanvasNode, CanvasQueue, EMPTY_CANVAS_QUEUE, keepCanvasQueue, readCanvasQueue, storedCanvasQueue } from '../canvasQueue';
 
 // The stored form of the canvas's queue: a kept queue read back whole beside the old value, and a
 // stored value not in form read so that what is lost of it can only hold work back.
@@ -47,6 +46,9 @@ const QUEUE: CanvasQueue = {
     { id: 'c1', subject: GAMMA, state: 'waiting', run: { kind: 'autoAssign' }, values: {}, waitsFor: [], place: { x: 480, y: 480 }, released: false },
   ],
 };
+
+/** The key the queue of rows was kept under before the canvas. */
+const OLD_KEY = 'gurita.queue';
 
 /** A `workspaceState` stand-in, keeping what a reload would bring back: the JSON of each value. */
 function storage(initial: Record<string, unknown> = {}) {
@@ -92,13 +94,13 @@ test('a kept queue is read back whole, its nodes in the order they were added in
 
 test('the old value is neither read nor changed, and the canvas starts empty beside it', async () => {
   const old = { paused: false, rows: [{ id: 'r', kind: 'mission', path: 'mission_old/', title: 'Old', actions: [] }] };
-  const kept = storage({ [QUEUE_KEY]: old });
-  assert.notStrictEqual(CANVAS_QUEUE_KEY, QUEUE_KEY);
+  const kept = storage({ [OLD_KEY]: old });
+  assert.notStrictEqual(CANVAS_QUEUE_KEY, OLD_KEY);
   assert.deepStrictEqual(storedCanvasQueue(kept), EMPTY_CANVAS_QUEUE);
   assert.deepStrictEqual(EMPTY_CANVAS_QUEUE, { paused: false, nodes: [] });
   await keepCanvasQueue(kept, QUEUE);
   assert.deepStrictEqual(kept.read, [CANVAS_QUEUE_KEY]);
-  assert.strictEqual(kept.values.get(QUEUE_KEY), JSON.stringify(old));
+  assert.strictEqual(kept.values.get(OLD_KEY), JSON.stringify(old));
 });
 
 test('a value that is no queue holds no node and reads as paused', () => {

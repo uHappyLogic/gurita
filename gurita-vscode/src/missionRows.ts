@@ -17,7 +17,7 @@
 
 import { DocumentNotice, MissionDocuments } from './documents';
 import { LiveMission, holdStatement } from './live';
-import type { QueuedWork } from './queuedWork';
+import type { QueuedWork } from './canvasWork';
 import { MissionWorkflow, WorkflowStep } from './workflow';
 
 /**
@@ -109,7 +109,7 @@ export interface MissionRow {
   label: string;
   /** The step's short name and the two counts with their letters, each slot unread shown as the placeholder, and the count of the queued actions while any wait. */
   description: string;
-  /** The title, the path, the directory it holds, and the five facts spelled out in full, each unread one with its cause, what holds its row of the queue while one does, and the queued actions while any wait. */
+  /** The title, the path, the directory it holds, and the five facts spelled out in full, each unread one with its cause, what holds its actions in the queue while one does, and the queued actions while any wait. */
   tooltip: string;
   /** Whether the mission's run is going. */
   running: boolean;
@@ -117,7 +117,7 @@ export interface MissionRow {
   state: RowState;
 }
 
-/** The line of a row's tooltip naming what holds its row of the queue. */
+/** The line of a row's tooltip naming what holds its actions in the queue. */
 export function heldLine(held: string): string {
   return `Held in the queue: ${held}`;
 }

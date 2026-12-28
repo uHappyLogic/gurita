@@ -25,7 +25,7 @@
 
 import { Idea, IdeaState } from './ideas';
 import { QUESTIONS_MARK, RowState, SLOT_SEPARATOR, UNREAD, heldLine } from './missionRows';
-import type { QueuedWork } from './queuedWork';
+import type { QueuedWork } from './canvasWork';
 import { DISABLED_DESCRIPTION, REFUSED_DESCRIPTION, StartingOffer, variantValues } from './startingRows';
 
 /** What the extension's in-memory note of an idea's runs says of it. */
@@ -47,7 +47,7 @@ export interface IdeaRow {
   label: string;
   /** The idea's state, the open questions' placeholder while they do not read, and the count of the queued actions while any wait. */
   description: string;
-  /** The title, the path, the state, the open questions, the promotion, and the run spelled out, each unread one with its cause, what holds its row of the queue while one does, and the queued actions while any wait. */
+  /** The title, the path, the state, the open questions, the promotion, and the run spelled out, each unread one with its cause, what holds its actions in the queue while one does, and the queued actions while any wait. */
   tooltip: string;
   /** What its icon shows: running, waiting on the user, or idle. */
   state: RowState;

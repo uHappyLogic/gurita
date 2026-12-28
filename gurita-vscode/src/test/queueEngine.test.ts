@@ -149,7 +149,6 @@ const { openQueue } = require('../queueWindow') as typeof import('../queueWindow
 const { openIdeaWindow } = require('../ideaWindow') as typeof import('../ideaWindow');
 const pane = require('../pane') as typeof import('../pane');
 const runs = require('../runs') as typeof import('../runs');
-const model = require('../queue') as typeof import('../queue');
 const canvas = require('../canvasQueue') as typeof import('../canvasQueue');
 const changes = require('../canvasChanges') as typeof import('../canvasChanges');
 const lines = require('../canvasLines') as typeof import('../canvasLines');
@@ -268,7 +267,7 @@ const nodeOf = (id: string): Node | undefined => queue().nodes.find((each) => ea
 /** The state of every node of the stored queue, by id. */
 const states = (): Record<string, string> => Object.fromEntries(queue().nodes.map(({ id, state }) => [id, state]));
 /** Why the engine holds the node of the id `id`, as every view of the queue tells it. */
-const cause = (id: string): string | undefined => (require('../queuedWork') as typeof import('../queuedWork')).engineHold(id)?.cause;
+const cause = (id: string): string | undefined => (require('../canvasWork') as typeof import('../canvasWork')).engineHold(id)?.cause;
 
 /** The nodes of the mission or idea at `at`, none ahead of one of them it waits for, and else in their turns. */
 function inLine(at: string): Node[] {
@@ -975,22 +974,26 @@ test('under a pause an action to run again waits for the queue to be resumed, an
   await until(() => states().a1 === 'running', 'it started behind it');
 });
 
-/** Lays `rows` as the queue of rows, which the queue's window still draws, and has that window draw it. */
-function layRows(...rows: import('../queue').QueueRow[]): void {
-  stored.set(model.QUEUE_KEY, { paused: false, rows });
-  receivers.get('gurita.queue')?.({ type: 'ready' });
-}
-/** A row of the queue's window for the mission at `path`, holding `action` alone. */
-const oldRow = (path: string, title: string, action: import('../queue').QueuedAction): import('../queue').QueueRow => ({ id: `row ${path}`, kind: 'mission', path, title, actions: [action] });
-
-test('the queue of rows kept before the canvas is not read: nothing of it starts or takes in a run, whatever is done to it in its window', async () => {
+test("the window's control pauses the queue and resumes it, which starts what is due", async () => {
   await begin();
-  layRows(oldRow(ALPHA, ALPHA, { id: 'o1', state: 'waiting', run: { kind: 'recipe', recipe: REVIEW[0], variant: REVIEW[1] }, values: {} }));
-  const paused = () => model.storedQueue(context.workspaceState).paused;
-  for (const to of [true, false]) {
-    receivers.get('gurita.queue')?.({ type: 'setPaused', paused: to });
-    await until(() => paused() === to, 'the rows are paused and resumed in their window');
-  }
+  lay(row(ALPHA, act('a1', ...REVIEW)));
+  const press = (paused: boolean) => receivers.get('gurita.queue')?.({ type: 'setPaused', paused });
+  press(true);
+  await calm();
+  assert.deepStrictEqual([queue().paused, terminals.length], [true, 0]);
+  press(false);
+  await until(() => states().a1 === 'running', 'the action started');
+  assert.deepStrictEqual([terminals.length, errors], [1, []]);
+});
+
+test('the queue kept before the canvas is not read: nothing of it starts, shows in the window, or takes in a run', async () => {
+  await begin();
+  const old = { paused: false, rows: [{ id: 'r', kind: 'mission', path: ALPHA, title: ALPHA, actions: [{ id: 'o1', state: 'waiting', run: { kind: 'recipe', recipe: REVIEW[0], variant: REVIEW[1] }, values: {} }] }] };
+  stored.set('gurita.queue', structuredClone(old));
+  receivers.get('gurita.queue')?.({ type: 'ready' });
+  assert.deepStrictEqual((posts.get('gurita.queue') as import('../queueWindow').QueueMessage).queue.nodes, []);
+  setPaused(true);
+  setPaused(false);
   pane.refreshMissions(context);
   await calm();
   assert.strictEqual(terminals.length, 0);
@@ -999,18 +1002,8 @@ test('the queue of rows kept before the canvas is not read: nothing of it starts
   await until(() => runs.runningMissions().length === 0, 'a run by hand ended');
   await calm();
   assert.deepStrictEqual([terminals.length, queue().nodes, notices, errors], [1, [], [], []]);
-  assert.deepStrictEqual(model.storedQueue(context.workspaceState).rows[0].actions.map(({ id, state }) => [id, state]), [['o1', 'waiting']]);
-  stored.delete(model.QUEUE_KEY);
-});
-
-test("a stopped action of the window's rows in a variant the queue does not take is not run again there, told with the reason", async () => {
-  await begin();
-  layRows(oldRow(ALPHA, ALPHA, { id: 'o1', state: 'stopped', run: { kind: 'recipe', recipe: 'discuss-in-mission-context', variant: 'fable high' }, values: { question: 'Why?' } }));
-  receivers.get('gurita.queue')?.({ type: 'changeAction', action: 'o1', change: 'runAgain' });
-  await until(() => errors.length > 0, 'the refusal is told');
-  assert.match(errors[0], /^The action was not run again: .+ cannot be queued in its variant fable high: it holds an interactive line/);
-  assert.strictEqual(model.placeOf(model.storedQueue(context.workspaceState), 'o1')?.action.state, 'stopped');
-  stored.delete(model.QUEUE_KEY);
+  assert.deepStrictEqual(stored.get('gurita.queue'), old);
+  stored.delete('gurita.queue');
 });
 
 test('a run by hand still going once the stopped action holds the row no more is part of the row from then on', async () => {
@@ -1287,10 +1280,6 @@ test("the open pages of a mission and an idea are posted what waits for them at 
   await begin();
 });
 
-const queueWindow = (message: object) => receivers.get('gurita.queue')?.(message);
-/** The lane of `at` as the queue's window, which still draws the rows, was posted it last. */
-const laneOf = (at: string) => (posts.get('gurita.queue') as import('../queueWindow').QueueMessage).queue.lanes.find((each) => each.path === at);
-
 test('a finished node stays until it is cleared, and one that waited for it goes on past the clearing', async () => {
   await begin(row(ALPHA, act('a1', ...REVIEW)), row(BETA, act('b1', ...REVIEW), act('b2', ...FINISH, { waitsFor: 'a1' })));
   await until(() => terminals.length === 2, 'both flows started');
@@ -1308,37 +1297,6 @@ test('a finished node stays until it is cleared, and one that waited for it goes
   assert.deepStrictEqual(states(), { b2: 'running' });
   endRun(BETA);
   await until(() => states().b2 === 'done', 'its end is marked all the same');
-});
-
-test("a row whose mission was removed by its finish keeps its title and path and opens the finished mission's window, one removed without does not", async () => {
-  const [finished, dropped] = ['mission_gamma/', 'mission_delta/'];
-  for (const at of [finished, dropped]) {
-    fs.cpSync(path.join(root, ALPHA), path.join(root, at), { recursive: true });
-    git('add', at);
-    git('commit', '-q', '-m', `Mission-definition: ${at}`);
-  }
-  pane.refreshMissions(context);
-  await begin();
-  const done = (id: string): import('../queue').QueuedAction => ({ id, state: 'done', run: { kind: 'recipe', recipe: FINISH[0], variant: FINISH[1] }, values: {} });
-  layRows(oldRow(finished, 'The noted title', done('g1')), oldRow(dropped, dropped, done('d1')));
-  queueWindow({ type: 'openFinished', row: `row ${finished}` });
-  assert.deepStrictEqual([laneOf(finished)?.finished, receivers.has('gurita.finishedMission')], [false, false], 'a live mission has no such window');
-  git('rm', '-r', '-q', dropped);
-  git('commit', '-q', '-m', 'Drop it');
-  git('rm', '-r', '-q', finished);
-  git('commit', '-q', '-m', `Mission-finish: ${finished}\n\nThe finished title\n\n- It was built.`);
-  pane.refreshMissions(context);
-  await until(() => laneOf(finished)?.finished === true, 'the finish is found');
-  assert.deepStrictEqual([laneOf(finished)?.title, laneOf(finished)?.path, laneOf(finished)?.completed], ['The noted title', finished, true]);
-  assert.strictEqual(laneOf(dropped)?.finished, false);
-  queueWindow({ type: 'openFinished', row: `row ${dropped}` });
-  assert.ok(!receivers.has('gurita.finishedMission'));
-  queueWindow({ type: 'openFinished', row: `row ${finished}` });
-  receivers.get('gurita.finishedMission')?.({ type: 'ready' });
-  await until(() => posts.has('gurita.finishedMission'), 'its window is answered');
-  const { mission } = posts.get('gurita.finishedMission') as import('../finishedWindow').FinishedMessage;
-  assert.deepStrictEqual([mission.path, mission.title, mission.summary.state === 'read' && mission.summary.summary.summary], [finished, 'The noted title', '- It was built.']);
-  stored.delete(model.QUEUE_KEY);
 });
 
 const HANDED_OVER = '# An idea\n\n## Goal\n\nA goal.\n\n## Open questions\n\nHanded over as `mission_made/`.\n';
@@ -1596,7 +1554,7 @@ test('an action on the mission of an idea gone from the tree is passed over wher
 const { QUESTION_GONE, ALTERNATIVE_GONE } = require('../queueSubject') as typeof import('../queueSubject');
 const INPUT = ['discuss-mission-idea-open-question-with-input', 'fable high'] as const;
 
-test('an answer, a chosen alternative, and an input whose question or alternative is gone are passed over as not recorded, their text kept, and the rows go on', async () => {
+test('an answer, a chosen alternative, and an input whose question or alternative is gone are passed over as not recorded, their text kept, and what stands behind goes on', async () => {
   const idea = 'ideas/asking/';
   await begin();
   await define(idea, '# Asking\n\n## Goal\n\nA goal.\n\n## Open questions\n\n### Who reads it\n\nWho?\n');

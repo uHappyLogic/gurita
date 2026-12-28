@@ -1,6 +1,5 @@
 // The queue's engine: what starts the nodes of the canvas's queue as they fall due and marks what
-// became of them. It reads and keeps that queue alone (`canvasQueue.ts`); the rows of `queue.ts`, which
-// the queue's window still draws, are nothing to it, so no action of theirs is ever started.
+// became of them. It reads and keeps that queue alone (`canvasQueue.ts`).
 //
 // Each time something may have made a node due, a change the user made to the queue, the end of a run, a
 // re-read the session's live read keeps, or an edit in the Settings window, it takes the nodes
@@ -90,20 +89,18 @@ import { AUTO_ASSIGN_ACTION } from './autoAssign';
 import { NewNode } from './canvasChanges';
 import { dueNodes, isCanvasQueueDone, subjectKey } from './canvasDue';
 import { changeCanvas, keepCanvas, onCanvasChanged, showHeld } from './canvasKeeping';
-import { CanvasNode, CanvasQueue, NodeSubject, inNodeState, storedCanvasQueue, withNodesTold } from './canvasQueue';
+import { CanvasNode, CanvasQueue, NodeSubject, inNodeState, newQueueId, storedCanvasQueue, withNodesTold } from './canvasQueue';
 import { addBehindRun, goOnAsMission, passOverRounds, stopCutOff, takeHandRun } from './canvasUpkeep';
-import { canvasHeldMessage, canvasHoldsToTell } from './canvasWork';
+import { actionName } from './canvasWords';
+import { Hold, canvasHeldMessage, canvasHoldsToTell } from './canvasWork';
 import { startOnIdea } from './ideaWindow';
 import { readOverlapping } from './live';
 import { ClickBehindRun, missionAutoAssign, onClickBehindRun, onSessionRead, onStartingSelection, queuedPromotion, readRecipeList, runListed, sessionRead, sessionRoot, untilReadSettled } from './pane';
-import { newQueueId } from './queue';
 import { PATH_PLACEHOLDERS, actionKind, actionSubject, doesTaskWork, entersTasks, recipeAction } from './queueActions';
-import { actionName } from './queueBoxes';
 import { chosenAlternative } from './queueAdding';
 import { CONVERGED, leavesNoQuestion, readOpenQuestion, readPromotion, readSubject } from './queueSubject';
 import { variantToStart } from './queueVariants';
 import { openQueue } from './queueWindow';
-import { Hold } from './queuedWork';
 import { BUTTON_RECIPES, ONE_BLOCK_VARIANT, variantEntry } from './recipes';
 import { RunSubject, SubjectRun, SubjectRunEnd, SubjectRunListener, runningIdeas, runningMissions } from './runs';
 import { readGate } from './stops';

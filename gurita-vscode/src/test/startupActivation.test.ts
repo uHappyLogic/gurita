@@ -1,7 +1,6 @@
 import { test } from 'node:test';
 import * as assert from 'node:assert';
 import { CANVAS_QUEUE_KEY, CanvasQueue } from '../canvasQueue';
-import { QUEUE_KEY } from '../queue';
 // Activation at startup against a stub of the `vscode` module standing in for the editor, a fake
 // global `WebSocket` standing in for Discord's Gateway, and an in-memory secret storage and
 // `workspaceState`: the manifest activates the extension in every window through
@@ -132,7 +131,7 @@ interface Stored {
   token?: string;
   queue?: CanvasQueue;
   /** The queue of rows kept before the canvas. */
-  rows?: import('../queue').Queue;
+  rows?: unknown;
   bridge?: Record<string, unknown>;
 }
 
@@ -158,7 +157,7 @@ async function activateWith(stored: Stored, platform: NodeJS.Platform = 'linux',
     state.set(CANVAS_QUEUE_KEY, stored.queue);
   }
   if (stored.rows !== undefined) {
-    state.set(QUEUE_KEY, stored.rows);
+    state.set('gurita.queue', stored.rows);
   }
   const context = {
     subscriptions: [] as { dispose(): unknown }[],
@@ -233,7 +232,7 @@ test('a project not connected starts neither the live read nor a connection at a
 
 test('a queue with nothing due starts no live read at activation, and one with a node due starts it, connected or not', async () => {
   const review = { kind: 'recipe', recipe: 'Review requirements', variant: 'claude' } as const;
-  const queue = (paused: boolean, ...states: import('../queue').ActionState[]): CanvasQueue => ({
+  const queue = (paused: boolean, ...states: import('../canvasQueue').ActionState[]): CanvasQueue => ({
     paused,
     nodes: states.map((state, at) => ({
       id: `a${at}`,
@@ -254,7 +253,7 @@ test('a queue with nothing due starts no live read at activation, and one with a
     ['its flow held by a run cut off', { queue: queue(false, 'running', 'waiting') }, false],
     ['paused', { queue: queue(true, 'done', 'waiting') }, false],
     ['its flow only laid out', { queue: { ...laidOut, nodes: laidOut.nodes.map((node) => ({ ...node, released: false })) } }, false],
-    ['an action due in the rows kept before the canvas alone', { rows }, false],
+    ['an action due in the queue kept before the canvas alone', { rows }, false],
     ['one due', { queue: queue(false, 'done', 'waiting') }, true],
   ] as const) {
     const seen = await activateWith(held);

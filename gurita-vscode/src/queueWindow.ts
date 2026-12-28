@@ -1,46 +1,30 @@
 // The queue's window: one webview panel of its own in the editor area for the whole project, opened
 // by the Queue command, which the Command Palette offers and which the side-bar view's title bar and
 // the editor title bar of every mission's and idea's window run as an icon action beside Settings,
-// and revealed when it is already open. Nothing else opens it: no run, no change of the queue, and
-// no reload does, so its view type has no serializer and a window open before a restart or a window
+// and revealed when it is already open. Nothing else opens it by itself: no run, no change of the queue,
+// and no reload does, so its view type has no serializer and a window open before a restart or a window
 // reload is not restored.
 //
 // Its `webview.html` is set once, to the page shell every window shares with the page script
-// `out/webview/queue.js`, which posts a ready message on every load and draws the queue it is
-// answered with: the one `workspaceState` holds, as `queueBoxes.ts` words it for the page, with the
-// recipes read afresh. The queue is posted again while the window is open by `postQueue`, which each
-// change made in the window has called once it is kept, and after a run's start or end, a re-read of the
-// session's live read, and an edit of the recipes in the Settings window. While an action runs, its
-// run is also looked at every `RUN_POLL_MS`, since nothing tells of a new task in flight. The
-// window's controls pause the whole queue or resume it, and add a row or an action: what is added is
-// asked for first (`queueAdding.ts`), and put into the stored queue as it stands once all was given,
-// a new row with its first action. A series of missions and ideas is added the same way, in one change
-// (`queueSeries.ts`). A waiting action is moved, removed, given another variant or typed
-// text, and has its wait set or taken away from the buttons of its box, what a change needs being
-// asked for first too (`queueArranging.ts`). A stopped action is run again, counted as done, or
-// removed from the buttons of its box, which alone set its row going. The text of an action passed over as
-// not recorded is copied, or used for a new action put where that one stands, from the buttons of its
-// box, until the user dismisses it there. What is done stays where it
-// stands until the user clears one completed row or everything done. A row whose mission is gone
-// from the live read and stands finished in the project's record opens that finished mission's
-// window; the record is read while the queue's window is open and holds such a row not yet found
-// there, as it opens and after each re-read (`lookForFinishes`). A change the queue refuses is told with its reason, the
-// rows and actions that would wait for each other named, and leaves the queue as it was.
+// `out/webview/queue.js`, which posts a ready message on every load and draws the canvas it is answered
+// with: the queue `workspaceState` holds, as `canvasPosted.ts` words it for the page, with the recipes
+// read afresh. The canvas is posted again while the window is open by `postQueue`, after each change of
+// the queue kept, whoever made it, and each change of what its nodes are held for, after a run's start or
+// end, a re-read of the session's live read, and an edit of the recipes in the Settings window. While a
+// node runs, its run is also looked at every `RUN_POLL_MS`, since nothing tells of a new task in flight.
 //
-// The queue drawn and changed here is the one of rows (`queue.ts`), which nothing starts any more: the
-// engine starts the nodes of the canvas's queue alone (`queueEngine.ts`), and what shows outside this
-// window is that queue too (`canvasKeeping.ts`). So a change made here is kept and drawn, and no more.
+// The window's controls pause the whole queue or resume it, and clear everything done. A change is made
+// on the queue as it is stored by then, through `changeCanvas`, so the engine hears of it; one the queue
+// refuses is told with its reason and leaves the queue as it was.
 
 import * as vscode from 'vscode';
-import { readFinishedMissions } from './finishedMissions';
-import { openFinishedWindow } from './finishedWindow';
-import { onRunningPosted, onSessionRead, onStartingSelection, pageShell, recipeFiles, sessionRead, sessionRoot, startLiveRead, webviewOptions } from './pane';
-import { ActionState, Queue, QueuePlace, QueueRow, keepQueue, newQueueId, placeOf, storedQueue } from './queue';
-import { askAction, askRow, askSeries, seriesChange } from './queueAdding';
-import { againRefusal, askOtherText, askOtherVariant, askWait } from './queueArranging';
-import { PostedQueue, RowRunFacts, keptText, postedQueue, refusalText, rowName } from './queueBoxes';
-import { Change, addAction, addRow, changeText, changeVariant, changeWait, clearDone, clearRow, countAsDone, dismissAction, moveAction, removeAction, runAgain } from './queueChanges';
-import { heldCause } from './queuedWork';
+import { CanvasChange, clearDone } from './canvasChanges';
+import { changeCanvas, onCanvasKept } from './canvasKeeping';
+import { PostedCanvas, canvasRefusalText, postedCanvas } from './canvasPosted';
+import { CanvasQueue, NodeSubject, storedCanvasQueue } from './canvasQueue';
+import type { RunFacts } from './canvasWords';
+import { heldCause } from './canvasWork';
+import { onRunningPosted, onSessionRead, onStartingSelection, pageShell, recipeFiles, startLiveRead, webviewOptions } from './pane';
 import { Recipe, readRecipes } from './recipes';
 import { ideaRunNote, missionTaskInFlight, runNotes } from './runs';
 
@@ -56,51 +40,35 @@ export const QUEUE_TITLE = 'Gurita Queue';
 /** The built-in codicon of the window's editor tab, which the Queue command carries too. */
 export const QUEUE_ICON = 'list-ordered';
 
-/** How often, in milliseconds, the runs of the running actions are looked at afresh while the window is open. */
+/** How often, in milliseconds, the runs of the running nodes are looked at afresh while the window is open. */
 export const RUN_POLL_MS = 1000;
 
-/**
- * What the window's page posts; an action is added to the row of the id `row`, before its action of
- * the id `before`, or at its end with none named, `changeAction` makes `change` to the waiting,
- * stopped, or not recorded action of the id `action`, and `clearRow` and `openFinished` are asked for the row of the id `row`.
- */
-type QueuePageMessage = {
-  type?: 'ready' | 'setPaused' | 'addRow' | 'addSeries' | 'addAction' | 'changeAction' | 'clearRow' | 'clearDone' | 'openFinished';
-  paused?: unknown;
-  row?: unknown;
-  before?: unknown;
-  action?: unknown;
-  change?: unknown;
-};
+/** What the window's page posts. */
+type QueuePageMessage = { type?: 'ready' | 'setPaused' | 'clearDone'; paused?: unknown };
 
 /** What the extension posts to the window's page. */
 export interface QueueMessage {
   type: 'queue';
-  queue: PostedQueue;
+  queue: PostedCanvas;
 }
 
 /** The open window's panel, undefined while it is closed. */
 let queuePanel: vscode.WebviewPanel | undefined;
 
-/** The timer looking at the running actions' runs, standing while the window is open and an action runs. */
+/** The timer looking at the running nodes' runs, standing while the window is open and a node runs. */
 let runTimer: ReturnType<typeof setInterval> | undefined;
 
-/** What the runs of the running actions were posted as last, as text to compare. */
+/** What the runs of the running nodes were posted as last, as text to compare. */
 let postedRuns = '';
-
-/** The missions gone from the live read that the project's record was found to hold as finished, by path. */
-const finishes = new Set<string>();
 
 /** Registers the Queue command and what has the open window drawn afresh. */
 export function registerQueueWindow(context: vscode.ExtensionContext): void {
   const redraw = (): void => postQueue(context);
   context.subscriptions.push(
     vscode.commands.registerCommand(QUEUE_COMMAND, () => openQueue(context)),
+    onCanvasKept(redraw),
     onRunningPosted(redraw),
-    onSessionRead(() => {
-      redraw();
-      void lookForFinishes(context);
-    }),
+    onSessionRead(redraw),
     onStartingSelection(redraw),
     { dispose: stopWatching },
   );
@@ -127,24 +95,10 @@ export function openQueue(context: vscode.ExtensionContext): void {
       }
       if (message?.type === 'ready') {
         postQueue(context);
-        void lookForFinishes(context);
       } else if (message?.type === 'setPaused' && typeof message.paused === 'boolean') {
         void setPaused(context, message.paused);
-      } else if (message?.type === 'addRow') {
-        void addNewRow(context);
-      } else if (message?.type === 'addSeries') {
-        void addNewSeries(context);
-      } else if (message?.type === 'addAction') {
-        void addToRow(context, message.row, message.before);
-      } else if (message?.type === 'changeAction') {
-        void changeOne(context, message.action, message.change);
-      } else if (message?.type === 'clearRow' && typeof message.row === 'string') {
-        const row = message.row;
-        void changeQueue(context, 'The row was not cleared', (queue) => clearRow(queue, row), 'it is no longer in the queue.');
       } else if (message?.type === 'clearDone') {
-        void changeQueue(context, 'What is done was not cleared', clearDone);
-      } else if (message?.type === 'openFinished') {
-        openFinished(context, message.row);
+        void change(context, 'What is done was not cleared', clearDone);
       }
     },
     undefined,
@@ -162,157 +116,25 @@ export function openQueue(context: vscode.ExtensionContext): void {
   );
 }
 
+/** What is told of an action to change that the queue no longer holds. */
+const ACTION_GONE = 'the action is no longer in the queue.';
+
 /**
- * Makes `change` to the queue as it is stored now, keeps it, and draws the window from what is then
- * kept. A change refused or a write that fails is told behind `failed`, `gone` standing for what
- * the queue no longer holds.
+ * Makes `changed` to the queue as it is stored now and keeps it, which has the window drawn afresh. A
+ * change refused is told behind `failed`, and the window is drawn from what stands, since its page may
+ * show what is over.
  */
-async function changeQueue(
-  context: vscode.ExtensionContext,
-  failed: string,
-  change: (queue: Queue) => Change,
-  gone = 'its row is no longer in the queue.',
-): Promise<void> {
-  try {
-    const queue = storedQueue(context.workspaceState);
-    const changed = change(queue);
-    if ('refusal' in changed) {
-      throw new Error(refusalText(queue, changed.refusal, gone));
-    }
-    await keepQueue(context.workspaceState, changed.queue);
-  } catch (error) {
-    void vscode.window.showErrorMessage(`${failed}: ${error instanceof Error ? error.message : String(error)}`);
+async function change(context: vscode.ExtensionContext, failed: string, changed: (queue: CanvasQueue) => CanvasChange): Promise<void> {
+  const refusal = await changeCanvas(context, failed, changed);
+  if (refusal !== undefined) {
+    void vscode.window.showErrorMessage(`${failed}: ${canvasRefusalText(storedCanvasQueue(context.workspaceState), refusal, ACTION_GONE)}`);
     postQueue(context);
-    return;
   }
-  postQueue(context);
 }
 
 /** Pauses the whole queue, or resumes it, in the stored queue. */
 function setPaused(context: vscode.ExtensionContext, paused: boolean): Promise<void> {
-  return changeQueue(context, `The queue was not ${paused ? 'paused' : 'resumed'}`, (queue) => ({ queue: { ...queue, paused } }));
-}
-
-/** Asks for a mission or an idea with no row yet and for its first action, and adds the row holding it, or nothing when either pick is dismissed. */
-async function addNewRow(context: vscode.ExtensionContext): Promise<void> {
-  const subject = await askRow(context, storedQueue(context.workspaceState));
-  const added = subject === undefined ? undefined : await askAction(context, subject);
-  if (subject !== undefined && added !== undefined) {
-    await changeQueue(context, 'The row was not added', (queue) => addRow(queue, { id: newQueueId(), ...subject }, added));
-  }
-}
-
-/** Asks for the missions and ideas of a series in their order, and adds to the row of each what the series gives it, all in one change, or nothing when a pick is dismissed. */
-async function addNewSeries(context: vscode.ExtensionContext): Promise<void> {
-  const picked = await askSeries(context, storedQueue(context.workspaceState));
-  if (picked !== undefined) {
-    await changeQueue(context, 'The series was not added', (queue) => seriesChange(context, queue, picked));
-  }
-}
-
-/** Asks for an action and adds it to the row of the id `rowId`, before its action of the id `before`, or at its end where that is no id. */
-async function addToRow(context: vscode.ExtensionContext, rowId: unknown, before: unknown): Promise<void> {
-  const row = storedQueue(context.workspaceState).rows.find((each) => each.id === rowId);
-  const added = row === undefined ? undefined : await askAction(context, { kind: row.kind, path: row.path, title: rowName(row) });
-  if (row !== undefined && added !== undefined) {
-    await changeQueue(context, 'The action was not added', (queue) => addAction(queue, row.id, typeof before === 'string' ? before : undefined, added));
-  }
-}
-
-/** What is told of an action to change that the queue no longer holds. */
-const ACTION_GONE = 'the action is no longer in the queue.';
-
-/** Moves the action of the id `id` by `by` places in its row, from the place it has by then. */
-function move(context: vscode.ExtensionContext, { action: { id } }: QueuePlace, by: 1 | -1): Promise<void> {
-  const moved = (queue: Queue): Change => moveAction(queue, id, (placeOf(queue, id)?.row.actions.findIndex((each) => each.id === id) ?? 0) + by);
-  return changeQueue(context, 'The action was not moved', moved, ACTION_GONE);
-}
-
-/** Takes the action at `place` out of the queue. */
-function remove(context: vscode.ExtensionContext, { action: { id } }: QueuePlace): Promise<void> {
-  return changeQueue(context, 'The action was not removed', (queue) => removeAction(queue, id), ACTION_GONE);
-}
-
-/** The changes a box offers, by the name its page posts, each asking first for what it needs. */
-type BoxActions = Readonly<Record<string, (context: vscode.ExtensionContext, queue: Queue, place: QueuePlace) => Promise<void>>>;
-
-/** Each change a waiting action's box offers. */
-const CHANGES: BoxActions = {
-  earlier: (context, _, place) => move(context, place, -1),
-  later: (context, _, place) => move(context, place, 1),
-  remove: (context, _, place) => remove(context, place),
-  variant: async (context, shown, place) => {
-    const variant = await askOtherVariant(context, shown, place);
-    if (variant !== undefined) {
-      await changeQueue(context, 'The variant was not changed', (queue) => changeVariant(queue, place.action.id, variant), ACTION_GONE);
-    }
-  },
-  text: async (context, _, place) => {
-    const typed = await askOtherText(context, place);
-    if (typed !== undefined) {
-      await changeQueue(context, 'The text was not changed', (queue) => changeText(queue, place.action.id, typed.name, typed.text), ACTION_GONE);
-    }
-  },
-  wait: async (context, shown, place) => {
-    const picked = await askWait(shown, place);
-    if (picked !== undefined) {
-      const gone = 'one of the two actions is no longer in the queue.';
-      await changeQueue(context, 'The wait was not changed', (queue) => changeWait(queue, place.action.id, picked.waitsFor), gone);
-    }
-  },
-};
-
-/** Each choice a stopped action's box offers. */
-const CHOICES: BoxActions = {
-  runAgain: async (context, _, place) => {
-    const failed = 'The action was not run again';
-    const refusal = againRefusal(context, place);
-    if (refusal === undefined) {
-      await changeQueue(context, failed, (queue) => runAgain(queue, place.action.id), ACTION_GONE);
-    } else {
-      void vscode.window.showErrorMessage(`${failed}: ${refusal}`);
-    }
-  },
-  countAsDone: (context, _, { action: { id } }) => changeQueue(context, 'The action was not counted as done', (queue) => countAsDone(queue, id), ACTION_GONE),
-  remove: (context, _, place) => remove(context, place),
-};
-
-/** Each choice the box of an action not recorded offers. */
-const KEPT_CHOICES: BoxActions = {
-  copy: async (_, __, { action }) => {
-    await vscode.env.clipboard.writeText(keptText(action));
-  },
-  useAgain: async (context, _, { row, action }) => {
-    const added = await askAction(context, { kind: row.kind, path: row.path, title: rowName(row) }, keptText(action));
-    if (added !== undefined) {
-      // Ahead of what still waits behind it, as the one not recorded was.
-      await changeQueue(context, 'The action was not added', (queue) => addAction(queue, row.id, action.id, added));
-    }
-  },
-  dismiss: (context, _, { action: { id } }) => changeQueue(context, 'The action was not dismissed', (queue) => dismissAction(queue, id), ACTION_GONE),
-};
-
-/** What the box of an action in each state offers, by that state; one in any other offers nothing. */
-const OFFERED: Readonly<Partial<Record<ActionState, BoxActions>>> = { waiting: CHANGES, stopped: CHOICES, notRecorded: KEPT_CHOICES };
-
-/**
- * Makes the change named `change` to the action of the id `id`; one gone, or whose state offers that
- * change no more since the page was drawn, is told, and nothing is asked for it.
- */
-async function changeOne(context: vscode.ExtensionContext, id: unknown, change: unknown): Promise<void> {
-  if (typeof id !== 'string' || typeof change !== 'string' || !Object.values(OFFERED).some((each) => Object.hasOwn(each, change))) {
-    return;
-  }
-  const queue = storedQueue(context.workspaceState);
-  const place = placeOf(queue, id);
-  const offered = (place === undefined ? undefined : OFFERED[place.action.state]) ?? {};
-  if (place !== undefined && Object.hasOwn(offered, change)) {
-    await offered[change](context, queue, place);
-  } else {
-    const past = Object.hasOwn(CHANGES, change) ? 'started' : Object.hasOwn(CHOICES, change) ? 'notStopped' : 'recorded';
-    const refusal: Change = { refusal: { reason: place === undefined ? 'notHeld' : past } };
-    await changeQueue(context, 'The action was not changed', () => refusal, ACTION_GONE);
-  }
+  return change(context, `The queue was not ${paused ? 'paused' : 'resumed'}`, (queue) => ({ queue: { ...queue, paused } }));
 }
 
 /** Posts the queue as it is stored now to its window, while that is open. */
@@ -320,51 +142,12 @@ export function postQueue(context: vscode.ExtensionContext): void {
   if (queuePanel === undefined) {
     return;
   }
-  const queue = storedQueue(context.workspaceState);
-  const message: QueueMessage = { type: 'queue', queue: postedQueue(queue, { recipes: readRecipesNow(context), run: rowRun, finished: isFinished, held: heldCause }) };
+  const queue = storedCanvasQueue(context.workspaceState);
+  const message: QueueMessage = { type: 'queue', queue: postedCanvas(queue, { recipes: readRecipesNow(context), run: runOf, held: heldCause }) };
   postedRuns = runsOf(queue);
   // A window closed meanwhile has no page left to answer.
   void Promise.resolve(queuePanel.webview.postMessage(message)).catch(() => undefined);
   watchRuns(context, queue);
-}
-
-/** Whether `row` stands for a mission the session's live read no longer holds. */
-function isGone({ kind, path }: QueueRow): boolean {
-  const read = sessionRead();
-  return kind === 'mission' && read.state === 'read' && !read.missions.some(({ mission }) => mission.path === path);
-}
-
-/** Whether `row`'s mission was removed by its finish, as far as the project's record was read. */
-function isFinished(row: QueueRow): boolean {
-  return finishes.has(row.path) && isGone(row);
-}
-
-/**
- * Reads the project's record for the finishes of the rows whose mission is gone and not known to be
- * finished, and draws the open window afresh where it holds one; a record that cannot be read is
- * read again after the next re-read.
- */
-async function lookForFinishes(context: vscode.ExtensionContext): Promise<void> {
-  const root = sessionRoot();
-  const sought = storedQueue(context.workspaceState).rows.filter((row) => isGone(row) && !finishes.has(row.path));
-  if (queuePanel === undefined || root === undefined || sought.length === 0) {
-    return;
-  }
-  const read = await readFinishedMissions(root, context.asAbsolutePath('bundled/missions.py'));
-  const found = read.state === 'read' ? sought.filter((row) => read.missions.some(({ path }) => path === row.path)) : [];
-  if (found.length > 0) {
-    found.forEach((row) => finishes.add(row.path));
-    postQueue(context);
-  }
-}
-
-/** Opens the window of the finished mission the row of the id `rowId` stands for, under the title noted for the row. */
-function openFinished(context: vscode.ExtensionContext, rowId: unknown): void {
-  const row = storedQueue(context.workspaceState).rows.find((each) => each.id === rowId);
-  const root = sessionRoot();
-  if (row !== undefined && root !== undefined && isFinished(row)) {
-    openFinishedWindow(context, root, row.path, rowName(row));
-  }
 }
 
 /** The merged recipes read afresh, undefined when they cannot be read. */
@@ -377,8 +160,8 @@ function readRecipesNow(context: vscode.ExtensionContext): Recipe[] | undefined 
   }
 }
 
-/** The run going on the mission or the idea of `row`, undefined while none goes. */
-function rowRun({ kind, path }: QueueRow): RowRunFacts | undefined {
+/** The run going on the mission or the idea `subject`, undefined while none goes. */
+function runOf({ kind, path }: NodeSubject): RunFacts | undefined {
   const ofMission = kind === 'mission' ? runNotes().find((each) => each.mission === path) : undefined;
   const note = kind === 'idea' ? ideaRunNote(path) : ofMission;
   if (note === undefined) {
@@ -388,23 +171,18 @@ function rowRun({ kind, path }: QueueRow): RowRunFacts | undefined {
   return { started: note.started, ...(task === undefined ? {} : { task }), ...(ofMission?.waits === undefined ? {} : { waits: true }) };
 }
 
-/** Whether an action of `row` runs. */
-function runs(row: QueueRow): boolean {
-  return row.actions.some((action) => action.state === 'running');
+/** The runs of `queue`'s running nodes as text to compare. */
+function runsOf({ nodes }: CanvasQueue): string {
+  return JSON.stringify(nodes.filter(({ state }) => state === 'running').map(({ id, subject }) => [id, runOf(subject)]));
 }
 
-/** The runs of `queue`'s running actions as text to compare. */
-function runsOf(queue: Queue): string {
-  return JSON.stringify(queue.rows.filter(runs).map((row) => [row.id, rowRun(row)]));
-}
-
-/** Looks at the running actions' runs every `RUN_POLL_MS` while `queue` holds one, posting the queue again once one changed. */
-function watchRuns(context: vscode.ExtensionContext, queue: Queue): void {
-  if (!queue.rows.some(runs)) {
+/** Looks at the running nodes' runs every `RUN_POLL_MS` while `queue` holds one, posting the queue again once one changed. */
+function watchRuns(context: vscode.ExtensionContext, queue: CanvasQueue): void {
+  if (!queue.nodes.some(({ state }) => state === 'running')) {
     stopWatching();
   } else if (runTimer === undefined) {
     runTimer = setInterval(() => {
-      if (runsOf(storedQueue(context.workspaceState)) !== postedRuns) {
+      if (runsOf(storedCanvasQueue(context.workspaceState)) !== postedRuns) {
         postQueue(context);
       }
     }, RUN_POLL_MS);
@@ -412,7 +190,7 @@ function watchRuns(context: vscode.ExtensionContext, queue: Queue): void {
   }
 }
 
-/** Ends the look at the running actions' runs. */
+/** Ends the look at the running nodes' runs. */
 function stopWatching(): void {
   clearInterval(runTimer);
   runTimer = undefined;

@@ -5,9 +5,8 @@ import * as path from 'node:path';
 import { CanvasChange, addNode, changeSelected, changeText, changeVariant, clearDone, countAsDone, dismissNode, moveNode, removeNode } from '../canvasChanges';
 import { cutLine, drawLine, startFlow } from '../canvasLines';
 import { CanvasFacts, PostedNode, canvasRefusalText, postedCanvas } from '../canvasPosted';
-import { CanvasNode, CanvasQueue } from '../canvasQueue';
-import { ACTION_STATES } from '../queue';
-import { SUBJECT_LENGTH } from '../queueBoxes';
+import { ACTION_STATES, CanvasNode, CanvasQueue } from '../canvasQueue';
+import { SUBJECT_LENGTH } from '../canvasWords';
 import { parseShippedRecipes } from '../recipes';
 import { canvasOf, node } from './shortCanvas';
 

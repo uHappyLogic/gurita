@@ -1,30 +1,30 @@
-// The queue's window's page script. On every load it posts a ready message and draws the queue the
-// extension answers with, and each one posted after it: at the top the control that pauses the
-// whole queue or resumes it, the one that adds a row, the one that adds a series of missions and ideas,
-// for which the extension asks, and the one that clears everything done, beside
-// the line saying whether the queue is paused, and beneath it one lane per row, naming its mission or
-// idea with its path. What is done stays in its place at full size: a lane whose every action is done
-// is marked done and has a button that clears it, as an emptied one has, and one whose mission is
-// finished has a button that opens that mission's window. A lane holds its actions as boxes from left to
-// right in the order they run, with no time scale, on a track of its own that scrolls along its
-// length, by keyboard too. Every box has one fixed shape, whatever it holds: the action's name, its
-// state in words, a running one's saying where a task of it waits for the user, its shortened subject, and the line following the state, a running action's a clock
-// ticking on the page with the task in flight after it; a part an action has nothing for keeps its
-// space, and everything uncut stands in the hover text. Ahead of an action waiting for one of another
-// row stands a mark drawn from that wait, with an arrow towards that row; it is no control and takes
-// no click. An action is added at any place of a lane by a button of its own there, one ahead of each
-// waiting action and one at the lane's end, none standing ahead of an action that has started; the
-// buttons post the place alone, and the extension asks for the rest. Beneath the box of a waiting
-// action stand the buttons that change it: earlier and later in its row, its variant and its typed
-// text where it has them, what it waits for, and its removal. Beneath the box of a stopped one stand
-// the three choices that alone set its row going: run it again, count it as done, or remove it. Beneath
-// the box of one not recorded stand the buttons that copy the text it kept, use it for a new action, and
-// dismiss it, which alone take it out, its lane being neither marked done nor cleared before. An
-// action that runs or is done has none, and nothing on the page can be dragged. A move that is not possible is told by `aria-disabled` alone, so
-// its button keeps the focus when a move takes the action to the end of its row, and where a removed
-// action's button held the focus, its lane takes it, or the control clearing everything done where the
-// lane went too. A redraw keeps the page's and each track's scroll position and the focus. Every value is
-// drawn as text, never as markup, since it comes from the workspace.
+// The queue's window's page script. On every load it posts a ready message and draws the canvas the
+// extension answers with, and each one posted after it. At the top stand the control that pauses the
+// whole queue or resumes it and the one that clears everything done, beside the line saying whether the
+// queue is paused; the canvas takes all the room beneath them.
+//
+// The canvas is one surface under a frame that cuts it off. Each node is an element placed on the
+// surface by a transform of its own, and the lines are paths in one SVG layer lying on the same surface,
+// so the one transform of the surface pans and zooms all of them as a whole. Dragging the empty canvas
+// pans it, and so does the wheel; the wheel with Ctrl or Cmd held, which is also what a pinch on a
+// trackpad gives, zooms about the pointer. The first nodes drawn are brought to the frame's top left
+// corner, and a node reached by keyboard outside the frame is panned into it.
+//
+// Every node has one fixed size, set here since the lines are measured from it, and the same five lines,
+// each cut to one: the title of its idea or mission, the action's name, its state in words, a running
+// one's saying where a task of it waits for the user, its shortened subject, and the line following the
+// state, a running action's a clock ticking on the page with the task in flight after it. A part a node
+// has nothing for keeps its space, and everything uncut stands in the hover text. A node and a line are
+// coloured by their state alone. Which nodes belong to one idea or mission is shown only while one of
+// them is pointed at or selected, by a press or by the keyboard's focus: the rest is dimmed then. A press
+// on the empty canvas and Escape select nothing again.
+//
+// A redraw changes what the frame holds and never the frame, so a pan under way goes on through it, and
+// keeps the pan, the zoom, the selected node, and the focus, which goes to the control clearing what is
+// done where the focused node is gone. All listening is done on the frame, so a node drawn anew needs no
+// listener of its own. Every value is drawn as text, never as markup, since it comes from the workspace,
+// and every style is set through the DOM's own properties, since the page's content policy lets no style
+// attribute through.
 
 interface VsCodeApi {
   postMessage(message: unknown): void;
@@ -35,14 +35,17 @@ declare function acquireVsCodeApi(): VsCodeApi;
 (() => {
   type State = 'waiting' | 'running' | 'done' | 'stopped' | 'skipped' | 'notRecorded';
 
-  interface WaitMark {
-    text: string;
-    direction?: 'above' | 'below';
-    over: boolean;
+  interface Place {
+    x: number;
+    y: number;
   }
 
-  interface Box {
+  interface CanvasNode {
     id: string;
+    place: Place;
+    kind: 'mission' | 'idea';
+    path: string;
+    title: string;
     name: string;
     state: State;
     waitsForUser?: true;
@@ -50,58 +53,70 @@ declare function acquireVsCodeApi(): VsCodeApi;
     line?: string;
     started?: number;
     hover: string;
-    wait?: WaitMark;
-    changes?: { earlier: boolean; later: boolean; variant: boolean; text: boolean };
   }
 
-  interface Lane {
-    id: string;
-    kind: 'mission' | 'idea';
-    title: string;
-    path: string;
-    completed: boolean;
-    clearable: boolean;
-    finished: boolean;
-    boxes: Box[];
+  interface Line {
+    from: string;
+    to: string;
+    progress: 'waiting' | 'running' | 'stopped' | 'done' | 'passedOver' | 'gone';
   }
 
-  interface Queue {
+  interface Canvas {
     paused: boolean;
     clearable: boolean;
-    lanes: Lane[];
+    nodes: CanvasNode[];
+    lines: Line[];
   }
 
   const READING_LINE = 'Reading the queue…';
   const EMPTY_LINE = 'Nothing is queued.';
-  const EMPTY_LANE_LINE = 'No action is queued on it.';
   const PAUSE = 'Pause queue';
   const RESUME = 'Resume queue';
-  const ADD_ROW = 'Add a mission or an idea';
-  const ADD_SERIES = 'Add a series';
-  const ADD_SERIES_TOLD = 'Add several missions and ideas one after another, each with its actions up to Finish mission';
-  const ADD_ACTION = 'Add action';
   const CLEAR_DONE = 'Clear everything done';
-  const CLEAR_ROW = 'Clear row';
-  const OPEN_FINISHED = 'Open finished mission';
-  const RUNS_LINE = 'The queue is running: each action starts once what it waits for is done.';
+  const RUNS_LINE = 'The queue is running: each action of a started flow starts once all it waits for is done.';
   const PAUSED_LINE = 'The queue is paused: runs already going go on to their end, and nothing new starts.';
-  const KIND_WORDS: Record<Lane['kind'], string> = { mission: 'Mission', idea: 'Idea' };
   const STATE_WORDS: Record<State, string> = { waiting: 'Waiting', running: 'Running', done: 'Done', stopped: 'Stopped', skipped: 'Skipped', notRecorded: 'Not recorded' };
   /** The state of a running action a task of which waits for the user, told apart from that of an action still to start. */
   const WAITS_FOR_USER = 'Waiting for you';
-  const DIRECTION_ARROWS = { above: '↑', below: '↓' };
+
+  const SVG = 'http://www.w3.org/2000/svg';
+  /** The size every node is drawn in, in the surface's own pixels; `NODE_STEP` of `canvasChanges.ts` is to stay larger. */
+  const NODE = { width: 210, height: 112 };
+  /** How far a line that leads from no node reaches out ahead of the node it leads to. */
+  const STUB = 40;
+  /** The room kept between a node brought into view and the frame's edge, in the frame's pixels. */
+  const MARGIN = 24;
+  const ZOOM = { least: 0.2, most: 2.5 };
+  /** How far, in the frame's pixels, a press may move and still be one that pans nothing. */
+  const STILL = 3;
 
   const vscode = acquireVsCodeApi();
   const root = document.getElementById('root') as HTMLElement;
 
+  const head = element('div', undefined, 'queue-head');
+  const frame = element('div', undefined, 'canvas');
+  const surface = element('div', undefined, 'canvas-surface');
+
+  /** Where the surface's origin stands in the frame, and how large the surface is drawn. */
+  let pan: Place = { x: 0, y: 0 };
+  let zoom = 1;
+  /** Whether the nodes standing were brought into the frame once. */
+  let framed = false;
+  /** The press panning the canvas: its pointer, where that one was last, and whether it moved the canvas yet. */
+  let press: { pointer: number; x: number; y: number; moved: boolean } | undefined;
+  /** The canvas as drawn last, with what was drawn for each of its nodes and lines. */
+  let canvas: Canvas | undefined;
+  let nodes = new Map<string, { node: CanvasNode; drawn: HTMLElement }>();
+  let lines: { line: Line; drawn: SVGPathElement }[] = [];
+  /** The ids of the node pointed at and of the one selected. */
+  let pointed: string | undefined;
+  let selected: string | undefined;
+  /** Set while the canvas is drawn anew, when the focus is only given back. */
+  let drawing = false;
   /** The clocks the page as drawn holds, each with the moment it counts from. */
   let clocks: { node: HTMLElement; started: number }[] = [];
   /** The interval ticking the clocks, standing while the page holds one. */
   let ticking: number | undefined;
-  /** Each lane's track as drawn last, by its row's id. */
-  let tracks = new Map<string, HTMLElement>();
-  /** The button the user moved an action with last, by its focus name, until the queue is drawn again. */
-  let moved: string | undefined;
 
   function element<K extends keyof HTMLElementTagNameMap>(tag: K, text?: string, className?: string): HTMLElementTagNameMap[K] {
     const node = document.createElement(tag);
@@ -133,237 +148,267 @@ declare function acquireVsCodeApi(): VsCodeApi;
     }
   }
 
-  /** A control labelled `label` that posts `message`, `focus` naming it across a redraw. */
-  function button(label: string, className: string, focus: string, message: unknown): HTMLButtonElement {
+  /** A control labelled `label` that posts `message`, `focus` naming it across a redraw; with no message it is idle by `aria-disabled` alone, so it keeps the focus. */
+  function control(label: string, className: string, focus: string, message: unknown): HTMLButtonElement {
     const node = element('button', label, `control ${className}`);
     node.type = 'button';
     node.dataset.focus = focus;
-    node.addEventListener('click', () => vscode.postMessage(message));
+    if (message === undefined) {
+      node.setAttribute('aria-disabled', 'true');
+    } else {
+      node.addEventListener('click', () => vscode.postMessage(message));
+    }
     return node;
   }
 
-  /** The control pausing or resuming the whole queue, the ones adding a row and a series, and the one clearing what is done, beside the line saying whether it is paused. */
-  function drawHead(queue: Queue): HTMLElement {
-    const head = element('div', undefined, 'queue-head');
-    const toggle = button(queue.paused ? RESUME : PAUSE, 'queue-pause', 'pause', { type: 'setPaused', paused: !queue.paused });
-    const line = element('span', queue.paused ? PAUSED_LINE : RUNS_LINE, queue.paused ? 'queue-status paused' : 'queue-status');
+  /** The control pausing or resuming the whole queue and the one clearing what is done, beside the line saying whether it is paused. */
+  function drawHead({ paused, clearable }: Canvas): void {
+    const line = element('span', paused ? PAUSED_LINE : RUNS_LINE, paused ? 'queue-status paused' : 'queue-status');
     line.setAttribute('role', 'status');
-    const series = button(ADD_SERIES, 'queue-add-series', 'add-series', { type: 'addSeries' });
-    series.title = ADD_SERIES_TOLD;
-    head.append(toggle, button(ADD_ROW, 'queue-add-row', 'add-row', { type: 'addRow' }), series, drawClearDone(queue), line);
-    return head;
-  }
-
-  /** The control clearing everything done, idle by `aria-disabled` alone while nothing is, so it keeps the focus once it cleared. */
-  function drawClearDone(queue: Queue): HTMLElement {
-    if (queue.clearable) {
-      return button(CLEAR_DONE, 'queue-clear-done', 'clear-done', { type: 'clearDone' });
-    }
-    const idle = element('button', CLEAR_DONE, 'control queue-clear-done');
-    idle.type = 'button';
-    idle.dataset.focus = 'clear-done';
-    idle.setAttribute('aria-disabled', 'true');
-    return idle;
-  }
-
-  /** The mark of a wait for an action of another row, an arrow towards that row ahead of its words. */
-  function drawWait(wait: WaitMark): HTMLElement {
-    const mark = element('div', undefined, wait.over ? 'queue-wait over' : 'queue-wait');
-    if (wait.direction !== undefined) {
-      const arrow = element('span', DIRECTION_ARROWS[wait.direction], 'queue-wait-arrow');
-      arrow.setAttribute('aria-hidden', 'true');
-      mark.append(arrow);
-    }
-    mark.append(element('span', wait.text, 'queue-wait-text'));
-    return mark;
-  }
-
-  /** One action's box, its four lines standing whether or not it has something for each. */
-  function drawBox(box: Box): HTMLElement {
-    const node = element('div', undefined, box.waitsForUser ? `queue-box ${box.state} waits-for-user` : `queue-box ${box.state}`);
-    node.title = box.hover;
-    const line = element('div', undefined, 'queue-box-line');
-    if (box.started !== undefined) {
-      const clock = element('span', since(box.started), 'queue-clock');
-      clock.setAttribute('aria-label', 'Time since the action started');
-      clocks.push({ node: clock, started: box.started });
-      line.append(clock);
-    }
-    if (box.line !== undefined) {
-      line.append(element('span', box.started === undefined ? box.line : ` · ${box.line}`, 'queue-box-detail'));
-    }
-    node.append(
-      element('div', box.name, 'queue-box-name'),
-      element('div', box.waitsForUser ? WAITS_FOR_USER : STATE_WORDS[box.state], 'queue-box-state'),
-      element('div', box.subject ?? '', 'queue-box-subject'),
+    head.replaceChildren(
+      control(paused ? RESUME : PAUSE, 'queue-pause', 'pause', { type: 'setPaused', paused: !paused }),
+      control(CLEAR_DONE, 'queue-clear-done', 'clear-done', clearable ? { type: 'clearDone' } : undefined),
       line,
     );
-    return node;
   }
 
-  /** The button of a waiting, stopped, or not recorded action's box that has the extension make `change` to it, idle where `possible` is false. */
-  function drawChange(lane: Lane, box: Box, change: string, label: string, told: string, possible = true): HTMLElement {
-    const node = element('button', label, 'control queue-change');
-    node.type = 'button';
-    node.title = told;
-    node.setAttribute('aria-label', told);
-    node.dataset.focus = `${change}-${box.id}`;
-    node.dataset.lane = lane.id;
-    if (!possible) {
-      node.setAttribute('aria-disabled', 'true');
-      return node;
+  /** One node, its five lines standing whether or not it has something for each. */
+  function drawNode(node: CanvasNode): HTMLElement {
+    const state = node.waitsForUser ? WAITS_FOR_USER : STATE_WORDS[node.state];
+    const drawn = element('div', undefined, node.waitsForUser ? `canvas-node ${node.state} waits-for-user` : `canvas-node ${node.state}`);
+    drawn.dataset.node = node.id;
+    drawn.dataset.focus = `node-${node.id}`;
+    drawn.title = node.hover;
+    drawn.setAttribute('tabindex', '0');
+    drawn.setAttribute('role', 'group');
+    drawn.setAttribute('aria-label', `${node.name} of ${node.title}, ${state}`);
+    drawn.style.width = `${NODE.width}px`;
+    drawn.style.height = `${NODE.height}px`;
+    drawn.style.transform = `translate(${node.place.x}px, ${node.place.y}px)`;
+    const line = element('div', undefined, 'canvas-node-line');
+    if (node.started !== undefined) {
+      const clock = element('span', since(node.started), 'canvas-node-clock');
+      clock.setAttribute('aria-label', 'Time since the action started');
+      clocks.push({ node: clock, started: node.started });
+      line.append(clock);
     }
-    node.addEventListener('click', () => {
-      moved = change === 'earlier' || change === 'later' ? node.dataset.focus : undefined;
-      vscode.postMessage({ type: 'changeAction', action: box.id, change });
-    });
-    return node;
-  }
-
-  /** The line of buttons beneath `box`, empty for an action that runs or is done, so every box stands at one height. */
-  function drawChanges(lane: Lane, box: Box): HTMLElement {
-    const line = element('div', undefined, 'queue-changes');
-    const { changes } = box;
-    if (box.state === 'stopped') {
-      line.setAttribute('role', 'group');
-      line.setAttribute('aria-label', `Go on after ${box.name} stopped`);
-      line.append(
-        drawChange(lane, box, 'runAgain', 'Run again', `Run ${box.name} again from its first line`),
-        drawChange(lane, box, 'countAsDone', 'Count as done', `Count ${box.name} as done, which lets its row and the rows waiting for it go on`),
-        drawChange(lane, box, 'remove', 'Remove', `Remove ${box.name} from the queue, which lets its row go on; a row waiting for it stays held until its wait is changed`),
-      );
-      return line;
+    if (node.line !== undefined) {
+      line.append(element('span', node.started === undefined ? node.line : ` · ${node.line}`));
     }
-    if (box.state === 'notRecorded') {
-      line.setAttribute('role', 'group');
-      line.setAttribute('aria-label', `What ${box.name} did not record`);
-      line.append(
-        drawChange(lane, box, 'copy', 'Copy', `Copy what ${box.name} did not record`),
-        drawChange(lane, box, 'useAgain', 'Use again', `Use what ${box.name} did not record for a new action`),
-        drawChange(lane, box, 'dismiss', 'Dismiss', `Dismiss ${box.name} from the queue, with what it did not record`),
-      );
-      return line;
-    }
-    if (changes === undefined) {
-      return line;
-    }
-    line.setAttribute('role', 'group');
-    line.setAttribute('aria-label', `Change ${box.name}`);
-    line.append(
-      drawChange(lane, box, 'earlier', '←', `Move ${box.name} earlier in its row`, changes.earlier),
-      drawChange(lane, box, 'later', '→', `Move ${box.name} later in its row`, changes.later),
-      ...(changes.variant ? [drawChange(lane, box, 'variant', 'Variant', `Change the variant ${box.name} runs`)] : []),
-      ...(changes.text ? [drawChange(lane, box, 'text', 'Text', `Change the text typed for ${box.name}`)] : []),
-      drawChange(lane, box, 'wait', 'Wait', `Set or remove what ${box.name} waits for`),
-      drawChange(lane, box, 'remove', '✕', `Remove ${box.name} from the queue`),
+    drawn.append(
+      element('div', node.title, 'canvas-node-title'),
+      element('div', node.name, 'canvas-node-name'),
+      element('div', state, 'canvas-node-state'),
+      element('div', node.subject ?? '', 'canvas-node-subject'),
+      line,
     );
-    return line;
+    return drawn;
   }
 
-  /** The button adding an action ahead of the waiting action `box` of `lane`. */
-  function drawAddBefore(lane: Lane, box: Box): HTMLElement {
-    const add = button('+', 'queue-add', `add-before-${box.id}`, { type: 'addAction', row: lane.id, before: box.id });
-    add.title = `Add an action before ${box.name}`;
-    add.setAttribute('aria-label', add.title);
-    return add;
+  /** The path of a line leading to `to`: from the middle of the right edge of `from` to that of its left edge, or, from no node, a short way ahead of it, with an arrow at its end. */
+  function way(from: Place | undefined, to: Place): string {
+    const end = { x: to.x, y: to.y + NODE.height / 2 };
+    const arrow = `M ${end.x - 8} ${end.y - 5} L ${end.x} ${end.y} L ${end.x - 8} ${end.y + 5}`;
+    if (from === undefined) {
+      return `M ${end.x - STUB} ${end.y} L ${end.x} ${end.y} ${arrow}`;
+    }
+    const start = { x: from.x + NODE.width, y: from.y + NODE.height / 2 };
+    const bend = Math.max(40, Math.abs(end.x - start.x) / 2);
+    return `M ${start.x} ${start.y} C ${start.x + bend} ${start.y} ${end.x - bend} ${end.y} ${end.x} ${end.y} ${arrow}`;
   }
 
-  /** The button adding an action at the end of `lane`. */
-  function drawAddLast(lane: Lane): HTMLElement {
-    const add = button(ADD_ACTION, 'queue-add', `add-last-${lane.id}`, { type: 'addAction', row: lane.id });
-    add.setAttribute('aria-label', `Add an action at the end of ${lane.title}`);
-    return add;
-  }
-
-  /** The button of `lane`'s head labelled `label` that posts `type` for its row. */
-  function drawRowControl(lane: Lane, label: string, told: string, type: 'clearRow' | 'openFinished'): HTMLElement {
-    const node = button(label, 'queue-lane-control', `${type}-${lane.id}`, { type, row: lane.id });
-    node.title = told;
-    node.setAttribute('aria-label', told);
-    node.dataset.lane = lane.id;
-    return node;
-  }
-
-  /** One row's lane: what it stands for, and its track of boxes with the buttons adding to it. */
-  function drawLane(lane: Lane): HTMLElement {
-    const section = element('section', undefined, 'queue-lane');
-    section.setAttribute('aria-label', `${KIND_WORDS[lane.kind]} ${lane.title}`);
-    const head = element('div', undefined, 'queue-lane-head');
-    head.append(element('span', KIND_WORDS[lane.kind], 'queue-lane-kind'), element('h3', lane.title, 'queue-lane-title'), element('code', lane.path, 'queue-lane-path'));
-    if (lane.completed) {
-      head.append(element('span', STATE_WORDS.done, 'queue-lane-done'));
-    }
-    if (lane.finished) {
-      head.append(drawRowControl(lane, OPEN_FINISHED, `Open the finished mission ${lane.title}`, 'openFinished'));
-    }
-    if (lane.clearable) {
-      head.append(drawRowControl(lane, CLEAR_ROW, `Clear the row of ${lane.title} from the queue`, 'clearRow'));
-    }
-    section.append(head);
-    if (lane.boxes.length === 0) {
-      section.append(element('p', EMPTY_LANE_LINE, 'queue-lane-empty'), drawAddLast(lane));
-      return section;
-    }
-    const track = element('ol', undefined, 'queue-track');
-    track.setAttribute('aria-label', `Actions of ${lane.title}, in the order they run`);
-    // Focusable, so the arrow keys scroll it.
-    track.setAttribute('tabindex', '0');
-    track.dataset.focus = `track-${lane.id}`;
-    for (const box of lane.boxes) {
-      const step = element('li', undefined, 'queue-step');
-      if (box.state === 'waiting') {
-        step.append(drawAddBefore(lane, box));
+  /** The layer holding every line whose node stands, one path each. */
+  function drawLines(posted: readonly Line[]): SVGSVGElement {
+    const layer = document.createElementNS(SVG, 'svg');
+    layer.setAttribute('class', 'canvas-lines');
+    // Each node says in its hover text what it waits for.
+    layer.setAttribute('aria-hidden', 'true');
+    lines = posted.flatMap((line) => {
+      const to = nodes.get(line.to)?.node.place;
+      if (to === undefined) {
+        return [];
       }
-      if (box.wait !== undefined) {
-        step.append(drawWait(box.wait));
-      }
-      const action = element('div', undefined, 'queue-action');
-      action.append(drawBox(box), drawChanges(lane, box));
-      step.append(action);
-      track.append(step);
-    }
-    const end = element('li', undefined, 'queue-end');
-    end.append(drawAddLast(lane));
-    track.append(end);
-    tracks.set(lane.id, track);
-    section.append(track);
-    return section;
+      const drawn = document.createElementNS(SVG, 'path');
+      drawn.setAttribute('class', `canvas-line ${line.progress}`);
+      drawn.setAttribute('d', way(nodes.get(line.from)?.node.place, to));
+      return [{ line, drawn }];
+    });
+    layer.append(...lines.map(({ drawn }) => drawn));
+    return layer;
   }
 
-  function draw(queue: Queue): void {
-    const scrolled = window.scrollY;
-    const alongs = new Map([...tracks].map(([id, track]) => [id, track.scrollLeft]));
-    const active = document.activeElement instanceof HTMLElement ? document.activeElement.dataset : undefined;
+  /** Has the surface stand where the pan and the zoom put it. */
+  function showView(): void {
+    surface.style.transform = `translate(${pan.x}px, ${pan.y}px) scale(${zoom})`;
+  }
+
+  /** Marks the selected node, and dims all but the nodes of the idea or mission of the one pointed at, or else selected, with the lines between them. */
+  function showBroughtOut(): void {
+    const of = nodes.get(pointed ?? '') ?? nodes.get(selected ?? '');
+    const belongs = (id: string): boolean => {
+      const node = nodes.get(id)?.node;
+      return of === undefined || (node?.kind === of.node.kind && node.path === of.node.path);
+    };
+    for (const [id, { drawn }] of nodes) {
+      drawn.classList.toggle('dimmed', !belongs(id));
+      drawn.classList.toggle('selected', id === selected);
+    }
+    for (const { line, drawn } of lines) {
+      drawn.classList.toggle('dimmed', !belongs(line.to) || (line.progress !== 'gone' && !belongs(line.from)));
+    }
+  }
+
+  /** The id of the node `target` is or stands in, or undefined for the empty canvas. */
+  function nodeAt(target: EventTarget | null): string | undefined {
+    for (let at = target instanceof HTMLElement ? target : null; at !== null; at = at.parentElement) {
+      if (at.dataset.node !== undefined) {
+        return at.dataset.node;
+      }
+    }
+    return undefined;
+  }
+
+  function select(id: string | undefined): void {
+    selected = id;
+    showBroughtOut();
+  }
+
+  /** The pan along one way after which a node at `place`, `size` long there, stands in the frame, `extent` long, `now` where it does already. */
+  function panTo(now: number, place: number, size: number, extent: number): number {
+    const start = now + place * zoom;
+    const over = start + size * zoom - (extent - MARGIN);
+    return start < MARGIN ? now + MARGIN - start : now - Math.max(0, Math.min(over, start - MARGIN));
+  }
+
+  /** Pans the canvas until the node of the id `id` stands in the frame. */
+  function bringIntoView(id: string): void {
+    const place = nodes.get(id)?.node.place;
+    if (place !== undefined) {
+      const { width, height } = frame.getBoundingClientRect();
+      pan = { x: panTo(pan.x, place.x, NODE.width, width), y: panTo(pan.y, place.y, NODE.height, height) };
+      showView();
+    }
+  }
+
+  function draw(posted: Canvas): void {
+    const active = document.activeElement instanceof HTMLElement ? document.activeElement.dataset.focus : undefined;
+    drawing = true;
+    canvas = posted;
     clocks = [];
-    tracks = new Map();
-    const page = element('div', undefined, 'queue');
-    page.append(drawHead(queue), ...(queue.lanes.length === 0 ? [element('p', EMPTY_LINE, 'queue-empty')] : queue.lanes.map(drawLane)));
-    root.replaceChildren(page);
+    nodes = new Map(posted.nodes.map((node) => [node.id, { node, drawn: drawNode(node) }]));
+    drawHead(posted);
+    surface.replaceChildren(drawLines(posted.lines), ...[...nodes.values()].map(({ drawn }) => drawn));
+    frame.replaceChildren(surface, ...(posted.nodes.length === 0 ? [element('p', EMPTY_LINE, 'queue-empty')] : []));
+    if (!framed && posted.nodes.length > 0) {
+      const least = (of: (place: Place) => number): number => Math.min(...posted.nodes.map(({ place }) => of(place)));
+      pan = { x: MARGIN - least(({ x }) => x) * zoom, y: MARGIN - least(({ y }) => y) * zoom };
+    }
+    framed = posted.nodes.length > 0;
+    showView();
+    showBroughtOut();
     keepTicking();
-    // A track scrolls only once it is laid out in the page.
-    for (const [id, track] of tracks) {
-      track.scrollLeft = alongs.get(id) ?? 0;
+    if (active !== undefined) {
+      const named = (focus: string): HTMLElement | null => root.querySelector<HTMLElement>(`[data-focus="${focus.replace(/["\\]/g, '\\$&')}"]`);
+      (named(active) ?? named('clear-done'))?.focus({ preventScroll: true });
     }
-    window.scrollTo(0, scrolled);
-    const named = (focus: string): HTMLElement | null => root.querySelector<HTMLElement>(`[data-focus="${focus.replace(/["\\]/g, '\\$&')}"]`);
-    if (active?.focus !== undefined) {
-      const lane = active.lane;
-      const held = named(active.focus) ?? (lane === undefined ? null : named(`track-${lane}`) ?? named(`add-last-${lane}`) ?? named('clear-done'));
-      held?.focus({ preventScroll: true });
-      if (moved === active.focus) {
-        // The moved box may stand outside the part of the track that shows.
-        held?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
-      }
-    }
-    moved = undefined;
+    drawing = false;
   }
+
+  frame.addEventListener('pointerdown', (event) => {
+    if (event.button !== 0) {
+      return;
+    }
+    const id = nodeAt(event.target);
+    if (id === undefined) {
+      press = { pointer: event.pointerId, x: event.clientX, y: event.clientY, moved: false };
+      frame.setPointerCapture(event.pointerId);
+    } else {
+      // The focus tells nothing of a press on a node that has it already.
+      select(id);
+    }
+  });
+  frame.addEventListener('pointermove', (event) => {
+    if (press === undefined || event.pointerId !== press.pointer) {
+      return;
+    }
+    const by = { x: event.clientX - press.x, y: event.clientY - press.y };
+    if (!press.moved && Math.hypot(by.x, by.y) <= STILL) {
+      return;
+    }
+    press = { pointer: press.pointer, x: event.clientX, y: event.clientY, moved: true };
+    frame.classList.toggle('panning', true);
+    pan = { x: pan.x + by.x, y: pan.y + by.y };
+    showView();
+  });
+  const release = (event: PointerEvent): void => {
+    if (press === undefined || event.pointerId !== press.pointer) {
+      return;
+    }
+    if (!press.moved && event.type === 'pointerup') {
+      select(undefined);
+    }
+    press = undefined;
+    frame.classList.toggle('panning', false);
+  };
+  frame.addEventListener('pointerup', release);
+  frame.addEventListener('pointercancel', release);
+
+  frame.addEventListener(
+    'wheel',
+    (event) => {
+      event.preventDefault();
+      if (event.ctrlKey || event.metaKey) {
+        const { left, top } = frame.getBoundingClientRect();
+        const at = { x: event.clientX - left, y: event.clientY - top };
+        // A notch of a mouse wheel is far larger than a step of a pinch.
+        const next = Math.min(ZOOM.most, Math.max(ZOOM.least, zoom * Math.exp(-Math.max(-50, Math.min(50, event.deltaY)) / 200)));
+        pan = { x: at.x - ((at.x - pan.x) * next) / zoom, y: at.y - ((at.y - pan.y) * next) / zoom };
+        zoom = next;
+      } else {
+        pan = { x: pan.x - event.deltaX, y: pan.y - event.deltaY };
+      }
+      showView();
+    },
+    { passive: false },
+  );
+
+  const point = (id: string | undefined): void => {
+    if (id !== pointed) {
+      pointed = id;
+      showBroughtOut();
+    }
+  };
+  frame.addEventListener('pointerover', (event) => point(nodeAt(event.target)));
+  frame.addEventListener('pointerleave', () => point(undefined));
+
+  frame.addEventListener('focusin', (event) => {
+    const id = nodeAt(event.target);
+    if (drawing || id === undefined) {
+      return;
+    }
+    select(id);
+    // One pressed stands under the pointer already, and is not to move away from it.
+    if (nodes.get(id)?.drawn.matches(':focus-visible')) {
+      bringIntoView(id);
+    }
+  });
+  frame.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape') {
+      select(undefined);
+    }
+  });
 
   root.replaceChildren(element('p', READING_LINE, 'queue-reading'));
 
   window.addEventListener('message', (event: MessageEvent) => {
     const message = event.data;
     if (message?.type === 'queue' && typeof message.queue === 'object' && message.queue !== null) {
-      draw(message.queue as Queue);
+      if (canvas === undefined) {
+        const page = element('div', undefined, 'queue');
+        page.append(head, frame);
+        root.replaceChildren(page);
+      }
+      draw(message.queue as Canvas);
     }
   });
 

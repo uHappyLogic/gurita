@@ -10,11 +10,10 @@
 // node of the same idea or mission that no line joins to it goes on. The same goes for a wait on a
 // node the queue does not hold. A node passed over without a run counts as done.
 //
-// Whether the whole queue is done is told here too (`isCanvasQueueDone`). The rule for the rows of
-// `queue.ts` stands beside this one, in `queueDue.ts`. This module imports nothing from `vscode`.
+// Whether the whole queue is done is told here too (`isCanvasQueueDone`). This module imports nothing
+// from `vscode`.
 
-import { CanvasNode, CanvasQueue, NodeSubject } from './canvasQueue';
-import { countsAsDone } from './queue';
+import { CanvasNode, CanvasQueue, NodeSubject, countsAsDone } from './canvasQueue';
 
 /** What tells one idea or mission from every other; its title is only noted and may differ from node to node. */
 export function subjectKey({ kind, path }: Pick<NodeSubject, 'kind' | 'path'>): string {

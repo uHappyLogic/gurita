@@ -4,15 +4,12 @@
 // queue as it is stored by then. Everything that shows the queue hears of each change kept, whoever made
 // it, and of each change of the causes the engine holds nodes for (`onCanvasKept`). The engine alone
 // hears of the user's changes too (`onCanvasChanged`), since they may have made a node due. The causes
-// stand in `queuedWork.ts`, in memory alone, since the engine finds them again (`showHeld`).
-//
-// The rows of `queue.ts`, which the queue's window still draws, are kept by that window itself. No
-// change of them is told here, so none starts anything or shows outside that window.
+// stand in `canvasWork.ts`, in memory alone, since the engine finds them again (`showHeld`).
 
 import * as vscode from 'vscode';
 import type { CanvasChange, CanvasRefusal } from './canvasChanges';
 import { CanvasQueue, keepCanvasQueue, storedCanvasQueue } from './canvasQueue';
-import { Hold, setHeld } from './queuedWork';
+import { Hold, setHeld } from './canvasWork';
 
 /** What is called each time the stored queue, or what its nodes are held for, was changed, by the user or by the engine. */
 const keptListeners: (() => void)[] = [];

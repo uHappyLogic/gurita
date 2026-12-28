@@ -20,8 +20,7 @@
 // (`nearestPlace`). This module imports nothing from `vscode`.
 
 import { subjectKey } from './canvasDue';
-import { CanvasNode, CanvasQueue, NodePlace, NodeSubject } from './canvasQueue';
-import { countsAsDone, isClearable } from './queue';
+import { CanvasNode, CanvasQueue, NodePlace, NodeSubject, countsAsDone, isClearable } from './canvasQueue';
 
 /**
  * Why a change was refused: `notHeld`, the queue holds no node of that id; `started`, the node to

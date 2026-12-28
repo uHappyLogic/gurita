@@ -1,7 +1,6 @@
 // What the canvas's page is posted, worked out from the canvas's queue as it stands: every node, every
 // line, and every flow, and whether anything can be cleared. The page knows nothing of its own, so all
-// it shows of them is worded here, as `queueBoxes.ts` words the rows, from which the parts both share are
-// taken.
+// it shows of them is worded here, with the words `canvasWords.ts` has for an action.
 //
 // A node carries its action's name, its state, the title of its idea or mission, its shortened subject,
 // and the line following its state: the variant's name while it waits, or what keeps it from starting
@@ -18,11 +17,9 @@
 import type { CanvasRefusal } from './canvasChanges';
 import { subjectKey } from './canvasDue';
 import { flowOf } from './canvasLines';
-import { CanvasNode, CanvasQueue, NodePlace, NodeSubject } from './canvasQueue';
+import { ActionState, CanvasNode, CanvasQueue, NodePlace, NodeSubject, SubjectKind, isClearable } from './canvasQueue';
+import { RunFacts, actionName, hoverOf, lineOf, named, subjectName, subjectOf } from './canvasWords';
 import { LIST, NODE_GONE, goneAhead, isLaidOut, waitsOf } from './canvasWork';
-import { ActionState, RowKind, isClearable } from './queue';
-import { RowRunFacts, actionName, hoverOf, lineOf, rowName, subjectOf } from './queueBoxes';
-import { named } from './queuedWork';
 import type { Recipe } from './recipes';
 
 /** What the canvas is worded from beside its queue. */
@@ -30,7 +27,7 @@ export interface CanvasFacts {
   /** The recipes as merged now, undefined when they could not be read. */
   readonly recipes: readonly Recipe[] | undefined;
   /** The run going on the idea or mission `subject`, undefined while none is known. */
-  run(subject: NodeSubject): RowRunFacts | undefined;
+  run(subject: NodeSubject): RunFacts | undefined;
   /** Why the engine holds the waiting node of the id `id` though its turn came, undefined where it does not. */
   held(id: string): string | undefined;
 }
@@ -40,7 +37,7 @@ export interface PostedNode {
   readonly id: string;
   readonly place: NodePlace;
   /** Its idea or mission, whose nodes are told by the same kind and path, whatever title each noted. */
-  readonly kind: RowKind;
+  readonly kind: SubjectKind;
   readonly path: string;
   readonly title: string;
   readonly name: string;
@@ -104,7 +101,7 @@ function postedNode(queue: CanvasQueue, node: CanvasNode, facts: CanvasFacts): P
   const waiting = state === 'waiting';
   const run = state === 'running' ? facts.run(of) : undefined;
   const held = waiting ? facts.held(id) ?? (goneAhead(queue, node).length > 0 ? NODE_GONE : undefined) : undefined;
-  const title = rowName(of);
+  const title = subjectName(of);
   const subject = subjectOf(node);
   const line = lineOf(node, run, held);
   const waits = waiting ? waitsOf(queue, node) : [];
@@ -161,11 +158,11 @@ export function postedCanvas(queue: CanvasQueue, facts: CanvasFacts): PostedCanv
 }
 
 /** `node` as the user is told of it: its name with its subject and its idea or mission, and, where `queue` holds others there told by the same words, which of them it is in the order they were added in. */
-function nodeName({ nodes }: CanvasQueue, node: CanvasNode): string {
+export function nodeName({ nodes }: CanvasQueue, node: CanvasNode): string {
   const name = named(node);
   const alike = nodes.filter((each) => subjectKey(each.subject) === subjectKey(node.subject) && named(each) === name);
   const which = alike.length > 1 ? ` (number ${alike.findIndex(({ id }) => id === node.id) + 1} added)` : '';
-  return `${name}${which} of ${rowName(node.subject)}`;
+  return `${name}${which} of ${subjectName(node.subject)}`;
 }
 
 /** The refusal of a line that would close `circle`, each node of which waits for the next one, and the last would, by that line, for the first. */

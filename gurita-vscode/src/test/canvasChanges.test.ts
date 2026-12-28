@@ -4,8 +4,7 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { CanvasChange, NODE_STEP, NewNode, addNode, changeSelected, changeText, changeVariant, clearDone, countAsDone, dismissNode, freePlace, moveNode, nearestPlace, removeNode, runAgain } from '../canvasChanges';
 import { dueNodes } from '../canvasDue';
-import { CanvasNode, CanvasQueue, NodePlace, readCanvasQueue } from '../canvasQueue';
-import { ACTION_STATES } from '../queue';
+import { ACTION_STATES, CanvasNode, CanvasQueue, NodePlace, readCanvasQueue } from '../canvasQueue';
 import { canvasOf, node } from './shortCanvas';
 
 // The user's changes to a single node of the canvas: what each gives and what each refuses.

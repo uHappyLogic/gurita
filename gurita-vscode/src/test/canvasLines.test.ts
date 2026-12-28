@@ -5,8 +5,7 @@ import * as path from 'node:path';
 import { CanvasChange, CanvasRefusal, addNode } from '../canvasChanges';
 import { dueNodes } from '../canvasDue';
 import { cutLine, drawLine, flowOf, startFlow } from '../canvasLines';
-import { CanvasQueue, readCanvasQueue } from '../canvasQueue';
-import { ACTION_STATES } from '../queue';
+import { ACTION_STATES, CanvasQueue, readCanvasQueue } from '../canvasQueue';
 import { canvasOf, node } from './shortCanvas';
 
 // The lines between the nodes of the canvas and the start of a flow: what each change gives and what

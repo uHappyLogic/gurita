@@ -1,13 +1,13 @@
-// The actions the queue's window offers to add to a row: every action of the row's mission or idea,
-// in one plain list in the recipes' own order, the same whatever step the mission stands at and
-// whatever the row holds. A mission's are the recipes its page can draw, whatever step they declare,
+// The actions the queue's window offers to add for a mission or an idea: every action of that one, in
+// one plain list in the recipes' own order, the same whatever step the mission stands at and whatever
+// the canvas holds for it already. A mission's are the recipes its page can draw, whatever step they declare,
 // and the fixed-name recipes its page's buttons run, then Auto-assign, which is no recipe and so
 // stands last; an idea's are the fixed-name recipes its window's buttons run, and beside them every
 // action of a mission, which run on the mission the idea's promotion makes. Nothing is left out,
 // sorted, or marked for not fitting the step, since the skills' own stops guard the order. An action
 // is left out only when no variant of it could ever run there, each holding no line or a placeholder
 // nothing fills. Which of its variants the queue takes is `queueVariants.ts`'s to say. What a queued
-// action runs on, the row's mission or its idea, is told here too (`actionSubject`), and whether it
+// action runs on, its node's mission or the idea that one was made of, is told here too (`actionSubject`), and whether it
 // derives, adds, or completes tasks (`doesTaskWork`), which a held scope keeps back, and whether the
 // lines of a run enter tasks into its mission's list (`entersTasks`), which keeps such an action back
 // too, and whether an action is a review round (`isReviewRound`), of which several can stand one behind
@@ -15,28 +15,28 @@
 
 import { AUTO_ASSIGN_ACTION } from './autoAssign';
 import { readSkill } from './lineValues';
-import type { QueueRow, QueuedRun, RowKind } from './queue';
+import type { NodeSubject, QueuedRun, SubjectKind } from './canvasQueue';
 import { BUTTON_RECIPES, Recipe, Variant, buttonAction, endsInTaskRun, isTaskRun } from './recipes';
 import { IDEA_BUTTONS, MISSION_ACTIONS, QUESTION_BUTTONS } from './typedValues';
 
-/** The values an action is queued with beyond its row's path, by placeholder: those `selected` from what it is queued on, and those `typed`. */
+/** The values an action is queued with beyond the path of its mission or idea, by placeholder: those `selected` from what it is queued on, and those `typed`. */
 export interface ActionValues {
   readonly selected: readonly string[];
   readonly typed: readonly string[];
 }
 
-/** One action a row can be given, `on` a mission or an idea: Auto-assign, or a recipe with the variants of it that can run there. */
-export type RowAction =
+/** One action a node can be added with, `on` a mission or an idea: Auto-assign, or a recipe with the variants of it that can run there. */
+export type NodeAction =
   | { readonly kind: 'autoAssign'; readonly on: 'mission'; readonly name: string }
-  | ({ readonly kind: 'recipe'; readonly on: RowKind; readonly name: string; readonly recipe: Recipe; readonly variants: readonly Variant[] } & ActionValues);
+  | ({ readonly kind: 'recipe'; readonly on: SubjectKind; readonly name: string; readonly recipe: Recipe; readonly variants: readonly Variant[] } & ActionValues);
 
-/** A fixed-name action that runs on a mission or an idea; the two others make one and belong to no row. */
-type RowButton = Exclude<keyof typeof BUTTON_RECIPES, 'discussGoal' | 'bootstrap'>;
+/** A fixed-name action that runs on a mission or an idea; the two others make one and belong to no node. */
+type NodeButton = Exclude<keyof typeof BUTTON_RECIPES, 'discussGoal' | 'bootstrap'>;
 
 const NO_VALUES: ActionValues = { selected: [], typed: [] };
 
 /** What each fixed-name action runs on, and the values it takes. */
-const BUTTON_VALUES: Readonly<Record<RowButton, ActionValues & { readonly on: RowKind }>> = {
+const BUTTON_VALUES: Readonly<Record<NodeButton, ActionValues & { readonly on: SubjectKind }>> = {
   discussQuestion: { on: 'mission', selected: ['Short Title'], ...QUESTION_BUTTONS.discussQuestion },
   answerQuestion: { on: 'mission', selected: ['Short Title'], ...QUESTION_BUTTONS.answerQuestion },
   answerWithAlternative: { on: 'mission', selected: ['Short Title', 'Alternative Id'], typed: [] },
@@ -49,16 +49,16 @@ const BUTTON_VALUES: Readonly<Record<RowButton, ActionValues & { readonly on: Ro
   promoteIdea: { on: 'idea', ...NO_VALUES },
 };
 
-/** The placeholder a row's path fills, by what the row stands for. */
-export const PATH_PLACEHOLDERS: Readonly<Record<RowKind, string>> = { mission: 'path', idea: 'idea path' };
+/** The placeholder the path of a node's mission or idea fills, by which of the two it is. */
+export const PATH_PLACEHOLDERS: Readonly<Record<SubjectKind, string>> = { mission: 'path', idea: 'idea path' };
 
-/** What the recipe named `name` runs on and the values it takes there, or undefined for one that belongs to no row. */
-function valuesOf(name: string): (ActionValues & { readonly on: RowKind }) | undefined {
+/** What the recipe named `name` runs on and the values it takes there, or undefined for one that belongs to no node. */
+function valuesOf(name: string): (ActionValues & { readonly on: SubjectKind }) | undefined {
   const button = Object.entries(BUTTON_RECIPES).find(([, recipe]) => recipe === name)?.[0];
   if (button === undefined) {
     return { on: 'mission', ...NO_VALUES };
   }
-  return Object.hasOwn(BUTTON_VALUES, button) ? BUTTON_VALUES[button as RowButton] : undefined;
+  return Object.hasOwn(BUTTON_VALUES, button) ? BUTTON_VALUES[button as NodeButton] : undefined;
 }
 
 /** The recipes that record what the user gave on one open question, by its Short Title, and stop where that question is gone. */
@@ -103,16 +103,16 @@ export function doesTaskWork(recipe: Recipe, variant: Variant): boolean {
 }
 
 /** Whether what `run` runs is an action on a mission or on an idea. */
-export function actionKind(run: QueuedRun): RowKind {
+export function actionKind(run: QueuedRun): SubjectKind {
   return (run.kind === 'recipe' ? valuesOf(run.recipe)?.on : undefined) ?? 'mission';
 }
 
 /**
- * The mission or the idea an action running `run` runs on, in the row or on the node of the canvas that
+ * The mission or the idea an action running `run` runs on, on a node that
  * stands for the one given: that one itself or, for a mission that began as an idea there, that idea;
  * undefined for one on a mission not made yet.
  */
-export function actionSubject({ kind, path, idea }: Pick<QueueRow, 'kind' | 'path' | 'idea'>, run: QueuedRun): Pick<QueueRow, 'kind' | 'path'> | undefined {
+export function actionSubject({ kind, path, idea }: Pick<NodeSubject, 'kind' | 'path' | 'idea'>, run: QueuedRun): Pick<NodeSubject, 'kind' | 'path'> | undefined {
   const on = actionKind(run);
   if (on === kind) {
     return { kind, path };
@@ -134,8 +134,8 @@ function runnableVariants(recipe: Recipe, filled: readonly string[]): Variant[] 
 }
 
 /** Every action of a mission and of an idea, out of the merged recipes `recipes`, in the order the header states. */
-function allActions(recipes: readonly Recipe[]): RowAction[] {
-  const actions = recipes.flatMap((recipe): RowAction[] => {
+function allActions(recipes: readonly Recipe[]): NodeAction[] {
+  const actions = recipes.flatMap((recipe): NodeAction[] => {
     const values = valuesOf(recipe.name);
     if (values === undefined) {
       return [];
@@ -147,12 +147,12 @@ function allActions(recipes: readonly Recipe[]): RowAction[] {
   return [...actions, { kind: 'autoAssign', on: 'mission', name: AUTO_ASSIGN_ACTION }];
 }
 
-/** Every action a row standing for a `kind` can be given, out of the merged recipes `recipes`, in the order the header states. */
-export function rowActions(kind: RowKind, recipes: readonly Recipe[]): RowAction[] {
+/** Every action a node of a `kind` can be added with, out of the merged recipes `recipes`, in the order the header states. */
+export function nodeActions(kind: SubjectKind, recipes: readonly Recipe[]): NodeAction[] {
   return allActions(recipes).filter(({ on }) => on === kind || kind === 'idea');
 }
 
 /** The action running the recipe named `name`, whatever it runs on, or undefined where `recipes` hold none that can run. */
-export function recipeAction(recipes: readonly Recipe[], name: string): Extract<RowAction, { kind: 'recipe' }> | undefined {
-  return allActions(recipes).find((each): each is Extract<RowAction, { kind: 'recipe' }> => each.kind === 'recipe' && each.recipe.name === name);
+export function recipeAction(recipes: readonly Recipe[], name: string): Extract<NodeAction, { kind: 'recipe' }> | undefined {
+  return allActions(recipes).find((each): each is Extract<NodeAction, { kind: 'recipe' }> => each.kind === 'recipe' && each.recipe.name === name);
 }

@@ -5,11 +5,9 @@ import * as path from 'node:path';
 import { countAsDone, runAgain } from '../canvasChanges';
 import { dueNodes } from '../canvasDue';
 import { cutLine, startFlow } from '../canvasLines';
-import { CanvasNode, CanvasQueue, readCanvasQueue } from '../canvasQueue';
+import { ACTION_STATES, CanvasNode, CanvasQueue, readCanvasQueue } from '../canvasQueue';
 import { stopCutOff } from '../canvasUpkeep';
-import { NODE_GONE, canvasHeldMessage, canvasHold, canvasHoldsToTell, canvasWork } from '../canvasWork';
-import { ACTION_STATES } from '../queue';
-import { Hold, setHeld } from '../queuedWork';
+import { Hold, NODE_GONE, canvasHeldMessage, canvasHold, canvasHoldsToTell, canvasWork, setHeld } from '../canvasWork';
 import { canvasOf } from './shortCanvas';
 
 // What a side-bar row, a page, the bell, and the notifications tell of the canvas's queue.
@@ -124,6 +122,13 @@ test('the line names the cause the engine holds the next node for, awaited or no
 
 /** What holds the mission `a` in `queue`. */
 const hold = (queue: CanvasQueue) => canvasHold(queue, mission('a'));
+
+test('taking nodes as held tells whether that changed anything, a cause no more awaited included', () => {
+  assert.strictEqual(setHeld(new Map([['a1', { cause: 'Gone', awaited: true as const }]])), true);
+  assert.strictEqual(setHeld(new Map([['a1', { cause: 'Gone', awaited: true as const }]])), false);
+  assert.strictEqual(setHeld(new Map([['a1', { cause: 'Gone' }]])), true);
+  assert.strictEqual(setHeld(new Map()), true);
+});
 
 test('a mission is held by a stopped node, told with how it ended, whatever else of it goes on', () => {
   const stop = 'Recipe a1 · Stopped · Ended before it was done';

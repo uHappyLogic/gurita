@@ -17,8 +17,7 @@
 
 import { NODE_STEP, NewNode, freePlace, nearestPlace } from './canvasChanges';
 import { subjectKey } from './canvasDue';
-import { CanvasNode, CanvasQueue, NodePlace, NodeSubject } from './canvasQueue';
-import { countsAsDone } from './queue';
+import { CanvasNode, CanvasQueue, NodePlace, NodeSubject, countsAsDone } from './canvasQueue';
 import { isReviewRound } from './queueActions';
 
 /** The nodes `ids` name and every one they stand behind, on through further lines, or, with `open`, through those alone that still hold: a node that counts as done is then neither given nor gone on from. */
@@ -137,7 +136,7 @@ export function goOnAsMission(queue: CanvasQueue, idea: string, mission: Pick<No
   return { ...queue, nodes: queue.nodes.map((node) => (own(node) ? { ...node, subject } : node)) };
 }
 
-/** The note of a node or an action whose run the editor ended with itself. */
+/** The note of a node whose run the editor ended with itself. */
 export const CUT_OFF = 'Cut off as VS Code closed or reloaded';
 
 /**

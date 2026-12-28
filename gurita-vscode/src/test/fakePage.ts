@@ -60,13 +60,18 @@ export class FakeElement {
     };
   }
 
-  getBoundingClientRect(): { width: number; height: number } {
+  /** The element's size, its top left corner always standing at the window's. */
+  getBoundingClientRect(): { left: number; top: number; width: number; height: number } {
     const size = this.measure(this);
-    return typeof size === 'number' ? { width: size, height: 0 } : size;
+    return { left: 0, top: 0, ...(typeof size === 'number' ? { width: size, height: 0 } : size) };
   }
 
   setAttribute(name: string, value: string): void {
     this.attributes.set(name, value);
+    // An SVG element is given its classes by the attribute alone.
+    if (name === 'class') {
+      this.className = value;
+    }
   }
 
   getAttribute(name: string): string | undefined {
@@ -123,6 +128,34 @@ export class FakeElement {
     for (const listener of this.listeners.get('click') ?? []) {
       listener({ preventDefault: () => undefined });
     }
+  }
+
+  /**
+   * Fires the event `type` on the element and then on each one it stands in, as the browser has an event
+   * bubble, given what `init` says of it, and tells whether its default was prevented. A press is one of
+   * the primary button by pointer 1.
+   */
+  fire(type: string, init: Record<string, unknown> = {}): boolean {
+    let prevented = false;
+    const event = { type, target: this, button: 0, pointerId: 1, clientX: 0, clientY: 0, deltaX: 0, deltaY: 0, ctrlKey: false, metaKey: false, preventDefault: () => (prevented = true), ...init };
+    for (let at: FakeElement | null = this; at !== null; at = at.parentElement) {
+      at.listeners.get(type)?.forEach((listener) => listener(event));
+    }
+    return prevented;
+  }
+
+  /** The pointers whose further events the page script had the element take. */
+  readonly captured: number[] = [];
+
+  setPointerCapture(pointer: number): void {
+    this.captured.push(pointer);
+  }
+
+  /** Whether the element shows the focus, as the browser has one reached by keyboard do and not one pressed. */
+  focusVisible = false;
+
+  matches(selector: string): boolean {
+    return selector === ':focus-visible' && this.focusVisible;
   }
 
   /** Whether `scrollIntoView` was called on the element. */
@@ -246,6 +279,7 @@ export function loadScript(script: string, measure?: Measure, loaded: PageLoad =
       activeElement: null as FakeElement | null,
       getElementById: (id: string) => (id === 'root' ? root : null),
       createElement: (tag: string) => new FakeElement(tag, measure),
+      createElementNS: (_namespace: string, tag: string) => new FakeElement(tag, measure),
       createTextNode: (text: string) => new FakeText(text),
       addEventListener: (type: string, listener: (event: unknown) => void) => {
         if (type === 'keydown') {
