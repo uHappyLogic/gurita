@@ -1,40 +1,4 @@
 <open-questions>
-  <open-question id="Keyboard arranging on the canvas">
-    <question>A rule in force says that every arrangement in the queue&apos;s window works by keyboard and that nothing there is dragged, while the canvas is to have its nodes dragged and its waits set by drawing lines. Must everything the user can arrange on the canvas, placing a node, setting and removing a wait, and fixing an order, also be possible by keyboard alone, or may some of it be done with the pointer only?</question>
-    <applied-principle>Standing rule holds whole</applied-principle>
-    <applied-principle>Build on what stands</applied-principle>
-    <recommendation option="Waits and order from a list, placing by pointer">The goal lifts only the ban on dragging, so the keyboard keeps reaching everything that changes what runs, through the list of nodes the window already sets a wait with and its refusal of a circle, while a node&apos;s place, which changes nothing that runs, is left to the pointer.</recommendation>
-    <alternative id="Waits and order from a list, placing by pointer">
-      Whatever changes what runs and when can be done by keyboard alone through commands on a focused node: a list of the other nodes from which a wait is picked or taken away, and a command that fixes the order. Where a node stands is changed by dragging only; a node added by keyboard gets a place from the extension.
-      <advantage>It is the least work that still lets the whole of what the queue does be arranged without a pointer, since the list for waits and its refusal of a circle exist today and need only be opened from a node.</advantage>
-      <drawback>The keyboard user cannot tidy the canvas, and setting a wait by list and by line are two ways to learn and keep working alike. Where these commands stand depends on where a node&apos;s settings open.</drawback>
-    </alternative>
-    <alternative id="Everything by keys on the canvas">
-      Placing a node, setting and removing a wait, and fixing an order can each be done by keyboard alone, in the drawing itself. The focus moves from node to node and line to line, arrow keys move the chosen node, and a key starts a line that is finished by going to the node it is to lead to and confirming. A chosen line is removed by a key. Dragging and drawing with the pointer stand beside this.
-      <advantage>Keyboard and pointer do the same things in the same place, so the part of today&apos;s rule that every arrangement works by keyboard stays whole and only its ban on dragging goes.</advantage>
-      <drawback>It is the most to build and test: a second way of handling for every gesture, with modes for moving a node and for drawing a line that the user must learn and that no page of the extension has today. How much of it must be written by hand depends on what the canvas is drawn and handled with.</drawback>
-    </alternative>
-    <alternative id="Everything by keyboard, lines from a list">
-      Placing a node, setting and removing a wait, and fixing an order can each be done by keyboard alone, but lines are not drawn by keys. On a focused node, arrow keys move it, and a command opens a list of the other nodes, each named with its idea or mission, from which the one to wait for is picked or a wait is taken away; the order is fixed by such a command too. Dragging and drawing with the pointer stand beside this.
-      <advantage>Nothing needs the pointer, and the harder half is largely there already: the queue&apos;s window sets and removes a wait today by such a list (askWait in src/queueArranging.ts), which also spares the user from travelling over a large canvas to a distant node.</advantage>
-      <drawback>There are two different ways to set the same wait, a line and a list, and the commands need a place on or beside each node, which brings back some of the controls the user finds confusing. Moving a node by arrow keys must still be built for a position that changes nothing in what runs.</drawback>
-    </alternative>
-    <alternative id="Waits and order by keys on the canvas, placing by pointer">
-      Whatever changes what runs and when, setting and removing a wait and fixing an order, can be done by keyboard alone in the drawing itself: the focus moves between nodes and lines, a key starts a line, and confirming on another node finishes it. Where a node stands is changed by dragging only; a node added by keyboard gets a place from the extension.
-      <advantage>The keyboard reaches everything that affects the runs, in the same picture the pointer works on, and no keys are spent on a node&apos;s position, which is looks alone.</advantage>
-      <drawback>The keyboard way of drawing a line, its mode and its movement between nodes, must still be built, and a user without a pointer cannot untangle a crowded canvas and depends on the places the extension gives.</drawback>
-    </alternative>
-    <alternative id="Adding and removing by keyboard, drawing by pointer">
-      By keyboard the user can go from node to node, open a node, add the next one with its plus, which sets the line between the two, and remove a node or a line. Placing a node, drawing a line between two nodes that already stand, and so changing an order or making one node wait for several, need the pointer.
-      <advantage>A plain flow, one step after another, can be laid out and taken down by keyboard with a few familiar keys, with neither a line-drawing mode nor a list of nodes to build.</advantage>
-      <drawback>The keyboard stops short at just what the canvas is new for: a wait on a node elsewhere, or one node waiting for several, cannot be set, and a line removed by keyboard cannot always be put back by it. The rule in force must be narrowed to say so.</drawback>
-    </alternative>
-    <alternative id="Arranging by pointer only">
-      Placing a node, setting and removing a wait, and fixing an order are done with the pointer alone, for good, and no keyboard way is promised for any of them. The rule that every arrangement works by keyboard is retired together with its ban on dragging.
-      <advantage>It is the simplest canvas to build, test, and explain, with one way to do each thing, and it fits the user the goal names, whose other interfaces are all drag-and-drop.</advantage>
-      <drawback>It gives up something the queue&apos;s window can do today: whoever cannot or does not want to use a pointer can no longer arrange the queue on the canvas at all. Adding keyboard handling later would mean reworking how nodes and lines take the focus.</drawback>
-    </alternative>
-  </open-question>
   <open-question id="Drawing means and library">
     <question>The extension&apos;s pages are plain DOM compiled by tsc with no bundler, none draws with SVG or a canvas element, the page&apos;s content policy allows styles by nonce alone, and a rule in force says the VSIX carries no library. With what are the canvas, its nodes, and the lines between them drawn and handled in the queue&apos;s page, and is that written in the extension itself or done with a third-party library packaged with it?</question>
     <applied-principle>Standing rule holds whole</applied-principle>

@@ -64,5 +64,9 @@ No other mission is live, so nothing holds `gurita-vscode/`, the scope all exten
 
 The canvas takes the place of the lanes. It becomes the whole content of the one Gurita Queue panel, opened by the same queue icon and the same Command Palette command, and the lanes, their boxes, and the buttons beneath the boxes are removed from the extension. What those buttons do beyond arranging, such as Pause queue, Clear everything done, and the three choices on a stopped action, is offered on the canvas instead. No other view of the queue is kept: the lanes were published in no release, and no part of the queue is built, tested, and explained twice.
 
+### Keyboard arranging on the canvas
+
+Whatever changes what runs and when can be done by keyboard alone, through commands on a focused node: a list of the other nodes from which a wait is picked or taken away, with a circle refused as today, and a command that fixes the order. Where a node stands, which changes nothing that runs, is changed by dragging only, and a node added by keyboard gets its place from the extension. Of the rule in force only the ban on dragging is lifted; the keyboard keeps reaching every arrangement that bears on a run.
+
 ## Out of Scope
 
