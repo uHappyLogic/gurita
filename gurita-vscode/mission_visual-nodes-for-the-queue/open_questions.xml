@@ -115,6 +115,36 @@
   </open-question>
   <open-question id="Way not taken">
     <question>When a flow branches, only one of its ways is taken. What becomes of the nodes on the way not taken: are they marked skipped as an action passed over is today, or do they stay waiting? And does a node that waits for one of them, such as the node where both ways meet again, take that wait as done?</question>
+    <alternative id="Skipped along the lines">
+      As the branch is decided, the first node on the way not taken is marked skipped with a note naming the branch, and the mark runs on along the lines: a node is skipped once every line into it comes from a skipped way. A node that has any other line into it takes the wait for a skipped node as done, so the node where both ways meet starts once the way taken has reached it. The rule is the same for every node, whichever idea or mission it acts on.
+      <advantage>One rule read off the lines alone settles every node, and it reuses the state the queue has: skipped already counts as done for what waits, already carries a note, lets the whole queue be told done, and goes with Clear everything done.</advantage>
+      <drawback>The lines decide more than the user may mean: a node of another mission that waits only for a skipped node is skipped too, and with it everything that follows it alone, while a node on the way not taken that also waits for something outside it runs all the same.</drawback>
+    </alternative>
+    <alternative id="Skipped within the mission">
+      As the branch is decided, every node of the same idea or mission that can be reached only through the way not taken is marked skipped with a note naming the branch, also one that has a further wait on something outside the way. The node where both ways meet starts once the way taken has reached it. A node of another idea or mission is never skipped by the branch: it takes its wait for a skipped node as done.
+      <advantage>A branch in one mission can never drop the work of another, and a wait between missions goes on meaning what it means today, where an action passed over counts as done for whatever waits for it.</advantage>
+      <drawback>Two lines that look alike out of the same skipped node do opposite things, skipping a node of the same mission and releasing one of another; and the released node starts by itself although the work it was drawn to wait for never ran.</drawback>
+    </alternative>
+    <alternative id="Skipped, outside waits held">
+      As the branch is decided, every node of the same idea or mission that can be reached only through the way not taken is marked skipped with a note naming the branch, and the node where both ways meet starts once the way taken has reached it. A node of another idea or mission that waits for a skipped node is neither skipped nor started: it is held, with the cause shown on it, until the user lets it go on, skips it, or takes the line away.
+      <advantage>The queue decides only what the drawing makes plain, and never starts or drops another mission&apos;s work on a guess, in keeping with the queue&apos;s rule that doubt only holds work back.</advantage>
+      <drawback>An unattended queue comes to a standstill at every such wait and is not told done until the user acts, and a skipped node then no longer counts as done for all that waits for it, so the one meaning the state has today splits in two.</drawback>
+    </alternative>
+    <alternative id="Skipped, ways never meet">
+      As the branch is decided, every node behind the way not taken is marked skipped with a note naming the branch. A node always needs every line into it, so the two ways of one branch cannot lead into the same node: the canvas refuses such a line, and what is to happen on either way is drawn once on each. One node can still wait for several nodes that do not exclude one another.
+      <advantage>The meaning of several lines into a node stays single, all of them must be done, so there is no case of a wait being over because its node was skipped by a branch and nothing to work out where ways meet.</advantage>
+      <drawback>A flow that does something extra on one way and then goes on as usual needs its remaining nodes twice: a further review round only where questions are left means drawing Derive and complete tasks and Finish mission on both ways, and each further branch doubles them again.</drawback>
+    </alternative>
+    <alternative id="Left waiting">
+      The nodes on the way not taken keep the state waiting and never start by themselves; the branch shows which way was taken. They no longer stand ahead of anything in their mission, and the node where both ways meet starts once the way taken has reached it. A node that waits for nothing but one of them goes on waiting with it, until the user starts, changes, or removes them.
+      <advantage>Nothing is written off: the nodes stay as laid out and can still be edited, joined elsewhere, or run if the user wants that work after all.</advantage>
+      <drawback>Waiting then means two things, to come and never to come: such nodes go on counting in the side bar&apos;s number of queued actions, keep the whole queue from being told done, and are not taken by Clear everything done, unless each of these learns to tell them apart.</drawback>
+    </alternative>
+    <alternative id="Taken off the canvas">
+      As the branch is decided, the nodes of the same idea or mission that can be reached only through the way not taken are removed from the canvas together with their lines. Every wait for one of them goes with it, so the node where both ways meet waits for the way taken alone, and a node of another idea or mission that waited for a removed one is free to start.
+      <advantage>The canvas shows only what ran and what is still to run, with no dead nodes to read past or clear away, and no state or wait rule for nodes not taken is needed.</advantage>
+      <drawback>The user no longer sees that there was another way or what it held, and work laid out by hand is gone for good; it also breaks with the queue&apos;s rule that nothing it is through with leaves the queue except by the user&apos;s own clearing.</drawback>
+    </alternative>
   </open-question>
   <open-question id="Lines leading back">
     <question>Today the queue refuses every circle of waits, and an action that is done never runs a second time. With branches drawn on a canvas, may a line lead back to a node that already ran, so that a part of a flow is repeated, such as a further review round for as long as open questions remain, or does every flow only ever lead onward?</question>
