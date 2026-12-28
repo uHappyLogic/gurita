@@ -152,5 +152,9 @@ The extension ships no flow and offers no example. The list of saved flows is em
 
 Every node of the flow is added, waiting, exactly as the flow was saved, whatever step the idea or mission stands at and whatever the canvas already holds for it. The extension makes no forecast of where a mission will lead and leaves nothing out for not fitting the step; the user removes the nodes not wanted.
 
+### Nodes the queue places
+
+The extension sets a node the user did not place into the way of its idea or mission and draws its lines itself: a run started by hand directly ahead of the nodes that come next, an action clicked during a run directly behind that run, several in the order of their clicks, with the line that led to the next nodes now leading through the new one. No standing node is moved: the new one goes to the nearest free spot beside the run or the next node, such as just below the line it was set into. As today, a run by hand gets a node only where something of its idea or mission waits; where nothing stood there before, the nodes go to a free spot below everything on the canvas.
+
 ## Out of Scope
 
