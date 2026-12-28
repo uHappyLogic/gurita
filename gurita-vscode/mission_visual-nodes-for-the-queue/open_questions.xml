@@ -515,6 +515,41 @@
   </open-question>
   <open-question id="Placing a saved flow">
     <question>A saved flow is to be dropped on any idea or mission, yet an idea or a mission with nothing queued has no node on the canvas to drop it on. How does the user put a saved flow on an idea or a mission: where are the saved flows offered, and how is the idea or mission chosen?</question>
+    <alternative id="Head control and two picks">
+      The canvas has one control at its head, such as Add a saved flow. It opens a QuickPick of the saved flows and then a second QuickPick of every live mission and every idea not handed over, whether or not it has nodes already. The flow&apos;s nodes then appear on the canvas for the picked one, at a place the extension chooses. Nothing is dragged, and nothing is offered outside the canvas.
+      <advantage>It reaches an idea or a mission with nothing queued without anything new to draw, and it follows the way a row or a series is added today (`askRow` and `askSeries` in `queueAdding.ts`), so the subject list, its read, and its wording largely exist already.</advantage>
+      <drawback>It is another button followed by lists, the manner of working this user finds confusing in the present window, and nothing is dropped on anything although the goal speaks of a flow dropped on any idea.</drawback>
+    </alternative>
+    <alternative id="Flow palette, subject asked at the drop">
+      The saved flows stand in a palette at the canvas&apos;s edge, and the user drags one onto the canvas. Dropped on a node, or among the nodes, of an idea or a mission, it goes to that one. Dropped on empty canvas, it opens a QuickPick of the live missions and the ideas not handed over, and the flow lands where it was dropped once one is picked.
+      <advantage>It is the drag-and-drop the user knows from other node editors: the flows are always in sight, the user decides where the nodes land, and a subject with nothing queued is reached by the same gesture as any other.</advantage>
+      <drawback>One gesture has two outcomes depending on what lies under the pointer, so a flow dropped slightly off can go to the wrong idea or mission or raise a question the user did not expect. It needs a palette and drop handling that no page of the extension has, and its viability by itself depends on whether the canvas must be arrangeable by keyboard alone.</drawback>
+    </alternative>
+    <alternative id="Flow palette and a shelf of ideas and missions">
+      The canvas&apos;s page shows two standing lists at its edge: the saved flows, and every live mission and every idea not handed over, those with nothing queued among them. The user drags a flow onto the entry of an idea or a mission, and the flow&apos;s nodes appear on the canvas for it at a place the extension chooses. No QuickPick is asked.
+      <advantage>It gives an idea or a mission with nothing queued something visible to drop on, so the drop itself names the subject and the goal&apos;s &quot;dropped on any idea&quot; holds literally, with both choices in sight and no list opening afterwards.</advantage>
+      <drawback>The shelf repeats the ideas and missions the side bar already lists, takes room from the canvas, and has to be kept in step with the live read. The nodes appear away from where the user dropped, and its viability by itself depends on whether the canvas must be arrangeable by keyboard alone.</drawback>
+    </alternative>
+    <alternative id="Idea or mission put on the canvas first">
+      The user first puts an idea or a mission itself on the canvas, picked from a list of those not standing there yet, and it stands there as a start card even while nothing is queued on it. The card&apos;s `+` offers the saved flows beside the single actions, and the picked flow is joined on behind the card.
+      <advantage>It removes the cause of the problem, since every idea or mission in use has something on the canvas to add to, and one `+` serves the first single action and a whole flow alike, so there is one way of adding to learn.</advantage>
+      <drawback>It takes two steps for the most common use, a normal flow on a fresh idea, and it adds a kind of node that runs nothing and has to be kept, cleared, and carried over when an idea becomes a mission. Its viability depends on how the canvas shows which idea or mission a node belongs to.</drawback>
+    </alternative>
+    <alternative id="From the idea&apos;s or mission&apos;s own place">
+      The saved flows are offered where the idea or mission already stands outside the canvas: an action such as Queue a saved flow on its side-bar row and on its page opens a QuickPick of the flows. The idea or mission is the one the action was used on, and the nodes appear on the canvas at a place the extension chooses. The canvas itself offers no saved flows.
+      <advantage>Every idea and mission has a row and a page whether or not anything is queued on it, so the subject is never asked for and cannot be mistaken, and it takes one click and one pick without opening the canvas.</advantage>
+      <drawback>The user looking at the canvas finds no way there to use a flow and has to leave it, although the goal has nodes added on the canvas itself. Work is also placed out of sight, since only the user opens the queue&apos;s window, so its viability depends on when placed nodes start.</drawback>
+    </alternative>
+    <alternative id="Canvas and own place together">
+      The saved flows are offered in both places. On the canvas, a control at its head opens a QuickPick of the flows and then one of the live missions and the ideas not handed over. On the side-bar row and the page of each idea and mission, an action opens the QuickPick of the flows alone, the subject being given.
+      <advantage>The user can begin from whichever they are looking at, the canvas or the idea, and both entries end in the same change of the queue, so the second one costs little more than its menu entry and button.</advantage>
+      <drawback>There are two ways to do one thing to explain, word alike, and test, for a user who already finds the queue has too many buttons of unclear effect, and neither of them is a drop.</drawback>
+    </alternative>
+    <alternative id="Placed first, assigned afterwards">
+      The user puts a saved flow on empty canvas, from a palette or a list, and its nodes stand there belonging to no idea or mission. The user then chooses the idea or mission on the placed flow itself, in one field that holds for all its nodes, and until that is done none of them can start.
+      <advantage>It separates laying out from assigning, so a flow can be placed, looked over, and joined to other nodes before it is given its idea or mission, with no question interrupting the placing.</advantage>
+      <drawback>The queue keeps every action in the row of one idea or mission, so nodes without one need a new stored state that everything reading the queue must know and hold back. A flow left unassigned looks queued yet never runs. Its viability depends on when nodes start and on how node settings are opened.</drawback>
+    </alternative>
   </open-question>
   <open-question id="Flow on work under way">
     <question>Add a series today adds the fixed flow to a mission only from its present step on and leaves out what its row already holds. When a saved flow is put on an idea or a mission that already stands past some of the flow&apos;s steps, or already has some of its actions on the canvas, are all the flow&apos;s nodes added as saved, or only those still to do?</question>
