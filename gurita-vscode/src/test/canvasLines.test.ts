@@ -1,0 +1,172 @@
+import { test } from 'node:test';
+import * as assert from 'node:assert';
+import * as fs from 'node:fs';
+import * as path from 'node:path';
+import { CanvasChange, CanvasRefusal, addNode } from '../canvasChanges';
+import { dueNodes } from '../canvasDue';
+import { cutLine, drawLine, flowOf, startFlow } from '../canvasLines';
+import { CanvasQueue, readCanvasQueue } from '../canvasQueue';
+import { ACTION_STATES } from '../queue';
+import { canvasOf, node } from './shortCanvas';
+
+// The lines between the nodes of the canvas and the start of a flow: what each change gives and what
+// each refuses.
+
+/** Makes `change` on `queue`, checking that the queue it was asked of is left as it was. */
+function make(queue: CanvasQueue, change: (queue: CanvasQueue) => CanvasChange): CanvasChange {
+  const before = structuredClone(queue);
+  const result = change(queue);
+  assert.deepStrictEqual(queue, before);
+  return result;
+}
+
+/** The queue `change` gives, which must read back whole from the store. */
+function after(queue: CanvasQueue, change: (queue: CanvasQueue) => CanvasChange): CanvasQueue {
+  const result = make(queue, change);
+  assert.ok('queue' in result, JSON.stringify(result));
+  assert.deepStrictEqual(readCanvasQueue(JSON.parse(JSON.stringify(result.queue))), result.queue);
+  return result.queue;
+}
+
+/** Why `change` was refused. */
+function refusal(queue: CanvasQueue, change: (queue: CanvasQueue) => CanvasChange): CanvasRefusal {
+  const result = make(queue, change);
+  assert.ok('refusal' in result, 'the change was made');
+  return result.refusal;
+}
+
+/** The ids of the circle the line from `from` to `to` was refused for. */
+function circle(queue: CanvasQueue, from: string, to: string): string[] {
+  const refused = refusal(queue, (each) => drawLine(each, from, to));
+  assert.ok(refused.reason === 'circle', refused.reason);
+  return refused.circle.map(({ id }) => id);
+}
+
+const due = (queue: CanvasQueue): string[] => dueNodes(queue).map(({ id }) => id);
+const flow = (queue: CanvasQueue, id: string): string[] => flowOf(queue, id).map((each) => each.id);
+
+test('the module imports nothing from vscode', () => {
+  const source = fs.readFileSync(path.join(__dirname, '..', '..', 'src', 'canvasLines.ts'), 'utf8');
+  assert.doesNotMatch(source, /['"]vscode['"]/);
+});
+
+test('a line has its second node wait for its first, between nodes of one mission and of two', () => {
+  const queue = canvasOf('a1 a2 b1');
+  assert.deepStrictEqual(due(queue), ['a1', 'b1']);
+  const within = after(queue, (each) => drawLine(each, 'a2', 'a1'));
+  assert.deepStrictEqual(within, canvasOf('a1>a2 a2 b1'));
+  assert.deepStrictEqual(due(within), ['a2', 'b1']);
+  const across = after(within, (each) => drawLine(each, 'a1', 'b1'));
+  assert.deepStrictEqual(across, canvasOf('a1>a2 a2 b1>a1'));
+  assert.deepStrictEqual(due(across), ['a2']);
+});
+
+test('as many lines lead to one node as are drawn, from nodes in any state, and it waits for all of them', () => {
+  const ids = ACTION_STATES.map((_, index) => `b${index}`);
+  const others = ACTION_STATES.map((state, index) => `${ids[index]}:${state}`).join(' ');
+  const joined = ids.reduce((queue, id) => after(queue, (each) => drawLine(each, id, 'a1')), canvasOf(`${others} a1`));
+  assert.deepStrictEqual(joined, canvasOf(`${others} a1>${ids.join(',')}`));
+  assert.deepStrictEqual(due(joined), []);
+});
+
+test('a line is cut alone, the others to its node staying', () => {
+  const cut = after(canvasOf('a1 b1:done c1>a1,b1'), (each) => cutLine(each, 'a1', 'c1'));
+  assert.deepStrictEqual(cut, canvasOf('a1 b1:done c1>b1'));
+  assert.deepStrictEqual(due(cut), ['a1', 'c1']);
+});
+
+test('a wait on a node removed since is cut too, which lets its node go on', () => {
+  const cut = after(canvasOf('a1>z9'), (each) => cutLine(each, 'z9', 'a1'));
+  assert.deepStrictEqual(cut, canvasOf('a1'));
+  assert.deepStrictEqual(due(cut), ['a1']);
+});
+
+test('a line that stands already, one that does not, and one with a node the queue does not hold are refused', () => {
+  const queue = canvasOf('a1 a2>a1');
+  assert.deepStrictEqual(refusal(queue, (each) => drawLine(each, 'a1', 'a2')), { reason: 'joined' });
+  assert.deepStrictEqual(refusal(queue, (each) => cutLine(each, 'a2', 'a1')), { reason: 'notJoined' });
+  assert.deepStrictEqual(refusal(queue, (each) => drawLine(each, 'z9', 'a2')), { reason: 'notHeld' });
+  assert.deepStrictEqual(refusal(queue, (each) => drawLine(each, 'a1', 'z9')), { reason: 'notHeld' });
+  assert.deepStrictEqual(refusal(queue, (each) => cutLine(each, 'a1', 'z9')), { reason: 'notHeld' });
+});
+
+test('a line to a node that has started is neither drawn nor cut', () => {
+  for (const state of ACTION_STATES.filter((each) => each !== 'waiting')) {
+    const queue = canvasOf(`a1:done b1 a2:${state}>a1`);
+    assert.deepStrictEqual(refusal(queue, (each) => drawLine(each, 'b1', 'a2')), { reason: 'started' }, state);
+    assert.deepStrictEqual(refusal(queue, (each) => cutLine(each, 'a1', 'a2')), { reason: 'started' }, state);
+  }
+});
+
+test('a line that would close a circle is refused with its nodes, each waiting for the next and the last for the first', () => {
+  assert.deepStrictEqual(circle(canvasOf('a1'), 'a1', 'a1'), ['a1']);
+  assert.deepStrictEqual(circle(canvasOf('a1 a2>a1'), 'a2', 'a1'), ['a2', 'a1']);
+  assert.deepStrictEqual(circle(canvasOf('a1 a2>a1 a3>a2 a4>a3'), 'a3', 'a1'), ['a3', 'a2', 'a1']);
+});
+
+test('a circle through nodes of two missions is refused, whatever else its nodes wait for', () => {
+  const queue = canvasOf('a1 c1 b1>c1,a1 b2>b1 a2>z9,c1,b2');
+  const refused = refusal(queue, (each) => drawLine(each, 'a2', 'a1'));
+  assert.deepStrictEqual(refused, { reason: 'circle', circle: ['a2', 'b2', 'b1', 'a1'].map((id) => queue.nodes.find((each) => each.id === id)) });
+  // The same nodes joined onward close none, though two ways lead from the first to the last.
+  after(queue, (each) => drawLine(each, 'a1', 'a2'));
+});
+
+test('of several circles a line would close the shortest is named', () => {
+  assert.deepStrictEqual(circle(canvasOf('a1 a2>a1 a3>a2 b1>a3,a1'), 'b1', 'a1'), ['b1', 'a1']);
+});
+
+test('a circle is refused through nodes that are done too, and only laid out', () => {
+  assert.deepStrictEqual(circle(canvasOf('a1:done a2:done>a1 a3?>a2'), 'a3', 'a1'), ['a3', 'a2', 'a1']);
+});
+
+test('a flow is all nodes joined by lines, whichever way these lead, in the order they were added in', () => {
+  const queue = canvasOf('a1 b1:done c1>z9 a2>a1,b1 b2>b1 d1>z9 c2>c1');
+  for (const id of ['a1', 'b1', 'a2', 'b2']) {
+    assert.deepStrictEqual(flow(queue, id), ['a1', 'b1', 'a2', 'b2'], id);
+  }
+  assert.deepStrictEqual(flow(queue, 'c2'), ['c1', 'c2']);
+  assert.deepStrictEqual(flow(queue, 'd1'), ['d1']);
+  assert.deepStrictEqual(flow(queue, 'z9'), []);
+});
+
+test('starting a flow releases the nodes it holds, from whichever of them it is asked, and no other flow', () => {
+  const queue = canvasOf('a1? a2?>a1 b1?>a2 c1? a3?');
+  assert.deepStrictEqual(due(queue), []);
+  for (const id of ['a1', 'a2', 'b1']) {
+    const started = after(queue, (each) => startFlow(each, id));
+    assert.deepStrictEqual(started, canvasOf('a1 a2>a1 b1>a2 c1? a3?'), id);
+    assert.deepStrictEqual(due(started), ['a1'], id);
+  }
+});
+
+test('a paused queue has its flow released too, and nothing of it due', () => {
+  const started = after({ ...canvasOf('a1?'), paused: true }, (each) => startFlow(each, 'a1'));
+  assert.deepStrictEqual(started, { ...canvasOf('a1'), paused: true });
+  assert.deepStrictEqual(due(started), []);
+});
+
+test('a node added to a started flow is only laid out until the flow is started again', () => {
+  const { id, subject, run, values } = node('a2');
+  const started = after(canvasOf('a1?'), (each) => startFlow(each, 'a1'));
+  const added = after(after(started, (each) => addNode(each, { id, subject, run, values }, { x: 0, y: 0 })), (each) => drawLine(each, 'a1', 'a2'));
+  assert.deepStrictEqual(added, canvasOf('a1 a2?>a1'));
+  const ended = { ...added, nodes: added.nodes.map((each) => (each.id === 'a1' ? { ...each, state: 'done' as const } : each)) };
+  assert.deepStrictEqual(due(ended), []);
+  assert.deepStrictEqual(due(after(ended, (each) => startFlow(each, 'a1'))), ['a2']);
+});
+
+test('no line drawn, joining two flows, or cut changes what is released', () => {
+  const joined = after(canvasOf('a1 a2>a1 b1? b2?>b1'), (each) => drawLine(each, 'a2', 'b2'));
+  assert.deepStrictEqual(joined, canvasOf('a1 a2>a1 b1? b2?>b1,a2'));
+  assert.deepStrictEqual(due(joined), ['a1']);
+  const back = after(joined, (each) => drawLine(each, 'b1', 'a1'));
+  assert.deepStrictEqual(back, canvasOf('a1>b1 a2>a1 b1? b2?>b1,a2'));
+  assert.deepStrictEqual(due(back), []);
+  assert.deepStrictEqual(after(back, (each) => cutLine(each, 'b1', 'a1')), joined);
+});
+
+test('starting a flow with nothing only laid out, or at a node the queue does not hold, is refused', () => {
+  assert.deepStrictEqual(refusal(canvasOf('a1:done? a2>a1 b1?'), (each) => startFlow(each, 'a2')), { reason: 'nothingToStart' });
+  assert.deepStrictEqual(refusal(canvasOf('b1?'), (each) => startFlow(each, 'z9')), { reason: 'notHeld' });
+});

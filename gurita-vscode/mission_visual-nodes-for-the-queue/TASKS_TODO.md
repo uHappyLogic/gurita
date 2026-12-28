@@ -1,11 +1,5 @@
 # TASKS TODO
 
-## Lines, Circles, and Starting a Flow
-
-Add the changes that join the nodes of the canvas's queue: a line drawn from one node to another has the second wait for the first, between any two nodes, those of one idea or mission included, and as many to one node as the user draws; a line is cut again; a line that would close a circle is refused with the nodes of the circle named; and starting a flow, meaning all nodes joined by lines, releases the nodes it holds at that moment, the release kept on each node whatever lines are drawn, joined, or cut afterwards, so a node added to the flow later is only laid out until the flow is started again. The mission needs them because the lines set the order, every flow only leads onward, and nodes start only once the user has started them. It is verified by unit tests of each change and refusal, a circle through nodes of two missions and a node added to a started flow among them.
-
----
-
 ## Changes the Queue Makes by Itself
 
 Add the changes to the canvas's queue that nobody asks for on the canvas: a run started by hand gets a running node directly ahead of the nodes of its idea or mission that come next, only where something of that one waits, and an action clicked during a run gets a released node directly behind that run, several in the order of their clicks, the line that led to the next nodes now leading through the new one and no standing node moved, the new one going to the nearest free spot beside the run or the next node, or to a free spot below everything on the canvas where nothing of its idea or mission stood before. Beside these, the nodes of an idea go on as those of the mission made of it, every node still running as the project is opened is stopped as cut off, and the rounds of Approve picks and review again joined directly behind a round that left no open question are skipped, up to the first other node. The mission needs them so that the engine can go on doing on nodes what it does on rows today, and they are verified by unit tests of each change.

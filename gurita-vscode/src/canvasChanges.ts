@@ -14,8 +14,9 @@
 // wait on a removed node was not, so it stays, holding its node until the user takes it away.
 //
 // A change that cannot be made is refused with its reason, and the queue it was asked of stands as it
-// was. No change here adds a wait, so none can close a circle. This module imports nothing from
-// `vscode`.
+// was. No change here adds a wait, so none can close a circle: the lines between the nodes are drawn
+// and cut, and a flow is started, in `canvasLines.ts`, whose refusals are named here too. This module
+// imports nothing from `vscode`.
 
 import { subjectKey } from './canvasDue';
 import { CanvasNode, CanvasQueue, NodePlace, NodeSubject } from './canvasQueue';
@@ -26,9 +27,14 @@ import { countsAsDone, isClearable } from './queue';
  * change is not waiting any more; `notStopped`, the node to set going is not stopped any more;
  * `recorded`, the node to dismiss is not marked as not recorded; `nothingDone`, there is nothing to
  * clear; `noPlace`, the place is none on the surface; `noVariant`, the node runs no recipe, or the
- * variant has no name; `noValue`, the node holds no value of a name given.
+ * variant has no name; `noValue`, the node holds no value of a name given; `joined`, the line to draw
+ * stands already; `notJoined`, there is no such line to cut; `nothingToStart`, no waiting node of the
+ * flow is only laid out; and `circle`, the line would close one, each node of `circle` waiting for the
+ * next one and the last, by that line, for the first.
  */
-export type CanvasRefusal = { readonly reason: 'notHeld' | 'started' | 'notStopped' | 'recorded' | 'nothingDone' | 'noPlace' | 'noVariant' | 'noValue' };
+export type CanvasRefusal =
+  | { readonly reason: 'notHeld' | 'started' | 'notStopped' | 'recorded' | 'nothingDone' | 'noPlace' | 'noVariant' | 'noValue' | 'joined' | 'notJoined' | 'nothingToStart' }
+  | { readonly reason: 'circle'; readonly circle: readonly CanvasNode[] };
 
 /** What a change gives: the queue after it, or why it was refused. */
 export type CanvasChange = { readonly queue: CanvasQueue } | { readonly refusal: CanvasRefusal };
@@ -39,7 +45,8 @@ export type NewNode = Pick<CanvasNode, 'id' | 'subject' | 'run' | 'values' | 'al
 /** How far apart, from corner to corner, two nodes stand that the extension places beside or beneath each other, a node's own size and a gap for the lines included. */
 export const NODE_STEP: NodePlace = { x: 260, y: 140 };
 
-function refused(reason: CanvasRefusal['reason']): CanvasChange {
+/** The refusal for `reason`, which needs nothing told beside it. */
+export function refused(reason: Exclude<CanvasRefusal['reason'], 'circle'>): CanvasChange {
   return { refusal: { reason } };
 }
 
@@ -54,7 +61,7 @@ function onNode(queue: CanvasQueue, id: string, change: (node: CanvasNode) => Ca
 }
 
 /** The change `change` makes to the node of the id `id`, refused when it is not a waiting one. */
-function onWaiting(queue: CanvasQueue, id: string, change: (node: CanvasNode) => CanvasChange): CanvasChange {
+export function onWaiting(queue: CanvasQueue, id: string, change: (node: CanvasNode) => CanvasChange): CanvasChange {
   return onNode(queue, id, (node) => (node.state === 'waiting' ? change(node) : refused('started')));
 }
 
@@ -64,7 +71,7 @@ function onStopped(queue: CanvasQueue, id: string, change: (node: CanvasNode) =>
 }
 
 /** `queue` with `node` standing in the turn of the one of its id. */
-function replaced(queue: CanvasQueue, node: CanvasNode): CanvasChange {
+export function replaced(queue: CanvasQueue, node: CanvasNode): CanvasChange {
   return { queue: { ...queue, nodes: queue.nodes.map((each) => (each.id === node.id ? node : each)) } };
 }
 
