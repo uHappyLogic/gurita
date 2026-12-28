@@ -450,6 +450,31 @@
   </open-question>
   <open-question id="Listing still of the canvas">
     <question>The listing&apos;s section on the queue shows the present window in the still media/queue-window.png, which scripts/capture_demo.js takes last in its session by pressing that window&apos;s buttons and waiting for its lanes and boxes. Is that still taken again of the canvas by the capture script, or is the listing left with what it shows today?</question>
+    <alternative id="Still retaken of the canvas">
+      scripts/capture_demo.js takes media/queue-window.png again, now of the canvas holding several ideas and missions with nodes running and waiting and lines between them. Its fillQueue step, which presses the present window&apos;s buttons and waits for its lanes and boxes, is rewritten to fill the canvas and wait for its nodes. The listing&apos;s section on the queue, the still&apos;s description, and BUILDING.md&apos;s account of the still are reworded to match. The listing keeps its four stills and its one GIF.
+      <advantage>The listing shows the canvas as it is, in the form its other windows are shown in, and the one script goes on making every image. A single picture already shows the nodes, the lines, and the colours that set the canvas apart from the present window.</advantage>
+      <drawback>A still cannot show nodes being dragged or a line being drawn. The queue step of the script has to be written anew, with its picks finished while the stand-in&apos;s two runs still go, and since the script writes its five files only together, the GIF and the other three stills are recorded again too.</drawback>
+    </alternative>
+    <alternative id="Short recording in place of the still">
+      The listing&apos;s section on the queue shows a short looping GIF of the canvas instead of a still: a node added with the +, dragged, joined by a line, and nodes changing colour as runs go. scripts/capture_demo.js records it as a file of its own after its other captures, media/queue-window.png is removed, and the section&apos;s words, the image&apos;s description, and BUILDING.md are reworded to match. The demo GIF of the whole journey stays as it is.
+      <advantage>It shows the handling itself, dragging and drawing lines, which is what the canvas is for and what no still can show.</advantage>
+      <drawback>It is the most new work in the script per image: today the script assembles one recording, and it would need a second with its own length and size bounds, plus steady pointer drags on the canvas. A GIF scaled down as the demo GIF is, to 1024 pixels wide, also makes the text on the nodes harder to read than a full-resolution still, and the listing gets a second moving image.</drawback>
+    </alternative>
+    <alternative id="Still and short recording">
+      The listing&apos;s section on the queue shows both: media/queue-window.png taken again of the canvas, and a short GIF of its own of nodes being added, dragged, and joined. scripts/capture_demo.js makes both at the end of its session, and the section&apos;s words, both descriptions, and BUILDING.md are reworded to match.
+      <advantage>A reader gets the canvas readable at full resolution and also sees how it is handled, so neither image has to do what it is bad at.</advantage>
+      <drawback>It costs the rewritten queue step and the second recording together, and gives the queue more room in the listing than any other window, with six files to record again whenever a shown window changes.</drawback>
+    </alternative>
+    <alternative id="Words without an image">
+      The listing&apos;s section on the queue is reworded for the canvas and shows no image. media/queue-window.png is removed, and with it the queue step of scripts/capture_demo.js, the idea and stand-in scripts that serve that step alone, and BUILDING.md&apos;s account of the still.
+      <advantage>Nothing in the listing shows a window that has changed, and the capture script loses its most delicate step, the one that must finish its picks while the queue&apos;s runs still go.</advantage>
+      <drawback>The most visual part of the extension would be the only window the listing describes without showing, though a node canvas is much harder to picture from words than from an image.</drawback>
+    </alternative>
+    <alternative id="Listing left as it is for now">
+      This mission changes neither the listing&apos;s section on the queue, nor media/queue-window.png, nor scripts/capture_demo.js. Showing the canvas in the listing is left to a later mission.
+      <advantage>It costs this mission nothing, and the images are recorded once the canvas has settled, instead of again after each later change to it.</advantage>
+      <drawback>The next release would publish a listing whose section on the queue shows and describes the present window and not the canvas. Its viability depends on what becomes of the present window: the script waits for that window&apos;s buttons, lanes, and boxes, and where it does not find them it fails and writes none of its five files, so no image of the listing could be recorded again until it is repaired.</drawback>
+    </alternative>
   </open-question>
   <open-question id="Canvas in the usage reference">
     <question>USAGE.md, the extension&apos;s full reference, tells of the queue where it describes the side bar, the pages, and the notifications, and has no section on the queue&apos;s window or its controls. Does it get a section on the canvas that tells how nodes are added, joined, branched, saved as a flow, and started, or does it stay without one?</question>
