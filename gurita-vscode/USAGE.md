@@ -1,7 +1,7 @@
 # Using Gurita for VS Code
 
 This is the reference for the installed extension: its side-bar view, the mission windows, the idea
-windows, the Settings window, the recipes, the runner, and sending an action to Claude
+windows, the queue's canvas, the Settings window, the recipes, the runner, and sending an action to Claude
 Desktop. The optional Discord bridge, which connects a project to a Discord server, is set up and
 described under Discord in The Settings window. What the extension needs and
 how to install it are in [`README.md`](README.md), the page the listings show.
@@ -27,7 +27,8 @@ and every open window from that fresh read, the Settings window included, in eve
 view. Beside it stands **Settings**, a gear icon action that opens the Settings window (see The
 Settings window below), or brings it forward when it is already open; the Command Palette offers its
 command too, as **Gurita: Settings** (`gurita.openSettings`), which does the same. After it stands
-**Queue**, a numbered-list icon action that opens the queue's one window, or brings it forward; the
+**Queue**, a numbered-list icon action that opens the queue's one window, or brings it forward (see The
+queue's canvas below); the
 Command Palette offers its command too, as **Gurita: Queue** (`gurita.openQueue`).
 
 ### The plugin notice row
@@ -157,7 +158,7 @@ offers) is hidden from the Command Palette.
   questions and its remaining tasks, each count with one letter, `Q` for questions and `T` for
   tasks, in a compact form such as `Derive · 3 Q · 2 T`, short enough to fit a side bar of
   normal width, and, while actions of the mission wait in the queue, by their count, as in
-  `Derive · 3 Q · 2 T · 2 queued`. The step is one of **First review round**, **Additional review round**,
+  `Derive · 3 Q · 2 T · 2 queued`, those not started yet counted too and a condition not. The step is one of **First review round**, **Additional review round**,
   **Derive tasks**, **Execute tasks**, and **Finish**, shown as `Review`, `Review 2+`, `Derive`,
   `Execute`, and `Finish`, and chosen as a mission window's workflow diagram chooses its
   filled block: while a run the extension started for the mission goes, the step the running
@@ -170,13 +171,13 @@ offers) is hidden from the Command Palette.
   otherwise, the mission merely idle, it is the mission's own icon, steady (see Each mission's and
   idea's icon below). All three are drawn in the mission's colour (see Each mission's and idea's
   colour below).
-- For as long as the mission's row of the queue is held, the mission waits on you, whether or not a
-  run of it goes and also after a stopped run's terminal was closed, and the hover text names the action
-  that holds the row and the cause (see A held row of the queue below).
+- For as long as the mission is held in the queue, it waits on you, whether or not a
+  run of it goes and also after a stopped run's terminal was closed, and the hover text names each action
+  that holds it and the cause (see What holds an action back below).
 - Beside that, while a run of it goes, a mission waits on you only for a task: from the moment the task run
   reopens a stopped task's session for you until that task ends, the bell stands in place of the
   spinning icon (see A task that waits for you below).
-- With no run going and its row of the queue not held, a mission waits on you in exactly two states. One is recommendations standing to be approved:
+- With no run going and nothing holding it in the queue, a mission waits on you in exactly two states. One is recommendations standing to be approved:
   every open question carries a pick, so the step is **Derive tasks** with questions still open.
   The other is a run that stopped, from the moment it stops, at its end file, until its terminal
   is closed, by the keypress the runner waits for or by you closing it; this is held only in the
@@ -195,7 +196,7 @@ offers) is hidden from the Command Palette.
   badge.
 - Its hover text spells out all five facts in full beside the mission's path: the title, the
   next step under its full name, the number of open questions, the number of remaining tasks,
-  and whether a run is going, then what holds its row of the queue while one does, and, while any wait, the mission's queued actions in their order. Beneath the path, on a line of its own, it names the directory the
+  and whether a run is going, then what holds the mission in the queue while anything does, and, while any wait, the mission's queued actions in their order. Beneath the path, on a line of its own, it names the directory the
   mission holds, the parent of the mission's path, the same statement the mission page shows
   beneath its title (see The mission windows below): `Holds gurita-vscode/` for a started
   mission, `Will hold gurita-vscode/ once started` for one only defined, and `the project root`
@@ -265,12 +266,12 @@ read, with no mission live too, and not while they cannot be read.
   changed after its last review is not told.
 - Its icon spins while a run started on the idea goes, and is a bell with a dot (`bell-dot`) while
   the idea waits on you: a run of it stopped, none is going, and the stopped run's terminal is still
-  open (see An idea's runs below), or its row of the queue is held, whether or not a run goes (see A held
-  row of the queue below). Otherwise it is the idea's own icon, steady, however many open
+  open (see An idea's runs below), or it is held in the queue, whether or not a run goes (see What holds an
+  action back below). Otherwise it is the idea's own icon, steady, however many open
   questions stand (see Each mission's and idea's icon below). All three are drawn in the idea's colour
   (see Each mission's and idea's colour below). An idea that waits counts in the view's badge.
 - Its hover text gives the title, the path, the state in words, the number of open questions, and
-  whether a run is going, then what holds its row of the queue while one does, and, while any wait, the idea's queued actions in their order. For an idea with no review recorded it adds that a review pass that found
+  whether a run is going, then what holds the idea in the queue while anything does, and, while any wait, the idea's queued actions in their order. For an idea with no review recorded it adds that a review pass that found
   nothing to raise or list leaves no record.
 - What could not be read shows as `?` in its own slot, with the cause in the hover text. Open
   questions that depart from the form read `? · ? Q` on a reviewed idea, whose state rests on them,
@@ -280,7 +281,7 @@ read, with no mission live too, and not while they cannot be read.
 - While the idea is not handed over, its row offers the promotion to a mission as two inline icon
   actions, shown as you point at the row and offered in its context menu too. **Promote to Mission**
   runs the `promote-mission-idea-to-delivery` recipe on the idea at once, asking nothing, or, while a
-  run of the idea goes, queues it directly behind that run. **Choose
+  run of the idea goes, queues it directly behind that run (see Actions the queue places itself below). **Choose
   Promotion Variant** opens a QuickPick of that recipe's variants, as **Choose Variant** does on the
   **New idea** row, and starts no run; the pick is remembered once per project, so every
   idea's row and window stands on it. The row's hover text names the variant a click runs, such as
@@ -468,7 +469,7 @@ that one read. A mission's window holds no **Refresh** or **New idea**
 control: those belong to the side-bar view (see The side-bar view above). Its editor title bar
 carries **Settings**, a gear icon action that opens the Settings window, or brings it forward,
 exactly as the side-bar view's gear does (see The Settings window below), and beside it **Queue**,
-as the side-bar view's title bar does; both stand there in
+which opens the queue's window (see The queue's canvas below), as the side-bar view's title bar does; both stand there in
 every state of the window, on the mission's page, the failure state, and the notice alike. The
 page itself draws no control opening the window as a whole, only a small gear beside each button
 that runs a recipe, opening it where that button's action is set (see The gear beside a button
@@ -709,7 +710,10 @@ into the input panel: a small window of its own opened as an editor tab, titled
 **Gurita: Answer**, **Gurita: Issue**, **Gurita: Idea**, **Gurita: Input**, or **Gurita: Ask**, holding the value's prompt above one
 textarea, where the text may run over several lines, with **Run** and **Cancel** beneath it.
 The textarea opens empty, except from **Give input from this sample** on an idea's window, where it
-opens on that sample's text for you to edit.
+opens on that sample's text for you to edit, and from **Edit text** and **Use again** in the queue's
+window, where it opens on the text an action holds (see The settings of an action and Setting a stopped
+action going below). There **Run** keeps the text with the action and starts nothing, and a value with no
+title of its own above opens under **Gurita: Text**.
 **Run** starts the run with the text exactly as typed, line breaks included, and closes the
 panel; a **Run** with nothing but blanks typed is refused with a line beneath the textarea and
 the panel stays open. **Cancel**, or closing the panel's tab, starts nothing, as Escape in an
@@ -730,8 +734,8 @@ enabled only while that run is the task run (see Pausing the
 task run below). Every other action button, the recipe
 buttons, the buttons on the question card and its alternatives, and **Auto-assign** among them, stays
 enabled, and a click on one means as soon as possible: the action is queued directly behind the run,
-ahead of the actions already waiting in the mission's row of the queue, and several clicked during one
-run keep the order of their clicks. What it needs typed is asked for at the click, as ever. With no run
+ahead of the mission's actions already waiting on the queue's canvas, and several clicked during one
+run keep the order of their clicks (see Actions the queue places itself below). What it needs typed is asked for at the click, as ever. With no run
 going a click starts its action at once, ahead of what is queued, also while the queue is paused. The recipe dropdowns
 and the dropdowns beside the buttons that run a recipe by its fixed name, the gear beside each button, **Show goal** and
 **Hide goal**, **Open idea**, the status area's **Show terminal**, **Show completed tasks** and **Hide completed tasks**, each completed task's **Open commit** link, each remaining task's pick control and its **Remove pick**, every task's **Show thinking** button (see Showing a task's thinking below), the status area's own once the running step has a session to open (see Showing the running step's thinking below), the **Open questions** and **Tasks** headers, the question view's **First**, **Previous**, and **Next**, and every other
@@ -739,7 +743,7 @@ mission's window stay enabled, and the page is drawn this way again whenever it 
 the window was hidden and shown included. Should a click on a conversation still reach the extension
 for that mission, it starts nothing: a notification says a chain is already running and the run's
 terminal is shown. An action whose last line goes to Claude Desktop cannot be queued either, and a
-click on one that holds no interactive line tells so.
+click on one that holds no interactive line tells so (see What cannot be queued below).
 
 **When a run ends.** A run ends for the page the moment the runner says so, not when its terminal
 closes. Every run the extension starts for a mission, every recipe chain, the task run,
@@ -797,28 +801,26 @@ that close.
 
 A run the queue starts notifies by a rule of its own, so that a long queue does not call you at each
 step. One that finished shows nothing and is read in the queue's window, and so does the end of a
-single row. Each one that stopped, and so holds its row, shows the notification above, also while you
+single flow. Each one that stopped, and so holds what waits for it, shows the notification above, also while you
 are looking at the mission's page, and also where its terminal was closed or its lines are all shell
 steps; an **Auto-assign** run that took at least one task has not stopped. Once the last run has
-finished and nothing in the queue is left waiting or stopped, one notification says
-`The whole queue is done.`, however many rows it held, its one button, **Open queue**, opening the
+finished and nothing on the canvas is left waiting, an action not started yet included, or stopped, one
+notification says
+`The whole queue is done.`, however many flows it held, its one button, **Open queue**, opening the
 queue's window or bringing it forward. A run you start by hand notifies as told above, also where it
-stands in a row of the queue.
+was given a place on the canvas.
 
-**A held row of the queue.** A row can become held with no run stopping at that moment, and then one
-notification names the row, the action that holds it, and the cause, such as
+**A mission or an idea held in the queue.** A mission or an idea can become held with no run stopping at
+that moment, and then one notification names it, the action that holds it, and the cause, such as
 `Add a parser is held in the queue: Finish mission · Cut off as VS Code closed or reloaded.`, its one
-button, **Open queue**, opening the queue's window or bringing it forward. That is so where a run was cut off
-by a reload or a restart, where the mission or the idea was removed without being finished or handed
-over, where the idea of an action on its mission was not promoted yet, where an answer's open
-questions, a removed mission's finish, or a task action's scope gate cannot be read, where an action's
-run could not be started, and where the action it waits for was removed from the queue. Rows found held together as the
-project opens share one notification. A row held by a run that stopped gets none beside that run's own,
-and neither does a row that only waits for a held one. Each hold is told once: that it was told is
-kept with the queue, so a reload does not repeat it, and only a row that went on and became held again
-is told of again. An action that waits for another mission's scope to be free, for tasks being
-entered beside it, or for a variant it can be queued in starts by itself once it can, so it is told in its
-box and on its page alone. Until the row goes on, the side-bar row of its mission or idea shows the bell.
+button, **Open queue**, opening the queue's window or bringing it forward. Every cause that holds until
+you act is told so; What holds an action back below lists them. Missions and ideas found held together as the
+project opens share one notification. A hold by a run that stopped gets none beside that run's own,
+and neither does a mission or an idea whose actions only wait for a held one. Each hold is told once: that it was told is
+kept with the queue, so a reload does not repeat it, while a mission held a second time, by another
+action or after it went on, is told of again. An action that waits for another mission's scope to be free, for tasks being
+entered beside it, or for a variant it can be queued in starts by itself once it can, so it is told on the
+canvas and on its page alone. Until nothing holds it any more, the side-bar row of the mission or idea shows the bell.
 
 **A task that waits for you.** When the task run reopens a stopped task's session for you (see The
 task run under The runner), the run stands still until you have dealt with it, so VS Code tells you
@@ -829,9 +831,9 @@ looking at the mission's page, and its one button, **Show terminal**, brings the
 forward with the focus. Until the task ends, completed or stopping the run, the mission's row in the
 side bar shows the bell in place of the spinning icon and is counted in the view's badge, the
 status area on its page says `Task waits for you: Write the parser`, and in the queue's window the
-action the run belongs to reads `Waiting for you`. To the queue that run still goes: only the actions
-behind it in its row, and those of other rows that wait for them or for it, stay where they are, and
-every other row goes on. A further task the same run reopens is told in the same way. The extension reads all of it from
+action the run belongs to reads `Waiting for you`. To the queue that run still goes: only the other
+actions of its mission, and those of other missions and ideas that wait for them or for it, stay where
+they are, and everything else goes on. A further task the same run reopens is told in the same way. The extension reads all of it from
 the run's session file, within a fifth of a second, and holds it in memory alone.
 
 Beneath the workflow diagram stands the mission page's status area, the one place the page holds
@@ -884,8 +886,9 @@ whether or not a run is going or has a report, so its showing and hiding moves n
 content.
 
 The status area holds run messages only: the headline and, while actions of the mission wait in the
-queue, one line beneath it naming the next one, how many stand behind it, all it waits for, and what
-keeps it from starting where its turn has come. The
+queue, one line beneath it naming the next one, how many stand behind it, all it waits for, the start of
+its flow and the end of a pause included, and what
+keeps it from starting where its turn has come (see What holds an action back below). The
 notices of what would stop a run stand beneath it as
 their own bordered column, and Auto-assign's notice of its last run stays beneath the
 **Remaining tasks** heading (see Auto-assign below).
@@ -955,7 +958,7 @@ taking the keyboard focus (see The New idea row above).
 
 Its editor title bar carries **Settings**, the gear icon action a mission window's title bar carries,
 which opens the Settings window, or brings it forward (see The Settings window below), and beside it
-**Queue**, as a mission window's does. Both stand there
+**Queue**, which opens the queue's window (see The queue's canvas below), as a mission window's does. Both stand there
 in every state of the window, on the idea's page, the page of an idea handed over, and the notices alike.
 
 The command behind the click (`gurita.openIdea`) is also offered by the Command Palette, at all times,
@@ -1036,8 +1039,9 @@ name alone, its click telling why. A run starts whether or not the idea's `idea.
 uncommitted change.
 
 While a run of the idea goes, whichever button started it, headless or interactive, a click on one of
-these buttons queues its action directly behind that run, as on a mission's page: ahead of the actions
-already waiting in the idea's row of the queue, in the order of the clicks. Only the button of a
+these buttons queues its action directly behind that run, as on a mission's page: ahead of the idea's
+actions already waiting on the queue's canvas, in the order of the clicks (see Actions the queue places
+itself below). Only the button of a
 conversation, as shipped **Ask in idea context** and a decision's **Give input**, is drawn disabled, and
 enabled again the moment the run ends. Everything else stays usable meanwhile:
 the buttons' dropdowns, the gear beside each button, **Show goal**, **Open idea.md**, the two sub tabs, **First**, **Previous**, **Next**, and the arrow keys, and **Show
@@ -1098,7 +1102,7 @@ no idea to belong to when it starts, so it belongs to nothing.
   notifies its end as a mission's run does, naming the idea by its title, while the idea's window is
   not the active editor or the VS Code window is not focused; its one button, **Open idea**, opens that
   window, or brings it forward when it is already open. A run of one interactive line alone notifies
-  nothing, and one the queue starts notifies only where it stopped, by the queue's rule told there.
+  nothing, and one the queue starts notifies only where it stopped, by the queue's rule told there (see The run-end notification above).
 - **The new mission's window.** A promotion started by hand, from the idea's row or from its window alike, opens
   the window of the mission it makes by itself, as the active editor, as a click on the mission's new
   row would. The run notes the live missions when it starts, and the window opens on the first full
@@ -1617,6 +1621,356 @@ of an ended run carries no button.
   thinking** again once the run is on its next step, or runs a stopped step once more, and the new
   session opens in a window of its own beside the first; where a window is already open on the session,
   the click brings it forward. A window also stays open after its run has ended, until you close it.
+
+## The queue's canvas
+
+The queue lines up what is to run next, across all missions and ideas of the project, so that each
+action starts by itself once all it waits for is done. It has one window, an editor tab titled **Gurita
+Queue**: a free canvas on which every action you queue stands as a node, and a line from one node to
+another has the second wait for the first. The numbered-list icon **Queue** in the title bar of the
+side-bar view and of every mission's and idea's window opens it, or brings it forward, and so do the
+Command Palette's **Gurita: Queue** and the **Open queue** button of the queue's notifications. It never
+opens by itself.
+
+The quickest way in is the normal flow of an idea. Click **Add an action**, pick the idea, and pick
+**Promote to mission**. Click the `+` on the node that appears and add **Review requirements** behind it,
+then **Derive and complete tasks** and **Finish mission** in the same way. Click **▶ Start flow** on the
+first of them, and the four run one after another. Mark them and save them as a flow, and the next idea
+needs one drag (see Saving a flow and Using a saved flow below).
+
+The window holds, from its top:
+
+- **The controls of the whole queue.** **Pause queue**, which turns into **Resume queue**; **Add an
+  action**; **Clear everything done**, dimmed while nothing is; and **Save as flow**, dimmed while no
+  node is marked. Beside them one line says whether the queue runs or is paused.
+- **Saved flows**, the palette at the left edge, with every flow you saved.
+- **The canvas** itself, which says `Nothing is queued.` while it is empty.
+- **The settings** of one node, at the right side, while they are open.
+
+### Moving about the canvas
+
+- **Pan** by dragging the empty canvas or with the wheel, and **zoom** about the pointer with the wheel
+  while Ctrl or Cmd is held, or with a pinch on a trackpad, from a fifth of the normal size to two and a
+  half times it.
+- **Move a node** by dragging it. It moves alone, its lines following, and stays where you drop it. Where
+  a node stands never changes what runs or when.
+- **See what belongs together** by pointing at a node or selecting it, by a click or with the Tab key:
+  the nodes of every other mission and idea are dimmed. A click on the empty canvas, or Escape, selects
+  nothing again.
+
+### The nodes
+
+Every node belongs to one mission or one idea and has the same size and the same five lines, each cut to
+one line, with everything uncut in its hover text:
+
+1. the title of its mission or idea;
+2. the name of its action, as its button carries it;
+3. its state;
+4. what it is queued on: the question's Short Title, behind the alternative's id where one was chosen,
+   the decision, or the first words of the text you typed; empty on an action that takes none;
+5. a line on that state: the variant while it waits, or the cause that holds it; the time since it
+   started and the task in flight while it runs; and how it ended afterwards. An action that started in
+   another variant than the one chosen names both (see What holds an action back below).
+
+A node's colour and border tell its state and nothing else:
+
+| State | What it means | How it is drawn |
+| --- | --- | --- |
+| `Not started` | It is only laid out: its flow was not started since it was added. | grey, dotted |
+| `Waiting` | It is started, and runs once all it waits for is done. | grey |
+| `Running` | Its run goes. | the theme's focus colour |
+| `Waiting for you` | Its run goes, and a task of it waits for you in the terminal (see A task that waits for you above). | the theme's warning colour |
+| `Done` | Its run finished, you counted it as done, or, on a condition, it was decided. | green |
+| `Stopped` | Its run stopped, was cut off, or could not be started. What waits for it is held. | the theme's warning colour |
+| `Skipped` | The queue passed it over without a run; its last line says why. | grey, dashed |
+| `Not recorded` | Its question, or the alternative chosen on it, was gone when its turn came, so nothing was recorded. | the theme's warning colour, dashed |
+
+`Done`, `Skipped`, and `Not recorded` all count as done for whatever waits for the node. A condition is
+told from an action by its rounded shape and its two exits (see Branching on a condition below).
+
+What a node offers follows from its state. The controls marked * show only on the node pointed at,
+selected, or in focus:
+
+| Control | Where it stands | On which nodes | What it does |
+| --- | --- | --- | --- |
+| the exit, a small circle | right edge | every node; a condition has two | Drag from it to draw a line. |
+| `+` | beneath the exit | every node; on a condition beneath each exit still open | Adds the next action behind this one. |
+| `✕` | top right corner | not started or waiting | Removes the node. |
+| **▶ Start flow** | top edge | one not started node of each flow holding any | Starts the flow. |
+| **Waits for (W)** and **Order (O)** * | bottom edge | not started or waiting | Draw and cut lines from a list (see Working by keyboard below). |
+| the box * | left edge | every node; it stays in view once marked | Marks the node, to save it in a flow. |
+| **Run again**, **Count as done**, **Remove** | top edge | stopped | See Setting a stopped action going below. |
+| **Copy**, **Use again**, **Dismiss** | top edge | not recorded | See Setting a stopped action going below. |
+| **Clear done** * | top edge | done or skipped | Clears everything done of its mission or idea. |
+| **Open finished mission** * | bottom edge | every node of a finished mission, in place of **Waits for** and **Order** | Opens the finished mission's window. |
+
+### Adding an action
+
+**Add an action** asks first for the mission or the idea, out of the live missions and the ideas not
+handed over; with none of either it says `No mission or idea stands to queue an action on.` The `+` on a
+node asks nothing of that, since the new node goes on the same mission or idea. Both then ask, one after
+the other:
+
+1. **The action.** The list holds every action of the mission or the idea, whatever step it stands at,
+   your own and the project's recipes included. For an idea it holds those of the mission it is to
+   become too, marked `On the mission the idea becomes`. The condition stands last (see Branching on a
+   condition below).
+2. **What it is queued on**, the open question, the alternative, or the decision, for an action that
+   needs one. An action on the mission an idea is still to become cannot be queued on a question or an
+   alternative, since none stands yet.
+3. **The variant**, where the queue offers more than one, the one selected on the page marked `Selected`.
+   The node keeps it, whatever you select on the page afterwards.
+4. **The text**, for an action that takes one, asked for as its button asks for it.
+
+Escape at any of these adds nothing. The new node is only laid out and reads `Not started`; the canvas
+moves to show it. From the `+` it stands to the right of its node with a line leading to it; where that
+node has left the queue while you were asked, it is added with no line, and a notification says so. From **Add
+an action** no line leads to it, and it stands beside the last node added for its mission or idea, or
+below everything where that one has none.
+
+The `✕` on a node takes it out again. Nodes that waited for it are not let go by that: their line stays,
+leading from nowhere, and holds them until you cut it. A running node cannot be removed.
+
+### Joining actions with lines
+
+Drag from a node's exit to another node to draw a line: the second then waits for the first. A dashed
+outline shows the node it would lead to, and let go anywhere else it is nothing. The two may belong to
+different missions or ideas, any number of lines may leave a node, and a node with several lines leading
+to it waits for all of them. Only a node that has not run yet can be given a line or lose one.
+
+To cut a line, click the `✕` at its middle, which stands on every line leading to a node still waiting.
+
+A line's look tells how far the work has come along it:
+
+| The line | What it tells |
+| --- | --- |
+| grey | The action it leads from is still to run. |
+| in the theme's focus colour | That action runs. |
+| green | That action is done, and the work went on. |
+| in the theme's warning colour | That action stopped. |
+| grey, dashed | No work came along it and nothing waits for it any more: that action was passed over or not recorded, or the condition went the other way. |
+| in the theme's warning colour, dashed, leading from nowhere | That action was removed. The line holds its node until you cut it. |
+
+A flow only leads onward. A line that would lead back is refused, naming the actions of the circle, and
+an action that is done never runs again. For a part you may need several times, lay out that many nodes,
+such as three of **Approve picks and review again** one behind the other. A line is refused as well where
+it stands already, where its node has started, and in the cases told under Branching on a condition below.
+Each refusal is told in a notification.
+
+### The order actions run in
+
+- **Lines come first.** An action starts once every action that a line leads from to it counts as done.
+- **One at a time on one mission or idea.** Where two actions of one mission are free at the same moment,
+  the one added first goes first. One that still waits for something else does not keep back a free one
+  added later. To have it otherwise, draw a line between the two.
+- **Missions and ideas run side by side**, any number of them, unless a line joins them. To carry one
+  through after another, draw a line from the last action of the first to the first action of the next.
+- **Review rounds that are not needed are skipped.** When **Approve picks and review again** finishes and
+  leaves no open question, the further rounds joined directly behind it are skipped, with the note `The
+  round before it left no open question`, up to the first other action or condition. This cannot be
+  turned off.
+
+### Branching on a condition
+
+A condition is a node that runs nothing and asks one thing, `Open questions left?`: whether its mission
+or idea holds an open question. It is the last entry in the list of actions. It has one way in, from the
+action whose outcome it asks about, and two exits, **Yes** and **No**, each with a `+` of its own. Draw a
+line from each exit to what is to follow on that outcome.
+
+It is decided the moment the action ahead of it is done, also while the queue is paused, and from then on
+shows its outcome, the other exit faded. One that could not be decided at that moment, or that no line
+leads to, is decided as soon as it can be once its flow is started. On an idea that has become a mission
+it asks about the mission. An action that stopped decides nothing: it holds the condition as it holds any node.
+
+- **The way not taken is skipped.** Every node of the same mission or idea that can be reached only by
+  that way is marked `Skipped`, with a note such as `Not on the way taken: Open questions left? No`.
+- **Where both ways meet the flow goes on**, once the way taken has reached that node.
+- **Other missions and ideas are never skipped.** Their nodes take a wait for a skipped one as done.
+- **What is refused:** a second line into a condition, a line from both exits to the same node, and, once
+  it is decided, a line from the exit not taken.
+
+A condition is not counted among the queued actions on the side bar.
+
+### Starting a flow and pausing the queue
+
+All nodes joined by lines, in whichever direction, are one flow, and a node no line joins is a flow by
+itself. Nothing you lay out starts until you click **▶ Start flow**, which stands on one node of each flow
+holding any that reads `Not started`. It starts the flow for the nodes it holds at that moment. A node
+you add later reads `Not started` until you start the flow again, while the others go on, whatever lines
+you draw or cut meanwhile. An action clicked on a mission's or an idea's page needs no start.
+
+**Pause queue** holds the whole queue: runs already going go on to their end, and nothing new starts
+until **Resume queue**. A pause starts no flow and undoes no start. An action you start by hand on a page
+runs during a pause as at any time.
+
+### The settings of an action
+
+A click on a node opens its settings beside the canvas, and a click on another node has them go on to
+that one. They close with their `✕`, with Escape, or as the node leaves the queue. They show in full all
+the node holds: its state, its mission or idea with the path, its recipe where that has another name, its
+variant and the lines it runs, what it is queued on, its text, what it waits for, and what it came after.
+
+While the node has not run yet, three things are changed there:
+
+- **The variant**, out of those the queue offers now. One the queue cannot take is refused with the
+  reason.
+- **The question, the alternative, or the decision** it is queued on, out of those standing open now.
+- **The text**, with **Edit text**, which opens it in the input panel. **Run** keeps it as typed, and
+  **Cancel** changes nothing.
+
+Once the action has started, its settings only tell.
+
+### Working by keyboard
+
+The Tab key goes from node to node and over their buttons. Everything that bears on a run can be done from
+a node in focus; only where a node stands is changed by dragging alone.
+
+| Key | What it does |
+| --- | --- |
+| Enter | Opens the node's settings and moves the focus into them. |
+| `W` | On a node not run yet: lists the other actions still to be done, for you to pick one to wait for, or one it waits for already, marked `Waited for now, picking it takes the wait away`. |
+| `O` | On a node not run yet: lists the other actions of the same mission or idea, for you to pick one to run before or after. |
+| `M` | Marks the node, or takes its mark away. |
+| Escape | Closes the settings, the focus going back to the node; on the canvas it also selects nothing again. |
+
+In both lists a condition stands once for each of its exits, and what would lead back is refused as for a
+line drawn. A wait for a removed action stands in the list of `W` as `An action no longer in the queue`. Enter on a saved flow in the palette puts it on the canvas.
+
+### Saving a flow
+
+A flow is saved from nodes standing on the canvas:
+
+1. Mark them, in whatever state they are, with the box on each one's left edge or with `M`. **Mark all**
+   at the top marks every node of that mission or idea, and **Unmark all** none. The marked nodes are
+   always of one mission or idea, so marking a node of another begins anew there.
+2. Click **Save as flow** and type a name, or pick a flow saved before, which is then replaced.
+
+The flow keeps each action with its variant, each condition, the lines between them, and how the nodes
+stood to each other. It keeps no mission and no idea, and lines to nodes that are not marked are left out.
+An action that takes a typed or picked value, such as **Answer** or **Give input**, is left out too, and
+the notification names it; no line is drawn past it. To change a saved flow, change such nodes on the
+canvas and save them again under its name. No control renames or removes one.
+
+The flows are kept in `~/.gurita/flows.json`, which the extension alone writes, so you have them in every
+project on this machine. Nothing of them is written into a project. The extension comes with no flow of
+its own, and the palette is empty until you save one.
+
+### Using a saved flow
+
+Drag a flow from the palette onto the canvas. Outlines show where its nodes would land.
+
+- **Dropped on a node, or among the nodes, of a mission or an idea**, it goes to that one, whose nodes
+  are outlined and all others dimmed while you drag.
+- **Dropped beside them**, it asks for the mission or the idea and lands where you dropped it.
+- **Clicked instead of dragged**, it asks the same and finds a place by itself.
+
+Every node of the flow is added as it was saved, whatever step the mission stands at and whatever stands
+on the canvas for it already, and nothing is started or joined to what is there. Remove the nodes you do
+not want, draw any line to other nodes, and start the flow. Put on an idea, it goes on over the mission the
+idea becomes. The nodes keep no tie to the saved flow, so saving that one anew changes none of them.
+
+### What holds an action back
+
+A node's hover text and its settings name all it waits for: the actions that lead to it, a run going on
+its mission or idea, the start of its flow, and the end of a pause. These end as told above. Beside them
+an action or a condition whose turn has come can be held for a cause of its own, shown in the last line of its node.
+
+Some causes end by themselves, with nothing for you to do:
+
+| The cause | What ends it |
+| --- | --- |
+| Its mission's scope is held by another started mission. This keeps back only an action that derives, adds, or completes tasks. | That mission's finish. |
+| Tasks are just being entered into a mission whose scope overlaps. This too keeps back only such an action. | The end of that run, unless that mission then holds the scope. |
+| No variant of it can be queued now, or the recipes no longer hold it. | A variant that can be, looked for every two seconds. |
+
+The others hold until you act. They are told in a notification, and the mission or the idea shows the bell
+in the side bar (see A mission or an idea held in the queue under The mission windows above):
+
+| The cause | How you free it |
+| --- | --- |
+| Its run stopped, was cut off as VS Code closed or reloaded, or could not be started. | **Run again**, **Count as done**, or **Remove** (see below). |
+| An action it waits for was removed. | Cut the line leading from nowhere. |
+| Its mission was removed without being finished, or its idea without being handed over. | Bring the directory back, or remove the action. |
+| Its idea was not promoted to a mission yet, or the handover names no mission. | Promote the idea, or remove the action. |
+| It runs on an idea, and a saved flow put it on a mission the queue knows no idea of. | Remove the action. |
+| The open questions, the finish of its mission, the handover of its idea, or the scope could not be read. | Mend what the cause names. The queue looks again at the next re-read, such as **Refresh**. |
+
+An action held so holds what waits for it, on through further lines. Everything else goes on, other
+actions of the same mission that no line joins to it included.
+
+Two things hold nothing back. An action whose mission is already finished, or whose idea was already
+handed over, is skipped with that note, and what waits for it goes on. And an action whose variant can no
+longer be queued at its turn starts in the recipe's default instead, or in the first that can be, its
+last line naming both, such as `in sonnet high instead of opus high`.
+
+### Setting a stopped action going
+
+A stopped node keeps its place and holds what waits for it until you choose:
+
+- **Run again** runs it from its first line as soon as nothing else of its mission or idea runs and the
+  queue is not paused. A run you
+  started by hand in a variant the queue cannot take is refused here; start it by hand again.
+- **Count as done** marks it `Done`, and what waits for it goes on.
+- **Remove** takes it out. What waited for it stays held until you cut the line.
+
+A node reads `Not recorded` where the question of an answer, a chosen alternative, or an idea's input was
+gone when its turn came. It holds nothing back, and keeps what you gave it:
+
+- **Copy** puts the text on the clipboard.
+- **Use again** asks for an action and opens the input panel on the text. The new node stands behind the
+  old one and reads `Not started`, and what still waited there on the same mission or idea waits for it.
+- **Dismiss** takes the node out with its text. No other clearing does.
+
+What is done stays on the canvas until you clear it: **Clear everything done** takes out every done and
+skipped node, and **Clear done** on such a node those of its mission or idea alone. Neither holds
+anything back or lets anything start.
+
+### Actions the queue places itself
+
+- **An action clicked during a run.** While a run of a mission or an idea goes, a click on a button of its
+  page, or on the promotion on the idea's side-bar row, puts the action on the canvas directly behind that
+  run, already started. What comes next there waits for it, and several keep the order of the clicks.
+- **A run you start by hand** gets a node, running, ahead of what waits next on its mission or idea, so
+  nothing of that one starts before it ends, and if it stops it holds what follows. It gets none where
+  nothing waits there, or where a stopped action already holds all that does.
+- **A promoted idea.** Once its promotion has made the mission, the idea's nodes go on as that mission's,
+  in their places and with their lines.
+
+The queue draws the lines for these nodes and leads those already standing through them. It sets each at
+the nearest free spot and moves no other node.
+
+### What cannot be queued
+
+A queued action starts with nobody there, and the next one starts from its end. So the queue takes no
+variant that
+
+- **holds an interactive line**, which needs you in its session. As shipped these are **Discuss**, **New
+  task**, **Ask in mission context**, **Ask in idea context**, and **Give input** on an idea's decision.
+  Picked for the queue, they are refused with the reason, and their buttons are disabled while a run of
+  the mission or the idea goes;
+- **ends in Claude Desktop**, whose session never tells its end (see Sending an action to Claude Desktop
+  below). It is not offered at all;
+- **has a line on a disabled harness**, not offered either.
+
+It is the variant that counts, not the action: one switched to headless lines in the Settings window can
+be queued. **New idea** and **Bootstrap the workflow** belong to no mission and no idea and are not
+offered, and neither is **Pause execution**, which runs nothing. Everything can still be started by hand.
+
+### What is kept over a reload
+
+The queue is kept in VS Code's storage for the open workspace (the extension's `workspaceState`), for this
+project on this machine: every node with its place, its state, its lines, its text, and whether you started
+it, and whether the queue is paused. Nothing of it is written into the project.
+
+The queue's runs go only while the project is open in VS Code. A run that was going as the window closed or
+reloaded counts as stopped, whatever it had done, its node saying `Cut off as VS Code closed or reloaded`,
+and you set it going as any stopped one. Everything else goes on by itself as the project is opened, with
+no window of the extension shown.
+
+The queue's window is not reopened after a restart or a reload. The pan, the zoom, and the marks are not
+kept: they start afresh each time the window is opened, and also when its tab is shown again after another
+one hid it, which brings back only the settings left open. Should a part of the stored queue not be readable, that part is dropped and the
+queue is paused, so that nothing starts too early; look the canvas over before you resume it.
 
 ## The Settings window
 
@@ -4384,7 +4738,8 @@ above); the session Claude Desktop opens is not.
   example `The action "Derive tasks" could not be sent to Claude Desktop: <cause>`, and nothing
   runs in its place; the run ends as any does, at its end file. The same notification, with
   nothing started, is shown when the extension cannot make the finished file's directory.
-- A click on such a chain is refused while a run of its mission is going, since it cannot be queued.
+- A click on such a chain is refused while a run of its mission is going, since it cannot be queued (see
+  What cannot be queued under The queue's canvas).
 
 ### An over-long prompt
 
