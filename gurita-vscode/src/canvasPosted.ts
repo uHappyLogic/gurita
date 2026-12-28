@@ -7,23 +7,27 @@
 // where the engine holds it or a node it waits for was removed, the task in flight while it runs, and how
 // it ended afterwards. All of it stands uncut in the hover text, with the variant's lines, the typed text,
 // and everything a waiting node waits for. A line is a wait, told by the two nodes it joins and by how far
-// the work has come along it, which follows from the node it leads from alone. A wait on a node removed
+// the work has come along it, which follows from the node it leads from alone and, where that is a
+// condition decided, from the exit it leaves: only by the one taken did work come. A wait on a node removed
 // since is posted as a line too, one from an id no posted node carries, since it holds its node until the
 // user cuts it. A flow is all nodes joined by lines, and each node stands in exactly one.
-// A node whose mission is finished says so, for the page to offer that mission's window.
+// A node whose mission is finished says so, for the page to offer that mission's window. A condition
+// carries its exits, each with its outcome in words and whether a line can still leave it, and a line from a
+// condition names the exit it leaves.
 //
 // With each node goes everything it holds, field by field and uncut, for the settings area the page opens
 // beside the canvas (`PostedField`). On a waiting node the variant and what it is queued on carry what can
 // be picked in their place, the variants the queue offers for its recipe now and the questions,
-// alternatives, or decisions standing open now, and its typed text says that it can be edited.
+// alternatives, or decisions standing open now, and its typed text says that it can be edited. A waiting
+// condition carries every thing it can ask, also where that is one alone.
 //
 // Why a change of the canvas was refused is worded here too (`canvasRefusalText`). This module imports
 // nothing from `vscode`: the window hands it the recipes and what it knows of each run.
 
 import type { CanvasRefusal } from './canvasChanges';
 import { subjectKey } from './canvasDue';
-import { flowOf } from './canvasLines';
-import { ActionState, CanvasNode, CanvasQueue, NodePlace, NodeSubject, OUTCOMES, SubjectKind, countsAsDone, isClearable } from './canvasQueue';
+import { flowOf, isExitClosed } from './canvasLines';
+import { ActionState, CONDITIONS, CanvasNode, CanvasQueue, NodePlace, NodeSubject, OUTCOMES, Outcome, SubjectKind, countsAsDone, isClearable, isCondition } from './canvasQueue';
 import { OUTCOME_WORDS, RunFacts, SELECTED_VALUES, actionName, hoverOf, lineOf, named, shortened, subjectName, subjectOf, typedName, variantLines } from './canvasWords';
 import { LIST, NODE_GONE, goneAhead, isLaidOut, waitsOf } from './canvasWork';
 import type { Harness } from './lineValues';
@@ -70,11 +74,18 @@ export interface PostedField {
   /** Set where the text is lines of a recipe. */
   readonly code?: true;
   /** What can be picked in its place, `asks` being the type of the message that asks for it; left out where nothing else can be. */
-  readonly change?: { readonly asks: 'changeVariant' | 'changeSelected'; readonly choices: readonly PostedChoice[] };
+  readonly change?: { readonly asks: 'changeVariant' | 'changeSelected' | 'changeCondition'; readonly choices: readonly PostedChoice[] };
   /** Set on a typed text that can be edited. */
   readonly edits?: true;
   /** What is to be known of it beside its value. */
   readonly note?: string;
+}
+
+/** One exit of a condition as the page shows it: the outcome it stands for with its word, and whether it is closed, so that no line can leave it any more. */
+export interface PostedExit {
+  readonly outcome: Outcome;
+  readonly words: string;
+  readonly closed?: true;
 }
 
 /** One node as the page shows it. */
@@ -93,6 +104,8 @@ export interface PostedNode {
   readonly waitsForUser?: true;
   /** Set on a node whose mission is finished, the window of which it can open. */
   readonly finished?: true;
+  /** On a condition alone, its exits; an action has the one plain exit, which is not posted. */
+  readonly exits?: readonly PostedExit[];
   readonly subject?: string;
   /** The line following the state; beside a clock, the task in flight. Left out where there is nothing to say. */
   readonly line?: string;
@@ -108,7 +121,8 @@ export interface PostedNode {
 /**
  * How far the work has come along a line, by the node it leads from: `waiting`, that one is still to
  * run; `running`, it runs; `stopped`, the work stopped there; `done`, it was done and the work went on;
- * `passedOver`, it was passed over without a run, so the wait is over though no work came along; and
+ * `passedOver`, it was passed over without a run, or is a condition that went the other way, so the wait
+ * is over though no work came along; and
  * `gone`, it was removed, and the line holds the node it leads to until it is cut.
  */
 export type LineProgress = 'waiting' | 'running' | 'stopped' | 'done' | 'passedOver' | 'gone';
@@ -117,6 +131,8 @@ export type LineProgress = 'waiting' | 'running' | 'stopped' | 'done' | 'passedO
 export interface PostedLine {
   readonly from: string;
   readonly to: string;
+  /** The exit of the condition `from` it leaves by, left out where that is none. */
+  readonly exit?: Outcome;
   readonly progress: LineProgress;
 }
 
@@ -162,6 +178,18 @@ function changeTo(asks: 'changeVariant' | 'changeSelected', choices: readonly Po
     ...(choices.some(({ chosen }) => !chosen) ? { change: { asks, choices: held ? choices : [{ ...kept, chosen: true }, ...choices] } } : {}),
     ...(held ? {} : { note }),
   };
+}
+
+/** What a condition's settings say beside what it asks. */
+export const CONDITION_NOTE = 'It is asked once the action ahead of it is done, and runs nothing.';
+
+/** What the condition `node` asks, with everything it can ask to pick from while it waits; nothing for an action. */
+function conditionFields({ run, state }: CanvasNode): PostedField[] {
+  if (run.kind !== 'condition') {
+    return [];
+  }
+  const choices = CONDITIONS.map((asks): PostedChoice => ({ label: actionName({ kind: 'condition', asks }), value: asks, ...(asks === run.asks ? { chosen: true } : {}) }));
+  return [{ label: 'Condition', text: actionName(run), ...(state === 'waiting' ? { change: { asks: 'changeCondition' as const, choices }, note: CONDITION_NOTE } : {}) }];
 }
 
 /** The recipe, the variant, and the lines `node` runs, none for Auto-assign and a condition. */
@@ -212,6 +240,7 @@ function settingsOf(queue: CanvasQueue, node: CanvasNode, facts: CanvasFacts, wa
   return [
     { label: subject.kind === 'mission' ? 'Mission' : 'Idea', text: title === subject.path ? title : `${title}\n${subject.path}` },
     ...(subject.idea === undefined ? [] : [{ label: 'Made of the idea', text: subject.idea }]),
+    ...conditionFields(node),
     ...variantFields(node, facts),
     ...selectedFields(node, facts),
     ...(typed === undefined ? [] : [{ label: 'Text', text: values[typed], ...(state === 'waiting' ? { edits: true as const } : {}) }]),
@@ -243,6 +272,7 @@ function postedNode(queue: CanvasQueue, node: CanvasNode, facts: CanvasFacts): P
     ...(isLaidOut(node) ? { laidOut: true } : {}),
     ...(run?.waits === undefined ? {} : { waitsForUser: run.waits }),
     ...(facts.finished(of) ? { finished: true } : {}),
+    ...(isCondition(node) ? { exits: OUTCOMES.map((outcome) => ({ outcome, words: OUTCOME_WORDS[outcome], ...(isExitClosed(node, outcome) ? { closed: true as const } : {}) })) } : {}),
     ...(subject === undefined ? {} : { subject }),
     ...(line === undefined ? {} : { line }),
     ...(run === undefined ? {} : { started: run.started }),
@@ -254,11 +284,13 @@ function postedNode(queue: CanvasQueue, node: CanvasNode, facts: CanvasFacts): P
 
 /** Every line of `queue`, in the order of the nodes they lead to. */
 function postedLines({ nodes }: CanvasQueue): PostedLine[] {
-  const states = new Map(nodes.map(({ id, state }) => [id, state]));
-  return nodes.flatMap(({ id: to, waitsFor }) =>
+  const held = new Map(nodes.map((node) => [node.id, node]));
+  return nodes.flatMap(({ id: to, waitsFor, exits }) =>
     waitsFor.map((from) => {
-      const state = states.get(from);
-      return { from, to, progress: state === undefined ? 'gone' : PROGRESS[state] };
+      const first = held.get(from);
+      const exit = exits?.[from];
+      const progress = first === undefined ? 'gone' : isExitClosed(first, exit) ? 'passedOver' : PROGRESS[first.state];
+      return { from, to, ...(exit === undefined ? {} : { exit }), progress };
     }),
   );
 }
@@ -326,6 +358,8 @@ export function canvasRefusalText(queue: CanvasQueue, refusal: CanvasRefusal, go
       return 'the canvas has no such place.';
     case 'noVariant':
       return 'the action runs in no such variant.';
+    case 'noCondition':
+      return 'there is no such condition to ask.';
     case 'noValue':
       return 'the action holds no such value.';
     case 'joined':

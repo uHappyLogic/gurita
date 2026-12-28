@@ -2,8 +2,9 @@
 // one plain list in the recipes' own order, the same whatever step the mission stands at and whatever
 // the canvas holds for it already. A mission's are the recipes its page can draw, whatever step they declare,
 // and the fixed-name recipes its page's buttons run, then Auto-assign, which is no recipe and so
-// stands last; an idea's are the fixed-name recipes its window's buttons run, and beside them every
-// action of a mission, which run on the mission the idea's promotion makes. Nothing is left out,
+// stands behind them; an idea's are the fixed-name recipes its window's buttons run, and beside them every
+// action of a mission, which run on the mission the idea's promotion makes. Last of all stands each
+// condition, which runs nothing and asks about the mission or idea it is added for. Nothing is left out,
 // sorted, or marked for not fitting the step, since the skills' own stops guard the order. An action
 // is left out only when no variant of it could ever run there, each holding no line or a placeholder
 // nothing fills. Which of its variants the queue takes is `queueVariants.ts`'s to say. What a queued
@@ -15,7 +16,8 @@
 
 import { AUTO_ASSIGN_ACTION } from './autoAssign';
 import { readSkill } from './lineValues';
-import type { NodeSubject, QueuedRun, SubjectKind } from './canvasQueue';
+import { CONDITIONS, Condition, NodeSubject, QueuedRun, SubjectKind } from './canvasQueue';
+import { actionName } from './canvasWords';
 import { BUTTON_RECIPES, Recipe, Variant, buttonAction, endsInTaskRun, isTaskRun } from './recipes';
 import { IDEA_BUTTONS, MISSION_ACTIONS, QUESTION_BUTTONS } from './typedValues';
 
@@ -25,9 +27,10 @@ export interface ActionValues {
   readonly typed: readonly string[];
 }
 
-/** One action a node can be added with, `on` a mission or an idea: Auto-assign, or a recipe with the variants of it that can run there. */
+/** One thing a node can be added with, `on` a mission or an idea: Auto-assign, a recipe with the variants of it that can run there, or a condition. */
 export type NodeAction =
   | { readonly kind: 'autoAssign'; readonly on: 'mission'; readonly name: string }
+  | { readonly kind: 'condition'; readonly on: SubjectKind; readonly name: string; readonly asks: Condition }
   | ({ readonly kind: 'recipe'; readonly on: SubjectKind; readonly name: string; readonly recipe: Recipe; readonly variants: readonly Variant[] } & ActionValues);
 
 /** A fixed-name action that runs on a mission or an idea; the two others make one and belong to no node. */
@@ -147,9 +150,10 @@ function allActions(recipes: readonly Recipe[]): NodeAction[] {
   return [...actions, { kind: 'autoAssign', on: 'mission', name: AUTO_ASSIGN_ACTION }];
 }
 
-/** Every action a node of a `kind` can be added with, out of the merged recipes `recipes`, in the order the header states. */
+/** Every action and every condition a node of a `kind` can be added with, out of the merged recipes `recipes`, in the order the header states. */
 export function nodeActions(kind: SubjectKind, recipes: readonly Recipe[]): NodeAction[] {
-  return allActions(recipes).filter(({ on }) => on === kind || kind === 'idea');
+  const conditions = CONDITIONS.map((asks): NodeAction => ({ kind: 'condition', on: kind, name: actionName({ kind: 'condition', asks }), asks }));
+  return [...allActions(recipes).filter(({ on }) => on === kind || kind === 'idea'), ...conditions];
 }
 
 /** The action running the recipe named `name`, whatever it runs on, or undefined where `recipes` hold none that can run. */

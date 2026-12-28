@@ -1,7 +1,8 @@
 // What the user is asked as a node of the canvas is changed: its typed text, edited in the input panel
 // opened on the text it holds, the other node a wait on is to be set or taken away, picked from a list
 // naming each node's mission or idea beside it, and the other node of its own mission or idea it is to run
-// before or after, given back as the line that fixes that order. All of it works by keyboard. Whether a waiting node can
+// before or after, given back as the line that fixes that order. A condition stands in either list once for
+// each of its exits, named with the outcome, so that both are reached as the one of an action is. All of it works by keyboard. Whether a waiting node can
 // run in a variant picked in its settings, and whether a stopped one can be run again in the variant it
 // holds, is told here too, with nothing asked. As in `queueAdding.ts`, nothing here
 // changes the queue: the change is made on the queue as it stands once all was given. A pick dismissed or
@@ -10,8 +11,8 @@
 import * as vscode from 'vscode';
 import { subjectKey } from './canvasDue';
 import { nodeName } from './canvasPosted';
-import { ActionState, CanvasNode, CanvasQueue, countsAsDone } from './canvasQueue';
-import { actionName, subjectName, subjectOf, typedName } from './canvasWords';
+import { ActionState, CanvasNode, CanvasQueue, OUTCOMES, Outcome, countsAsDone, isCondition } from './canvasQueue';
+import { OUTCOME_WORDS, actionName, exitName, subjectName, subjectOf, typedName } from './canvasWords';
 import { goneAhead } from './canvasWork';
 import { readRecipeList } from './pane';
 import { recipeAction } from './queueActions';
@@ -69,32 +70,46 @@ function toldApart({ nodes }: CanvasQueue, node: CanvasNode, more: readonly stri
   return [`Action ${own.indexOf(node) + 1} of ${own.length} added there`, STATE_WORDS[node.state], ...(subject === undefined ? [] : [subject]), ...more].join(' · ');
 }
 
-/** A wait picked for a node: the id of the other one, and whether it is waited for now, so that the pick takes that wait away. */
+/** The exits a line can be picked to leave `node` by: that of each outcome of a condition, or the one of an action, which has no outcome to name. */
+function exitsOf(node: CanvasNode): readonly (Outcome | undefined)[] {
+  return isCondition(node) ? OUTCOMES : [undefined];
+}
+
+/** `exit` as a picked line names it, nothing for that of an action. */
+function leaving(exit: Outcome | undefined): { readonly exit?: Outcome } {
+  return exit === undefined ? {} : { exit };
+}
+
+/** A wait picked for a node: the id of the other one, the exit of it where that is a condition, and whether it is waited for now, so that the pick takes that wait away. */
 export interface PickedWait {
   readonly from: string;
+  readonly exit?: Outcome;
   readonly waited: boolean;
 }
 
 /**
  * Asks which other node of `queue` a wait of `node` is to be set on or taken away from, out of those
- * still to be done and those it waits for now, one removed since included. A node that would close a
- * circle is listed too, its refusal naming the nodes.
+ * still to be done and those it waits for now, one removed since included, a condition by each of its
+ * exits. A node that would close a circle is listed too, its refusal naming the nodes, and so is the
+ * other exit of a condition the node follows already.
  */
 export async function askWait(queue: CanvasQueue, node: CanvasNode): Promise<PickedWait | undefined> {
-  const choices = queue.nodes.flatMap((each): Choice<PickedWait>[] => {
-    const waited = node.waitsFor.includes(each.id);
-    if (each.id === node.id || (countsAsDone(each.state) && !waited)) {
-      return [];
-    }
-    return [
-      {
-        label: actionName(each.run),
-        description: `${each.subject.kind === 'mission' ? 'Mission' : 'Idea'} · ${subjectName(each.subject)}`,
-        detail: toldApart(queue, each, waited ? [WAITED_FOR] : []),
-        value: { from: each.id, waited },
-      },
-    ];
-  });
+  const choices = queue.nodes.flatMap((each): Choice<PickedWait>[] =>
+    exitsOf(each).flatMap((exit) => {
+      const waited = node.waitsFor.includes(each.id) && node.exits?.[each.id] === exit;
+      if (each.id === node.id || (countsAsDone(each.state) && !waited)) {
+        return [];
+      }
+      return [
+        {
+          label: exitName(each.run, exit),
+          description: `${each.subject.kind === 'mission' ? 'Mission' : 'Idea'} · ${subjectName(each.subject)}`,
+          detail: toldApart(queue, each, waited ? [WAITED_FOR] : []),
+          value: { from: each.id, ...leaving(exit), waited },
+        },
+      ];
+    }),
+  );
   choices.push(...goneAhead(queue, node).map((from) => ({ label: REMOVED_NODE, detail: WAITED_FOR, value: { from, waited: true } })));
   if (choices.length === 0) {
     void vscode.window.showInformationMessage(NOTHING_TO_WAIT_FOR);
@@ -103,16 +118,17 @@ export async function askWait(queue: CanvasQueue, node: CanvasNode): Promise<Pic
   return pick(`What ${nodeName(queue, node)} waits for`, 'It starts only once every action it waits for is done', choices);
 }
 
-/** The line that fixes the order of two nodes: the one of the id `to` waits for the one of the id `from`. */
+/** The line that fixes the order of two nodes: the one of the id `to` waits for the one of the id `from`, on the outcome `exit` where that is a condition. */
 export interface PickedOrder {
   readonly from: string;
+  readonly exit?: Outcome;
   readonly to: string;
 }
 
 /**
  * Asks which other node of its own mission or idea the waiting `node` is to run before or after, and gives
  * back the line that has it so. It can run after each one still to be done and before each one still
- * waiting, but where that line stands already. An order that would close a circle is listed too, its
+ * waiting, but where that line stands already; what follows a condition follows on one of its outcomes, each listed. An order that would close a circle is listed too, its
  * refusal naming the nodes.
  */
 export async function askOrder(queue: CanvasQueue, node: CanvasNode): Promise<PickedOrder | undefined> {
@@ -120,10 +136,12 @@ export async function askOrder(queue: CanvasQueue, node: CanvasNode): Promise<Pi
     if (each.id === node.id || subjectKey(each.subject) !== subjectKey(node.subject)) {
       return [];
     }
-    const [name, detail] = [actionName(each.run), toldApart(queue, each)];
+    const detail = toldApart(queue, each);
+    const after = countsAsDone(each.state) || node.waitsFor.includes(each.id) ? [] : exitsOf(each);
+    const before = each.state !== 'waiting' || each.waitsFor.includes(node.id) ? [] : exitsOf(node);
     return [
-      ...(countsAsDone(each.state) || node.waitsFor.includes(each.id) ? [] : [{ label: `After ${name}`, detail, value: { from: each.id, to: node.id } }]),
-      ...(each.state !== 'waiting' || each.waitsFor.includes(node.id) ? [] : [{ label: `Before ${name}`, detail, value: { from: node.id, to: each.id } }]),
+      ...after.map((exit) => ({ label: `After ${exitName(each.run, exit)}`, detail, value: { from: each.id, ...leaving(exit), to: node.id } })),
+      ...before.map((exit) => ({ label: `Before ${actionName(each.run)}${exit === undefined ? '' : `, on ${OUTCOME_WORDS[exit]}`}`, detail, value: { from: node.id, ...leaving(exit), to: each.id } })),
     ];
   });
   if (choices.length === 0) {

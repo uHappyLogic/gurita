@@ -27,16 +27,18 @@ const MISSION_ACTIONS = [
   'Answer with this alternative',
 ];
 
-test("a mission is offered every action of a mission, whatever step it declares, in the recipes' order, and Auto-assign last", () => {
+test("a mission is offered every action of a mission, whatever step it declares, in the recipes' order, then Auto-assign, and the condition last", () => {
   const project = parseProjectRecipes('### Check it\nStage: finish\n```\nnpm test;\n```\n\n### Unfilled\n```\necho <Task Title>;\n```\n\n### Unknown\n```\necho <nothing known>;\n```\n', 'project.md');
   const own = parseOwnRecipes('### My round\n```\nclaude -p "/gurita:review-mission-requirements --mission <path>";\n```\n', 'own.md');
-  assert.deepStrictEqual(names(nodeActions('mission', SHIPPED)), [...MISSION_ACTIONS, 'Auto-assign']);
-  assert.deepStrictEqual(names(nodeActions('mission', mergeRecipes(SHIPPED, own, project))), [...MISSION_ACTIONS, 'Check it', 'My round', 'Auto-assign']);
+  assert.deepStrictEqual(names(nodeActions('mission', SHIPPED)), [...MISSION_ACTIONS, 'Auto-assign', 'Open questions left?']);
+  assert.deepStrictEqual(names(nodeActions('mission', mergeRecipes(SHIPPED, own, project))), [...MISSION_ACTIONS, 'Check it', 'My round', 'Auto-assign', 'Open questions left?']);
 });
 
-test("an idea is offered every action of an idea and, beside them, every one of the mission it is to become, in the recipes' order", () => {
-  const all = nodeActions('idea', SHIPPED);
-  assert.deepStrictEqual(all.filter(({ on }) => on === 'mission'), nodeActions('mission', SHIPPED));
+test("an idea is offered every action of an idea and, beside them, every one of the mission it is to become, in the recipes' order, the condition asking about the idea itself", () => {
+  const offered = nodeActions('idea', SHIPPED);
+  assert.deepStrictEqual(offered.at(-1), { kind: 'condition', on: 'idea', name: 'Open questions left?', asks: 'openQuestions' });
+  const all = offered.slice(0, -1);
+  assert.deepStrictEqual(all.filter(({ on }) => on === 'mission'), nodeActions('mission', SHIPPED).slice(0, -1));
   const order = SHIPPED.map(({ name }) => name);
   const places = all.flatMap((each) => (each.kind === 'recipe' ? [order.indexOf(each.recipe.name)] : []));
   assert.deepStrictEqual(places, [...places].sort((one, other) => one - other));

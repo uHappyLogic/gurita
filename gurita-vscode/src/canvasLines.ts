@@ -56,6 +56,14 @@ function wayBack({ nodes }: CanvasQueue, from: CanvasNode, to: string): CanvasNo
 }
 
 /**
+ * Whether no line can leave `node` by the exit of the outcome `exit` any more: a condition decided went on
+ * by the other one alone, and one passed over by neither. An action's one exit, given as none, never closes.
+ */
+export function isExitClosed(node: Pick<CanvasNode, 'state' | 'outcome'>, exit: Outcome | undefined): boolean {
+  return countsAsDone(node.state) && node.outcome !== exit;
+}
+
+/**
  * Draws a line from the node `from` to the node `to`, which then waits for it beside all it waits for
  * already; from a condition it leaves the exit of the outcome `exit`, on which `to` then follows.
  */
@@ -75,7 +83,7 @@ export function drawLine(queue: CanvasQueue, from: string, to: string, exit?: Ou
     if (node.waitsFor.includes(from)) {
       return refused(node.exits?.[from] === exit ? 'joined' : 'bothWays');
     }
-    if (countsAsDone(first.state) && first.outcome !== exit) {
+    if (isExitClosed(first, exit)) {
       return refused('notTaken');
     }
     if (isCondition(node) && node.waitsFor.length > 0) {

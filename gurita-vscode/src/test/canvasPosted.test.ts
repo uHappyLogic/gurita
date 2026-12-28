@@ -2,9 +2,9 @@ import { test } from 'node:test';
 import * as assert from 'node:assert';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
-import { CanvasChange, addNode, changeSelected, changeText, changeVariant, clearDone, countAsDone, dismissNode, moveNode, removeNode } from '../canvasChanges';
+import { CanvasChange, addNode, changeCondition, changeSelected, changeText, changeVariant, clearDone, countAsDone, dismissNode, moveNode, removeNode } from '../canvasChanges';
 import { cutLine, drawLine, startFlow } from '../canvasLines';
-import { CanvasFacts, NOT_OFFERED, NOT_OPEN, PostedNode, StandingValues, canvasRefusalText, postedCanvas } from '../canvasPosted';
+import { CONDITION_NOTE, CanvasFacts, NOT_OFFERED, NOT_OPEN, PostedNode, StandingValues, canvasRefusalText, postedCanvas } from '../canvasPosted';
 import { ACTION_STATES, CanvasNode, CanvasQueue } from '../canvasQueue';
 import { SUBJECT_LENGTH } from '../canvasWords';
 import { parseShippedRecipes } from '../recipes';
@@ -256,6 +256,7 @@ test('each refused change is told in words of its own', () => {
     [told(queue, moveNode(queue, 'a2', { x: NaN, y: 0 })), 'the canvas has no such place.'],
     [told(queue, addNode(queue, { id: 'a4', subject, run, values }, { x: 0, y: Infinity })), 'the canvas has no such place.'],
     [told(queue, changeVariant(queue, 'a2', ' ')), 'the action runs in no such variant.'],
+    [told(queue, changeCondition(queue, 'a2', 'openQuestions')), 'there is no such condition to ask.'],
     [told(queue, changeText(queue, 'a2', 'note', 'text')), 'the action holds no such value.'],
     [told(queue, changeSelected(queue, 'a2', { 'Short Title': 'T' })), 'the action holds no such value.'],
     [told(queue, drawLine(queue, 'a1', 'a2')), 'the line stands already.'],
@@ -295,7 +296,11 @@ test('the nodes of a circle told by the same words are told apart by the order t
 test('a condition is posted by what it asks, with no variant, and a node following it tells on which outcome', () => {
   const nodes = nodesOf('a1:done a2*>a1 a3>a2.yes a4>a2.no,z9.yes');
   assert.deepStrictEqual([nodes.a2.name, nodes.a2.line, nodes.a2.hover], ['Open questions left?', undefined, 'Open questions left?\nMission a']);
-  assert.deepStrictEqual(nodes.a2.settings, [{ label: 'Mission', text: 'Mission a\nmission_a/' }, { label: 'Comes after', text: 'Recipe a1 of Mission a' }]);
+  assert.deepStrictEqual(nodes.a2.settings, [
+    { label: 'Mission', text: 'Mission a\nmission_a/' },
+    { label: 'Condition', text: 'Open questions left?', change: { asks: 'changeCondition', choices: [{ label: 'Open questions left?', value: 'openQuestions', chosen: true }] }, note: CONDITION_NOTE },
+    { label: 'Comes after', text: 'Recipe a1 of Mission a' },
+  ]);
   const follows = (id: string) => nodes[id].settings.filter(({ label }) => label === 'Follows on').map(({ text }) => text);
   assert.deepStrictEqual([follows('a1'), follows('a3'), follows('a4')], [[], ['Yes at Open questions left? of Mission a'], ['No at Open questions left? of Mission a']]);
 });
@@ -303,4 +308,19 @@ test('a condition is posted by what it asks, with no variant, and a node followi
 test('a condition decided is posted with the outcome it had', () => {
   const nodes = nodesOf('a2*:done=no b2*:done=yes');
   assert.deepStrictEqual([nodes.a2.line, nodes.a2.told, nodes.b2.line], ['No', 'No', 'Yes']);
+  assert.deepStrictEqual(nodes.a2.settings[1], { label: 'Condition', text: 'Open questions left?' }, 'nothing else can be asked by it any more');
+});
+
+test('a condition alone is posted with its two exits, one closed once no line can leave it, and a line from it with the exit it leaves, work having come by the one taken alone', () => {
+  const posted = (text: string) => {
+    const { nodes, lines } = postedCanvas(canvasOf(text), FACTS);
+    const [action, condition] = nodes;
+    assert.strictEqual('exits' in action, false);
+    return [condition.exits?.map(({ outcome, words, closed }) => `${outcome}:${words}${closed ? ':closed' : ''}`), lines.map(({ from, to, exit, progress }) => `${from}>${to}${exit === undefined ? '' : `.${exit}`}:${progress}`)];
+  };
+  const behind = (state: string) => `a1:done a2*${state}>a1 a3>a2.yes a4>a2.no`;
+  assert.deepStrictEqual(posted(behind('')), [['yes:Yes', 'no:No'], ['a1>a2:done', 'a2>a3.yes:waiting', 'a2>a4.no:waiting']]);
+  assert.deepStrictEqual(posted(behind(':done=yes')), [['yes:Yes', 'no:No:closed'], ['a1>a2:done', 'a2>a3.yes:done', 'a2>a4.no:passedOver']]);
+  assert.deepStrictEqual(posted(behind(':done=no')), [['yes:Yes:closed', 'no:No'], ['a1>a2:done', 'a2>a3.yes:passedOver', 'a2>a4.no:done']]);
+  assert.deepStrictEqual(posted(behind(':skipped')), [['yes:Yes:closed', 'no:No:closed'], ['a1>a2:done', 'a2>a3.yes:passedOver', 'a2>a4.no:passedOver']]);
 });

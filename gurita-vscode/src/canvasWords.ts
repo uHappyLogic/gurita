@@ -31,6 +31,11 @@ export const SELECTED_VALUES: Readonly<Record<string, string>> = {
   'Decision Identifier': 'Decision',
 };
 
+/** The name `run` carries where a line leaves it by the exit of the outcome `exit`: a condition's with that outcome, an action's alone. */
+export function exitName(run: QueuedRun, exit: Outcome | undefined): string {
+  return exit === undefined ? actionName(run) : `${actionName(run)} ${OUTCOME_WORDS[exit]}`;
+}
+
 /** What a condition asks, in the words it is named by. */
 const CONDITION_WORDS: Readonly<Record<Condition, string>> = { openQuestions: 'Open questions left?' };
 
@@ -39,7 +44,7 @@ export const OUTCOME_WORDS: Readonly<Record<Outcome, string>> = { yes: 'Yes', no
 
 /** The note of a node passed over since the condition running `run` had the outcome `outcome`, on another way than the node's. */
 export function notTakenNote(run: QueuedRun, outcome: Outcome): string {
-  return `Not on the way taken: ${actionName(run)} ${OUTCOME_WORDS[outcome]}`;
+  return `Not on the way taken: ${exitName(run, outcome)}`;
 }
 
 /** The name the action running `run` carries in the UI: its button's for a fixed-name recipe, else its recipe's own; a condition's is what it asks. */

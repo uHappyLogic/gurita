@@ -3600,7 +3600,8 @@ function nonce(): string {
  * its canvas beneath one row of controls, the canvas cutting off what stands outside it and never
  * scrolling, since its page script alone moves the surface in it; a node's font, its five lines, and its controls are
  * set in px, as its size is by that script, so that all of it grows with the zoom alone, and a node's
- * and a line's colour follows from its state, what is dimmed only fading. A clicked node's settings stand
+ * and a line's colour follows from its state, what is dimmed only fading, and a condition is told from an
+ * action by its round shape and its two exits, whose places its script sets. A clicked node's settings stand
  * beside the canvas in an area scrolling by itself, which takes its room from the canvas.
  */
 export function pageShell(webview: vscode.Webview, scripts: vscode.Uri[], title: string, carried: { mission?: string; idea?: string } = {}): string {
@@ -3921,6 +3922,10 @@ export function pageShell(webview: vscode.Webview, scripts: vscode.Uri[], title:
   .canvas-control.cutLine { left: 0; top: 0; margin: -9px 0 0 -9px; width: 18px; height: 18px; font-size: 10px; line-height: 14px; }
   .canvas-exit { position: absolute; right: -10px; top: calc(50% - 8px); box-sizing: border-box; width: 16px; height: 16px; background: var(--vscode-editor-background); border: 2px solid var(--vscode-foreground); border-radius: 50%; cursor: crosshair; }
   .canvas-exit:hover { background: var(--vscode-foreground); }
+  .canvas-exit-words { position: absolute; right: 12px; height: 16px; font-size: 12px; line-height: 16px; }
+  .canvas-node.condition { padding: 5px 40px 5px 18px; border-left-width: 1px; border-radius: 28px; }
+  .canvas-node.done .canvas-exit-words:not(.closed) { font-weight: 600; }
+  .canvas-exit.closed, .canvas-exit-words.closed { opacity: 0.4; }
   .canvas-node-title, .canvas-node-subject, .canvas-node-line { color: var(--vscode-descriptionForeground); }
   .canvas-node-name { font-weight: 600; }
   .canvas-node-clock { font-variant-numeric: tabular-nums; }

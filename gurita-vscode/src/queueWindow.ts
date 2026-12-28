@@ -26,8 +26,10 @@
 // while the queue's window is open and holds such a node not yet found there, as its page loads and after
 // each re-read (`lookForFinishes`). From the settings area the page opens beside the canvas a waiting node
 // is given another variant, checked as one added is, or put on another question, alternative, or decision
-// standing open by then, and its typed text is edited in the input panel. A line drawn
-// on the page from one node to another has the second wait for the first, and one cut there ends that
+// standing open by then, and its typed text is edited in the input panel, and a waiting condition is
+// given another thing to ask. A line drawn
+// on the page from one node to another has the second wait for the first, on the outcome whose exit it
+// leaves where that is a condition, and one cut there ends that
 // wait. By keyboard the same lines are drawn and cut from a waiting node, the other node picked from a list
 // as `queueArranging.ts` states: what the node waits for, or which of its own idea or mission it runs before
 // or after. A change is made on the queue as it is stored by then, through `changeCanvas`, so the engine
@@ -35,11 +37,11 @@
 // leaves the queue as it was.
 
 import * as vscode from 'vscode';
-import { CanvasChange, NewNode, addNode, changeSelected, changeText, changeVariant, clearDone, countAsDone, dismissNode, moveNode, refused, removeNode, runAgain } from './canvasChanges';
+import { CanvasChange, NewNode, addNode, changeCondition, changeSelected, changeText, changeVariant, clearDone, countAsDone, dismissNode, moveNode, refused, removeNode, runAgain } from './canvasChanges';
 import { changeCanvas, onCanvasKept } from './canvasKeeping';
 import { addBehind, addInPlace, cutLine, drawLine, startFlow } from './canvasLines';
 import { PostedCanvas, canvasRefusalText, holdsValues, postedCanvas } from './canvasPosted';
-import { CanvasNode, CanvasQueue, NodePlace, NodeSubject, storedCanvasQueue } from './canvasQueue';
+import { CanvasNode, CanvasQueue, NodePlace, NodeSubject, OUTCOMES, Outcome, storedCanvasQueue } from './canvasQueue';
 import { RunFacts, keptText, subjectName } from './canvasWords';
 import { heldCause } from './canvasWork';
 import { readFinishedMissions } from './finishedMissions';
@@ -72,8 +74,10 @@ type QueuePageMessage = {
   /** The ids of the two nodes a line joins, `to` waiting for `from`. */
   from?: unknown;
   to?: unknown;
+  /** The outcome of the condition whose exit a line leaves, or whose `+` was pressed; left out for an action. */
+  exit?: unknown;
   place?: { x?: unknown; y?: unknown } | null;
-  /** What was picked in a node's settings: a variant's name, or selected values by placeholder. */
+  /** What was picked in a node's settings: a variant's name, what a condition asks, or selected values by placeholder. */
   value?: unknown;
 };
 
@@ -142,14 +146,17 @@ export function openQueue(context: vscode.ExtensionContext): void {
       } else if (message?.type === 'addNode') {
         void addNew(context);
       } else if (typeof message?.type === 'string' && Object.hasOwn(NODE_ASKS, message.type) && typeof message.id === 'string') {
-        void NODE_ASKS[message.type](context, message.id);
+        void NODE_ASKS[message.type](context, message.id, outcomeOf(message.exit));
       } else if (message?.type === 'changeVariant' && typeof message.id === 'string' && typeof message.value === 'string') {
         void changeNodeVariant(context, message.id, message.value);
+      } else if (message?.type === 'changeCondition' && typeof message.id === 'string' && typeof message.value === 'string') {
+        const { id, value } = message;
+        void change(context, 'The condition was not changed', (queue) => changeCondition(queue, id, value));
       } else if (message?.type === 'changeSelected' && typeof message.id === 'string' && typeof message.value === 'object' && message.value !== null) {
         void changeNodeSelected(context, message.id, message.value as Record<string, string>);
       } else if (message?.type === 'drawLine' && typeof message.from === 'string' && typeof message.to === 'string') {
-        const { from, to } = message;
-        void change(context, NOT_DRAWN, (queue) => drawLine(queue, from, to));
+        const { from, to, exit } = message;
+        void change(context, NOT_DRAWN, (queue) => drawLine(queue, from, to, outcomeOf(exit)));
       } else if (message?.type === 'cutLine' && typeof message.from === 'string' && typeof message.to === 'string') {
         const { from, to } = message;
         void change(context, NOT_CUT, (queue) => cutLine(queue, from, to));
@@ -173,6 +180,11 @@ export function openQueue(context: vscode.ExtensionContext): void {
     undefined,
     context.subscriptions,
   );
+}
+
+/** The outcome the page named as `exit`, undefined where it named none, which the queue refuses for a condition. */
+function outcomeOf(exit: unknown): Outcome | undefined {
+  return OUTCOMES.find((each) => each === exit);
 }
 
 /** What is told of an action to change that the queue no longer holds. */
@@ -209,6 +221,9 @@ function setPaused(context: vscode.ExtensionContext, paused: boolean): Promise<v
 /** What is told once an action was added by itself, the one it was asked for behind being gone by then. */
 export const ADDED_ALONE = 'The action it was to follow is no longer in the queue, so the new one was added with no line leading to it.';
 
+/** What is told once an action was added by itself, the condition it was asked for behind having gone the other way, or having been passed over, by then. */
+export const ADDED_OFF_WAY = 'The condition it was to follow does not go that way any more, so the new one was added with no line leading to it.';
+
 /** The failure a clearing is told behind. */
 const NOT_CLEARED = 'What is done was not cleared';
 
@@ -241,9 +256,9 @@ async function addNew(context: vscode.ExtensionContext): Promise<void> {
 /**
  * Asks for an action on the idea or mission of the node of the id `behind`, its text typed on from
  * `start` where one is given, and has `add` put its node behind that one, or by itself, which is told,
- * where that one is gone by then.
+ * where that one is gone by then, or is a condition that went another way.
  */
-async function addNext(context: vscode.ExtensionContext, behind: string, add = addBehind, start?: string): Promise<void> {
+async function addNext(context: vscode.ExtensionContext, behind: string, add: (queue: CanvasQueue, added: NewNode) => CanvasChange, start?: string): Promise<void> {
   const ahead = storedNode(context, behind);
   if (ahead === undefined) {
     return change(context, NOT_ADDED, () => refused('notHeld'));
@@ -254,13 +269,15 @@ async function addNext(context: vscode.ExtensionContext, behind: string, add = a
     return;
   }
   const added: NewNode = { ...action, subject };
-  let joined = true;
+  let alone: string | undefined;
   await change(context, NOT_ADDED, (queue) => {
-    joined = queue.nodes.some(({ id }) => id === behind);
-    return add(queue, added, behind);
+    const changed = add(queue, added);
+    const joined = 'queue' in changed && changed.queue.nodes.some(({ id, waitsFor }) => id === added.id && waitsFor.includes(behind));
+    alone = joined ? undefined : queue.nodes.some(({ id }) => id === behind) ? ADDED_OFF_WAY : ADDED_ALONE;
+    return changed;
   });
-  if (showAdded(context, added.id) && !joined) {
-    void vscode.window.showInformationMessage(ADDED_ALONE);
+  if (showAdded(context, added.id) && alone !== undefined) {
+    void vscode.window.showInformationMessage(alone);
   }
 }
 
@@ -333,8 +350,8 @@ async function pickWait(context: vscode.ExtensionContext, id: string): Promise<v
   const now = await waitingNode(context, id, 'What the action waits for was not changed');
   const picked = now === undefined ? undefined : await askWait(now.queue, now.node);
   if (picked !== undefined) {
-    const { from, waited } = picked;
-    await change(context, waited ? NOT_CUT : NOT_DRAWN, (queue) => (waited ? cutLine(queue, from, id) : drawLine(queue, from, id)));
+    const { from, exit, waited } = picked;
+    await change(context, waited ? NOT_CUT : NOT_DRAWN, (queue) => (waited ? cutLine(queue, from, id) : drawLine(queue, from, id, exit)));
   }
 }
 
@@ -343,7 +360,7 @@ async function fixOrder(context: vscode.ExtensionContext, id: string): Promise<v
   const now = await waitingNode(context, id, 'The order was not changed');
   const picked = now === undefined ? undefined : await askOrder(now.queue, now.node);
   if (picked !== undefined) {
-    await change(context, NOT_DRAWN, (queue) => drawLine(queue, picked.from, picked.to));
+    await change(context, NOT_DRAWN, (queue) => drawLine(queue, picked.from, picked.to, picked.exit));
   }
 }
 
@@ -376,9 +393,9 @@ function openFinished(context: vscode.ExtensionContext, id: string): void {
   }
 }
 
-/** What each control on a node has done, by the type its page posts with the node's id. */
-const NODE_ASKS: Readonly<Record<string, (context: vscode.ExtensionContext, id: string) => Promise<void> | void>> = {
-  addBehind: (context, id) => addNext(context, id),
+/** What each control on a node has done, by the type its page posts with the node's id and, from an exit of a condition, its outcome. */
+const NODE_ASKS: Readonly<Record<string, (context: vscode.ExtensionContext, id: string, exit?: Outcome) => Promise<void> | void>> = {
+  addBehind: (context, behind, exit) => addNext(context, behind, (queue, added) => addBehind(queue, added, behind, exit)),
   pickWait,
   fixOrder,
   removeNode: (context, id) => change(context, 'The action was not removed', (queue) => removeNode(queue, id)),
@@ -386,7 +403,7 @@ const NODE_ASKS: Readonly<Record<string, (context: vscode.ExtensionContext, id: 
   runAgain: runNodeAgain,
   countAsDone: (context, id) => change(context, 'The action was not counted as done', (queue) => countAsDone(queue, id)),
   copyText: (context, id) => useKeptText(context, id, 'The text was not copied', (text) => vscode.env.clipboard.writeText(text)),
-  useAgain: (context, id) => useKeptText(context, id, NOT_ADDED, (text) => addNext(context, id, addInPlace, text)),
+  useAgain: (context, id) => useKeptText(context, id, NOT_ADDED, (text) => addNext(context, id, (queue, added) => addInPlace(queue, added, id), text)),
   dismissNode: (context, id) => change(context, 'The action was not dismissed', (queue) => dismissNode(queue, id)),
   clearSubject,
   openFinished,

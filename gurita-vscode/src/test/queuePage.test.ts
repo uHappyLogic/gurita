@@ -564,6 +564,130 @@ test('a line is drawn from the one exit of a node, in any state, to another node
   }
 });
 
+const CONDITION = 'Open questions left?';
+/** The condition `c1` behind the done `a1`, `a3` following on its Yes and `a4` on its No, as it is posted waiting or, with `went`, decided. */
+function branch(went?: 'yes' | 'no') {
+  const closed = (outcome: string) => (went === undefined || went === outcome ? {} : { closed: true });
+  const progress = (outcome: string) => (went === undefined ? 'waiting' : went === outcome ? 'done' : 'passedOver');
+  const follower = (id: string, outcome: string, y: number) => ({ ...NODES[3], id, name: `On ${outcome}`, place: { x: 600, y }, ...(went !== undefined && went !== outcome ? { state: 'skipped', line: `Not on the way taken: ${CONDITION}` } : {}) });
+  return {
+    nodes: [
+      NODES[0],
+      { ...NODES[3], id: 'c1', name: CONDITION, place: { x: 300, y: 40 }, line: undefined, exits: [{ outcome: 'yes', words: 'Yes', ...closed('yes') }, { outcome: 'no', words: 'No', ...closed('no') }], ...(went === undefined ? {} : { state: 'done', line: went === 'yes' ? 'Yes' : 'No' }) },
+      follower('a3', 'yes', 0),
+      follower('a4', 'no', 200),
+      NODES[2],
+    ],
+    lines: [{ from: 'a1', to: 'c1', progress: 'done' }, { from: 'c1', to: 'a3', exit: 'yes', progress: progress('yes') }, { from: 'c1', to: 'a4', exit: 'no', progress: progress('no') }],
+  };
+}
+const exitsOf = (page: Page, id: string): FakeElement[] => nodeOf(page, id).all().filter((each) => each.has('canvas-exit'));
+const addsOf = (page: Page, id: string): FakeElement[] => nodeOf(page, id).all().filter((each) => each.dataset.asks === 'addBehind');
+/** How far down the node of the id `id` the line drawn as `way` leaves it. */
+const leaves = (page: Page, id: string, way: string): number => Number(/^M \S+ (\S+) C /.exec(way)?.[1]) - placeOf(page, id)[1];
+
+test('a condition just added is drawn in the size and the five lines of an action, its condition in words, and told apart by its shape and by two exits with their outcomes beside them', () => {
+  const page = load();
+  page.send({ type: 'queue', queue: { ...CANVAS, ...branch() }, show: 'c1' });
+  const [action, condition] = [nodeOf(page, 'a3'), nodeOf(page, 'c1')];
+  assert.ok(condition.focused);
+  assert.deepStrictEqual([condition.className, condition.children.slice(0, 5).map((each) => (each as FakeElement).tagName + text(each))], ['canvas-node waiting condition selected', ['divAlpha <b>', `div${CONDITION}`, 'divWaiting', 'div', 'div']]);
+  assert.ok(condition.children.slice(5).every((each) => (each as FakeElement).tagName !== 'div'), 'nothing else is styled as a line of the node');
+  assert.deepStrictEqual([condition.style.width, condition.style.height, action.has('condition')], [action.style.width, action.style.height, false]);
+  assert.strictEqual(condition.getAttribute('aria-label'), `Condition: ${CONDITION} of Alpha <b>, Waiting`);
+  assert.deepStrictEqual([exitsOf(page, 'c1').map((each) => each.dataset.exit), exitsOf(page, 'a3').map((each) => each.dataset.exit)], [['yes', 'no'], ['']]);
+  const words = condition.all().filter((each) => each.has('canvas-exit-words'));
+  assert.deepStrictEqual(words.map((each) => [text(each), each.style.top]), exitsOf(page, 'c1').map((each, at) => [['Yes', 'No'][at], each.style.top]), 'each stands beside its exit');
+  assert.strictEqual(controlOf(page, 'c1', 'removeNode')?.title, 'Remove this condition');
+  const own = stylesheetRules().filter(({ selectors }) => selectors.some((each) => /\.condition|canvas-exit-words|canvas-exit\.closed/.test(each))).flatMap(({ declarations }) => [...declarations.keys()]);
+  assert.ok(own.includes('border-radius') && own.every((each) => !/color|background|^border$|stroke/.test(each)), 'its colour stays that of its state');
+});
+
+test('the exits of a condition and the `+` of each stand clear of each other within its edge', () => {
+  const page = load({ ...CANVAS, ...branch() });
+  const size = (selector: string) => parseFloat(stylesheetRules().find((each) => each.selectors.includes(selector))?.declarations.get('height') ?? '');
+  const spans = exitsOf(page, 'c1').flatMap((exit, at) => [[exit, size('.canvas-exit')], [addsOf(page, 'c1')[at], size('.canvas-control')]] as [FakeElement, number][]).map(([{ style }, height]) => [parseFloat(style.top), parseFloat(style.top) + height]);
+  spans.forEach(([top], at) => assert.ok(top >= (at === 0 ? 10 : spans[at - 1][1]), `${top} beneath the one above`));
+  assert.ok(spans[3][1] <= parseFloat(nodeOf(page, 'c1').style.height) - 8, 'clear of the controls on the bottom edge');
+});
+
+test('a line is drawn by the pointer from each exit of a condition, leaving it where that exit stands, and is posted with its outcome', () => {
+  const page = load({ ...CANVAS, ...branch() });
+  postedSince(page);
+  const heights = exitsOf(page, 'c1').map((each) => parseFloat(each.style.top) + 9);
+  assert.deepStrictEqual(ways(page).slice(1).map((way) => leaves(page, 'c1', way)), heights, 'the lines standing leave their exits');
+  for (const [at, exit] of ['yes', 'no'].entries()) {
+    exitsOf(page, 'c1')[at].fire('pointerdown', { clientX: 1, clientY: 1 });
+    frame(page).fire('pointermove', middleOf(page, 'b1'));
+    assert.strictEqual(leaves(page, 'c1', drawnLine(page) ?? ''), heights[at]);
+    post(page, branch());
+    assert.strictEqual(leaves(page, 'c1', drawnLine(page) ?? ''), heights[at], 'through a redraw too');
+    frame(page).fire('pointerup');
+    assert.deepStrictEqual(postedSince(page), [{ type: 'drawLine', from: 'c1', to: 'b1', exit }]);
+  }
+  exitOf(page, 'a3').fire('pointerdown', { clientX: 1, clientY: 1 });
+  frame(page).fire('pointermove', middleOf(page, 'c1'));
+  frame(page).fire('pointerup');
+  assert.deepStrictEqual(postedSince(page), [{ type: 'drawLine', from: 'a3', to: 'c1' }], 'one from an action names no exit, and a condition takes a line in');
+});
+
+test('the control cutting a line from a condition stands at the middle of that line and names its outcome', () => {
+  const page = load({ ...CANVAS, ...branch() });
+  const [, yes, no] = cuts(page);
+  const middle = (at: number, to: string) => `translate(555px, ${(placeOf(page, 'c1')[1] + parseFloat(exitsOf(page, 'c1')[at].style.top) + 9 + placeOf(page, to)[1] + 56) / 2}px)`;
+  assert.deepStrictEqual([yes, no].map(({ style }) => style.transform), [middle(0, 'a3'), middle(1, 'a4')]);
+  assert.strictEqual(no.getAttribute('aria-label'), `Cut this line: ${CONDITION} of Alpha <b>, on No, to On no of Alpha <b>`);
+});
+
+test('by keys alone each exit of a condition is reached: its own `+` adds what follows there, keeping the focus through a redraw, and a node and the condition itself ask for the line between them', () => {
+  const page = load({ ...CANVAS, ...branch() });
+  postedSince(page);
+  for (const [at, exit] of ['yes', 'no'].entries()) {
+    const add = () => addsOf(page, 'c1')[at];
+    assert.deepStrictEqual([add().tagName, add().getAttribute('tabindex'), add().title], ['button', undefined, `Add the next action on ${['Yes', 'No'][at]} behind this condition`]);
+    page.activate(add());
+    add().fire('click', { detail: 0 });
+    assert.deepStrictEqual(postedSince(page), [{ type: 'addBehind', id: 'c1', exit }]);
+    post(page, branch());
+    assert.deepStrictEqual(addsOf(page, 'c1').map(({ focused }) => focused), [at === 0, at === 1]);
+    add().fire('pointerdown');
+    frame(page).fire('pointerup');
+    assert.deepStrictEqual(postedSince(page), [{ type: 'addBehind', id: 'c1', exit }], 'by the pointer too');
+  }
+  for (const [id, key, type] of [['a3', 'w', 'pickWait'], ['a3', 'o', 'fixOrder'], ['c1', 'w', 'pickWait'], ['c1', 'o', 'fixOrder']]) {
+    nodeOf(page, id).fire('keydown', { key });
+    assert.deepStrictEqual(postedSince(page), [{ type, id }]);
+  }
+});
+
+test('a condition decided either way shows its outcome and the way the work went: the other exit closed, with no `+`, its line passed over, and the node behind it skipped', () => {
+  for (const [went, at] of [['yes', 0], ['no', 1]] as const) {
+    const page = load({ ...CANVAS, ...branch(went) });
+    const other = 1 - at;
+    const condition = nodeOf(page, 'c1');
+    assert.deepStrictEqual([condition.className, condition.children.slice(1, 5).map(text)], ['canvas-node done condition', [CONDITION, 'Done', '', ['Yes', 'No'][at]]]);
+    for (const name of ['canvas-exit', 'canvas-exit-words']) {
+      assert.deepStrictEqual(condition.all().filter((each) => each.has(name)).map((each) => each.has('closed')), [at !== 0, at !== 1], name);
+    }
+    assert.deepStrictEqual(addsOf(page, 'c1').map(({ dataset }) => dataset.outcome), [went]);
+    const drawn = parts(page, 'canvas-line').slice(1).map(({ className }) => className);
+    assert.deepStrictEqual([drawn[at], drawn[other]], ['canvas-line done', 'canvas-line passedOver']);
+    const states = ['a3', 'a4'].map((id) => text(nodeOf(page, id).children[2]));
+    assert.deepStrictEqual([states[at], states[other]], ['Waiting', 'Skipped']);
+  }
+});
+
+test('what a condition asks is picked in its settings', () => {
+  const settings = [{ label: 'Condition', text: CONDITION, change: { asks: 'changeCondition', choices: [{ label: CONDITION, value: 'openQuestions', chosen: true }] }, note: 'It is asked then.' }];
+  const { nodes, lines } = branch();
+  const page = load({ ...CANVAS, lines, nodes: nodes.map((node) => (node.id === 'c1' ? { ...node, settings } : node)) });
+  click(page, 'c1');
+  assert.deepStrictEqual(fields(page), [['State', 'Waiting'], ['Condition', CONDITION, 'It is asked then.']]);
+  postedSince(page);
+  picked(page, 'changeCondition').change('0');
+  assert.deepStrictEqual(postedSince(page), [{ type: 'changeCondition', id: 'c1', value: 'openQuestions' }]);
+});
+
 test('a line being drawn goes on through a redraw and the wheel, dims nothing, and brings out the waiting node it would lead to', () => {
   const page = load();
   exitOf(page, 'b1').fire('pointerdown');

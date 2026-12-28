@@ -2,7 +2,8 @@
 // the next that keeps nothing itself. A node is added, waiting and only laid out, at the place the user
 // gave it or at a free one found here (`freePlace`), and any node's place is moved, which changes
 // nothing that runs. Beside its place only a waiting node is changed: it is removed, or given another
-// variant, other selected values, or another typed text. One that runs or has ended is fixed.
+// variant, other selected values, or another typed text, or, where it is a condition, another thing to
+// ask. One that runs or has ended is fixed.
 //
 // A stopped node takes three changes, the only ways what it holds goes on: it is run again
 // (`runAgain`), counted as done (`countAsDone`), or removed (`removeNode`). A done node takes none,
@@ -20,14 +21,15 @@
 // (`nearestPlace`). This module imports nothing from `vscode`.
 
 import { subjectKey } from './canvasDue';
-import { CanvasNode, CanvasQueue, NodePlace, NodeSubject, countsAsDone, isClearable, withWaits } from './canvasQueue';
+import { CONDITIONS, CanvasNode, CanvasQueue, NodePlace, NodeSubject, countsAsDone, isClearable, withWaits } from './canvasQueue';
 
 /**
  * Why a change was refused: `notHeld`, the queue holds no node of that id; `started`, the node to
  * change is not waiting any more; `notStopped`, the node to set going is not stopped any more;
  * `recorded`, the node to dismiss is not marked as not recorded; `nothingDone`, there is nothing to
  * clear; `noPlace`, the place is none on the surface; `noVariant`, the node runs no recipe, or the
- * variant has no name; `noValue`, the node holds no value of a name given; `joined`, the line to draw
+ * variant has no name; `noCondition`, the node is no condition, or there is none of that name;
+ * `noValue`, the node holds no value of a name given; `joined`, the line to draw
  * stands already; `bothWays`, the node to lead it to follows on the condition's other outcome;
  * `noExit`, the line to draw names no exit of a condition, or one of an action, which has none to name;
  * `notTaken`, the condition to lead it from was decided another way than by that exit, or passed over;
@@ -36,7 +38,7 @@ import { CanvasNode, CanvasQueue, NodePlace, NodeSubject, countsAsDone, isCleara
  * next one and the last, by that line, for the first.
  */
 export type CanvasRefusal =
-  | { readonly reason: 'notHeld' | 'started' | 'notStopped' | 'recorded' | 'nothingDone' | 'noPlace' | 'noVariant' | 'noValue' | 'joined' | 'bothWays' | 'noExit' | 'notTaken' | 'oneWayIn' | 'notJoined' | 'nothingToStart' }
+  | { readonly reason: 'notHeld' | 'started' | 'notStopped' | 'recorded' | 'nothingDone' | 'noPlace' | 'noVariant' | 'noCondition' | 'noValue' | 'joined' | 'bothWays' | 'noExit' | 'notTaken' | 'oneWayIn' | 'notJoined' | 'nothingToStart' }
   | { readonly reason: 'circle'; readonly circle: readonly CanvasNode[] };
 
 /** What a change gives: the queue after it, or why it was refused. */
@@ -157,6 +159,14 @@ export function removeNode(queue: CanvasQueue, id: string): CanvasChange {
 export function changeVariant(queue: CanvasQueue, id: string, variant: string): CanvasChange {
   return onWaiting(queue, id, (node) =>
     node.run.kind === 'recipe' && variant.trim() !== '' ? replaced(queue, { ...node, run: { ...node.run, variant } }) : refused('noVariant'),
+  );
+}
+
+/** Has the waiting condition ask what `asks` names, the lines from its exits staying. */
+export function changeCondition(queue: CanvasQueue, id: string, asks: string): CanvasChange {
+  const condition = CONDITIONS.find((each) => each === asks);
+  return onWaiting(queue, id, (node) =>
+    node.run.kind === 'condition' && condition !== undefined ? replaced(queue, { ...node, run: { ...node.run, asks: condition } }) : refused('noCondition'),
   );
 }
 

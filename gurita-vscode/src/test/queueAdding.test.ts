@@ -151,9 +151,9 @@ const stub = {
 const load = Module._load;
 Module._load = (request, parent, isMain) => (request === 'vscode' ? stub : load(request, parent, isMain));
 const pane = require('../pane') as typeof import('../pane');
-const { NO_SUBJECT_MESSAGE, ON_MADE_MISSION, askAction, askSubject } = require('../queueAdding') as typeof import('../queueAdding');
+const { IS_CONDITION, NO_SUBJECT_MESSAGE, ON_MADE_MISSION, askAction, askSubject } = require('../queueAdding') as typeof import('../queueAdding');
 const { NOTHING_TO_ORDER, NOTHING_TO_WAIT_FOR, REMOVED_NODE, WAITED_FOR, againRefusal, askOrder, askOtherText, askWait } = require('../queueArranging') as typeof import('../queueArranging');
-const { ADDED_ALONE, openQueue, registerQueueWindow } = require('../queueWindow') as typeof import('../queueWindow');
+const { ADDED_ALONE, ADDED_OFF_WAY, openQueue, registerQueueWindow } = require('../queueWindow') as typeof import('../queueWindow');
 const { CANVAS_QUEUE_KEY, storedCanvasQueue } = require('../canvasQueue') as typeof import('../canvasQueue');
 const { SELECTIONS_KEY } = require('../selections') as typeof import('../selections');
 Module._load = load;
@@ -281,7 +281,7 @@ test('an action is picked from one plain list, and one that needs nothing more i
   assert.deepStrictEqual(await added(ON_ALPHA, ['Review requirements']), { run: recipe('Review requirements', 'starting state, review, alternatives, picks'), values: {} });
   assert.deepStrictEqual(shown.map(({ items }) => items.map((each) => each.label)), [[
     'Review requirements', 'Approve picks and review again', 'Derive tasks', 'Derive and complete tasks', 'Complete tasks', 'Finish mission',
-    'Discuss', 'New task', 'Ask in mission context', 'Answer', 'Answer with this alternative', 'Sent away', 'Auto-assign',
+    'Discuss', 'New task', 'Ask in mission context', 'Answer', 'Answer with this alternative', 'Sent away', 'Auto-assign', 'Open questions left?',
   ]]);
   assert.deepStrictEqual(await added(ON_ALPHA, ['Auto-assign']), { run: { kind: 'autoAssign' }, values: {} });
   assert.strictEqual(await added(ON_ALPHA, [undefined]), undefined);
@@ -310,7 +310,7 @@ test('an answer, a chosen alternative, and an input take their question and thei
   assert.deepStrictEqual(shown[2].items.map((each) => [each.label, each.description]), [['A1', undefined], ['A2', 'Recommended']]);
   assert.deepStrictEqual((await added(ON_BETA, ['Give input', 'Who reads it'], ['Newcomers']))?.values, { 'Short Title': 'Who reads it', 'idea input': 'Newcomers' });
   const own = shown[0].items.filter((each) => !each.description?.startsWith(ON_MADE_MISSION));
-  assert.deepStrictEqual(own.map((each) => each.label), ['Review idea', 'Give input', 'Ask in idea context', 'Give input', 'Promote to mission']);
+  assert.deepStrictEqual(own.map((each) => each.label), ['Review idea', 'Give input', 'Ask in idea context', 'Give input', 'Promote to mission', 'Open questions left?']);
   assert.notStrictEqual(own[1].description, own[3].description, 'the two inputs are told apart');
   assert.strictEqual(await added(ON_ALPHA, ['Answer', 'Which name']), undefined);
   assert.strictEqual(inputs.length, 1, 'a panel closed adds nothing');
@@ -321,6 +321,7 @@ test('an answer, a chosen alternative, and an input take their question and thei
 test('a text an earlier action kept is there to be typed on from', async () => {
   assert.deepStrictEqual((await added(ON_ALPHA, ['Answer', 'Which cache'], ['A2 — On disk, always.'], 'A2 — On disk.'))?.values, { 'Short Title': 'Which cache', 'answer text': 'A2 — On disk, always.' });
   assert.deepStrictEqual([inputs, opened.map((each) => each.start)], [['Gurita: Answer'], ['A2 — On disk.']]);
+  assert.ok(shown[0].items.every((each) => each.label !== 'Open questions left?'), 'a condition takes no text');
 });
 
 test("the actions on the mission an idea's promotion is still to make are offered for the idea, those on a question of it refused", async () => {
@@ -554,6 +555,93 @@ test('a wait or an order that would close a circle is refused with its nodes nam
   }
   await refusedWith({ type: 'pickWait', id: 'a1' }, 'What the action waits for was not changed: the action is not waiting any more.');
   await refusedWith({ type: 'fixOrder', id: 'a9' }, 'The order was not changed: the action is no longer in the queue.');
+});
+
+const ASKS = { kind: 'condition' as const, asks: 'openQuestions' as const };
+
+test('a condition is added by itself and by the `+` of a node like an action, asked nothing more, waiting and only laid out', async () => {
+  keep(laid('a1:done', { a1: { subject: ON_ALPHA } }));
+  const added = { subject: ON_ALPHA, state: 'waiting', run: ASKS, values: {}, released: false };
+  const alone = (await sent({ type: 'addNode' }, ['Alpha', 'Open questions left?'])).nodes[1];
+  assert.deepStrictEqual(shown.map(({ title }) => title), ['Queue on a Mission or an Idea', 'Queue on Alpha']);
+  assert.strictEqual(shown[1].items.at(-1)?.description, IS_CONDITION);
+  assert.deepStrictEqual(alone, { ...added, id: alone.id, waitsFor: [], place: alone.place });
+  const { nodes } = await sent({ type: 'addBehind', id: 'a1' }, ['Open questions left?']);
+  const { id, place } = nodes[2];
+  assert.deepStrictEqual(nodes[2], { ...added, id, waitsFor: ['a1'], place });
+  assert.deepStrictEqual([queuePosts.at(-1)?.show, queuePosts.at(-1)?.queue.nodes[2].exits?.map(({ words }) => words)], [id, ['Yes', 'No']]);
+  const { nodes: ofIdea } = await sent({ type: 'addNode' }, ['Beta', 'Open questions left?']);
+  assert.deepStrictEqual([ofIdea[3].subject, ofIdea[3].run, errors], [ON_BETA, ASKS, []]);
+});
+
+test('the next node is added on either exit of a condition by its `+`, by itself where the condition went the other way meanwhile, which is told', async () => {
+  const start = laid('a1*', { a1: { subject: ON_ALPHA } });
+  for (const exit of ['yes', 'no'] as const) {
+    keep(start);
+    const { nodes } = await sent({ type: 'addBehind', id: 'a1', exit }, ['Finish mission', 'on codex']);
+    assert.deepStrictEqual([nodes[1].waitsFor, nodes[1].exits, nodes[1].released, notices], [['a1'], { a1: exit }, false, []]);
+    assert.deepStrictEqual(queuePosts.at(-1)?.queue.lines, [{ from: 'a1', to: nodes[1].id, exit, progress: 'waiting' }]);
+  }
+  keep(start);
+  whileTyping = () => keep(laid('a1*:done=no', { a1: { subject: ON_ALPHA } }));
+  const { nodes } = await sent({ type: 'addBehind', id: 'a1', exit: 'yes' }, ['Answer', 'Which name'], ['Gurita']);
+  whileTyping = undefined;
+  assert.deepStrictEqual([nodes[1].waitsFor, nodes[1].exits, nodes[1].values['answer text']], [[], undefined, 'Gurita']);
+  assert.deepStrictEqual([errors, notices], [[], [ADDED_OFF_WAY]]);
+});
+
+test('a line drawn on the page from an exit of a condition has the node follow on that outcome, and one the condition does not take is told and draws nothing', async () => {
+  const start = laid('a1* a2 a3 b1 a4');
+  keep(start);
+  const follows = ({ nodes }: CanvasQueue) => nodes.flatMap(({ id, waitsFor, exits }) => waitsFor.map((from) => `${from}>${id}.${exits?.[from]}`));
+  await sent({ type: 'drawLine', from: 'a1', to: 'a2', exit: 'yes' });
+  await sent({ type: 'drawLine', from: 'a1', to: 'b1', exit: 'yes' });
+  assert.deepStrictEqual(follows(await sent({ type: 'drawLine', from: 'a1', to: 'a3', exit: 'no' })), ['a1>a2.yes', 'a1>a3.no', 'a1>b1.yes']);
+  assert.deepStrictEqual(errors, []);
+  await refusedWith({ type: 'drawLine', from: 'a1', to: 'a2', exit: 'no' }, 'The line was not drawn: the action follows on the other outcome of that condition already.');
+  const noExit = 'The line was not drawn: a line from a condition leaves the exit of one of its outcomes, and a line from an action has none to name.';
+  await refusedWith({ type: 'drawLine', from: 'a1', to: 'a4' }, noExit);
+  await refusedWith({ type: 'drawLine', from: 'a1', to: 'a4', exit: 'perhaps' }, noExit);
+  keep(laid('a1*:done=yes a2'));
+  await refusedWith({ type: 'drawLine', from: 'a1', to: 'a2', exit: 'no' }, 'The line was not drawn: the condition did not go that way, so nothing can follow there any more.');
+});
+
+test('by keyboard a focused node is put on either exit of a condition, of its own mission or another, and taken from it, as a line drawn from it does', async () => {
+  const start = laid('a1* a2 b1');
+  const [yes, no] = ['Open questions left? Yes', 'Open questions left? No'];
+  for (const [answer, exit] of [[yes, 'yes'], [no, 'no']]) {
+    for (const id of ['a2', 'b1']) {
+      keep(start);
+      const drawn = nodeOf(await sent({ type: 'pickWait', id }, [answer]), id);
+      assert.deepStrictEqual([drawn.waitsFor, drawn.exits], [['a1'], { a1: exit }]);
+    }
+    keep(start);
+    const after = nodeOf(await sent({ type: 'fixOrder', id: 'a2' }, [`After ${answer}`]), 'a2');
+    assert.deepStrictEqual([after.waitsFor, after.exits], [['a1'], { a1: exit }]);
+    keep(start);
+    const before = nodeOf(await sent({ type: 'fixOrder', id: 'a1' }, [`Before Recipe a2, on ${exit === 'yes' ? 'Yes' : 'No'}`]), 'a2');
+    assert.deepStrictEqual([before.waitsFor, before.exits, errors], [['a1'], { a1: exit }, []]);
+  }
+  const joined = laid('a1* a2>a1.yes b1');
+  keep(joined);
+  await sent({ type: 'pickWait', id: 'a2' }, [undefined]);
+  assert.deepStrictEqual(shown[0].items.map(({ label, detail }) => [label, detail?.includes(WAITED_FOR)]), [[yes, true], [no, false], ['Recipe b1', false]]);
+  assert.deepStrictEqual(await sent({ type: 'pickWait', id: 'a2' }, [no]), joined);
+  assert.deepStrictEqual(errors, ['The line was not drawn: the action follows on the other outcome of that condition already.']);
+  assert.deepStrictEqual(await sent({ type: 'pickWait', id: 'a2' }, [yes]), laid('a1* a2 b1'));
+  keep(laid('a1*:done=yes a2>a1.yes a3 b1'));
+  await sent({ type: 'pickWait', id: 'a2' }, [undefined]);
+  assert.deepStrictEqual(shown[0].items.map(({ label }) => label), [yes, 'Recipe a3', 'Recipe b1'], 'one decided is listed only by the exit waited for');
+});
+
+test('what a waiting condition asks is picked in its settings, and anything it cannot ask, one decided, and an action are refused', async () => {
+  const start = laid('a1* a2>a1.yes a3*:done=yes');
+  keep(start);
+  assert.deepStrictEqual(await sent({ type: 'changeCondition', id: 'a1', value: 'openQuestions' }), start);
+  assert.deepStrictEqual(errors, []);
+  await refusedWith({ type: 'changeCondition', id: 'a1', value: 'tasksLeft' }, 'The condition was not changed: there is no such condition to ask.');
+  await refusedWith({ type: 'changeCondition', id: 'a2', value: 'openQuestions' }, 'The condition was not changed: there is no such condition to ask.');
+  await refusedWith({ type: 'changeCondition', id: 'a3', value: 'openQuestions' }, 'The condition was not changed: the action is not waiting any more.');
 });
 
 test('a stopped node is run again, counted as done, or removed, and once it is not stopped any more each is told and changes nothing', async () => {

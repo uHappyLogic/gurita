@@ -4,7 +4,8 @@
 // canvas holds for them already (`askSubject`). An action is picked from the one list `nodeActions`
 // gives, then the question, the alternative, or the decision it is queued on, from those standing open in
 // the session's live read, which an action on a mission still to be made has none of and is refused for,
-// then its variant where the queue offers more than one, and last its text is typed (`askAction`). The
+// then its variant where the queue offers more than one, and last its text is typed (`askAction`). A
+// condition stands in the same list and needs nothing more. The
 // action keeps all of that from then on: its variant by name, whatever is selected for it elsewhere
 // afterwards, and its text exactly as typed. A variant the queue does not take is refused with the
 // reason, before anything is typed. The text an action not recorded kept can be given for the new one,
@@ -16,7 +17,8 @@
 import * as vscode from 'vscode';
 import type { NewNode } from './canvasChanges';
 import type { StandingValues } from './canvasPosted';
-import { CanvasNode, NodeSubject, QueuedAction, QueuedRun, newQueueId } from './canvasQueue';
+import { CanvasNode, NodeSubject, OUTCOMES, QueuedAction, QueuedRun, newQueueId } from './canvasQueue';
+import { OUTCOME_WORDS } from './canvasWords';
 import type { Idea } from './ideas';
 import { askInPanel } from './inputPanel';
 import type { Harness } from './lineValues';
@@ -48,6 +50,9 @@ export const NO_SUBJECT_MESSAGE = 'No mission or idea stands to queue an action 
 
 /** What stands beside an action on a mission as it is offered for an idea. */
 export const ON_MADE_MISSION = 'On the mission the idea becomes';
+
+/** What stands beside a condition among the actions. */
+export const IS_CONDITION = `Condition · what follows it goes on by ${OUTCOMES.map((each) => OUTCOME_WORDS[each]).join(' or ')}`;
 
 /** One entry of a QuickPick with the value it stands for. */
 export interface Choice<T> extends vscode.QuickPickItem {
@@ -258,9 +263,10 @@ export async function pickVariant(
 }
 
 /**
- * Asks what action to add for `subject`, and for all it is queued with, as the module's
+ * Asks what action or condition to add for `subject`, and for all it is queued with, as the module's
  * header states: the action, its id a fresh one, or undefined when a pick was dismissed or refused.
- * With `start` given, its text is typed on from there.
+ * With `start` given, its text is typed on from there, and no condition is offered: it would take no
+ * text, and what is led through the new node would follow on no outcome of it.
  */
 export async function askAction(context: vscode.ExtensionContext, subject: NodeSubject, start?: string): Promise<AddedAction | undefined> {
   const read = readRecipeList(context);
@@ -271,11 +277,12 @@ export async function askAction(context: vscode.ExtensionContext, subject: NodeS
   const action = await pick(
     `Queue on ${subject.title}`,
     'The action to add',
-    nodeActions(subject.kind, recipes).map((value): Choice<NodeAction> => {
+    nodeActions(subject.kind, recipes).filter(({ kind }) => start === undefined || kind !== 'condition').map((value): Choice<NodeAction> => {
       // Two actions of an idea share one name, and their recipes' names tell them apart.
       const description = [
         ...(value.on === subject.kind ? [] : [ON_MADE_MISSION]),
-        ...(value.kind === 'autoAssign' || value.recipe.name === value.name ? [] : [value.recipe.name]),
+        ...(value.kind === 'condition' ? [IS_CONDITION] : []),
+        ...(value.kind !== 'recipe' || value.recipe.name === value.name ? [] : [value.recipe.name]),
       ].join(' · ');
       return { label: value.name, ...(description === '' ? {} : { description }), value };
     }),
@@ -286,6 +293,9 @@ export async function askAction(context: vscode.ExtensionContext, subject: NodeS
   const queued = (run: QueuedRun, values: Readonly<Record<string, string>>): AddedAction => ({ id: newQueueId(), run, values });
   if (action.kind === 'autoAssign') {
     return queued({ kind: 'autoAssign' }, {});
+  }
+  if (action.kind === 'condition') {
+    return queued({ kind: 'condition', asks: action.asks }, {});
   }
   const { name, recipe, variants } = action;
   /** Whether what it runs on stands already, and is not the mission the idea's promotion is still to make. */

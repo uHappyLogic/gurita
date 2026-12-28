@@ -26,6 +26,12 @@
 // nothing. A line to a waiting node has a `✕` at its middle that cuts it. The page draws or takes away no
 // line of its own: the next canvas posted tells which ones stand.
 //
+// A condition, which asks something and runs nothing, has the size and the five lines of an action and a
+// shape of its own. In the place of the one plain exit it has one for each outcome, the outcome in words
+// beside it, each with a `+` of its own beneath, and a line leaves the exit it was drawn from, which is
+// posted with it. Once it is decided only the exit taken goes on: the other one, both where the condition
+// was passed over, is faded, with no `+`, and the lines leaving it are those of work that never came along.
+//
 // By keyboard both are done from a waiting node that holds the focus, itself or by one of its controls: `W`
 // has the extension ask for another node to wait for or to wait for no more, and `O` for one of the same
 // idea or mission to run before or after. The focus stays where it is through the redraw that follows. Two
@@ -84,6 +90,15 @@ declare function acquireVsCodeApi(): VsCodeApi;
     y: number;
   }
 
+  type Outcome = 'yes' | 'no';
+
+  /** One exit of a condition, closed once no line can leave it any more. */
+  interface Exit {
+    outcome: Outcome;
+    words: string;
+    closed?: true;
+  }
+
   interface CanvasNode {
     id: string;
     place: Place;
@@ -95,6 +110,8 @@ declare function acquireVsCodeApi(): VsCodeApi;
     laidOut?: true;
     waitsForUser?: true;
     finished?: true;
+    /** On a condition alone; an action has one plain exit. */
+    exits?: Exit[];
     subject?: string;
     line?: string;
     started?: number;
@@ -124,6 +141,7 @@ declare function acquireVsCodeApi(): VsCodeApi;
   interface Line {
     from: string;
     to: string;
+    exit?: Outcome;
     progress: 'waiting' | 'running' | 'stopped' | 'done' | 'passedOver' | 'gone';
   }
 
@@ -142,7 +160,7 @@ declare function acquireVsCodeApi(): VsCodeApi;
   }
 
   /** What a control on a node or on a line has posted. */
-  type Asked = { type: string; id: string } | { type: string; from: string; to: string };
+  type Asked = { type: string; id: string; exit?: string } | { type: string; from: string; to: string };
 
   const READING_LINE = 'Reading the queue…';
   const EMPTY_LINE = 'Nothing is queued.';
@@ -152,6 +170,7 @@ declare function acquireVsCodeApi(): VsCodeApi;
   const ADD_HINT = 'Add an action for a mission or an idea, laid out until you start it';
   const ADD_BEHIND = 'Add the next action behind this one';
   const REMOVE = 'Remove this action';
+  const REMOVE_CONDITION = 'Remove this condition';
   const CLEAR_SUBJECT = 'Clear done';
   const CLEAR_SUBJECT_HINTS: Record<CanvasNode['kind'], string> = { mission: 'Clear everything done of this mission', idea: 'Clear everything done of this idea' };
   const OPEN_FINISHED = 'Open finished mission';
@@ -174,7 +193,7 @@ declare function acquireVsCodeApi(): VsCodeApi;
   const EDIT_TEXT = 'Edit text';
   const NO_TEXT = 'Nothing typed';
 
-  /** What a control on a node has posted, beside the node's id. */
+  /** What a control on a node has posted, beside the node's id and, on an exit of a condition, its outcome. */
   type NodeAsk = 'addBehind' | 'pickWait' | 'fixOrder' | 'removeNode' | 'startFlow' | 'runAgain' | 'countAsDone' | 'copyText' | 'useAgain' | 'dismissNode' | 'clearSubject' | 'openFinished';
 
   /** One of the choices in the row on a node's top edge. */
@@ -217,6 +236,10 @@ declare function acquireVsCodeApi(): VsCodeApi;
   const SVG = 'http://www.w3.org/2000/svg';
   /** The size every node is drawn in, in the surface's own pixels; `NODE_STEP` of `canvasChanges.ts` is to stay larger. */
   const NODE = { width: 210, height: 112 };
+  /** How far down a condition's right edge each of its exits stands, its `+` beneath it, the two clear of each other and of the controls on the corners. */
+  const EXITS: Record<Outcome, number> = { yes: 22, no: 70 };
+  /** How far beneath the middle of an exit of a condition the top of its `+` stands. */
+  const EXIT_ADD = 11;
   /** How far a line that leads from no node reaches out ahead of the node it leads to. */
   const STUB = 40;
   /** The room kept between a node brought into view and the frame's edge, in the frame's pixels. */
@@ -246,10 +269,10 @@ declare function acquireVsCodeApi(): VsCodeApi;
   /**
    * The press panning the canvas, dragging a node, or drawing a line: its pointer, where that one was
    * last, whether it moved anything yet, what the control pressed asks for, and, on a node, that one's id
-   * with the point of it, from its corner, it was taken at, and whether it was taken at its exit, from
-   * which a line is drawn.
+   * with the point of it, from its corner, it was taken at, and whether it was taken at an exit, from
+   * which a line is drawn, on a condition with the outcome that exit stands for.
    */
-  let press: { pointer: number; x: number; y: number; moved: boolean; asks?: Asked; node?: { id: string; at: Place; draws: boolean } } | undefined;
+  let press: { pointer: number; x: number; y: number; moved: boolean; asks?: Asked; node?: { id: string; at: Place; draws: boolean; exit?: Outcome } } | undefined;
   /** The canvas as drawn last, with what was drawn for each of its nodes and lines. */
   let canvas: Canvas | undefined;
   let nodes = new Map<string, { node: CanvasNode; drawn: HTMLElement }>();
@@ -385,18 +408,38 @@ declare function acquireVsCodeApi(): VsCodeApi;
     return [row];
   }
 
-  /** The exit of a node, which only the pointer uses, so that nothing but the node itself takes the focus. */
-  function nodeExit(): HTMLElement {
+  /** An exit of a node, which only the pointer uses, so that nothing but the node itself takes the focus: the plain one of an action, or a condition's own `exit`. */
+  function nodeExit(exit?: Exit): HTMLElement {
     // No `div`, which the stylesheet takes for one of the node's five lines.
-    const drawn = element('span', undefined, 'canvas-exit');
-    drawn.dataset.exit = '';
-    drawn.title = DRAW;
+    const drawn = element('span', undefined, `canvas-exit${exit?.closed ? ' closed' : ''}`);
+    drawn.dataset.exit = exit?.outcome ?? '';
+    drawn.title = exit === undefined ? DRAW : `Draw a line from here to the action that is to follow on ${exit.words}`;
     drawn.setAttribute('aria-hidden', 'true');
     return drawn;
   }
 
+  /** The exits of `node` with the `+` of each: the one plain exit of an action, or each of a condition's with its outcome beside it, a closed one with no `+`. */
+  function nodeExits(node: CanvasNode): HTMLElement[] {
+    if (node.exits === undefined) {
+      return [nodeExit(), nodeControl(node, '+', 'addBehind', ADD_BEHIND)];
+    }
+    return node.exits.flatMap((exit) => {
+      const drawn = nodeExit(exit);
+      const words = element('span', exit.words, `canvas-exit-words${exit.closed ? ' closed' : ''}`);
+      const add = nodeControl(node, '+', 'addBehind', `Add the next action on ${exit.words} behind this condition`);
+      add.dataset.outcome = exit.outcome;
+      add.dataset.focus = `addBehind-${node.id}-${exit.outcome}`;
+      // Set from the node's inner edge, the border being 1 pixel wide.
+      const middle = EXITS[exit.outcome] - 1;
+      drawn.style.top = `${middle - 8}px`;
+      words.style.top = `${middle - 8}px`;
+      add.style.top = `${middle + EXIT_ADD}px`;
+      return [drawn, words, ...(exit.closed ? [] : [add])];
+    });
+  }
+
   /** The control cutting `line`, for the pointer alone, so that no line is a stop on the keyboard's way from node to node. */
-  function cutControl({ from, to }: Line): HTMLButtonElement {
+  function cutControl({ from, to, exit }: Line): HTMLButtonElement {
     const drawn = element('button', '✕', 'canvas-control cutLine');
     drawn.type = 'button';
     drawn.dataset.asks = 'cutLine';
@@ -406,7 +449,8 @@ declare function acquireVsCodeApi(): VsCodeApi;
     drawn.title = CUT;
     drawn.setAttribute('tabindex', '-1');
     const [first, second] = [from, to].map((id) => nodes.get(id)?.node);
-    drawn.setAttribute('aria-label', `${CUT}: ${first === undefined ? 'a removed action' : `${first.name} of ${first.title}`} to ${second?.name} of ${second?.title}`);
+    const on = first?.exits?.find(({ outcome }) => outcome === exit)?.words;
+    drawn.setAttribute('aria-label', `${CUT}: ${first === undefined ? 'a removed action' : `${first.name} of ${first.title}${on === undefined ? '' : `, on ${on},`}`} to ${second?.name} of ${second?.title}`);
     return drawn;
   }
 
@@ -431,16 +475,16 @@ declare function acquireVsCodeApi(): VsCodeApi;
     return waitsForUser ? WAITS_FOR_USER : laidOut ? LAID_OUT : STATE_WORDS[state];
   }
 
-  /** One node, its five lines standing whether or not it has something for each, with its exit and its controls after them, the one starting its flow among them where `starts` is set. */
+  /** One node, its five lines standing whether or not it has something for each, with its exit, or a condition's two, and its controls after them, the one starting its flow among them where `starts` is set. */
   function drawNode(node: CanvasNode, starts: boolean): HTMLElement {
     const state = stateOf(node);
-    const drawn = element('div', undefined, `canvas-node ${node.state}${node.waitsForUser ? ' waits-for-user' : ''}${node.laidOut ? ' laid-out' : ''}`);
+    const drawn = element('div', undefined, `canvas-node ${node.state}${node.exits === undefined ? '' : ' condition'}${node.waitsForUser ? ' waits-for-user' : ''}${node.laidOut ? ' laid-out' : ''}`);
     drawn.dataset.node = node.id;
     drawn.dataset.focus = `node-${node.id}`;
     drawn.title = node.hover;
     drawn.setAttribute('tabindex', '0');
     drawn.setAttribute('role', 'group');
-    drawn.setAttribute('aria-label', `${node.name} of ${node.title}, ${state}`);
+    drawn.setAttribute('aria-label', `${node.exits === undefined ? '' : 'Condition: '}${node.name} of ${node.title}, ${state}`);
     if (node.state === 'waiting') {
       drawn.setAttribute('aria-keyshortcuts', ARRANGING.map(({ key }) => key).join(' '));
     }
@@ -463,10 +507,9 @@ declare function acquireVsCodeApi(): VsCodeApi;
       element('div', state, 'canvas-node-state'),
       element('div', node.subject ?? '', 'canvas-node-subject'),
       line,
-      nodeExit(),
       ...(starts ? [nodeControl(node, START, 'startFlow', START_HINT)] : []),
-      nodeControl(node, '+', 'addBehind', ADD_BEHIND),
-      ...(node.state === 'waiting' ? [nodeControl(node, '✕', 'removeNode', REMOVE)] : []),
+      ...nodeExits(node),
+      ...(node.state === 'waiting' ? [nodeControl(node, '✕', 'removeNode', node.exits === undefined ? REMOVE : REMOVE_CONDITION)] : []),
       ...nodeChoices(node),
       ...arrangingControls(node),
       ...(node.finished ? [nodeControl(node, OPEN_FINISHED, 'openFinished', OPEN_FINISHED_HINT)] : []),
@@ -583,14 +626,19 @@ declare function acquireVsCodeApi(): VsCodeApi;
     node?.focus({ preventScroll: true });
   }
 
-  /** The path of a line leading to `to`: from the middle of the right edge of `from` to that of its left edge, or, from no node, a short way ahead of it, with an arrow at its end. */
-  function way(from: Place | undefined, to: Place): string {
+  /** How far down a node's right edge its exit stands: at the middle, or, on a condition, where the one of the outcome `exit` does. */
+  function exitAt(exit: Outcome | undefined): number {
+    return exit === undefined ? NODE.height / 2 : EXITS[exit];
+  }
+
+  /** The path of a line leading to `to`: from the exit on the right edge of `from`, a condition's one for `exit`, to the middle of its left edge, or, from no node, a short way ahead of it, with an arrow at its end. */
+  function way(from: Place | undefined, to: Place, exit?: Outcome): string {
     const end = { x: to.x, y: to.y + NODE.height / 2 };
     const arrow = `M ${end.x - 8} ${end.y - 5} L ${end.x} ${end.y} L ${end.x - 8} ${end.y + 5}`;
     if (from === undefined) {
       return `M ${end.x - STUB} ${end.y} L ${end.x} ${end.y} ${arrow}`;
     }
-    const start = { x: from.x + NODE.width, y: from.y + NODE.height / 2 };
+    const start = { x: from.x + NODE.width, y: from.y + exitAt(exit) };
     const bend = Math.max(40, Math.abs(end.x - start.x) / 2);
     return `M ${start.x} ${start.y} C ${start.x + bend} ${start.y} ${end.x - bend} ${end.y} ${end.x} ${end.y} ${arrow}`;
   }
@@ -598,7 +646,7 @@ declare function acquireVsCodeApi(): VsCodeApi;
   /** The path of `line` as its nodes stand now, undefined where the node it leads to does not. */
   function wayOf(line: Line): string | undefined {
     const to = nodes.get(line.to)?.node.place;
-    return to === undefined ? undefined : way(nodes.get(line.from)?.node.place, to);
+    return to === undefined ? undefined : way(nodes.get(line.from)?.node.place, to, line.exit);
   }
 
   /** Has the control cutting a line, where it has one, stand at the line's middle. */
@@ -608,7 +656,7 @@ declare function acquireVsCodeApi(): VsCodeApi;
       const from = nodes.get(line.from)?.node.place;
       // The bend is the same at both ends, so the middle of the line is that of its ends.
       const x = from === undefined ? to.x - STUB / 2 : (from.x + NODE.width + to.x) / 2;
-      cut.style.transform = placedAt({ x, y: ((from ?? to).y + to.y + NODE.height) / 2 });
+      cut.style.transform = placedAt({ x, y: from === undefined ? to.y + NODE.height / 2 : (from.y + exitAt(line.exit) + to.y + NODE.height / 2) / 2 });
     }
   }
 
@@ -693,7 +741,7 @@ declare function acquireVsCodeApi(): VsCodeApi;
       return;
     }
     const from = drawnFrom();
-    drawnLine.setAttribute('d', from === undefined ? '' : way(from.place, { x, y: y - NODE.height / 2 }));
+    drawnLine.setAttribute('d', from === undefined ? '' : way(from.place, { x, y: y - NODE.height / 2 }, press.node.exit));
     showBroughtOut();
   }
 
@@ -725,7 +773,7 @@ declare function acquireVsCodeApi(): VsCodeApi;
   }
 
   /** The value of the data attribute `name` on `target` or the nearest element it stands in that has one. */
-  function dataAt(target: EventTarget | null, name: 'node' | 'asks' | 'exit' | 'from' | 'to' | 'focus'): string | undefined {
+  function dataAt(target: EventTarget | null, name: 'node' | 'asks' | 'exit' | 'outcome' | 'from' | 'to' | 'focus'): string | undefined {
     for (let at = target instanceof HTMLElement ? target : null; at !== null; at = at.parentElement) {
       if (at.dataset[name] !== undefined) {
         return at.dataset[name];
@@ -739,13 +787,14 @@ declare function acquireVsCodeApi(): VsCodeApi;
     return dataAt(target, 'node');
   }
 
-  /** What the control `target` is or stands in has posted, undefined where it is none: one on a line names both its nodes, one on a node that node. */
+  /** What the control `target` is or stands in has posted, undefined where it is none: one on a line names both its nodes, one on a node that node, with the outcome at an exit of a condition. */
   function askedAt(target: EventTarget | null): Asked | undefined {
     const [type, id, from, to] = [dataAt(target, 'asks'), nodeAt(target), dataAt(target, 'from'), dataAt(target, 'to')];
     if (type === undefined) {
       return undefined;
     }
-    return from !== undefined && to !== undefined ? { type, from, to } : id === undefined ? undefined : { type, id };
+    const exit = dataAt(target, 'outcome');
+    return from !== undefined && to !== undefined ? { type, from, to } : id === undefined ? undefined : { type, id, ...(exit === undefined ? {} : { exit }) };
   }
 
   function select(id: string | undefined): void {
@@ -826,7 +875,8 @@ declare function acquireVsCodeApi(): VsCodeApi;
     const place = nodes.get(id ?? '')?.node.place;
     if (id !== undefined && place !== undefined) {
       const { x, y } = onSurface(event.clientX, event.clientY);
-      press.node = { id, at: { x: x - place.x, y: y - place.y }, draws: dataAt(event.target, 'exit') !== undefined };
+      const exit = dataAt(event.target, 'exit');
+      press.node = { id, at: { x: x - place.x, y: y - place.y }, draws: exit !== undefined, ...(exit ? { exit: exit as Outcome } : {}) };
       // The focus tells nothing of a press on a node that has it already.
       select(id);
     }
@@ -876,7 +926,7 @@ declare function acquireVsCodeApi(): VsCodeApi;
       drawnLine.remove();
       showBroughtOut();
       if (dropped && line.to !== undefined) {
-        vscode.postMessage({ type: 'drawLine', ...line });
+        vscode.postMessage({ type: 'drawLine', ...line, ...(node.exit === undefined ? {} : { exit: node.exit }) });
       }
       return;
     }

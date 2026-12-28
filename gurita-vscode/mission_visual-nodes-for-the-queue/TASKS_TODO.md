@@ -1,11 +1,5 @@
 # TASKS TODO
 
-## Condition Nodes on the Canvas
-
-Draw the condition node on the canvas with a look that tells it from an action: it shows its condition in words, such as "Open questions left?", chosen in its settings, has two exits on its edge, each with its outcome in words beside it, such as Yes and No, from each of which the user draws a line to the node that follows on that outcome, and is added with the `+` or by drawing a line like any other node, the keyboard reaching both exits as it reaches a plain one. The mission needs it because the user sets a branch on the canvas itself and reads from it which way the work went, the nodes of the way not taken showing as skipped. It is verified by page tests that add a condition node, draw a line from each exit by pointer and by keyboard, and draw it decided each way.
-
----
-
 ## Saved Flows File in the Home Directory
 
 Keep the saved flows in a new file of the extension's own in `~/.gurita/`, such as `flows.json`, beside `variants.json`: written by the extension alone, read back through a check of its form, holding no flow at first, since the extension ships no flow and offers no example, and holding for each named flow its nodes, each an action with the name of its variant or a condition, and the lines between them, with no idea, mission, typed value, or picked value in it. The mission needs it so that a flow saved once can be used in every project of the user on this machine, and by nobody else, with nothing of it written into a project's tree. It is verified by unit tests that write and read the file in a temporary home, a missing file and one not in form reading as no flow.
