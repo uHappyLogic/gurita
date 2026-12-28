@@ -1,40 +1,4 @@
 <open-questions>
-  <open-question id="Where node settings open">
-    <question>A click on a node is to open its settings, while a rule in force says the queue&apos;s window has no details area, and what a change needs is asked for today in a QuickPick or the input panel. Where do a node&apos;s settings open: in an area of the canvas&apos;s own page, or in the QuickPick and the input panel as today?</question>
-    <applied-principle>Goal&apos;s wording is the bar</applied-principle>
-    <applied-principle>Build on what stands</applied-principle>
-    <recommendation option="Side area with text in the input panel">A click opens the node&apos;s settings on the canvas itself, as the goal asks, with the flow still in view, while a long text being typed stays in the input panel, which already keeps it through a hidden tab and which no redraw of the queue&apos;s page touches.</recommendation>
-    <alternative id="Side area with text in the input panel">
-      A click on a node opens an area at the side of the canvas&apos;s page that stays open from node to node. It shows everything the node holds, and the variant and the selected values are changed in it. The typed text is only shown there, with a button that opens it in the input panel, the editor tab with one large text field used today. The rule that the window has no details area is withdrawn for the canvas.
-      <advantage>The settings stand together beside the canvas, while the one part that is hard to keep safe in a page redrawn at every change, a long text being typed, stays in the input panel, which already keeps it when its tab is hidden.</advantage>
-      <drawback>Editing a text, such as an answer or an issue description, still leaves the canvas for another tab and comes back, so one node is edited in two places.</drawback>
-    </alternative>
-    <alternative id="Side area holding everything">
-      A click on a node opens an area at the side of the canvas&apos;s own page, beside the nodes, and it stays open while the user moves from node to node. It shows everything the node holds and lets it be changed there: the variant, the selected values, and the typed text in a text field of the area. For a node that has started it only shows what ran and how it ended, since a started action is fixed. The rule that the queue&apos;s window has no details area is withdrawn for the canvas.
-      <advantage>All of a node&apos;s settings are seen and changed in one named place while the canvas stays in view and usable. This fits the goal&apos;s &quot;edited on the canvas itself&quot; and a user who finds it confusing what each separate button does.</advantage>
-      <drawback>It is the most to build. The page would need its own form for the variants, the values, and the text, all of which the extension asks for today. The page is also redrawn whole at every change of the queue and drawn anew when its tab is shown again, so half-typed text has to be kept through both. The area takes width from the canvas permanently while open.</drawback>
-    </alternative>
-    <alternative id="Dialog over the canvas">
-      A click on a node opens its settings as a large dialog laid over the canvas in the same page, in the manner of n8n&apos;s node view. It holds the variant, the selected values, and the typed text in a full-size text field, and is closed to return to the canvas. For a node that has started it only shows what ran and how it ended. The rule that the window has no details area is withdrawn for the canvas.
-      <advantage>It is the behaviour a user of n8n already knows, and it has room for long texts without taking any width from the canvas while no node is open.</advantage>
-      <drawback>While it is open it covers the flow, so the node&apos;s neighbours and the work moving through them cannot be seen, and looking at several nodes means opening and closing it each time. It needs the same new form as a side area, with half-typed text kept through the page&apos;s redraws, and also has to hold the keyboard focus and give it back to the node.</drawback>
-    </alternative>
-    <alternative id="Small card at the node">
-      A click on a node opens a small card on the canvas directly at that node, holding its variant and selected values to change and the opening of its typed text, with a button that opens the whole text in the input panel. A click elsewhere closes it. The rule that the window has no details area is relaxed only to allow this card.
-      <advantage>The settings appear exactly where the user clicked, so it is never in doubt which node they belong to, and the canvas keeps its full width.</advantage>
-      <drawback>The card covers neighbouring nodes and lines and has to be kept readable and inside the window at every pan and zoom. Its space is small, so variant lines and outcomes are cut short, and a long text is still edited in another tab.</drawback>
-    </alternative>
-    <alternative id="QuickPick and input panel">
-      A click on a node opens a QuickPick at the top of the VS Code window that lists the node&apos;s settings with their present values, such as its variant and its text. Picking one asks for the new value in a further QuickPick or, for the typed text, in the input panel, as today. The page draws nothing for it, and the rule that the window has no details area stays in force.
-      <advantage>It is the least to build and to go wrong. The present functions that ask for a variant or a text are used as they are, they work by keyboard already, and no typed text has to survive a redraw of the page.</advantage>
-      <drawback>Nothing is edited on the canvas itself, as the goal asks for: the list opens away from the node, shows one step at a time, and closes after each change. That is close to the handling the user finds cumbersome in the present window, with the per-node buttons replaced by a list.</drawback>
-    </alternative>
-    <alternative id="Settings tab beside the canvas">
-      A click on a node opens its settings in a panel of their own, an editor tab set beside the canvas, which follows the node clicked last. It holds the variant, the selected values, and the typed text in a full-size text field. The canvas&apos;s page draws nothing for it and keeps the rule that it has no details area.
-      <advantage>The settings get as much room as the user gives the tab, and being a page of their own they are not touched when the canvas is redrawn, so text being typed is safe from the queue&apos;s changes.</advantage>
-      <drawback>A second window has to be built, kept in step with the canvas, and arranged by the user. A click on a node splits the editor or changes its layout, and the settings are not on the canvas itself, as the goal asks for.</drawback>
-    </alternative>
-  </open-question>
   <open-question id="Saved flow storage">
     <question>The queue is kept in the project&apos;s workspaceState on one machine, and nothing of it is written into a project&apos;s tree or the user&apos;s home, where the extension keeps only variants.json and reads the user&apos;s own recipes. Where is a saved flow kept, and so where can it be used again: only in the project it was saved in on this machine, in every project of the user, or by everyone who has the project&apos;s repository?</question>
     <applied-principle>State at its owner&apos;s scope</applied-principle>

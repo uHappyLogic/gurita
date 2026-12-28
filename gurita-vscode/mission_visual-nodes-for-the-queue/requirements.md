@@ -104,5 +104,9 @@ The queue goes on skipping by itself as today: when a round of Approve picks and
 
 Nodes start only once the user has started them. Each flow, meaning all nodes joined by lines, is started by itself, and the start releases the nodes it holds at that moment. The release is kept on each node: a node added to the flow later is laid out only, until the user starts the flow again, while the released ones go on, whatever lines are drawn, joined, or cut meanwhile. An action clicked on a mission's or an idea's page counts as released. The pause of the whole queue stays.
 
+### Where node settings open
+
+A click on a node opens an area at the side of the canvas's page that stays open from node to node, with the flow still in view. It shows everything the node holds, and the variant and the selected values are changed in it. The typed text is only shown there, with a button that opens it in the input panel, the editor tab with one large text field used today, which keeps a long text through a hidden tab and which no redraw of the queue's page touches. The rule that the window has no details area is withdrawn for the canvas.
+
 ## Out of Scope
 
