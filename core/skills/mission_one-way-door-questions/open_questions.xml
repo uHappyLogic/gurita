@@ -315,6 +315,36 @@
   </open-question>
   <open-question id="Marked cards in the pane">
     <question>The Open questions pane of a mission&apos;s page in Gurita for VS Code shows one fully opened card at a time, in the question document&apos;s order, under a counter with First, Previous, and Next; nothing filters or reorders the cards, and no card carries a mark of its own. How does the pane let a user go through the questions marked one-way doors alone: by putting their cards first in the one sequence, by a switch that shows only them, or only by a mark and its reason on each such card?</question>
+    <alternative id="Mark and reason on the card only">
+      Each marked question&apos;s card carries a badge naming the mark and, with it, the reason sentence. The sequence stays in the question document&apos;s order, the counter stays as it is, and First, Previous, and Next go through every card. The pane offers no way of going through the marked cards alone.
+      <advantage>It is the smallest change to the pane: one more slot on the card, with the counter, the arrow keys, the dependency links, and the saved position untouched, and a user going through every question does so as today.</advantage>
+      <drawback>The pane shows one card at a time, so a user must step through every card to find the marked ones. With 25 questions that is the paging the goal wants to spare them, and nothing tells them when they have seen the last marked card.</drawback>
+    </alternative>
+    <alternative id="Marked cards first in one sequence">
+      The pane orders its own cards: the marked questions first, then the unmarked ones, each group in the document&apos;s order. Each marked card carries the badge and reason, and the counter tells the group apart, for instance by the place among the marked ones beside `3 / 12`, so the end of the marked cards is seen. First, Previous, and Next go through the one sequence, and nothing is hidden or switched.
+      <advantage>A page opened for the first time lands on the first marked question, so a newcomer meets the ones that matter with nothing to find or click, can stop where the group ends, and reaches every other question by going on.</advantage>
+      <drawback>The pane&apos;s order can part from the document&apos;s, which puts a pick after the picks it depends on, so a marked card may come before an unmarked one it rests on and the user must follow its dependency link. How much the pane has to reorder itself depends on the order the document is kept in, which is asked separately. A page with a saved position also stays on the card it last showed instead of moving to the marked ones.</drawback>
+    </alternative>
+    <alternative id="Switch to marked only, off at first">
+      The pager gains a switch that narrows the sequence to the marked questions, offered only while the mission has any. While it is on, the counter, First, Previous, Next, and the arrow keys run over the marked cards alone, in the document&apos;s order. The pane opens with it off, showing all cards as today, and the choice is saved with the page&apos;s other view state. Marked cards carry the badge and reason in both positions.
+      <advantage>It gives exactly the marked questions as a bounded sequence with a counter of its own, while a user who wants every question finds the pane as it is today, in dependency order.</advantage>
+      <drawback>The help has to be discovered: a newcomer facing 25 cards sees the full sequence until they notice the switch. The view also gains a state to handle, such as a dependency link leading to a hidden card, or the last marked question being answered while the switch is on.</drawback>
+    </alternative>
+    <alternative id="Switch to marked only, on at first">
+      The same switch, but the pane opens narrowed to the marked questions whenever the mission has any, and shows all cards when it has none. The counter runs over the marked cards, a line beside it tells how many questions are not shown, and one click shows them all in the document&apos;s order. The user&apos;s choice is saved with the page&apos;s other view state, and marked cards carry the badge and reason.
+      <advantage>A user facing many questions sees only the few that matter from the moment the page opens, with a short counter instead of 25, which is the strongest relief for the newcomer who would give up.</advantage>
+      <drawback>Questions are hidden by default, so a user may take the marked ones for all there are, and one who goes through every question no longer does so quite as today but has to switch first. The pane header&apos;s count and the counter beneath it also differ, and dependency links can lead to hidden cards.</drawback>
+    </alternative>
+    <alternative id="Jump buttons between marked cards">
+      The sequence stays whole and in the document&apos;s order, and the pager gains buttons that jump to the previous and next marked card, disabled where there is none in that direction. The counter also tells the place among the marked ones. Marked cards carry the badge and reason, and First, Previous, Next, and the arrow keys work as today.
+      <advantage>A user can go through the marked questions alone without anything being hidden or reordered, so dependency order, dependency links, and the saved position all go on working unchanged, and there is no view state to keep.</advantage>
+      <drawback>The pager grows from three buttons to five, and the page still opens on the document&apos;s first card, marked or not, so the user must notice the jump buttons and choose them over Next each time.</drawback>
+    </alternative>
+    <alternative id="Leave the pane as it is for now">
+      The Open questions pane draws neither the mark nor its reason and gains no way of going through marked cards. The extension at most reads a document that holds the mark, and showing it in the pane is left to later work.
+      <advantage>The mission stays with the plugin&apos;s skills and tool, and the pane&apos;s form can be chosen once real missions show how many questions get marked; the extension is released apart from the plugin, so it can follow later.</advantage>
+      <drawback>A user working in the extension still has to read every card to learn which questions matter, so the goal is not met in the one view that shows the questions in full. It is workable only if the mark can be seen somewhere outside the extension, which is asked separately.</drawback>
+    </alternative>
   </open-question>
   <open-question id="Step with one-way doors open">
     <question>Gurita for VS Code chooses a mission&apos;s next step from its question document: a review round while any open question lacks alternatives or a pick, and Derive tasks once every open question carries a pick, where the recipes offered open by recording all those picks. When every open question carries a pick and some of them are marked one-way doors, which step and which recipes does the mission&apos;s page offer: Derive tasks as today, or something that keeps the marked questions for the user first?</question>
