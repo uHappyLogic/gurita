@@ -70,42 +70,6 @@
       <drawback>It gives up something the queue&apos;s window can do today: whoever cannot or does not want to use a pointer can no longer arrange the queue on the canvas at all. Adding keyboard handling later would mean reworking how nodes and lines take the focus.</drawback>
     </alternative>
   </open-question>
-  <open-question id="Add a series afterwards">
-    <question>Add a series gives several ideas and missions, in an order the user names, the fixed normal flow and makes each wait for the Finish mission of the one before it; its flow can be neither changed nor saved. Once flows can be saved and put on any idea or mission, what becomes of Add a series: does it stay as it is with its fixed flow, does it take a saved flow of the user&apos;s choice, or does it go?</question>
-    <applied-principle>Superseded form goes whole</applied-principle>
-    <depends-on question="When nodes start" option="Flow started, additions held"/>
-    <recommendation option="Remove Add a series">Saved flows take the place of the fixed flow, so the canvas itself stays the one way to carry several missions through, a saved flow put on each and a line drawn from one to the next, with one control fewer to understand and no second notion of a flow to keep.</recommendation>
-    <alternative id="Remove Add a series">
-      Add a series goes, with its button, its pick lists, and its fixed flow. To carry several ideas and missions through one after another, the user puts a saved flow on each and draws a line from the end of one to the start of the next.
-      <advantage>There is one way to do everything, the canvas itself: one control fewer to understand, the order of the missions seen as lines the user drew, and no second notion of a flow to keep.</advantage>
-      <drawback>A series of several missions takes a placement for each and a line between every two, where one step does it today, and a forgotten line lets two missions run side by side. The fitting to a mission&apos;s present step is lost with it unless putting a saved flow on a mission does the same, and a flow placed before its line is drawn may already have started, which depends on when nodes start.</drawback>
-    </alternative>
-    <alternative id="Keep the fixed flow">
-      Add a series stays as it is. In one step the user names several ideas and missions in order; each gets the built-in normal flow (Promote to mission, Review requirements, Derive and complete tasks, Finish mission) from its present step on, and its first added action waits for the Finish mission of the one before. Saved flows are put on one idea or mission at a time and have no part in the series.
-      <advantage>It keeps the working step untouched, with all it already works out: it opens each flow at the step the mission&apos;s documents and commits choose, puts Complete tasks or Approve picks and review again in place of the usual step where needed, and leaves out what is already queued.</advantage>
-      <drawback>Two kinds of flow stand side by side, and the one that serves several missions at once is the one the user can neither see as a saved flow nor change. Whoever saves a normal flow of their own, with a branch or an extra review in it, still has to place it on each mission and draw the waits between them by hand.</drawback>
-    </alternative>
-    <alternative id="One saved flow for the series">
-      Add a series asks for one saved flow, then for the ideas and missions in their order. Every one of them gets that same flow, and each waits for the end of the flow of the one before it. The fixed flow built into the step goes, so a series is only ever made of a saved flow.
-      <advantage>There is one notion of a flow everywhere: what the user drew and saved, branches included, is carried through any number of ideas and missions in one step, with one more pick than today.</advantage>
-      <drawback>What the fixed flow relied on has to be worked out for any flow: which node opens it on a mission already under way, and what the next mission waits for where the flow has several ends or no Finish mission. Without a Finish mission, a mission sharing the scope of the one before has its task work kept back by the scope gate. With no saved flow there, the step can add nothing, so it depends on whether the normal flow comes ready-made.</drawback>
-    </alternative>
-    <alternative id="A saved flow for each">
-      Add a series asks for the ideas and missions in their order and, with each, for the saved flow it gets, so one series can hold different flows. Each waits for the end of the flow of the one before it. The fixed flow built into the step goes.
-      <advantage>It fits a series of unlike work in one step, such as an idea that needs the whole flow behind a mission that needs only a short one of the user&apos;s own.</advantage>
-      <drawback>It asks for two picks per idea or mission, even in the common series where all get the same flow, in a chain of pick lists that is already long. It also has to work out the opening node and the end to wait for in any flow, for several different flows within one series, and can add nothing while no flow is saved.</drawback>
-    </alternative>
-    <alternative id="Fixed flow or one saved flow">
-      Add a series keeps the built-in normal flow and offers the saved flows beside it. The user picks one of them for the whole series, the built-in one standing first, then names the ideas and missions in their order. Each waits for the end of the flow of the one before it, which for the built-in flow is its Finish mission.
-      <advantage>The usual series works at once with nothing saved and with today&apos;s fitting to each mission&apos;s present step, while a flow of the user&apos;s own can be used for a series as well.</advantage>
-      <drawback>Two ways of working out what a mission gets have to be kept and tested, the one written for the fixed flow and a general one for saved flows, and the two may treat a mission already under way differently. If the normal flow is also there as a saved flow, the list shows it twice.</drawback>
-    </alternative>
-    <alternative id="Fixed flow, changed for some">
-      Add a series keeps the built-in normal flow as what every idea and mission of the series gets, and lets the user give any one of them a saved flow in its place while naming the order. Each waits for the end of the flow of the one before it.
-      <advantage>The usual series costs no more picks than today, and a single mission that needs a different flow can still be part of the same series.</advantage>
-      <drawback>It is the most to build and to explain: the fixed flow&apos;s own working out, a general one for saved flows, waits between unlike flows, and a choice within the pick of each mission that is easily overlooked, for a user who already finds the queue&apos;s controls confusing.</drawback>
-    </alternative>
-  </open-question>
   <open-question id="Drawing means and library">
     <question>The extension&apos;s pages are plain DOM compiled by tsc with no bundler, none draws with SVG or a canvas element, the page&apos;s content policy allows styles by nonce alone, and a rule in force says the VSIX carries no library. With what are the canvas, its nodes, and the lines between them drawn and handled in the queue&apos;s page, and is that written in the extension itself or done with a third-party library packaged with it?</question>
     <applied-principle>Standing rule holds whole</applied-principle>
@@ -539,32 +503,6 @@
       <drawback>Every saving asks one question more and two stores have to be read and kept apart, yet neither place reaches a colleague or another machine, and the flows kept for one project alone are lost with its workspace storage.</drawback>
     </alternative>
   </open-question>
-  <open-question id="Saving a flow">
-    <question>A flow is to be saved once and used again on any idea or mission. From what does the user save one: from nodes that already stand on the canvas for some idea or mission, or by drawing it in a place of its own where its nodes belong to no idea or mission yet?</question>
-    <applied-principle>Build on what stands</applied-principle>
-    <depends-on question="When nodes start" option="Flow started, additions held"/>
-    <recommendation option="From nodes on the canvas">There is one surface and one way of drawing to learn, every node stays in the row of one idea or mission as the queue keeps it today, and what is saved can be a flow already proved on real work.</recommendation>
-    <alternative id="From nodes on the canvas">
-      A flow is saved only from nodes that already stand on the queue&apos;s canvas for some idea or mission. The user marks them, all that stand there for it or only some, whatever state they are in, and saves them under a name; the saved flow takes the actions and lines without the idea or mission. There is no other place to draw one, and every node on the canvas belongs to an idea or mission. A saved flow is changed by altering such nodes and saving them again under the same name.
-      <advantage>There is one surface and one way of drawing to learn, for a user who finds the present window&apos;s controls confusing, and what is saved can be a flow that has already proved itself on real work, since done actions stay in the queue until the user clears them.</advantage>
-      <drawback>A flow cannot be prepared or changed without an idea or mission to lay it out on, and laying it out there queues real work: today an action that waits for nothing starts at once unless the whole queue is paused, so how safe this is depends on when nodes start. Nodes tied to one piece of work, such as an answer to a named question, can also be marked by mistake or have to be left out.</drawback>
-    </alternative>
-    <alternative id="In a flow editor of its own">
-      A flow is saved only from a place of its own, apart from the queue&apos;s canvas, where the user draws nodes and lines that belong to no idea or mission and never run. A saved flow is opened there again to be changed. Nodes standing on the queue&apos;s canvas cannot be saved as a flow.
-      <advantage>Drawing a flow is cleanly apart from running one: nothing drawn there can start, no idea or mission is needed, a flow holds only what fits any of them, and a saved flow has an obvious place to be looked at and changed, much as a workflow has in n8n.</advantage>
-      <drawback>A flow the user has already laid out for a mission has to be drawn a second time to be kept, and the extension gets a second surface to build and to tell apart from the canvas, with the same drawing but no states and no running.</drawback>
-    </alternative>
-    <alternative id="From the canvas and in a flow editor">
-      Both ways stand. The user marks nodes that stand on the queue&apos;s canvas for an idea or mission and saves them as a flow, and also has a place of its own where a flow is drawn from nothing, or a saved one is opened and changed, with nodes that belong to no idea or mission and never run.
-      <advantage>Every way to come by a flow is covered: one that worked is kept without redrawing, one can be prepared before any work exists, and a saved one is changed without touching the queue.</advantage>
-      <drawback>It is the most to build, test, and explain: two surfaces that look alike but behave differently, two ways to the same result, and a rule for what is left out of nodes tied to one idea or mission when they are saved.</drawback>
-    </alternative>
-    <alternative id="From unassigned nodes on the same canvas">
-      There is one canvas and no separate editor, but a node on it need not belong to an idea or mission. The user can draw nodes there that are given none, which never run while they have none, and saves a flow by marking nodes on the canvas, those without an idea or mission and those standing for one alike. A saved flow is changed by laying it out on the canvas unassigned, altering it, and saving it again.
-      <advantage>A flow can be prepared with no idea or mission at hand and without anything starting, and one that already ran can be kept too, all on the single surface the user has to learn.</advantage>
-      <drawback>Drafts that never run lie among queued work and must be told apart from it at a glance, and the queue has to hold something it does not know today: every action it keeps now stands in the row of one idea or mission, so the stored form, the counts, and the checks before a start must all allow for nodes with none.</drawback>
-    </alternative>
-  </open-question>
   <open-question id="What a saved flow keeps">
     <question>A queued action keeps what it runs, the name of the variant chosen for it, and its typed and selected values. What does a saved flow keep of each of its nodes beside the action it runs and the lines between them: also its variant and its typed text, or are those given anew each time the flow is put on an idea or a mission?</question>
     <applied-principle>Counterpart&apos;s form for parallels</applied-principle>
@@ -614,6 +552,221 @@
       A saved flow keeps the actions and the lines between them and nothing else. Each time it is put on an idea or a mission, the user is asked for the variant of every node that offers more than one, and for the text and the question, alternative, or decision of every node that needs one.
       <advantage>Each use is set up on purpose for the idea or mission at hand, such as a stronger model for a hard one, and nothing chosen earlier or elsewhere runs unnoticed.</advantage>
       <drawback>Reuse costs a row of questions. The shipped recipes have one variant each and ask nothing, but every variant the user adds to a step of the flow brings another question at every use, against the wish to save a flow once and simply drop it.</drawback>
+    </alternative>
+  </open-question>
+  <open-question id="Placing a saved flow">
+    <question>A saved flow is to be dropped on any idea or mission, yet an idea or a mission with nothing queued has no node on the canvas to drop it on. How does the user put a saved flow on an idea or a mission: where are the saved flows offered, and how is the idea or mission chosen?</question>
+    <applied-principle>Goal&apos;s wording is the bar</applied-principle>
+    <applied-principle>Build on what stands</applied-principle>
+    <recommendation option="Flow palette, subject asked at the drop">A flow is dropped, as the goal says, by the gesture the user knows from other node editors and lands where the user put it, and an idea or a mission with nothing queued is reached through the list of live missions and ideas the queue already asks with.</recommendation>
+    <alternative id="Flow palette, subject asked at the drop">
+      The saved flows stand in a palette at the canvas&apos;s edge, and the user drags one onto the canvas. Dropped on a node, or among the nodes, of an idea or a mission, it goes to that one. Dropped on empty canvas, it opens a QuickPick of the live missions and the ideas not handed over, and the flow lands where it was dropped once one is picked.
+      <advantage>It is the drag-and-drop the user knows from other node editors: the flows are always in sight, the user decides where the nodes land, and a subject with nothing queued is reached by the same gesture as any other.</advantage>
+      <drawback>One gesture has two outcomes depending on what lies under the pointer, so a flow dropped slightly off can go to the wrong idea or mission or raise a question the user did not expect. It needs a palette and drop handling that no page of the extension has, and its viability by itself depends on whether the canvas must be arrangeable by keyboard alone.</drawback>
+    </alternative>
+    <alternative id="Head control and two picks">
+      The canvas has one control at its head, such as Add a saved flow. It opens a QuickPick of the saved flows and then a second QuickPick of every live mission and every idea not handed over, whether or not it has nodes already. The flow&apos;s nodes then appear on the canvas for the picked one, at a place the extension chooses. Nothing is dragged, and nothing is offered outside the canvas.
+      <advantage>It reaches an idea or a mission with nothing queued without anything new to draw, and it follows the way a row or a series is added today (`askRow` and `askSeries` in `queueAdding.ts`), so the subject list, its read, and its wording largely exist already.</advantage>
+      <drawback>It is another button followed by lists, the manner of working this user finds confusing in the present window, and nothing is dropped on anything although the goal speaks of a flow dropped on any idea.</drawback>
+    </alternative>
+    <alternative id="Flow palette and a shelf of ideas and missions">
+      The canvas&apos;s page shows two standing lists at its edge: the saved flows, and every live mission and every idea not handed over, those with nothing queued among them. The user drags a flow onto the entry of an idea or a mission, and the flow&apos;s nodes appear on the canvas for it at a place the extension chooses. No QuickPick is asked.
+      <advantage>It gives an idea or a mission with nothing queued something visible to drop on, so the drop itself names the subject and the goal&apos;s &quot;dropped on any idea&quot; holds literally, with both choices in sight and no list opening afterwards.</advantage>
+      <drawback>The shelf repeats the ideas and missions the side bar already lists, takes room from the canvas, and has to be kept in step with the live read. The nodes appear away from where the user dropped, and its viability by itself depends on whether the canvas must be arrangeable by keyboard alone.</drawback>
+    </alternative>
+    <alternative id="Idea or mission put on the canvas first">
+      The user first puts an idea or a mission itself on the canvas, picked from a list of those not standing there yet, and it stands there as a start card even while nothing is queued on it. The card&apos;s `+` offers the saved flows beside the single actions, and the picked flow is joined on behind the card.
+      <advantage>It removes the cause of the problem, since every idea or mission in use has something on the canvas to add to, and one `+` serves the first single action and a whole flow alike, so there is one way of adding to learn.</advantage>
+      <drawback>It takes two steps for the most common use, a normal flow on a fresh idea, and it adds a kind of node that runs nothing and has to be kept, cleared, and carried over when an idea becomes a mission. Its viability depends on how the canvas shows which idea or mission a node belongs to.</drawback>
+    </alternative>
+    <alternative id="From the idea&apos;s or mission&apos;s own place">
+      The saved flows are offered where the idea or mission already stands outside the canvas: an action such as Queue a saved flow on its side-bar row and on its page opens a QuickPick of the flows. The idea or mission is the one the action was used on, and the nodes appear on the canvas at a place the extension chooses. The canvas itself offers no saved flows.
+      <advantage>Every idea and mission has a row and a page whether or not anything is queued on it, so the subject is never asked for and cannot be mistaken, and it takes one click and one pick without opening the canvas.</advantage>
+      <drawback>The user looking at the canvas finds no way there to use a flow and has to leave it, although the goal has nodes added on the canvas itself. Work is also placed out of sight, since only the user opens the queue&apos;s window, so its viability depends on when placed nodes start.</drawback>
+    </alternative>
+    <alternative id="Canvas and own place together">
+      The saved flows are offered in both places. On the canvas, a control at its head opens a QuickPick of the flows and then one of the live missions and the ideas not handed over. On the side-bar row and the page of each idea and mission, an action opens the QuickPick of the flows alone, the subject being given.
+      <advantage>The user can begin from whichever they are looking at, the canvas or the idea, and both entries end in the same change of the queue, so the second one costs little more than its menu entry and button.</advantage>
+      <drawback>There are two ways to do one thing to explain, word alike, and test, for a user who already finds the queue has too many buttons of unclear effect, and neither of them is a drop.</drawback>
+    </alternative>
+    <alternative id="Placed first, assigned afterwards">
+      The user puts a saved flow on empty canvas, from a palette or a list, and its nodes stand there belonging to no idea or mission. The user then chooses the idea or mission on the placed flow itself, in one field that holds for all its nodes, and until that is done none of them can start.
+      <advantage>It separates laying out from assigning, so a flow can be placed, looked over, and joined to other nodes before it is given its idea or mission, with no question interrupting the placing.</advantage>
+      <drawback>The queue keeps every action in the row of one idea or mission, so nodes without one need a new stored state that everything reading the queue must know and hold back. A flow left unassigned looks queued yet never runs. Its viability depends on when nodes start and on how node settings are opened.</drawback>
+    </alternative>
+  </open-question>
+  <open-question id="Tie to the saved flow">
+    <question>Once a saved flow has been put on an idea or a mission, are the nodes it gave ordinary nodes with no tie to the flow they came from, or do they stay tied to it, so that a later change of the saved flow reaches those of them that have not run yet?</question>
+    <applied-principle>Build on what stands</applied-principle>
+    <applied-principle>No record without a reader</applied-principle>
+    <recommendation option="Ordinary nodes, no tie">What stands on the canvas is exactly what will run and only the user&apos;s own hand changes it, as with every queued action today, with no origin kept, no half-run flow to match to a new form, and no waiting work changed unseen.</recommendation>
+    <alternative id="Ordinary nodes, no tie">
+      Putting a saved flow on an idea or a mission makes nodes like any others, and nothing is kept of where they came from. A later change of the saved flow counts only for the times it is put somewhere from then on. A node already placed is changed on the canvas by itself.
+      <advantage>What stands on the canvas is exactly what will run, and only the user&apos;s own hand changes it. It is how Add a series gives its actions today, as actions of their own like any other, so the queue needs no new field, no matching of nodes to a flow, and no new way to change waiting work.</advantage>
+      <drawback>A mistake found in a saved flow after it was put on several ideas or missions must be put right on each of them by hand, or their waiting nodes removed and the flow put on again. The canvas cannot tell which nodes came from that flow. Only an edit of a recipe&apos;s own lines still reaches waiting nodes, since a queued action reads its kept variant&apos;s lines as it starts.</drawback>
+    </alternative>
+    <alternative id="Origin shown, no update">
+      The nodes a saved flow gave are ordinary nodes, each edited, moved, and removed freely, but each keeps the name of the flow it came from and which nodes were placed together with it, and the canvas can show that. A later change of the saved flow reaches none of them.
+      <advantage>The user can see which ideas and missions still hold an earlier placing of a flow just changed, and find its nodes together to edit or replace them, while waiting work is still changed by nobody but the user.</advantage>
+      <drawback>The correction itself is still made by hand on every idea or mission. The name shown grows misleading once the nodes or the saved flow have been changed, renamed, or deleted, and it is one more thing to read on a canvas meant to be simple for its user.</drawback>
+    </alternative>
+    <alternative id="Tied, update when asked">
+      The nodes stay tied to their saved flow, and nothing reaches them by itself. Once the saved flow was changed, the extension offers the change for each place where nodes of it still wait, and the user takes it or leaves it for each. Taken, it sets those nodes, their settings, and the lines between them as the flow now has them, adding and removing nodes too, and overwrites what was changed on them by hand. Nodes that run or have ended stay as they are.
+      <advantage>One correction reaches every idea and mission waiting on the flow without being repeated by hand, and still no waiting work changes without the user having said so for that very idea or mission.</advantage>
+      <drawback>The user meets one more notion and one more question, and may leave placings in different versions of the same flow. The extension must keep which node answers to which node of the flow, and settle a flow half run: a new node that belongs ahead of one already run, a removed node that others wait for (such a wait holds its action today until the user changes it), and the check for a circle of waits. How far this goes depends on what a saved flow keeps of each node.</drawback>
+    </alternative>
+    <alternative id="Tied, updated by itself">
+      The nodes stay tied, and a change of the saved flow reaches at once every node of it that has not run yet, wherever the flow was put: its settings, the lines, and nodes added or removed. The nodes can still be edited one by one on the canvas, and a node changed there by hand leaves the tie and keeps what the user gave it.
+      <advantage>The saved flow is the one place to correct: every idea and mission still waiting follows it with nothing further to do, and an exception made for one mission is not lost.</advantage>
+      <drawback>Work lined up on missions the user is not looking at changes unseen, and since the queue runs by default an added node with nothing to wait for could start a run at once. Which nodes still follow the flow must be shown, or the user is surprised both ways. It carries all the matching of a half-run flow to its new form, with nobody asked where the two do not fit. Where saved flows are kept decides whether a change can also arrive from another window or another person.</drawback>
+    </alternative>
+    <alternative id="Tied and locked until untied">
+      A placed flow stays one linked copy of the saved flow. Its nodes cannot be edited singly on the canvas, only in the saved flow, whose changes reach at once every node that has not run yet, nodes and lines added or removed included. A control on the placed flow unties it, after which its nodes are ordinary ones and follow nothing.
+      <advantage>There is never a doubt whether a placed flow matches the saved one: linked, it is the same, and untied, it is the user&apos;s own. No hand edit can be overwritten or can quietly leave the tie.</advantage>
+      <drawback>A click on a node, which is to open its settings, leads for these nodes to a refusal or to the saved flow, so a small exception for one mission first needs the untying, a hindrance for a user confused by today&apos;s controls. An edit meant for one mission changes all of them if made in the saved flow, unseen where the user is not looking. The matching of a half-run flow to its new form is needed here too.</drawback>
+    </alternative>
+    <alternative id="Tied for settings only">
+      The nodes stay tied in what each of them runs with, not in how they are laid out. A change to a node&apos;s variant or text in the saved flow reaches by itself the nodes made from it that have not run yet, except where the user changed that setting by hand. Nodes and lines added to or removed from the saved flow count only for later placings.
+      <advantage>The change that is safe to carry over arrives everywhere by itself, while no node or wait ever appears or vanishes on a canvas already laid out. So no circle of waits, no missing node, and no question of a half-run flow can come of it.</advantage>
+      <drawback>The user must learn that one kind of change to a saved flow reaches the placed nodes and the other does not, and a step forgotten in the flow is still added by hand on each mission. It is worth something only if a saved flow keeps variants and typed text at all, which is decided apart from this.</drawback>
+    </alternative>
+    <alternative id="Tied until its first start">
+      A placed flow follows the saved one, nodes, settings, and lines alike, and by itself, only for as long as none of its nodes has started and none was changed by hand. From the first start or the first such change on, all its nodes are ordinary ones that no later change reaches.
+      <advantage>Flows lined up for later, such as those of missions waiting for an earlier one to finish, take a correction whole and by themselves, while a flow under way is never altered in the middle, so no half-run flow has to be matched to a new form.</advantage>
+      <drawback>A flow with nothing to wait for may start at once, so its tie can end the moment it is placed, depending on when nodes start. Work under way that would still gain from the correction for its later nodes does not get it, and waiting work still changes without the user being asked.</drawback>
+    </alternative>
+  </open-question>
+  <open-question id="Queue kept before the canvas">
+    <question>The present queue, rows of actions with no place on a canvas, is kept in the project&apos;s workspaceState and has been published in no release. When the extension with the canvas first opens a project holding such a queue, are its rows carried over and laid out on the canvas by the extension, or is that queue left out?</question>
+    <applied-principle>Superseded form goes whole</applied-principle>
+    <recommendation option="Leave out silently">The old form was published in no release, so no conversion, reader, or message is kept for it, the canvas&apos;s queue starts empty under a new key in a form free of today&apos;s rows, and no old action can start unseen.</recommendation>
+    <alternative id="Leave out silently">
+      Nothing is done for the old queue. The canvas&apos;s queue is kept under a new key and starts empty, and the old value is neither read, told of, nor removed. Whoever has such a queue lets it finish or notes what it holds before updating.
+      <advantage>No code, test, or message is spent on a form that was published in no release, and the new stored form is free of today&apos;s rows. A new key also makes sure that no old action starts unseen.</advantage>
+      <drawback>Actions still waiting, and the answers and inputs typed for them, vanish from view without a word. The old value also stays behind in workspaceState, so a return to an older build would find that queue and go on starting its due actions.</drawback>
+    </alternative>
+    <alternative id="Carry over and go on">
+      At the first opening the extension converts the stored queue once, without asking. Every row becomes nodes on the canvas in a computed layout, with its actions&apos; order, waits, states, variants, and typed texts kept, and the queue&apos;s pause stays as it was. An unpaused queue goes on from there as it does after any reload.
+      <advantage>Nothing the user queued is lost or has to be drawn again, and work under way goes on over the update as it does over a reload today.</advantage>
+      <drawback>A one-time conversion and its layout have to be written, tested, and kept for a form that no release ever held, so only someone who ran a build from the source can have such a queue. A mistake in it could also start runs before the user has seen the canvas. How rows become nodes depends on what fixes the order within one mission.</drawback>
+    </alternative>
+    <alternative id="Carry over paused">
+      At the first opening the extension converts the stored queue once, without asking, into nodes in a computed layout, with order, waits, states, variants, and typed texts kept. It sets the queue to paused, whatever it was before, and nothing starts until the user lets it go on.
+      <advantage>Nothing queued is lost, and the user sees how the old rows were laid out and joined before any of them starts a run.</advantage>
+      <drawback>It needs the same conversion for an unreleased form, and work that was going on by itself stands still until the user notices the pause. Whether the pause of the whole queue is the right hold depends on when nodes start.</drawback>
+    </alternative>
+    <alternative id="Place whatever has no place">
+      There is no conversion step. The canvas&apos;s queue stays under the present key in a form that extends today&apos;s, and as a lasting rule of reading, any action stored without a place gets a computed one, and a row&apos;s order and its single waits are read as they stand. An old queue so appears on the canvas like any other and goes on.
+      <advantage>The old queue is carried over by a rule that is not tied to the update: it also covers a node whose stored place is missing or not in form, which would otherwise cost its whole row under today&apos;s reader.</advantage>
+      <drawback>The new stored form is bound to today&apos;s rows of actions with one wait each, although nodes are to wait for several others and to branch, and the reader accepts the old form for good. It works only if the order within one mission can still be read from a row.</drawback>
+    </alternative>
+    <alternative id="Ask the user once">
+      At the first opening of a project whose old queue still holds actions, the extension asks once whether to lay them out on the canvas or discard them, and does what is chosen. Until the user answers, the old queue is kept and nothing of it starts.
+      <advantage>The user decides for each project, so a queue still wanted is kept and one left over from trying out the old window never reaches the canvas.</advantage>
+      <drawback>It costs the most for the fewest users: the full conversion, plus a question, a discarding path, and a state for a question not yet answered, all for a form no release held.</drawback>
+    </alternative>
+    <alternative id="Leave out and show it once">
+      The canvas starts empty. At the first opening of a project whose old queue still holds actions not done, the extension says once that they were not carried over and shows them as plain text, each with its idea or mission and its typed text to copy, and then removes the old queue.
+      <advantage>No layout or conversion is needed, yet the user learns that queued work will not run and keeps the typed answers and inputs, which stand nowhere else.</advantage>
+      <drawback>The user has to add and join the actions again by hand, and the old form still needs a reader and a one-time message that serve only builds from the source.</drawback>
+    </alternative>
+  </open-question>
+  <open-question id="Canvas in the usage reference">
+    <question>USAGE.md, the extension&apos;s full reference, tells of the queue where it describes the side bar, the pages, and the notifications, and has no section on the queue&apos;s window or its controls. Does it get a section on the canvas that tells how nodes are added, joined, branched, saved as a flow, and started, or does it stay without one?</question>
+    <applied-principle>Counterpart&apos;s form for parallels</applied-principle>
+    <applied-principle>One home, pointed at</applied-principle>
+    <recommendation option="Full reference section">USAGE.md is the full reference a change to the extension reads first, and the canvas gets there what the mission windows and the Settings window have, one section that answers every question on it, the steps for drawing a flow included, and that the sentences on the queue elsewhere refer to.</recommendation>
+    <alternative id="Full reference section">
+      USAGE.md gets a section on the canvas with parts beneath it, as the mission windows and the Settings window have: how nodes are added, joined, branched, saved as a flow, and started, and beside that every control, every state of a node and a line, what holds a node back and how it is freed, what is kept over a reload, and which actions cannot be queued. The rules on the queue now spread over other sections are corrected and refer to it.
+      <advantage>The queue is documented as every other window is, with one place that answers any question on it, for the user and for whoever changes the extension later and is told to read the section on it first.</advantage>
+      <drawback>It is the most text to write and to keep true, in a file already over 4,400 lines long, and a user who only wants to know how to draw a flow has to find those steps among the rules.</drawback>
+    </alternative>
+    <alternative id="No section">
+      USAGE.md gets no section on the canvas. Only its present sentences on the queue, in the parts on the side bar, the pages, and the notifications, are corrected where the canvas makes them untrue, and nothing written elsewhere takes the section&apos;s place beyond the short account of the queue the listing already gives.
+      <advantage>It costs the least to write and to keep: no text has to follow each change to the canvas, and nodes that are added by a plus, dragged, and joined by lines work in the manner the user already knows from other node-based tools.</advantage>
+      <drawback>The document that calls itself the reference for the installed extension stays silent on one of its windows, and what cannot be seen by looking, such as how a branch is set, when a node starts, and what holds one back, is written down nowhere for a user. It holds only as far as the canvas explains itself.</drawback>
+    </alternative>
+    <alternative id="Short how-to section">
+      USAGE.md gets one section on the canvas, written as steps for the user: how to open it, add a node, join two, set a branch, save a flow and put it on an idea or a mission, start it, pause it, and deal with a node that stopped. It leaves out the finer rules, such as what is kept over a reload or what happens in rare cases. The present sentences on the queue are corrected and point to the section.
+      <advantage>It answers just what the user of this mission lacks, knowing how to use the queue and what each control does, in a text short enough to be read through, and it changes only when the way of handling the canvas changes.</advantage>
+      <drawback>It is thinner than the sections on the other windows, which tell every control and state, so a question on a finer rule still finds no answer there, and the section does not serve as the full statement of behavior that notes/extension.md has a change to the extension read first.</drawback>
+    </alternative>
+    <alternative id="Separate queue page">
+      The canvas gets a document of its own beside USAGE.md in gurita-vscode/, which opens with the steps for adding, joining, branching, saving, and starting and goes on with the states and rules. USAGE.md gets no section but links to it where it speaks of the queue, as does the listing.
+      <advantage>The user opens one page that is about the queue alone, instead of searching a reference of over 4,400 lines, and it has room for both the steps and the rules.</advantage>
+      <drawback>The reference no longer stands in one file, and the queue becomes the only window described outside it. A further document has to be kept true, linked, and named in .vscodeignore so that it is not packaged, as USAGE.md is today.</drawback>
+    </alternative>
+    <alternative id="How-to in the listing">
+      USAGE.md gets no section. The steps for adding, joining, branching, saving, and starting go into the listing&apos;s own section The queue in README.md, whose text has to be rewritten for the canvas anyway, and USAGE.md, its present sentences corrected, refers there.
+      <advantage>The steps stand where every user comes past, on the page shown in the marketplaces and inside VS Code for the installed extension, while USAGE.md is not in the package and is reached only by a link to GitHub.</advantage>
+      <drawback>The listing, 150 lines that present the extension in short, grows by instructions that no other window has there. A correction reaches the marketplaces only with a release, and the finer rules still stand nowhere.</drawback>
+    </alternative>
+    <alternative id="Help on the canvas itself">
+      USAGE.md gets no section. The queue&apos;s page itself tells how nodes are added, joined, branched, saved as a flow, and started, in a short help text that shows while the canvas is empty and can be called up again by a control on it. The present sentences in USAGE.md are corrected and say that the help is found there.
+      <advantage>The user reads what a control does at the moment of using it, without knowing that a reference exists, which meets the complaint that started this mission most directly.</advantage>
+      <drawback>It is more to build and test, takes room on a page meant to be simple, and can only be short, so the finer rules still stand nowhere. The reference remains without an account of the window, and a user cannot read up on the canvas before opening it.</drawback>
+    </alternative>
+  </open-question>
+  <open-question id="Add a series afterwards">
+    <question>Add a series gives several ideas and missions, in an order the user names, the fixed normal flow and makes each wait for the Finish mission of the one before it; its flow can be neither changed nor saved. Once flows can be saved and put on any idea or mission, what becomes of Add a series: does it stay as it is with its fixed flow, does it take a saved flow of the user&apos;s choice, or does it go?</question>
+    <applied-principle>Superseded form goes whole</applied-principle>
+    <depends-on question="When nodes start" option="Flow started, additions held"/>
+    <recommendation option="Remove Add a series">Saved flows take the place of the fixed flow, so the canvas itself stays the one way to carry several missions through, a saved flow put on each and a line drawn from one to the next, with one control fewer to understand and no second notion of a flow to keep.</recommendation>
+    <alternative id="Remove Add a series">
+      Add a series goes, with its button, its pick lists, and its fixed flow. To carry several ideas and missions through one after another, the user puts a saved flow on each and draws a line from the end of one to the start of the next.
+      <advantage>There is one way to do everything, the canvas itself: one control fewer to understand, the order of the missions seen as lines the user drew, and no second notion of a flow to keep.</advantage>
+      <drawback>A series of several missions takes a placement for each and a line between every two, where one step does it today, and a forgotten line lets two missions run side by side. The fitting to a mission&apos;s present step is lost with it unless putting a saved flow on a mission does the same, and a flow placed before its line is drawn may already have started, which depends on when nodes start.</drawback>
+    </alternative>
+    <alternative id="Keep the fixed flow">
+      Add a series stays as it is. In one step the user names several ideas and missions in order; each gets the built-in normal flow (Promote to mission, Review requirements, Derive and complete tasks, Finish mission) from its present step on, and its first added action waits for the Finish mission of the one before. Saved flows are put on one idea or mission at a time and have no part in the series.
+      <advantage>It keeps the working step untouched, with all it already works out: it opens each flow at the step the mission&apos;s documents and commits choose, puts Complete tasks or Approve picks and review again in place of the usual step where needed, and leaves out what is already queued.</advantage>
+      <drawback>Two kinds of flow stand side by side, and the one that serves several missions at once is the one the user can neither see as a saved flow nor change. Whoever saves a normal flow of their own, with a branch or an extra review in it, still has to place it on each mission and draw the waits between them by hand.</drawback>
+    </alternative>
+    <alternative id="One saved flow for the series">
+      Add a series asks for one saved flow, then for the ideas and missions in their order. Every one of them gets that same flow, and each waits for the end of the flow of the one before it. The fixed flow built into the step goes, so a series is only ever made of a saved flow.
+      <advantage>There is one notion of a flow everywhere: what the user drew and saved, branches included, is carried through any number of ideas and missions in one step, with one more pick than today.</advantage>
+      <drawback>What the fixed flow relied on has to be worked out for any flow: which node opens it on a mission already under way, and what the next mission waits for where the flow has several ends or no Finish mission. Without a Finish mission, a mission sharing the scope of the one before has its task work kept back by the scope gate. With no saved flow there, the step can add nothing, so it depends on whether the normal flow comes ready-made.</drawback>
+    </alternative>
+    <alternative id="A saved flow for each">
+      Add a series asks for the ideas and missions in their order and, with each, for the saved flow it gets, so one series can hold different flows. Each waits for the end of the flow of the one before it. The fixed flow built into the step goes.
+      <advantage>It fits a series of unlike work in one step, such as an idea that needs the whole flow behind a mission that needs only a short one of the user&apos;s own.</advantage>
+      <drawback>It asks for two picks per idea or mission, even in the common series where all get the same flow, in a chain of pick lists that is already long. It also has to work out the opening node and the end to wait for in any flow, for several different flows within one series, and can add nothing while no flow is saved.</drawback>
+    </alternative>
+    <alternative id="Fixed flow or one saved flow">
+      Add a series keeps the built-in normal flow and offers the saved flows beside it. The user picks one of them for the whole series, the built-in one standing first, then names the ideas and missions in their order. Each waits for the end of the flow of the one before it, which for the built-in flow is its Finish mission.
+      <advantage>The usual series works at once with nothing saved and with today&apos;s fitting to each mission&apos;s present step, while a flow of the user&apos;s own can be used for a series as well.</advantage>
+      <drawback>Two ways of working out what a mission gets have to be kept and tested, the one written for the fixed flow and a general one for saved flows, and the two may treat a mission already under way differently. If the normal flow is also there as a saved flow, the list shows it twice.</drawback>
+    </alternative>
+    <alternative id="Fixed flow, changed for some">
+      Add a series keeps the built-in normal flow as what every idea and mission of the series gets, and lets the user give any one of them a saved flow in its place while naming the order. Each waits for the end of the flow of the one before it.
+      <advantage>The usual series costs no more picks than today, and a single mission that needs a different flow can still be part of the same series.</advantage>
+      <drawback>It is the most to build and to explain: the fixed flow&apos;s own working out, a general one for saved flows, waits between unlike flows, and a choice within the pick of each mission that is easily overlooked, for a user who already finds the queue&apos;s controls confusing.</drawback>
+    </alternative>
+  </open-question>
+  <open-question id="Saving a flow">
+    <question>A flow is to be saved once and used again on any idea or mission. From what does the user save one: from nodes that already stand on the canvas for some idea or mission, or by drawing it in a place of its own where its nodes belong to no idea or mission yet?</question>
+    <applied-principle>Build on what stands</applied-principle>
+    <depends-on question="When nodes start" option="Flow started, additions held"/>
+    <recommendation option="From nodes on the canvas">There is one surface and one way of drawing to learn, every node stays in the row of one idea or mission as the queue keeps it today, and what is saved can be a flow already proved on real work.</recommendation>
+    <alternative id="From nodes on the canvas">
+      A flow is saved only from nodes that already stand on the queue&apos;s canvas for some idea or mission. The user marks them, all that stand there for it or only some, whatever state they are in, and saves them under a name; the saved flow takes the actions and lines without the idea or mission. There is no other place to draw one, and every node on the canvas belongs to an idea or mission. A saved flow is changed by altering such nodes and saving them again under the same name.
+      <advantage>There is one surface and one way of drawing to learn, for a user who finds the present window&apos;s controls confusing, and what is saved can be a flow that has already proved itself on real work, since done actions stay in the queue until the user clears them.</advantage>
+      <drawback>A flow cannot be prepared or changed without an idea or mission to lay it out on, and laying it out there queues real work: today an action that waits for nothing starts at once unless the whole queue is paused, so how safe this is depends on when nodes start. Nodes tied to one piece of work, such as an answer to a named question, can also be marked by mistake or have to be left out.</drawback>
+    </alternative>
+    <alternative id="In a flow editor of its own">
+      A flow is saved only from a place of its own, apart from the queue&apos;s canvas, where the user draws nodes and lines that belong to no idea or mission and never run. A saved flow is opened there again to be changed. Nodes standing on the queue&apos;s canvas cannot be saved as a flow.
+      <advantage>Drawing a flow is cleanly apart from running one: nothing drawn there can start, no idea or mission is needed, a flow holds only what fits any of them, and a saved flow has an obvious place to be looked at and changed, much as a workflow has in n8n.</advantage>
+      <drawback>A flow the user has already laid out for a mission has to be drawn a second time to be kept, and the extension gets a second surface to build and to tell apart from the canvas, with the same drawing but no states and no running.</drawback>
+    </alternative>
+    <alternative id="From the canvas and in a flow editor">
+      Both ways stand. The user marks nodes that stand on the queue&apos;s canvas for an idea or mission and saves them as a flow, and also has a place of its own where a flow is drawn from nothing, or a saved one is opened and changed, with nodes that belong to no idea or mission and never run.
+      <advantage>Every way to come by a flow is covered: one that worked is kept without redrawing, one can be prepared before any work exists, and a saved one is changed without touching the queue.</advantage>
+      <drawback>It is the most to build, test, and explain: two surfaces that look alike but behave differently, two ways to the same result, and a rule for what is left out of nodes tied to one idea or mission when they are saved.</drawback>
+    </alternative>
+    <alternative id="From unassigned nodes on the same canvas">
+      There is one canvas and no separate editor, but a node on it need not belong to an idea or mission. The user can draw nodes there that are given none, which never run while they have none, and saves a flow by marking nodes on the canvas, those without an idea or mission and those standing for one alike. A saved flow is changed by laying it out on the canvas unassigned, altering it, and saving it again.
+      <advantage>A flow can be prepared with no idea or mission at hand and without anything starting, and one that already ran can be kept too, all on the single surface the user has to learn.</advantage>
+      <drawback>Drafts that never run lie among queued work and must be told apart from it at a glance, and the queue has to hold something it does not know today: every action it keeps now stands in the row of one idea or mission, so the stored form, the counts, and the checks before a start must all allow for nodes with none.</drawback>
     </alternative>
   </open-question>
   <open-question id="Subjects of a saved flow">
@@ -673,47 +826,6 @@
       <drawback>A step still stands before the first use, and the example is one more thing on the canvas to explain. It depends on how a flow is saved and when nodes start: the four nodes must be able to lie there without an idea or mission, or without running at once.</drawback>
     </alternative>
   </open-question>
-  <open-question id="Placing a saved flow">
-    <question>A saved flow is to be dropped on any idea or mission, yet an idea or a mission with nothing queued has no node on the canvas to drop it on. How does the user put a saved flow on an idea or a mission: where are the saved flows offered, and how is the idea or mission chosen?</question>
-    <applied-principle>Goal&apos;s wording is the bar</applied-principle>
-    <applied-principle>Build on what stands</applied-principle>
-    <recommendation option="Flow palette, subject asked at the drop">A flow is dropped, as the goal says, by the gesture the user knows from other node editors and lands where the user put it, and an idea or a mission with nothing queued is reached through the list of live missions and ideas the queue already asks with.</recommendation>
-    <alternative id="Flow palette, subject asked at the drop">
-      The saved flows stand in a palette at the canvas&apos;s edge, and the user drags one onto the canvas. Dropped on a node, or among the nodes, of an idea or a mission, it goes to that one. Dropped on empty canvas, it opens a QuickPick of the live missions and the ideas not handed over, and the flow lands where it was dropped once one is picked.
-      <advantage>It is the drag-and-drop the user knows from other node editors: the flows are always in sight, the user decides where the nodes land, and a subject with nothing queued is reached by the same gesture as any other.</advantage>
-      <drawback>One gesture has two outcomes depending on what lies under the pointer, so a flow dropped slightly off can go to the wrong idea or mission or raise a question the user did not expect. It needs a palette and drop handling that no page of the extension has, and its viability by itself depends on whether the canvas must be arrangeable by keyboard alone.</drawback>
-    </alternative>
-    <alternative id="Head control and two picks">
-      The canvas has one control at its head, such as Add a saved flow. It opens a QuickPick of the saved flows and then a second QuickPick of every live mission and every idea not handed over, whether or not it has nodes already. The flow&apos;s nodes then appear on the canvas for the picked one, at a place the extension chooses. Nothing is dragged, and nothing is offered outside the canvas.
-      <advantage>It reaches an idea or a mission with nothing queued without anything new to draw, and it follows the way a row or a series is added today (`askRow` and `askSeries` in `queueAdding.ts`), so the subject list, its read, and its wording largely exist already.</advantage>
-      <drawback>It is another button followed by lists, the manner of working this user finds confusing in the present window, and nothing is dropped on anything although the goal speaks of a flow dropped on any idea.</drawback>
-    </alternative>
-    <alternative id="Flow palette and a shelf of ideas and missions">
-      The canvas&apos;s page shows two standing lists at its edge: the saved flows, and every live mission and every idea not handed over, those with nothing queued among them. The user drags a flow onto the entry of an idea or a mission, and the flow&apos;s nodes appear on the canvas for it at a place the extension chooses. No QuickPick is asked.
-      <advantage>It gives an idea or a mission with nothing queued something visible to drop on, so the drop itself names the subject and the goal&apos;s &quot;dropped on any idea&quot; holds literally, with both choices in sight and no list opening afterwards.</advantage>
-      <drawback>The shelf repeats the ideas and missions the side bar already lists, takes room from the canvas, and has to be kept in step with the live read. The nodes appear away from where the user dropped, and its viability by itself depends on whether the canvas must be arrangeable by keyboard alone.</drawback>
-    </alternative>
-    <alternative id="Idea or mission put on the canvas first">
-      The user first puts an idea or a mission itself on the canvas, picked from a list of those not standing there yet, and it stands there as a start card even while nothing is queued on it. The card&apos;s `+` offers the saved flows beside the single actions, and the picked flow is joined on behind the card.
-      <advantage>It removes the cause of the problem, since every idea or mission in use has something on the canvas to add to, and one `+` serves the first single action and a whole flow alike, so there is one way of adding to learn.</advantage>
-      <drawback>It takes two steps for the most common use, a normal flow on a fresh idea, and it adds a kind of node that runs nothing and has to be kept, cleared, and carried over when an idea becomes a mission. Its viability depends on how the canvas shows which idea or mission a node belongs to.</drawback>
-    </alternative>
-    <alternative id="From the idea&apos;s or mission&apos;s own place">
-      The saved flows are offered where the idea or mission already stands outside the canvas: an action such as Queue a saved flow on its side-bar row and on its page opens a QuickPick of the flows. The idea or mission is the one the action was used on, and the nodes appear on the canvas at a place the extension chooses. The canvas itself offers no saved flows.
-      <advantage>Every idea and mission has a row and a page whether or not anything is queued on it, so the subject is never asked for and cannot be mistaken, and it takes one click and one pick without opening the canvas.</advantage>
-      <drawback>The user looking at the canvas finds no way there to use a flow and has to leave it, although the goal has nodes added on the canvas itself. Work is also placed out of sight, since only the user opens the queue&apos;s window, so its viability depends on when placed nodes start.</drawback>
-    </alternative>
-    <alternative id="Canvas and own place together">
-      The saved flows are offered in both places. On the canvas, a control at its head opens a QuickPick of the flows and then one of the live missions and the ideas not handed over. On the side-bar row and the page of each idea and mission, an action opens the QuickPick of the flows alone, the subject being given.
-      <advantage>The user can begin from whichever they are looking at, the canvas or the idea, and both entries end in the same change of the queue, so the second one costs little more than its menu entry and button.</advantage>
-      <drawback>There are two ways to do one thing to explain, word alike, and test, for a user who already finds the queue has too many buttons of unclear effect, and neither of them is a drop.</drawback>
-    </alternative>
-    <alternative id="Placed first, assigned afterwards">
-      The user puts a saved flow on empty canvas, from a palette or a list, and its nodes stand there belonging to no idea or mission. The user then chooses the idea or mission on the placed flow itself, in one field that holds for all its nodes, and until that is done none of them can start.
-      <advantage>It separates laying out from assigning, so a flow can be placed, looked over, and joined to other nodes before it is given its idea or mission, with no question interrupting the placing.</advantage>
-      <drawback>The queue keeps every action in the row of one idea or mission, so nodes without one need a new stored state that everything reading the queue must know and hold back. A flow left unassigned looks queued yet never runs. Its viability depends on when nodes start and on how node settings are opened.</drawback>
-    </alternative>
-  </open-question>
   <open-question id="Flow on work under way">
     <question>Add a series today adds the fixed flow to a mission only from its present step on and leaves out what its row already holds. When a saved flow is put on an idea or a mission that already stands past some of the flow&apos;s steps, or already has some of its actions on the canvas, are all the flow&apos;s nodes added as saved, or only those still to do?</question>
     <applied-principle>Standing rule holds whole</applied-principle>
@@ -761,47 +873,6 @@
       <drawback>The goal has a flow used again on any mission, and most missions are past the promotion that opens the normal flow, so they would need a second saved flow without it or nodes laid by hand. It gives up what Add a series can already do for work under way.</drawback>
     </alternative>
   </open-question>
-  <open-question id="Tie to the saved flow">
-    <question>Once a saved flow has been put on an idea or a mission, are the nodes it gave ordinary nodes with no tie to the flow they came from, or do they stay tied to it, so that a later change of the saved flow reaches those of them that have not run yet?</question>
-    <applied-principle>Build on what stands</applied-principle>
-    <applied-principle>No record without a reader</applied-principle>
-    <recommendation option="Ordinary nodes, no tie">What stands on the canvas is exactly what will run and only the user&apos;s own hand changes it, as with every queued action today, with no origin kept, no half-run flow to match to a new form, and no waiting work changed unseen.</recommendation>
-    <alternative id="Ordinary nodes, no tie">
-      Putting a saved flow on an idea or a mission makes nodes like any others, and nothing is kept of where they came from. A later change of the saved flow counts only for the times it is put somewhere from then on. A node already placed is changed on the canvas by itself.
-      <advantage>What stands on the canvas is exactly what will run, and only the user&apos;s own hand changes it. It is how Add a series gives its actions today, as actions of their own like any other, so the queue needs no new field, no matching of nodes to a flow, and no new way to change waiting work.</advantage>
-      <drawback>A mistake found in a saved flow after it was put on several ideas or missions must be put right on each of them by hand, or their waiting nodes removed and the flow put on again. The canvas cannot tell which nodes came from that flow. Only an edit of a recipe&apos;s own lines still reaches waiting nodes, since a queued action reads its kept variant&apos;s lines as it starts.</drawback>
-    </alternative>
-    <alternative id="Origin shown, no update">
-      The nodes a saved flow gave are ordinary nodes, each edited, moved, and removed freely, but each keeps the name of the flow it came from and which nodes were placed together with it, and the canvas can show that. A later change of the saved flow reaches none of them.
-      <advantage>The user can see which ideas and missions still hold an earlier placing of a flow just changed, and find its nodes together to edit or replace them, while waiting work is still changed by nobody but the user.</advantage>
-      <drawback>The correction itself is still made by hand on every idea or mission. The name shown grows misleading once the nodes or the saved flow have been changed, renamed, or deleted, and it is one more thing to read on a canvas meant to be simple for its user.</drawback>
-    </alternative>
-    <alternative id="Tied, update when asked">
-      The nodes stay tied to their saved flow, and nothing reaches them by itself. Once the saved flow was changed, the extension offers the change for each place where nodes of it still wait, and the user takes it or leaves it for each. Taken, it sets those nodes, their settings, and the lines between them as the flow now has them, adding and removing nodes too, and overwrites what was changed on them by hand. Nodes that run or have ended stay as they are.
-      <advantage>One correction reaches every idea and mission waiting on the flow without being repeated by hand, and still no waiting work changes without the user having said so for that very idea or mission.</advantage>
-      <drawback>The user meets one more notion and one more question, and may leave placings in different versions of the same flow. The extension must keep which node answers to which node of the flow, and settle a flow half run: a new node that belongs ahead of one already run, a removed node that others wait for (such a wait holds its action today until the user changes it), and the check for a circle of waits. How far this goes depends on what a saved flow keeps of each node.</drawback>
-    </alternative>
-    <alternative id="Tied, updated by itself">
-      The nodes stay tied, and a change of the saved flow reaches at once every node of it that has not run yet, wherever the flow was put: its settings, the lines, and nodes added or removed. The nodes can still be edited one by one on the canvas, and a node changed there by hand leaves the tie and keeps what the user gave it.
-      <advantage>The saved flow is the one place to correct: every idea and mission still waiting follows it with nothing further to do, and an exception made for one mission is not lost.</advantage>
-      <drawback>Work lined up on missions the user is not looking at changes unseen, and since the queue runs by default an added node with nothing to wait for could start a run at once. Which nodes still follow the flow must be shown, or the user is surprised both ways. It carries all the matching of a half-run flow to its new form, with nobody asked where the two do not fit. Where saved flows are kept decides whether a change can also arrive from another window or another person.</drawback>
-    </alternative>
-    <alternative id="Tied and locked until untied">
-      A placed flow stays one linked copy of the saved flow. Its nodes cannot be edited singly on the canvas, only in the saved flow, whose changes reach at once every node that has not run yet, nodes and lines added or removed included. A control on the placed flow unties it, after which its nodes are ordinary ones and follow nothing.
-      <advantage>There is never a doubt whether a placed flow matches the saved one: linked, it is the same, and untied, it is the user&apos;s own. No hand edit can be overwritten or can quietly leave the tie.</advantage>
-      <drawback>A click on a node, which is to open its settings, leads for these nodes to a refusal or to the saved flow, so a small exception for one mission first needs the untying, a hindrance for a user confused by today&apos;s controls. An edit meant for one mission changes all of them if made in the saved flow, unseen where the user is not looking. The matching of a half-run flow to its new form is needed here too.</drawback>
-    </alternative>
-    <alternative id="Tied for settings only">
-      The nodes stay tied in what each of them runs with, not in how they are laid out. A change to a node&apos;s variant or text in the saved flow reaches by itself the nodes made from it that have not run yet, except where the user changed that setting by hand. Nodes and lines added to or removed from the saved flow count only for later placings.
-      <advantage>The change that is safe to carry over arrives everywhere by itself, while no node or wait ever appears or vanishes on a canvas already laid out. So no circle of waits, no missing node, and no question of a half-run flow can come of it.</advantage>
-      <drawback>The user must learn that one kind of change to a saved flow reaches the placed nodes and the other does not, and a step forgotten in the flow is still added by hand on each mission. It is worth something only if a saved flow keeps variants and typed text at all, which is decided apart from this.</drawback>
-    </alternative>
-    <alternative id="Tied until its first start">
-      A placed flow follows the saved one, nodes, settings, and lines alike, and by itself, only for as long as none of its nodes has started and none was changed by hand. From the first start or the first such change on, all its nodes are ordinary ones that no later change reaches.
-      <advantage>Flows lined up for later, such as those of missions waiting for an earlier one to finish, take a correction whole and by themselves, while a flow under way is never altered in the middle, so no half-run flow has to be matched to a new form.</advantage>
-      <drawback>A flow with nothing to wait for may start at once, so its tie can end the moment it is placed, depending on when nodes start. Work under way that would still gain from the correction for its later nodes does not get it, and waiting work still changes without the user being asked.</drawback>
-    </alternative>
-  </open-question>
   <open-question id="Nodes the queue places">
     <question>Today a run started by hand on an idea or a mission is taken into its row as a running action, and a page button clicked while a run goes puts its action directly behind that run. On the canvas, where does a node appear that the user did not place there, and how is it joined to the nodes already standing for that idea or mission?</question>
     <applied-principle>Standing rule holds whole</applied-principle>
@@ -844,41 +915,6 @@
       <drawback>It takes away what a click on a busy page does today, lining up the next action without opening the queue, so each such action needs the canvas opened. A run by hand needs a second kind of record beside the nodes, and leaves no trace on the canvas once done.</drawback>
     </alternative>
   </open-question>
-  <open-question id="Queue kept before the canvas">
-    <question>The present queue, rows of actions with no place on a canvas, is kept in the project&apos;s workspaceState and has been published in no release. When the extension with the canvas first opens a project holding such a queue, are its rows carried over and laid out on the canvas by the extension, or is that queue left out?</question>
-    <applied-principle>Superseded form goes whole</applied-principle>
-    <recommendation option="Leave out silently">The old form was published in no release, so no conversion, reader, or message is kept for it, the canvas&apos;s queue starts empty under a new key in a form free of today&apos;s rows, and no old action can start unseen.</recommendation>
-    <alternative id="Leave out silently">
-      Nothing is done for the old queue. The canvas&apos;s queue is kept under a new key and starts empty, and the old value is neither read, told of, nor removed. Whoever has such a queue lets it finish or notes what it holds before updating.
-      <advantage>No code, test, or message is spent on a form that was published in no release, and the new stored form is free of today&apos;s rows. A new key also makes sure that no old action starts unseen.</advantage>
-      <drawback>Actions still waiting, and the answers and inputs typed for them, vanish from view without a word. The old value also stays behind in workspaceState, so a return to an older build would find that queue and go on starting its due actions.</drawback>
-    </alternative>
-    <alternative id="Carry over and go on">
-      At the first opening the extension converts the stored queue once, without asking. Every row becomes nodes on the canvas in a computed layout, with its actions&apos; order, waits, states, variants, and typed texts kept, and the queue&apos;s pause stays as it was. An unpaused queue goes on from there as it does after any reload.
-      <advantage>Nothing the user queued is lost or has to be drawn again, and work under way goes on over the update as it does over a reload today.</advantage>
-      <drawback>A one-time conversion and its layout have to be written, tested, and kept for a form that no release ever held, so only someone who ran a build from the source can have such a queue. A mistake in it could also start runs before the user has seen the canvas. How rows become nodes depends on what fixes the order within one mission.</drawback>
-    </alternative>
-    <alternative id="Carry over paused">
-      At the first opening the extension converts the stored queue once, without asking, into nodes in a computed layout, with order, waits, states, variants, and typed texts kept. It sets the queue to paused, whatever it was before, and nothing starts until the user lets it go on.
-      <advantage>Nothing queued is lost, and the user sees how the old rows were laid out and joined before any of them starts a run.</advantage>
-      <drawback>It needs the same conversion for an unreleased form, and work that was going on by itself stands still until the user notices the pause. Whether the pause of the whole queue is the right hold depends on when nodes start.</drawback>
-    </alternative>
-    <alternative id="Place whatever has no place">
-      There is no conversion step. The canvas&apos;s queue stays under the present key in a form that extends today&apos;s, and as a lasting rule of reading, any action stored without a place gets a computed one, and a row&apos;s order and its single waits are read as they stand. An old queue so appears on the canvas like any other and goes on.
-      <advantage>The old queue is carried over by a rule that is not tied to the update: it also covers a node whose stored place is missing or not in form, which would otherwise cost its whole row under today&apos;s reader.</advantage>
-      <drawback>The new stored form is bound to today&apos;s rows of actions with one wait each, although nodes are to wait for several others and to branch, and the reader accepts the old form for good. It works only if the order within one mission can still be read from a row.</drawback>
-    </alternative>
-    <alternative id="Ask the user once">
-      At the first opening of a project whose old queue still holds actions, the extension asks once whether to lay them out on the canvas or discard them, and does what is chosen. Until the user answers, the old queue is kept and nothing of it starts.
-      <advantage>The user decides for each project, so a queue still wanted is kept and one left over from trying out the old window never reaches the canvas.</advantage>
-      <drawback>It costs the most for the fewest users: the full conversion, plus a question, a discarding path, and a state for a question not yet answered, all for a form no release held.</drawback>
-    </alternative>
-    <alternative id="Leave out and show it once">
-      The canvas starts empty. At the first opening of a project whose old queue still holds actions not done, the extension says once that they were not carried over and shows them as plain text, each with its idea or mission and its typed text to copy, and then removes the old queue.
-      <advantage>No layout or conversion is needed, yet the user learns that queued work will not run and keeps the typed answers and inputs, which stand nowhere else.</advantage>
-      <drawback>The user has to add and join the actions again by hand, and the old form still needs a reader and a one-time message that serve only builds from the source.</drawback>
-    </alternative>
-  </open-question>
   <open-question id="Listing still of the canvas">
     <question>The listing&apos;s section on the queue shows the present window in the still media/queue-window.png, which scripts/capture_demo.js takes last in its session by pressing that window&apos;s buttons and waiting for its lanes and boxes. Is that still taken again of the canvas by the capture script, or is the listing left with what it shows today?</question>
     <applied-principle>Counterpart&apos;s form for parallels</applied-principle>
@@ -909,42 +945,6 @@
       This mission changes neither the listing&apos;s section on the queue, nor media/queue-window.png, nor scripts/capture_demo.js. Showing the canvas in the listing is left to a later mission.
       <advantage>It costs this mission nothing, and the images are recorded once the canvas has settled, instead of again after each later change to it.</advantage>
       <drawback>The next release would publish a listing whose section on the queue shows and describes the present window and not the canvas. Its viability depends on what becomes of the present window: the script waits for that window&apos;s buttons, lanes, and boxes, and where it does not find them it fails and writes none of its five files, so no image of the listing could be recorded again until it is repaired.</drawback>
-    </alternative>
-  </open-question>
-  <open-question id="Canvas in the usage reference">
-    <question>USAGE.md, the extension&apos;s full reference, tells of the queue where it describes the side bar, the pages, and the notifications, and has no section on the queue&apos;s window or its controls. Does it get a section on the canvas that tells how nodes are added, joined, branched, saved as a flow, and started, or does it stay without one?</question>
-    <applied-principle>Counterpart&apos;s form for parallels</applied-principle>
-    <applied-principle>One home, pointed at</applied-principle>
-    <recommendation option="Full reference section">USAGE.md is the full reference a change to the extension reads first, and the canvas gets there what the mission windows and the Settings window have, one section that answers every question on it, the steps for drawing a flow included, and that the sentences on the queue elsewhere refer to.</recommendation>
-    <alternative id="Full reference section">
-      USAGE.md gets a section on the canvas with parts beneath it, as the mission windows and the Settings window have: how nodes are added, joined, branched, saved as a flow, and started, and beside that every control, every state of a node and a line, what holds a node back and how it is freed, what is kept over a reload, and which actions cannot be queued. The rules on the queue now spread over other sections are corrected and refer to it.
-      <advantage>The queue is documented as every other window is, with one place that answers any question on it, for the user and for whoever changes the extension later and is told to read the section on it first.</advantage>
-      <drawback>It is the most text to write and to keep true, in a file already over 4,400 lines long, and a user who only wants to know how to draw a flow has to find those steps among the rules.</drawback>
-    </alternative>
-    <alternative id="No section">
-      USAGE.md gets no section on the canvas. Only its present sentences on the queue, in the parts on the side bar, the pages, and the notifications, are corrected where the canvas makes them untrue, and nothing written elsewhere takes the section&apos;s place beyond the short account of the queue the listing already gives.
-      <advantage>It costs the least to write and to keep: no text has to follow each change to the canvas, and nodes that are added by a plus, dragged, and joined by lines work in the manner the user already knows from other node-based tools.</advantage>
-      <drawback>The document that calls itself the reference for the installed extension stays silent on one of its windows, and what cannot be seen by looking, such as how a branch is set, when a node starts, and what holds one back, is written down nowhere for a user. It holds only as far as the canvas explains itself.</drawback>
-    </alternative>
-    <alternative id="Short how-to section">
-      USAGE.md gets one section on the canvas, written as steps for the user: how to open it, add a node, join two, set a branch, save a flow and put it on an idea or a mission, start it, pause it, and deal with a node that stopped. It leaves out the finer rules, such as what is kept over a reload or what happens in rare cases. The present sentences on the queue are corrected and point to the section.
-      <advantage>It answers just what the user of this mission lacks, knowing how to use the queue and what each control does, in a text short enough to be read through, and it changes only when the way of handling the canvas changes.</advantage>
-      <drawback>It is thinner than the sections on the other windows, which tell every control and state, so a question on a finer rule still finds no answer there, and the section does not serve as the full statement of behavior that notes/extension.md has a change to the extension read first.</drawback>
-    </alternative>
-    <alternative id="Separate queue page">
-      The canvas gets a document of its own beside USAGE.md in gurita-vscode/, which opens with the steps for adding, joining, branching, saving, and starting and goes on with the states and rules. USAGE.md gets no section but links to it where it speaks of the queue, as does the listing.
-      <advantage>The user opens one page that is about the queue alone, instead of searching a reference of over 4,400 lines, and it has room for both the steps and the rules.</advantage>
-      <drawback>The reference no longer stands in one file, and the queue becomes the only window described outside it. A further document has to be kept true, linked, and named in .vscodeignore so that it is not packaged, as USAGE.md is today.</drawback>
-    </alternative>
-    <alternative id="How-to in the listing">
-      USAGE.md gets no section. The steps for adding, joining, branching, saving, and starting go into the listing&apos;s own section The queue in README.md, whose text has to be rewritten for the canvas anyway, and USAGE.md, its present sentences corrected, refers there.
-      <advantage>The steps stand where every user comes past, on the page shown in the marketplaces and inside VS Code for the installed extension, while USAGE.md is not in the package and is reached only by a link to GitHub.</advantage>
-      <drawback>The listing, 150 lines that present the extension in short, grows by instructions that no other window has there. A correction reaches the marketplaces only with a release, and the finer rules still stand nowhere.</drawback>
-    </alternative>
-    <alternative id="Help on the canvas itself">
-      USAGE.md gets no section. The queue&apos;s page itself tells how nodes are added, joined, branched, saved as a flow, and started, in a short help text that shows while the canvas is empty and can be called up again by a control on it. The present sentences in USAGE.md are corrected and say that the help is found there.
-      <advantage>The user reads what a control does at the moment of using it, without knowing that a reference exists, which meets the complaint that started this mission most directly.</advantage>
-      <drawback>It is more to build and test, takes room on a page meant to be simple, and can only be short, so the finer rules still stand nowhere. The reference remains without an account of the window, and a user cannot read up on the canvas before opening it.</drawback>
     </alternative>
   </open-question>
 </open-questions>
