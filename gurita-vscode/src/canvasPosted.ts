@@ -10,6 +10,7 @@
 // the work has come along it, which follows from the node it leads from alone. A wait on a node removed
 // since is posted as a line too, one from an id no posted node carries, since it holds its node until the
 // user cuts it. A flow is all nodes joined by lines, and each node stands in exactly one.
+// A node whose mission is finished says so, for the page to offer that mission's window.
 //
 // Why a change of the canvas was refused is worded here too (`canvasRefusalText`). This module imports
 // nothing from `vscode`: the window hands it the recipes and what it knows of each run.
@@ -30,6 +31,8 @@ export interface CanvasFacts {
   run(subject: NodeSubject): RunFacts | undefined;
   /** Why the engine holds the waiting node of the id `id` though its turn came, undefined where it does not. */
   held(id: string): string | undefined;
+  /** Whether the mission `subject` was removed by its finish, so that it has a finished mission's window. */
+  finished(subject: NodeSubject): boolean;
 }
 
 /** One node as the page shows it. */
@@ -46,6 +49,8 @@ export interface PostedNode {
   readonly laidOut?: true;
   /** Set while a task of the running node waits for the user; its state stays `running`, as the queue treats it. */
   readonly waitsForUser?: true;
+  /** Set on a node whose mission is finished, the window of which it can open. */
+  readonly finished?: true;
   readonly subject?: string;
   /** The line following the state; beside a clock, the task in flight. Left out where there is nothing to say. */
   readonly line?: string;
@@ -115,6 +120,7 @@ function postedNode(queue: CanvasQueue, node: CanvasNode, facts: CanvasFacts): P
     state,
     ...(isLaidOut(node) ? { laidOut: true } : {}),
     ...(run?.waits === undefined ? {} : { waitsForUser: run.waits }),
+    ...(facts.finished(of) ? { finished: true } : {}),
     ...(subject === undefined ? {} : { subject }),
     ...(line === undefined ? {} : { line }),
     ...(run === undefined ? {} : { started: run.started }),

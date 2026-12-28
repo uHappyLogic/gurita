@@ -360,7 +360,7 @@ test('one control pauses the whole queue and resumes it, and one clears everythi
 /** The control of the node of the id `id` that asks for `asks`, undefined where it has none. */
 const controlOf = (page: Page, id: string, asks: string): FakeElement | undefined => nodeOf(page, id).all().find((each) => each.dataset.asks === asks);
 
-test('one control adds an action for a mission or an idea, every node has a `+` for the next one, and a waiting node alone a control that removes it', () => {
+test('one control adds an action for a mission or an idea, every node has a `+` for the next one, and a waiting node and a stopped one alone a control that removes it', () => {
   const page = load({ ...CANVAS, nodes: [...NODES, { ...NODES[0], id: 'a4', state: 'skipped' }, { ...NODES[0], id: 'a5', state: 'notRecorded' }] });
   const [add] = parts(page, 'queue-add');
   assert.strictEqual(text(add), 'Add an action');
@@ -368,7 +368,7 @@ test('one control adds an action for a mission or an idea, every node has a `+` 
   assert.deepStrictEqual(page.posted.slice(1), [{ type: 'addNode' }]);
   const ids = ['a1', 'a2', 'b1', 'a3', 'a4', 'a5'];
   assert.deepStrictEqual(ids.filter((id) => controlOf(page, id, 'addBehind') !== undefined), ids);
-  assert.deepStrictEqual(ids.filter((id) => controlOf(page, id, 'removeNode') !== undefined), ['a3']);
+  assert.deepStrictEqual(ids.filter((id) => controlOf(page, id, 'removeNode') !== undefined), ['b1', 'a3']);
   const [next, remove] = ['addBehind', 'removeNode'].map((asks) => controlOf(page, 'a3', asks) as FakeElement);
   assert.deepStrictEqual([next, remove].map((each) => [each.tagName, each.type, text(each), each.getAttribute('aria-label')]), [
     ['button', 'button', '+', 'Add the next action behind this one: Finish mission of Alpha <b>'],
@@ -404,6 +404,68 @@ test('a control on a node is pressed by the pointer, through a redraw too, or by
   frame(page).fire('pointermove', { clientX: 90, clientY: 60 });
   frame(page).fire('pointerup', { clientX: 90, clientY: 60 });
   assert.deepStrictEqual(asked(), [{ type: 'moveNode', id: 'a3', place: { x: 640, y: 10 } }]);
+});
+
+/** One node in each state, all of one mission but the last, a done one of an idea. */
+const EACH_STATE = [...['waiting', 'running', 'done', 'stopped', 'skipped', 'notRecorded'].map((state, at) => ({ ...NODES[0], id: `s${at}`, state, place: { x: 260 * at, y: 0 } })), { ...NODES[2], id: 'i1', state: 'done' }];
+/** The choices in the row of the node of the id `id`, each by what it asks for and its words. */
+const choicesOf = (page: Page, id: string): (string | undefined)[][] =>
+  nodeOf(page, id).all().filter((each) => each.parentElement?.has('canvas-choices')).map((each) => [each.dataset.asks, text(each)]);
+
+test('each node offers the choices of its state and no other: the three of a stopped one, the three of one not recorded, and the clearing of its idea or mission on what is done', () => {
+  const page = load({ ...CANVAS, nodes: EACH_STATE, lines: [] });
+  const clear = [['clearSubject', 'Clear done']];
+  assert.deepStrictEqual(EACH_STATE.map(({ id }) => choicesOf(page, id)), [
+    [],
+    [],
+    clear,
+    [['runAgain', 'Run again'], ['countAsDone', 'Count as done'], ['removeNode', 'Remove']],
+    clear,
+    [['copyText', 'Copy'], ['useAgain', 'Use again'], ['dismissNode', 'Dismiss']],
+    clear,
+  ]);
+  const told = (id: string, asks: string) => controlOf(page, id, asks)?.getAttribute('aria-label');
+  assert.strictEqual(told('s2', 'clearSubject'), 'Clear everything done of this mission: Review requirements of Alpha <b>');
+  assert.strictEqual(told('i1', 'clearSubject'), 'Clear everything done of this idea: Give input of Beta');
+  assert.strictEqual(told('s3', 'runAgain'), 'Run this action again from its first line: Review requirements of Alpha <b>');
+  assert.ok(parts(page, 'canvas-choices').every(({ tagName }) => tagName === 'span'), 'no row is styled as a line of its node');
+});
+
+test('each node of a finished mission, in any state, and no other one opens the window of that mission', () => {
+  const page = load({ ...CANVAS, nodes: EACH_STATE.map((node) => (node.id === 'i1' ? node : { ...node, finished: true })), lines: [] });
+  const open = EACH_STATE.map(({ id }) => controlOf(page, id, 'openFinished'));
+  assert.deepStrictEqual(open.map((each) => each && text(each)), [...Array(6).fill('Open finished mission'), undefined]);
+  post(page, { nodes: EACH_STATE, lines: [] });
+  assert.deepStrictEqual(parts(page, 'openFinished'), []);
+});
+
+test('every choice on a node asks once with its id, by the pointer through a redraw or by a key, and the focus goes on to its node, or to the control clearing what is done', () => {
+  const nodes = EACH_STATE.map((node) => ({ ...node, finished: true }));
+  const page = load({ ...CANVAS, nodes, lines: [] });
+  page.posted.length = 0;
+  const choices = [['s3', 'runAgain'], ['s3', 'countAsDone'], ['s3', 'removeNode'], ['s5', 'copyText'], ['s5', 'useAgain'], ['s5', 'dismissNode'], ['s2', 'clearSubject'], ['s4', 'clearSubject'], ['s2', 'openFinished']];
+  for (const [id, asks] of choices) {
+    const control = () => controlOf(page, id, asks) as FakeElement;
+    control().fire('pointerdown', { clientX: 50, clientY: 50 });
+    post(page, { nodes, lines: [] });
+    frame(page).fire('pointerup', { clientX: 50, clientY: 50 });
+    frame(page).fire('click', { detail: 1 });
+    assert.deepStrictEqual(page.posted.splice(0), [{ type: asks, id }]);
+    control().fire('click', { detail: 0 });
+    assert.deepStrictEqual(page.posted.splice(0), [{ type: asks, id }], 'by a key');
+  }
+  page.activate(controlOf(page, 's3', 'runAgain') as FakeElement);
+  post(page, { nodes: nodes.map((node) => (node.id === 's3' ? { ...node, state: 'waiting' } : node)), lines: [] });
+  assert.ok(nodeOf(page, 's3').focused);
+  page.activate(controlOf(page, 's2', 'clearSubject') as FakeElement);
+  post(page, { nodes: nodes.slice(3), lines: [] });
+  assert.ok(parts(page, 'queue-clear-done')[0].focused);
+});
+
+test('the choices that many nodes have show on the node pointed at, selected, or in focus alone, and those of a node that needs the user always', () => {
+  const hidden = stylesheetRules().filter(({ declarations }) => declarations.get('opacity') === '0').flatMap(({ selectors }) => selectors);
+  const elsewhere = '.canvas-node:not(:hover):not(:focus-within):not(.selected)';
+  assert.deepStrictEqual(hidden.filter((each) => each.includes('.canvas')), [`${elsewhere} .clearSubject`, `${elsewhere} .openFinished`]);
 });
 
 /** The nodes `a3`, `a7`, and `a8` laid out behind the running `a2`, `a7` ahead of `a8`, and `b2` by itself, `b1` having no flow to start. */

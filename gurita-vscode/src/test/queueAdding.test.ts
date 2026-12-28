@@ -40,10 +40,22 @@ let whileTyping: (() => void) | undefined;
 const queuePosts: import('../queueWindow').QueueMessage[] = [];
 let fromPage: (message: unknown) => void = () => assert.fail('the window is open');
 const errors: string[] = [];
+/** The texts put on the clipboard. */
+const copied: string[] = [];
+/** The finished missions' windows opened, by title. */
+const finishedWindows: string[] = [];
 const notices: string[] = [];
 
 const stub = {
-  env: { remoteName: undefined },
+  env: {
+    remoteName: undefined,
+    clipboard: {
+      writeText: (text: string) => {
+        copied.push(text);
+        return Promise.resolve();
+      },
+    },
+  },
   Uri: {
     joinPath: (base: { fsPath: string }, ...parts: string[]) => ({ fsPath: [base.fsPath, ...parts].join('/') }),
     file: (fsPath: string) => ({ fsPath }),
@@ -71,6 +83,9 @@ const stub = {
     createWebviewPanel(viewType: string, title: string): unknown {
       let receive: ((message: unknown) => void) | undefined;
       let closed: (() => void) | undefined;
+      if (viewType === 'gurita.finishedMission') {
+        finishedWindows.push(title);
+      }
       if (viewType === 'gurita.input') {
         inputs.push(title);
         setTimeout(() => {
@@ -488,12 +503,86 @@ test('a waiting node is removed from the stored queue, a wait on it staying, and
   assert.deepStrictEqual([await sent({ type: 'removeNode' }), await sent({ type: 'addBehind', id: 7 }), shown, errors], [left, left, [], []], 'a message not in form is passed over');
 });
 
-test('with no mission or idea standing there is nothing to pick, which is told', async () => {
-  for (const at of [ALPHA, BETA, HANDED]) {
-    fs.rmSync(path.join(root, at), { recursive: true });
+/** Checks that the page's `message` is refused with `text`, the stored queue staying as it was and the page drawn from it. */
+async function refusedWith(message: object, text: string): Promise<void> {
+  const before = queueNow();
+  assert.deepStrictEqual(await sent(message), before);
+  assert.deepStrictEqual([errors, shown, queuePosts.length], [[text], [], 1]);
+}
+
+test('a stopped node is run again, counted as done, or removed, and once it is not stopped any more each is told and changes nothing', async () => {
+  const run = recipe('Finish mission', 'opus high');
+  const start = laid('a1:stopped a2>a1', { a1: { run, end: { line: 1, total: 2 }, told: true } });
+  keep(start);
+  const { end, told, ...first } = start.nodes[0];
+  assert.deepStrictEqual((await sent({ type: 'runAgain', id: 'a1' })).nodes, [{ ...first, state: 'waiting', released: true }, start.nodes[1]]);
+  await refusedWith({ type: 'runAgain', id: 'a1' }, 'The action was not run again: the action is not stopped any more.');
+  await refusedWith({ type: 'countAsDone', id: 'a1' }, 'The action was not counted as done: the action is not stopped any more.');
+  keep(start);
+  assert.deepStrictEqual((await sent({ type: 'countAsDone', id: 'a1' })).nodes, [{ ...first, state: 'done' }, start.nodes[1]]);
+  await refusedWith({ type: 'removeNode', id: 'a1' }, 'The action was not removed: the action is not waiting any more.');
+  keep(start);
+  assert.deepStrictEqual((await sent({ type: 'removeNode', id: 'a1' })).nodes, [start.nodes[1]], 'what waited for it stays held');
+  for (const [type, failed] of [['runAgain', 'run again'], ['countAsDone', 'counted as done'], ['removeNode', 'removed']]) {
+    await refusedWith({ type, id: 'a1' }, `The action was not ${failed}: the action is no longer in the queue.`);
   }
+});
+
+test('a stopped run by hand in a variant the queue does not take is not run again, which is told with the reason', async () => {
+  keep(laid('a1:stopped', { a1: { run: recipe('Finish mission', 'by hand') } }));
+  const before = queueNow();
+  assert.deepStrictEqual(await sent({ type: 'runAgain', id: 'a1' }), before);
+  assert.match(errors.join(), /^The action was not run again: Finish mission cannot be queued in its variant by hand: it holds an interactive line/);
+  assert.strictEqual(errors.length, 1);
+});
+
+test('what a node did not record is copied, used for a new action in its place, and kept until it is dismissed', async () => {
+  const text = ' On disk,\n\n  "always"\n';
+  const lost = (name: string, values: Record<string, string>, more: Partial<CanvasNode> = {}): Partial<CanvasNode> =>
+    ({ subject: ON_ALPHA, run: recipe(name, 'fable high'), values: { 'Short Title': 'Which door', ...values }, note: 'Its question is not open any more', ...more });
+  const start = laid('a1:notRecorded a2:notRecorded>a1 a3>a2 b1>a1', {
+    a1: lost('answer-open-question', { 'answer text': text }),
+    a2: lost('answer-open-question-with-alternative', { 'Alternative Id': 'A2' }, { alternative: 'The left one.' }),
+    a3: { subject: ON_ALPHA },
+  });
+  keep(start);
+  assert.deepStrictEqual([await sent({ type: 'copyText', id: 'a1' }), await sent({ type: 'copyText', id: 'a2' })], [start, start]);
+  assert.deepStrictEqual([copied, errors], [[text, 'A2 — The left one.'], []]);
+
+  const { nodes } = await sent({ type: 'useAgain', id: 'a1' }, ['Answer', 'Which name'], [`${text}too`]);
+  assert.deepStrictEqual(opened.map((each) => each.start), [text], 'its text is there to be typed on from');
+  const { id, place, run, ...added } = nodes[4];
+  assert.deepStrictEqual(added, { subject: ON_ALPHA, state: 'waiting', values: { 'Short Title': 'Which name', 'answer text': `${text}too` }, waitsFor: ['a1'], released: false });
+  assert.deepStrictEqual(nodes.slice(0, 4), start.nodes.map((node) => (node.id === 'a3' ? { ...node, waitsFor: ['a2', id] } : node)), 'what still waits there waits for it, and both kept texts stand');
+  assert.strictEqual(queuePosts.at(-1)?.show, id);
+  await sent({ type: 'useAgain', id: 'a2' }, ['Answer', 'Which cache'], ['The left one.']);
+  assert.deepStrictEqual(opened.map((each) => each.start), ['A2 — The left one.']);
+  const before = queueNow();
+  assert.deepStrictEqual(await sent({ type: 'useAgain', id: 'a1' }, [undefined]), before, 'a pick dismissed adds nothing');
+
+  keep(start);
+  const left = await sent({ type: 'dismissNode', id: 'a1' });
+  assert.deepStrictEqual(left.nodes.map((node) => [node.id, node.waitsFor]), [['a2', []], ['a3', ['a2']], ['b1', []]]);
+  for (const [type, failed] of [['copyText', 'The text was not copied'], ['useAgain', 'The action was not added'], ['dismissNode', 'The action was not dismissed']]) {
+    await refusedWith({ type, id: 'a1' }, `${failed}: the action is no longer in the queue.`);
+    await refusedWith({ type, id: 'a3' }, `${failed}: the action is not marked as not recorded.`);
+  }
+  assert.strictEqual(copied.length, 2);
+});
+
+test('what is done of one idea or mission is cleared from any of its nodes, all else staying, and with nothing done there any more it is told', async () => {
+  const start = laid('a1:done a2:skipped>a1 a3:notRecorded>a2 a4>a2 b1:done b2>b1,a1');
+  keep(start);
+  const { nodes } = await sent({ type: 'clearSubject', id: 'a2' });
+  assert.deepStrictEqual(nodes.map((node) => [node.id, node.waitsFor]), [['a3', []], ['a4', []], ['b1', []], ['b2', ['b1']]]);
+  await refusedWith({ type: 'clearSubject', id: 'a4' }, 'What is done was not cleared: nothing there is done.');
+  await refusedWith({ type: 'clearSubject', id: 'a2' }, 'What is done was not cleared: the action is no longer in the queue.');
+});
+
+/** Commits what stands under `message` and waits until the live read took it in. */
+async function committed(message: string): Promise<void> {
   git('add', '-A');
-  git('commit', '-q', '-m', 'Drop them');
+  git('commit', '-q', '-m', message);
   await new Promise<void>((resolve) => {
     const reading = pane.onSessionRead(() => {
       reading.dispose();
@@ -501,6 +590,45 @@ test('with no mission or idea standing there is nothing to pick, which is told',
     });
     pane.refreshMissions(context);
   });
+}
+
+test("each node of a finished mission opens that mission's window, under the title it noted, and one of a mission removed without its finish or still live does not", async () => {
+  const [DONE, DROPPED] = ['mission_done/', 'mission_dropped/'];
+  for (const at of [DONE, DROPPED]) {
+    fs.mkdirSync(path.join(root, at));
+    fs.writeFileSync(path.join(root, at, 'requirements.md'), '# Any\n\n## Goal\n\nA goal.\n');
+  }
+  await committed(`Mission-definition: ${DONE}`);
+  const on = (at: string, title: string) => ({ subject: { kind: 'mission' as const, path: at, title } });
+  keep({ ...laid('a1:done a2:stopped b1:done c1:done', { a1: on(DONE, 'Done One'), a2: on(DONE, 'Done One'), b1: on(DROPPED, 'Dropped'), c1: on(ALPHA, 'Alpha') }), paused: true });
+  const finished = () => queuePosts.at(-1)?.queue.nodes.filter((node) => node.finished).map((node) => node.id);
+  await sent({ type: 'ready' });
+  assert.deepStrictEqual(finished(), []);
+  await refusedWith({ type: 'openFinished', id: 'a1' }, 'The finished mission was not opened: the mission does not stand as finished any more.');
+
+  fs.rmSync(path.join(root, DROPPED), { recursive: true });
+  await committed('Drop it');
+  fs.rmSync(path.join(root, DONE), { recursive: true });
+  await committed(`Mission-finish: ${DONE}\n\nDone One\n\n- It is done.`);
+  for (let turn = 0; turn < 200 && finished()?.length !== 2; turn++) {
+    await new Promise((resolve) => setTimeout(resolve, 25));
+  }
+  assert.deepStrictEqual(finished(), ['a1', 'a2'], 'found as the mission left the live read');
+  const before = queueNow();
+  assert.deepStrictEqual(await sent({ type: 'openFinished', id: 'a2' }), before);
+  assert.deepStrictEqual([finishedWindows, errors], [['Done One'], []]);
+  for (const id of ['b1', 'c1']) {
+    await refusedWith({ type: 'openFinished', id }, 'The finished mission was not opened: the mission does not stand as finished any more.');
+  }
+  await refusedWith({ type: 'openFinished', id: 'z9' }, 'The finished mission was not opened: the action is no longer in the queue.');
+  assert.strictEqual(finishedWindows.length, 1);
+});
+
+test('with no mission or idea standing there is nothing to pick, which is told', async () => {
+  for (const at of [ALPHA, BETA, HANDED]) {
+    fs.rmSync(path.join(root, at), { recursive: true });
+  }
+  await committed('Drop them');
   assert.strictEqual(await asked(() => askSubject(context)), undefined);
   assert.deepStrictEqual([shown, errors, notices], [[], [], [NO_SUBJECT_MESSAGE]]);
 });

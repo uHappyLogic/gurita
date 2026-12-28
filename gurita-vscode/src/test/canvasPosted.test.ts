@@ -16,7 +16,7 @@ const LINES = ['claude -p "/gurita:review-mission-requirements --mission <path>"
 
 const RECIPES = parseShippedRecipes(['## Recipes', '', '### Review requirements', '', '#### quick', '', '```', ...LINES, '```', ''].join('\n'), 'recipes.md');
 
-const FACTS: CanvasFacts = { recipes: RECIPES, run: () => undefined, held: () => undefined };
+const FACTS: CanvasFacts = { recipes: RECIPES, run: () => undefined, held: () => undefined, finished: () => false };
 
 const REVIEW: CanvasNode['run'] = { kind: 'recipe', recipe: 'Review requirements', variant: 'quick' };
 
@@ -99,6 +99,11 @@ test("a running node alone carries its run's start, the task in flight, and that
     assert.deepStrictEqual(['started' in other, 'waitsForUser' in other], [false, false], other.id);
   }
   assert.strictEqual('waitsForUser' in posted('a1:running', {}, { ...FACTS, run: () => ({ started: 500 }) }), false);
+});
+
+test('a node whose mission is finished says so, in whatever state it is, and no other one does', () => {
+  const nodes = nodesOf('a1:done a2:stopped b1:done', { ...FACTS, finished: ({ path: at }) => at === 'mission_a/' });
+  assert.deepStrictEqual(Object.values(nodes).map(({ id, finished }) => [id, finished]), [['a1', true], ['a2', true], ['b1', undefined]]);
 });
 
 test('a waiting node tells what keeps it from starting in the place of its variant: the cause the engine holds it for, or a node removed since', () => {

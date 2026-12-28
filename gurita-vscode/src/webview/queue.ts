@@ -14,6 +14,12 @@
 // the extension releases every node the flow then holds, and a control stands there again only once a
 // further node is laid out in it.
 //
+// What a node offers beside these follows from its state, in a row on its top edge: a stopped one is run
+// again, counted as done, or removed there, and the text of one not recorded is copied, used for a new
+// action, or dismissed with its node. One that is done or was passed over clears what is done of its idea
+// or mission, and one whose mission is finished opens that mission's window from its bottom edge; these
+// two show only while the node is pointed at, selected, or holds the focus, since many nodes have them.
+//
 // Where the lines leave a node, at the middle of its right edge, stands its exit. A press on it that moves
 // draws a line from there to the pointer, and let go on another node it is posted with the ids of both,
 // for the extension to have the second wait for the first or to refuse it; let go anywhere else it is
@@ -71,6 +77,7 @@ declare function acquireVsCodeApi(): VsCodeApi;
     state: State;
     laidOut?: true;
     waitsForUser?: true;
+    finished?: true;
     subject?: string;
     line?: string;
     started?: number;
@@ -108,6 +115,10 @@ declare function acquireVsCodeApi(): VsCodeApi;
   const ADD_HINT = 'Add an action for a mission or an idea, laid out until you start it';
   const ADD_BEHIND = 'Add the next action behind this one';
   const REMOVE = 'Remove this action';
+  const CLEAR_SUBJECT = 'Clear done';
+  const CLEAR_SUBJECT_HINTS: Record<CanvasNode['kind'], string> = { mission: 'Clear everything done of this mission', idea: 'Clear everything done of this idea' };
+  const OPEN_FINISHED = 'Open finished mission';
+  const OPEN_FINISHED_HINT = 'Open the window of this finished mission';
   const START = '▶ Start flow';
   const START_HINT = 'Start this flow: every action in it not started yet starts once all it waits for is done';
   const DRAW = 'Draw a line from here to the action that is to wait for this one';
@@ -120,6 +131,40 @@ declare function acquireVsCodeApi(): VsCodeApi;
   const WAITS_FOR_USER = 'Waiting for you';
   /** The state of a waiting action that is only laid out, told apart from that of one the user has started. */
   const LAID_OUT = 'Not started';
+
+  /** What a control on a node has posted, beside the node's id. */
+  type NodeAsk = 'addBehind' | 'removeNode' | 'startFlow' | 'runAgain' | 'countAsDone' | 'copyText' | 'useAgain' | 'dismissNode' | 'clearSubject' | 'openFinished';
+
+  /** One of the choices in the row on a node's top edge. */
+  interface NodeChoice {
+    asks: NodeAsk;
+    label: string;
+    hint: string;
+  }
+
+  /** What `node` offers in the row on its top edge, by its state; nothing while it waits or runs. */
+  function choicesOf({ state, kind }: CanvasNode): NodeChoice[] {
+    switch (state) {
+      case 'stopped':
+        return [
+          { asks: 'runAgain', label: 'Run again', hint: 'Run this action again from its first line' },
+          { asks: 'countAsDone', label: 'Count as done', hint: 'Count this action as done, which lets what waits for it go on' },
+          { asks: 'removeNode', label: 'Remove', hint: 'Remove this action, what waits for it staying held until the line to it is cut' },
+        ];
+      case 'notRecorded':
+        return [
+          { asks: 'copyText', label: 'Copy', hint: 'Copy what this action did not record' },
+          { asks: 'useAgain', label: 'Use again', hint: 'Use what this action did not record for a new action in its place' },
+          { asks: 'dismissNode', label: 'Dismiss', hint: 'Dismiss this action with what it did not record' },
+        ];
+      case 'done':
+      case 'skipped':
+        return [{ asks: 'clearSubject', label: CLEAR_SUBJECT, hint: CLEAR_SUBJECT_HINTS[kind] }];
+      case 'waiting':
+      case 'running':
+        return [];
+    }
+  }
 
   const SVG = 'http://www.w3.org/2000/svg';
   /** The size every node is drawn in, in the surface's own pixels; `NODE_STEP` of `canvasChanges.ts` is to stay larger. */
@@ -235,7 +280,7 @@ declare function acquireVsCodeApi(): VsCodeApi;
   }
 
   /** A control on `node` that has `asks` posted with the node's id, by the frame's own listeners. */
-  function nodeControl(node: CanvasNode, sign: string, asks: 'addBehind' | 'removeNode' | 'startFlow', hint: string): HTMLButtonElement {
+  function nodeControl(node: CanvasNode, sign: string, asks: NodeAsk, hint: string): HTMLButtonElement {
     const drawn = element('button', sign, `canvas-control ${asks}`);
     drawn.type = 'button';
     drawn.dataset.asks = asks;
@@ -243,6 +288,18 @@ declare function acquireVsCodeApi(): VsCodeApi;
     drawn.title = hint;
     drawn.setAttribute('aria-label', `${hint}: ${node.name} of ${node.title}`);
     return drawn;
+  }
+
+  /** The row of `node`'s choices, or nothing where its state offers none. */
+  function nodeChoices(node: CanvasNode): HTMLElement[] {
+    const choices = choicesOf(node);
+    if (choices.length === 0) {
+      return [];
+    }
+    // No `div`, as the exit is none.
+    const row = element('span', undefined, 'canvas-choices');
+    row.append(...choices.map(({ asks, label, hint }) => nodeControl(node, label, asks, hint)));
+    return [row];
   }
 
   /** The exit of a node, which only the pointer uses, so that nothing but the node itself takes the focus. */
@@ -319,6 +376,8 @@ declare function acquireVsCodeApi(): VsCodeApi;
       ...(starts ? [nodeControl(node, START, 'startFlow', START_HINT)] : []),
       nodeControl(node, '+', 'addBehind', ADD_BEHIND),
       ...(node.state === 'waiting' ? [nodeControl(node, '✕', 'removeNode', REMOVE)] : []),
+      ...nodeChoices(node),
+      ...(node.finished ? [nodeControl(node, OPEN_FINISHED, 'openFinished', OPEN_FINISHED_HINT)] : []),
     );
     return drawn;
   }

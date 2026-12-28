@@ -3910,6 +3910,10 @@ export function pageShell(webview: vscode.Webview, scripts: vscode.Uri[], title:
   .canvas-control.addBehind { right: -12px; top: calc(50% + 14px); }
   .canvas-control.removeNode { right: -10px; top: -12px; }
   .canvas-control.startFlow { left: -4px; top: -16px; width: auto; padding: 0 8px; font-size: 12px; white-space: nowrap; border-radius: 11px; }
+  .canvas-choices { position: absolute; left: -4px; top: -16px; display: flex; gap: 4px; }
+  .canvas-choices .canvas-control { position: static; flex: none; width: auto; padding: 0 6px; font-size: 12px; white-space: nowrap; border-radius: 11px; }
+  .canvas-control.openFinished { left: -4px; bottom: -12px; width: auto; height: 18px; padding: 0 6px; font-size: 11px; line-height: 14px; white-space: nowrap; border-radius: 9px; }
+  .canvas-node:not(:hover):not(:focus-within):not(.selected) .clearSubject, .canvas-node:not(:hover):not(:focus-within):not(.selected) .openFinished { opacity: 0; pointer-events: none; }
   .canvas-control.cutLine { left: 0; top: 0; margin: -9px 0 0 -9px; width: 18px; height: 18px; font-size: 10px; line-height: 14px; }
   .canvas-exit { position: absolute; right: -10px; top: calc(50% - 8px); box-sizing: border-box; width: 16px; height: 16px; background: var(--vscode-editor-background); border: 2px solid var(--vscode-foreground); border-radius: 50%; cursor: crosshair; }
   .canvas-exit:hover { background: var(--vscode-foreground); }

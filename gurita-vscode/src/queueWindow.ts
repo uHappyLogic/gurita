@@ -18,22 +18,31 @@
 // the one on each node's edge the next node behind it, on the same idea or mission; what either needs is
 // asked for as `queueAdding.ts` states, before anything is changed, and the page then shows the added
 // node. One on a waiting node removes it, and one on each flow holding a node only laid out starts that
-// flow, releasing the nodes it holds by then, beside the pause, which goes on holding them. A line drawn
+// flow, releasing the nodes it holds by then, beside the pause, which goes on holding them. A stopped
+// node is run again, counted as done, or removed, the only ways what it holds goes on. The text of one not
+// recorded is copied, or used for a new action put in its place, until the user dismisses it there. A
+// node done clears what is done of its idea or mission alone. One whose mission is gone from the live read
+// and stands finished in the project's record opens that finished mission's window; the record is read
+// while the queue's window is open and holds such a node not yet found there, as its page loads and after
+// each re-read (`lookForFinishes`). A line drawn
 // on the page from one node to another has the second wait for the first, and one cut there ends that
 // wait. A change is made on the queue as it is stored by then, through `changeCanvas`, so the engine
 // hears of it; one the queue refuses, as a line that would close a circle, is told with its reason and
 // leaves the queue as it was.
 
 import * as vscode from 'vscode';
-import { CanvasChange, NewNode, addNode, clearDone, moveNode, refused, removeNode } from './canvasChanges';
+import { CanvasChange, NewNode, addNode, clearDone, countAsDone, dismissNode, moveNode, refused, removeNode, runAgain } from './canvasChanges';
 import { changeCanvas, onCanvasKept } from './canvasKeeping';
-import { addBehind, cutLine, drawLine, startFlow } from './canvasLines';
+import { addBehind, addInPlace, cutLine, drawLine, startFlow } from './canvasLines';
 import { PostedCanvas, canvasRefusalText, postedCanvas } from './canvasPosted';
-import { CanvasQueue, NodePlace, NodeSubject, storedCanvasQueue } from './canvasQueue';
-import { RunFacts, subjectName } from './canvasWords';
+import { CanvasNode, CanvasQueue, NodePlace, NodeSubject, storedCanvasQueue } from './canvasQueue';
+import { RunFacts, keptText, subjectName } from './canvasWords';
 import { heldCause } from './canvasWork';
-import { onRunningPosted, onSessionRead, onStartingSelection, pageShell, recipeFiles, startLiveRead, webviewOptions } from './pane';
+import { readFinishedMissions } from './finishedMissions';
+import { openFinishedWindow } from './finishedWindow';
+import { onRunningPosted, onSessionRead, onStartingSelection, pageShell, recipeFiles, sessionRead, sessionRoot, startLiveRead, webviewOptions } from './pane';
 import { askAction, askSubject } from './queueAdding';
+import { againRefusal } from './queueArranging';
 import { Recipe, readRecipes } from './recipes';
 import { ideaRunNote, missionTaskInFlight, runNotes } from './runs';
 
@@ -52,9 +61,9 @@ export const QUEUE_ICON = 'list-ordered';
 /** How often, in milliseconds, the runs of the running nodes are looked at afresh while the window is open. */
 export const RUN_POLL_MS = 1000;
 
-/** What the window's page posts. */
+/** What the window's page posts, one that a control on a node asks for (`NODE_ASKS`) with that node's id. */
 type QueuePageMessage = {
-  type?: 'ready' | 'setPaused' | 'clearDone' | 'addNode' | 'addBehind' | 'removeNode' | 'startFlow' | 'moveNode' | 'drawLine' | 'cutLine';
+  type?: string;
   paused?: unknown;
   id?: unknown;
   /** The ids of the two nodes a line joins, `to` waiting for `from`. */
@@ -80,6 +89,9 @@ let runTimer: ReturnType<typeof setInterval> | undefined;
 /** What the runs of the running nodes were posted as last, as text to compare. */
 let postedRuns = '';
 
+/** The missions gone from the live read that the project's record was found to hold as finished, by path. */
+const finishes = new Set<string>();
+
 /** Registers the Queue command and what has the open window drawn afresh. */
 export function registerQueueWindow(context: vscode.ExtensionContext): void {
   const redraw = (): void => postQueue(context);
@@ -87,7 +99,10 @@ export function registerQueueWindow(context: vscode.ExtensionContext): void {
     vscode.commands.registerCommand(QUEUE_COMMAND, () => openQueue(context)),
     onCanvasKept(redraw),
     onRunningPosted(redraw),
-    onSessionRead(redraw),
+    onSessionRead(() => {
+      redraw();
+      void lookForFinishes(context);
+    }),
     onStartingSelection(redraw),
     { dispose: stopWatching },
   );
@@ -114,20 +129,15 @@ export function openQueue(context: vscode.ExtensionContext): void {
       }
       if (message?.type === 'ready') {
         postQueue(context);
+        void lookForFinishes(context);
       } else if (message?.type === 'setPaused' && typeof message.paused === 'boolean') {
         void setPaused(context, message.paused);
       } else if (message?.type === 'clearDone') {
-        void change(context, 'What is done was not cleared', clearDone);
+        void change(context, NOT_CLEARED, (queue) => clearDone(queue));
       } else if (message?.type === 'addNode') {
         void addNew(context);
-      } else if (message?.type === 'addBehind' && typeof message.id === 'string') {
-        void addNext(context, message.id);
-      } else if (message?.type === 'removeNode' && typeof message.id === 'string') {
-        const { id } = message;
-        void change(context, 'The action was not removed', (queue) => removeNode(queue, id));
-      } else if (message?.type === 'startFlow' && typeof message.id === 'string') {
-        const { id } = message;
-        void change(context, 'The flow was not started', (queue) => startFlow(queue, id));
+      } else if (typeof message?.type === 'string' && Object.hasOwn(NODE_ASKS, message.type) && typeof message.id === 'string') {
+        void NODE_ASKS[message.type](context, message.id);
       } else if (message?.type === 'drawLine' && typeof message.from === 'string' && typeof message.to === 'string') {
         const { from, to } = message;
         void change(context, 'The line was not drawn', (queue) => drawLine(queue, from, to));
@@ -167,9 +177,19 @@ const ACTION_GONE = 'the action is no longer in the queue.';
 async function change(context: vscode.ExtensionContext, failed: string, changed: (queue: CanvasQueue) => CanvasChange): Promise<void> {
   const refusal = await changeCanvas(context, failed, changed);
   if (refusal !== undefined) {
-    void vscode.window.showErrorMessage(`${failed}: ${canvasRefusalText(storedCanvasQueue(context.workspaceState), refusal, ACTION_GONE)}`);
-    postQueue(context);
+    tellRefused(context, failed, canvasRefusalText(storedCanvasQueue(context.workspaceState), refusal, ACTION_GONE));
   }
+}
+
+/** Tells `why` behind `failed`, and has the window drawn from what stands. */
+function tellRefused(context: vscode.ExtensionContext, failed: string, why: string): void {
+  void vscode.window.showErrorMessage(`${failed}: ${why}`);
+  postQueue(context);
+}
+
+/** The node of the id `id` as it is stored now, or undefined where the queue does not hold it. */
+function storedNode(context: vscode.ExtensionContext, id: string): CanvasNode | undefined {
+  return storedCanvasQueue(context.workspaceState).nodes.find((node) => node.id === id);
 }
 
 /** Pauses the whole queue, or resumes it, in the stored queue. */
@@ -180,12 +200,15 @@ function setPaused(context: vscode.ExtensionContext, paused: boolean): Promise<v
 /** What is told once an action was added by itself, the one it was asked for behind being gone by then. */
 export const ADDED_ALONE = 'The action it was to follow is no longer in the queue, so the new one was added with no line leading to it.';
 
+/** The failure a clearing is told behind. */
+const NOT_CLEARED = 'What is done was not cleared';
+
 /** The failure an addition is told behind. */
 const NOT_ADDED = 'The action was not added';
 
 /** Has the page show the node of the id `id` once the queue holds it, and tells whether it does. */
 function showAdded(context: vscode.ExtensionContext, id: string): boolean {
-  const kept = storedCanvasQueue(context.workspaceState).nodes.some((node) => node.id === id);
+  const kept = storedNode(context, id) !== undefined;
   if (kept) {
     postQueue(context, id);
   }
@@ -202,14 +225,18 @@ async function addNew(context: vscode.ExtensionContext): Promise<void> {
   }
 }
 
-/** Asks for an action on the idea or mission of the node of the id `behind`, and adds its node as the next one behind that one, or by itself, which is told, where that one is gone by then. */
-async function addNext(context: vscode.ExtensionContext, behind: string): Promise<void> {
-  const ahead = storedCanvasQueue(context.workspaceState).nodes.find(({ id }) => id === behind);
+/**
+ * Asks for an action on the idea or mission of the node of the id `behind`, its text typed on from
+ * `start` where one is given, and has `add` put its node behind that one, or by itself, which is told,
+ * where that one is gone by then.
+ */
+async function addNext(context: vscode.ExtensionContext, behind: string, add = addBehind, start?: string): Promise<void> {
+  const ahead = storedNode(context, behind);
   if (ahead === undefined) {
     return change(context, NOT_ADDED, () => refused('notHeld'));
   }
   const { subject } = ahead;
-  const action = await askAction(context, { ...subject, title: subjectName(subject) });
+  const action = await askAction(context, { ...subject, title: subjectName(subject) }, start);
   if (action === undefined) {
     return;
   }
@@ -217,17 +244,72 @@ async function addNext(context: vscode.ExtensionContext, behind: string): Promis
   let joined = true;
   await change(context, NOT_ADDED, (queue) => {
     joined = queue.nodes.some(({ id }) => id === behind);
-    return addBehind(queue, added, behind);
+    return add(queue, added, behind);
   });
   if (showAdded(context, added.id) && !joined) {
     void vscode.window.showInformationMessage(ADDED_ALONE);
   }
 }
 
+/** Has the stopped node of the id `id` run again, unless the queue does not take the variant it stands in, which is told. */
+async function runNodeAgain(context: vscode.ExtensionContext, id: string): Promise<void> {
+  const failed = 'The action was not run again';
+  const node = storedNode(context, id);
+  const refusal = node?.state === 'stopped' ? againRefusal(context, node) : undefined;
+  if (refusal === undefined) {
+    await change(context, failed, (queue) => runAgain(queue, id));
+  } else {
+    tellRefused(context, failed, refusal);
+  }
+}
+
+/** Has `use` take the text the node of the id `id` did not record, or tells behind `failed` that it stands there no more. */
+async function useKeptText(context: vscode.ExtensionContext, id: string, failed: string, use: (text: string) => PromiseLike<void>): Promise<void> {
+  const node = storedNode(context, id);
+  if (node?.state === 'notRecorded') {
+    await use(keptText(node));
+  } else {
+    await change(context, failed, () => refused(node === undefined ? 'notHeld' : 'recorded'));
+  }
+}
+
+/** Clears what is done of the idea or mission the node of the id `id` belongs to by now. */
+function clearSubject(context: vscode.ExtensionContext, id: string): Promise<void> {
+  return change(context, NOT_CLEARED, (queue) => {
+    const node = queue.nodes.find((each) => each.id === id);
+    return node === undefined ? refused('notHeld') : clearDone(queue, node.subject);
+  });
+}
+
+/** Opens the window of the finished mission the node of the id `id` belongs to, under the title noted for it. */
+function openFinished(context: vscode.ExtensionContext, id: string): void {
+  const subject = storedNode(context, id)?.subject;
+  const root = sessionRoot();
+  if (subject !== undefined && root !== undefined && isFinished(subject)) {
+    openFinishedWindow(context, root, subject.path, subjectName(subject));
+  } else {
+    tellRefused(context, 'The finished mission was not opened', subject === undefined ? ACTION_GONE : 'the mission does not stand as finished any more.');
+  }
+}
+
+/** What each control on a node has done, by the type its page posts with the node's id. */
+const NODE_ASKS: Readonly<Record<string, (context: vscode.ExtensionContext, id: string) => Promise<void> | void>> = {
+  addBehind: (context, id) => addNext(context, id),
+  removeNode: (context, id) => change(context, 'The action was not removed', (queue) => removeNode(queue, id)),
+  startFlow: (context, id) => change(context, 'The flow was not started', (queue) => startFlow(queue, id)),
+  runAgain: runNodeAgain,
+  countAsDone: (context, id) => change(context, 'The action was not counted as done', (queue) => countAsDone(queue, id)),
+  copyText: (context, id) => useKeptText(context, id, 'The text was not copied', (text) => vscode.env.clipboard.writeText(text)),
+  useAgain: (context, id) => useKeptText(context, id, NOT_ADDED, (text) => addNext(context, id, addInPlace, text)),
+  dismissNode: (context, id) => change(context, 'The action was not dismissed', (queue) => dismissNode(queue, id)),
+  clearSubject,
+  openFinished,
+};
+
 /** Keeps the node of the id `id` at `place`, where it was dropped. The page shows it there already, so where it could not be kept the page is posted what stands. */
 async function placeNode(context: vscode.ExtensionContext, id: string, place: NodePlace): Promise<void> {
   await change(context, 'The action was not moved', (queue) => moveNode(queue, id, place));
-  const kept = storedCanvasQueue(context.workspaceState).nodes.find((node) => node.id === id)?.place;
+  const kept = storedNode(context, id)?.place;
   if (kept !== undefined && (kept.x !== place.x || kept.y !== place.y)) {
     postQueue(context);
   }
@@ -239,11 +321,41 @@ export function postQueue(context: vscode.ExtensionContext, show?: string): void
     return;
   }
   const queue = storedCanvasQueue(context.workspaceState);
-  const message: QueueMessage = { type: 'queue', queue: postedCanvas(queue, { recipes: readRecipesNow(context), run: runOf, held: heldCause }), ...(show === undefined ? {} : { show }) };
+  const message: QueueMessage = { type: 'queue', queue: postedCanvas(queue, { recipes: readRecipesNow(context), run: runOf, held: heldCause, finished: isFinished }), ...(show === undefined ? {} : { show }) };
   postedRuns = runsOf(queue);
   // A window closed meanwhile has no page left to answer.
   void Promise.resolve(queuePanel.webview.postMessage(message)).catch(() => undefined);
   watchRuns(context, queue);
+}
+
+/** Whether `subject` is a mission the session's live read no longer holds. */
+function isGone({ kind, path }: NodeSubject): boolean {
+  const read = sessionRead();
+  return kind === 'mission' && read.state === 'read' && !read.missions.some(({ mission }) => mission.path === path);
+}
+
+/** Whether `subject` is a mission removed by its finish, as far as the project's record was read. */
+function isFinished(subject: NodeSubject): boolean {
+  return finishes.has(subject.path) && isGone(subject);
+}
+
+/**
+ * Reads the project's record for the finishes of the nodes' missions that are gone and not known to be
+ * finished, and draws the open window afresh where it holds one; a record that cannot be read is read
+ * again after the next re-read.
+ */
+async function lookForFinishes(context: vscode.ExtensionContext): Promise<void> {
+  const root = sessionRoot();
+  const sought = new Set(storedCanvasQueue(context.workspaceState).nodes.filter(({ subject }) => isGone(subject) && !finishes.has(subject.path)).map(({ subject }) => subject.path));
+  if (queuePanel === undefined || root === undefined || sought.size === 0) {
+    return;
+  }
+  const read = await readFinishedMissions(root, context.asAbsolutePath('bundled/missions.py'));
+  const found = read.state === 'read' ? read.missions.filter(({ path }) => sought.has(path)) : [];
+  if (found.length > 0) {
+    found.forEach(({ path }) => finishes.add(path));
+    postQueue(context);
+  }
 }
 
 /** The merged recipes read afresh, undefined when they cannot be read. */

@@ -1,11 +1,5 @@
 # TASKS TODO
 
-## Canvas Choices Beyond Arranging
-
-Offer on the canvas what the lanes' buttons did beyond arranging and the canvas does not offer yet: on a stopped node Run again, Count as done, and Remove, which alone set going what it holds; on a node not recorded Copy, Use again, and Dismiss; the clearing of what is done of one idea or mission; and the opening of a finished mission's window from its nodes. The mission needs it because the canvas is the one view of the queue left, so nothing the lanes could do may go with them. It is verified by page tests of each control in the state that offers it and by the window's tests of each change, a choice no longer possible being told and changing nothing.
-
----
-
 ## Node Settings Area Beside the Canvas
 
 Open, at a click on a node, an area at the side of the canvas's page that stays open from node to node with the flow still in view and shows everything the node holds; the variant and the selected values of a waiting node are changed in it, while the typed text is only shown there, with a button that opens it in the input panel. The mission needs it because a node is edited on the canvas itself, which withdraws for the canvas the rule that the window has no details area. It is verified by page tests of the area opening, staying open, and following the node clicked, and by the window's tests of each change made from it.

@@ -4,7 +4,7 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { CanvasChange, CanvasRefusal, NODE_STEP, addNode } from '../canvasChanges';
 import { dueNodes } from '../canvasDue';
-import { addBehind, cutLine, drawLine, flowOf, startFlow } from '../canvasLines';
+import { addBehind, addInPlace, cutLine, drawLine, flowOf, startFlow } from '../canvasLines';
 import { ACTION_STATES, CanvasQueue, readCanvasQueue } from '../canvasQueue';
 import { canvasOf, node } from './shortCanvas';
 
@@ -85,6 +85,19 @@ test('a node to be added behind one that is gone is added by itself, on its own 
   const { id, run, values, subject } = node('b9');
   const queue = canvasOf('a1');
   assert.deepStrictEqual(after(queue, (each) => addBehind(each, { id, run, values, subject }, 'z9')), after(queue, (each) => addNode(each, { id, run, values, subject })));
+});
+
+test('a node added in the place of one not recorded is waited for by what comes next there on its idea or mission, past what is done since, and by nothing else', () => {
+  const { id, run, values, subject } = node('a9');
+  const added = { id, run, values, subject };
+  const queue = canvasOf('a1:notRecorded a2>a1 a3:done>a1 a4>a3 a5>a2,a4 a6 a7:running>a1 b1>a1');
+  const { nodes } = after(queue, (each) => addInPlace(each, added, 'a1'));
+  assert.deepStrictEqual(nodes.map((each) => [each.id, each.waitsFor]), [
+    ['a1', []], ['a2', ['a9']], ['a3', ['a1']], ['a4', ['a3', 'a9']], ['a5', ['a2', 'a4']], ['a6', []], ['a7', ['a1']], ['b1', ['a1']], ['a9', ['a1']],
+  ]);
+  assert.deepStrictEqual(nodes.map(({ waitsFor, ...rest }) => rest).slice(0, 8), queue.nodes.map(({ waitsFor, ...rest }) => rest));
+  assert.strictEqual(nodes[8].released, false);
+  assert.deepStrictEqual(after(queue, (each) => addInPlace(each, added, 'z9')), after(queue, (each) => addNode(each, added)), 'by itself where that one is gone');
 });
 
 test('a line is cut alone, the others to its node staying', () => {

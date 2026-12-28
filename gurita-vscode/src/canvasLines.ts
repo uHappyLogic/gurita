@@ -3,7 +3,8 @@
 // wait for the first (`drawLine`). It may join any two nodes, those of one idea or mission included,
 // and as many may lead to one node as the user draws. A line is cut again (`cutLine`), also one from a
 // node removed since, which holds its node until then. The next node behind another is added with the
-// line that joins the two (`addBehind`). Only a waiting node can still be told what it
+// line that joins the two (`addBehind`), or in the place of one not recorded, whose text it is given
+// (`addInPlace`). Only a waiting node can still be told what it
 // waits for, so a line to one that has started is neither drawn nor cut.
 //
 // Every flow only leads onward: a line that would close a circle is refused with the nodes of the
@@ -17,7 +18,9 @@
 // imports nothing from `vscode`.
 
 import { CanvasChange, NewNode, addNode, onWaiting, placeAfter, refused, replaced } from './canvasChanges';
+import { subjectKey } from './canvasDue';
 import { CanvasNode, CanvasQueue } from './canvasQueue';
+import { behindThese } from './canvasUpkeep';
 
 /**
  * The shortest way against the lines of `queue` from `from` to the node of the id `to`, both included,
@@ -73,6 +76,26 @@ export function addBehind(queue: CanvasQueue, added: NewNode, behind: string): C
   }
   const changed = addNode(queue, { ...added, subject: ahead.subject }, placeAfter(queue, ahead.place));
   return 'refusal' in changed ? changed : drawLine(changed.queue, behind, added.id);
+}
+
+/**
+ * Adds `added` as `addBehind` does behind the node not recorded of the id `behind`, and in its place
+ * for what still waits there: the waiting nodes of the same idea or mission that come next behind that
+ * one, also past others done since, wait for the new one, a line straight from that one leading through
+ * it. The new node waits for that one alone, which none of these leads to, so no circle closes.
+ */
+export function addInPlace(queue: CanvasQueue, added: NewNode, behind: string): CanvasChange {
+  const changed = addBehind(queue, added, behind);
+  const ahead = queue.nodes.find(({ id }) => id === behind);
+  if ('refusal' in changed || ahead === undefined) {
+    return changed;
+  }
+  const waiting = queue.nodes.filter((node) => {
+    return node.state === 'waiting' && subjectKey(node.subject) === subjectKey(ahead.subject) && behindThese(queue, node.waitsFor).has(ahead);
+  });
+  const next = new Set(waiting.filter((node) => !waiting.some((other) => behindThese(queue, node.waitsFor).has(other))).map(({ id }) => id));
+  const through = (node: CanvasNode): CanvasNode => (next.has(node.id) ? { ...node, waitsFor: [...node.waitsFor.filter((id) => id !== behind), added.id] } : node);
+  return { queue: { ...changed.queue, nodes: changed.queue.nodes.map(through) } };
 }
 
 /**
