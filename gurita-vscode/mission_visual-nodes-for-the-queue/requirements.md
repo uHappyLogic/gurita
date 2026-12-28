@@ -100,5 +100,9 @@ Every flow only leads onward. No line may lead back and no node repeats itself: 
 
 The queue goes on skipping by itself as today: when a round of Approve picks and review again ends as done and leaves no open question, the rounds joined directly behind it are skipped, up to the first other node. A branch the user set behind a round ends that group just as a different action does, so from there on the branch alone decides, and a round on either of its ways is not skipped by this rule. The rule is not a setting and cannot be turned off.
 
+### When nodes start
+
+Nodes start only once the user has started them. Each flow, meaning all nodes joined by lines, is started by itself, and the start releases the nodes it holds at that moment. The release is kept on each node: a node added to the flow later is laid out only, until the user starts the flow again, while the released ones go on, whatever lines are drawn, joined, or cut meanwhile. An action clicked on a mission's or an idea's page counts as released. The pause of the whole queue stays.
+
 ## Out of Scope
 

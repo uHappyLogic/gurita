@@ -1,50 +1,4 @@
 <open-questions>
-  <open-question id="When nodes start">
-    <question>Today the queue runs by default: an action added with nothing to wait for starts at once, and beside the pause of the whole queue there is no state in which actions are laid out but not yet running. On a canvas that would start a node before the user has drawn the line it is to wait for. Do nodes go on starting as soon as nothing holds them, also while a flow is still being drawn or changed, or only once the user starts them, and is that start then given for the whole canvas or for each flow by itself?</question>
-    <applied-principle>Hold it by construction</applied-principle>
-    <applied-principle>Guard weight follows what binds</applied-principle>
-    <recommendation option="Flow started, additions held">A start sets off agent runs that cost and commit, and with the release kept on each node none can begin before the user has said so, in a new flow or a running one, whatever lines are drawn, joined, or cut meanwhile.</recommendation>
-    <alternative id="Flow started, additions held">
-      Each flow, meaning all nodes joined by lines, is started by itself, and the start releases the nodes it holds at that moment. A node added to it later is laid out only, until the user starts the flow again, while the released ones go on. An action clicked on a mission&apos;s or an idea&apos;s page counts as released. The pause of the whole queue stays.
-      <advantage>No node starts before the user has said so, neither in a new flow nor in a running one, and other flows are never touched. Because the release belongs to each node, joining or cutting flows sets nothing going by itself.</advantage>
-      <drawback>One flow can hold released and unreleased nodes side by side, which the canvas has to show clearly. A running flow comes to a halt at an added node the user forgot to start, with nothing having failed.</drawback>
-    </alternative>
-    <alternative id="Start at once, pause for all">
-      Nothing changes from today. A node starts as soon as nothing holds it, also while a flow is being drawn or changed. The one pause of the whole queue stays the only way to lay nodes out without running them: the user pauses, draws, and resumes.
-      <advantage>It needs no new state and no new control. The queue&apos;s rule for what is due, its kept form, and its going on after a restart all stay as they are, and work the user adds never sits idle because a start was forgotten.</advantage>
-      <drawback>The first node of every flow starts the moment it is placed, unless the user thought of pausing first, and a node that has started cannot be changed any more. The pause that prevents this also holds back every other mission&apos;s work for as long as the drawing takes.</drawback>
-    </alternative>
-    <alternative id="Start at once, pause per flow">
-      A node starts as soon as nothing holds it, also while a flow is being drawn. Beside the pause of the whole queue, each flow, meaning all nodes joined by lines, can be paused and resumed by itself.
-      <advantage>A flow already on the canvas can be held and rearranged while the work of all other missions goes on, and nothing ever has to be started by hand.</advantage>
-      <drawback>It does not help with a new flow: its first node has started before there is a flow to pause, so that case still needs the pause of the whole queue. It also adds a second pause whose effect the user has to tell from the first.</drawback>
-    </alternative>
-    <alternative id="Start after a settling time">
-      Nodes still start by themselves, but a node nothing holds waits a short, fixed time after the last change to its flow. The node shows that it is about to start, and every further change to the flow begins the time anew. The pause of the whole queue stays.
-      <advantage>The user gets time to draw the line a new node is to wait for, with no button to learn and no start to forget.</advantage>
-      <drawback>No length of time is right: a short one runs out while the user is thinking or typing a node&apos;s text, and a long one delays every start. A real agent run, with its cost and its commits, then begins because the user hesitated.</drawback>
-    </alternative>
-    <alternative id="Canvas switched on">
-      The canvas has one switch for all of it, and it stands at off until the user starts it. While it is on, every node starts as soon as nothing holds it, those added or changed later included. Switching it off lets going runs end and starts nothing new. It is today&apos;s pause, with a new canvas beginning paused.
-      <advantage>The user&apos;s first flow can be drawn in peace and set going with one plain Start button, at almost no change to the queue, which already keeps one such state and obeys it.</advantage>
-      <drawback>It protects only while the switch is off. Once one flow runs, the next one drawn beside it starts its first node at once, or the user has to stop everything to draw it.</drawback>
-    </alternative>
-    <alternative id="Canvas start for what stands">
-      Nothing starts until the user presses the one Start of the canvas, which releases every node standing on it at that moment. Nodes added later are laid out only and wait for the next press, while the released ones go on starting as their waits end. An action clicked on a mission&apos;s or an idea&apos;s page counts as released. The pause of the whole queue stays.
-      <advantage>No node ever starts while it is being drawn, also beside running work, and there is a single button to learn.</advantage>
-      <drawback>The press releases everything laid out, so a half-drawn flow starts together with the finished one the user meant. Each node also needs a kept mark for being released, shown on the canvas, and work added to a running flow stays idle until Start is pressed again.</drawback>
-    </alternative>
-    <alternative id="Flow started once">
-      Each flow, meaning all nodes joined by lines, is laid out without running until the user starts it by itself. From then on it is live: its nodes start as soon as nothing holds them, and a node or line added to it takes effect at once. An action clicked on a mission&apos;s or an idea&apos;s page counts as started. The pause of the whole queue stays.
-      <advantage>A flow can be drawn at leisure while others run, and is then set going as one thing, the way a user of node-based tools expects. A running flow can still be extended with nothing more to press.</advantage>
-      <drawback>What one flow is changes with every line: joining a started flow to one still being drawn, or cutting one in two, needs a rule for whether the result runs. In a started flow, a node added with no line yet to hold it can still start too early.</drawback>
-    </alternative>
-    <alternative id="Idea or mission started">
-      The start is given for each idea or mission, not for the canvas or for what lines join. All nodes of one idea or mission are laid out without running until the user starts that idea or mission; from then on its nodes, later ones included, start as soon as nothing holds them. A node waiting for one of another mission also waits until that one is started and done. An action clicked on a mission&apos;s or an idea&apos;s page counts as started. The pause of the whole queue stays.
-      <advantage>What a start covers never changes with the lines drawn, and it fits the queue as it is kept, which already holds one row for each idea or mission and runs its actions one after another.</advantage>
-      <drawback>A drawing that spans several missions needs one start for each, and one left out quietly holds the others that wait for it. A node added to a started mission can still start before its line is drawn. It is clear to the user only if the canvas shows which nodes belong to the same idea or mission.</drawback>
-    </alternative>
-  </open-question>
   <open-question id="Where node settings open">
     <question>A click on a node is to open its settings, while a rule in force says the queue&apos;s window has no details area, and what a change needs is asked for today in a QuickPick or the input panel. Where do a node&apos;s settings open: in an area of the canvas&apos;s own page, or in the QuickPick and the input panel as today?</question>
     <applied-principle>Goal&apos;s wording is the bar</applied-principle>
@@ -330,7 +284,6 @@
   <open-question id="Add a series afterwards">
     <question>Add a series gives several ideas and missions, in an order the user names, the fixed normal flow and makes each wait for the Finish mission of the one before it; its flow can be neither changed nor saved. Once flows can be saved and put on any idea or mission, what becomes of Add a series: does it stay as it is with its fixed flow, does it take a saved flow of the user&apos;s choice, or does it go?</question>
     <applied-principle>Superseded form goes whole</applied-principle>
-    <depends-on question="When nodes start" option="Flow started, additions held"/>
     <recommendation option="Remove Add a series">Saved flows take the place of the fixed flow, so the canvas itself stays the one way to carry several missions through, a saved flow put on each and a line drawn from one to the next, with one control fewer to understand and no second notion of a flow to keep.</recommendation>
     <alternative id="Remove Add a series">
       Add a series goes, with its button, its pick lists, and its fixed flow. To carry several ideas and missions through one after another, the user puts a saved flow on each and draws a line from the end of one to the start of the next.
@@ -366,7 +319,6 @@
   <open-question id="Saving a flow">
     <question>A flow is to be saved once and used again on any idea or mission. From what does the user save one: from nodes that already stand on the canvas for some idea or mission, or by drawing it in a place of its own where its nodes belong to no idea or mission yet?</question>
     <applied-principle>Build on what stands</applied-principle>
-    <depends-on question="When nodes start" option="Flow started, additions held"/>
     <recommendation option="From nodes on the canvas">There is one surface and one way of drawing to learn, every node stays in the row of one idea or mission as the queue keeps it today, and what is saved can be a flow already proved on real work.</recommendation>
     <alternative id="From nodes on the canvas">
       A flow is saved only from nodes that already stand on the queue&apos;s canvas for some idea or mission. The user marks them, all that stand there for it or only some, whatever state they are in, and saves them under a name; the saved flow takes the actions and lines without the idea or mission. There is no other place to draw one, and every node on the canvas belongs to an idea or mission. A saved flow is changed by altering such nodes and saving them again under the same name.
@@ -392,7 +344,6 @@
   <open-question id="Subjects of a saved flow">
     <question>On the canvas a node of one idea or mission can wait for nodes of others. Does a saved flow always hold the actions of a single idea or mission, which it is given when it is used, or can it hold the nodes of several, each given an idea or mission of its own then?</question>
     <applied-principle>Goal&apos;s wording is the bar</applied-principle>
-    <depends-on question="When nodes start" option="Flow started, additions held"/>
     <recommendation option="One subject, own lines only">The goal names a flow dropped on any idea and used again on any mission, which is one idea or mission asked for at each use and nothing more to learn, and a line between two missions is drawn on the canvas like any other.</recommendation>
     <alternative id="One subject, own lines only">
       A saved flow holds the nodes of one idea or mission and only the lines between them. It is given that one idea or mission when it is used, and an idea&apos;s flow goes on over the mission its promotion makes, as a row does today. A line to a node of another idea or mission is no part of the flow: it is left out when the flow is saved, and the user draws it by hand on the canvas once the flow has been put there.
@@ -450,7 +401,6 @@
     <question>Add a series today adds the fixed flow to a mission only from its present step on and leaves out what its row already holds. When a saved flow is put on an idea or a mission that already stands past some of the flow&apos;s steps, or already has some of its actions on the canvas, are all the flow&apos;s nodes added as saved, or only those still to do?</question>
     <applied-principle>Standing rule holds whole</applied-principle>
     <applied-principle>One rule for every member</applied-principle>
-    <depends-on question="When nodes start" option="Flow started, additions held"/>
     <recommendation option="All nodes as saved">The rule stands that the extension makes no forecast of where a mission will lead and leaves nothing out for not fitting the step, so every flow, own recipes and branches included, appears as it was saved, and the user removes the nodes not wanted.</recommendation>
     <alternative id="All nodes as saved">
       Every node of the flow is added, waiting, exactly as the flow was saved, whatever step the idea or mission stands at and whatever the canvas already holds for it. The user removes the nodes not wanted.
