@@ -3892,21 +3892,26 @@ export function pageShell(webview: vscode.Webview, scripts: vscode.Uri[], title:
   .queue-empty { margin: 1em; color: var(--vscode-descriptionForeground); }
   .canvas { position: relative; flex: 1 1 0; min-height: 0; overflow: clip; touch-action: none; user-select: none; cursor: grab; }
   .canvas.panning, .canvas.dragging { cursor: grabbing; }
+  .canvas.drawing { cursor: crosshair; }
   .canvas-surface { position: absolute; left: 0; top: 0; width: 0; height: 0; transform-origin: 0 0; }
   .canvas-lines { position: absolute; left: 0; top: 0; width: 1px; height: 1px; overflow: visible; pointer-events: none; }
-  .canvas-line { fill: none; stroke: var(--vscode-descriptionForeground); stroke-width: 2px; }
+  .canvas-line, .canvas-drawn-line { fill: none; stroke: var(--vscode-descriptionForeground); stroke-width: 2px; }
   .canvas-line.running { stroke: var(--vscode-focusBorder); }
   .canvas-line.done { stroke: var(--vscode-testing-iconPassed, var(--vscode-charts-green)); }
   .canvas-line.stopped { stroke: var(--vscode-editorWarning-foreground); }
   .canvas-line.passedOver { stroke-dasharray: 6 4; }
   .canvas-line.gone { stroke: var(--vscode-editorWarning-foreground); stroke-dasharray: 6 4; }
+  .canvas-line.to-cut { stroke-width: 4px; }
   .canvas-node { position: absolute; left: 0; top: 0; box-sizing: border-box; padding: 5px 10px; font-size: 13px; line-height: 20px; background: var(--vscode-editor-background); border: 1px solid var(--vscode-descriptionForeground); border-left-width: 4px; border-radius: 4px; }
   .canvas-node > div { height: 20px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .canvas-control { position: absolute; box-sizing: border-box; width: 22px; height: 22px; padding: 0; font-size: 14px; line-height: 18px; text-align: center; color: var(--vscode-button-secondaryForeground); background: var(--vscode-button-secondaryBackground); border: 1px solid var(--vscode-contrastBorder, var(--vscode-foreground)); border-radius: 50%; cursor: pointer; }
   .canvas-control:hover { background: var(--vscode-button-secondaryHoverBackground); }
   .canvas-control:focus-visible { outline: 2px solid var(--vscode-focusBorder); outline-offset: 1px; }
-  .canvas-control.addBehind { right: -12px; top: calc(50% - 11px); }
+  .canvas-control.addBehind { right: -12px; top: calc(50% + 14px); }
   .canvas-control.removeNode { right: -10px; top: -12px; }
+  .canvas-control.cutLine { left: 0; top: 0; margin: -9px 0 0 -9px; width: 18px; height: 18px; font-size: 10px; line-height: 14px; }
+  .canvas-exit { position: absolute; right: -10px; top: calc(50% - 8px); box-sizing: border-box; width: 16px; height: 16px; background: var(--vscode-editor-background); border: 2px solid var(--vscode-foreground); border-radius: 50%; cursor: crosshair; }
+  .canvas-exit:hover { background: var(--vscode-foreground); }
   .canvas-node-title, .canvas-node-subject, .canvas-node-line { color: var(--vscode-descriptionForeground); }
   .canvas-node-name { font-weight: 600; }
   .canvas-node-clock { font-variant-numeric: tabular-nums; }
@@ -3921,9 +3926,11 @@ export function pageShell(webview: vscode.Webview, scripts: vscode.Uri[], title:
   .canvas-node.notRecorded { border-style: dashed; border-color: var(--vscode-editorWarning-foreground); }
   .canvas-node.notRecorded .canvas-node-state { color: var(--vscode-editorWarning-foreground); font-weight: 600; }
   .canvas-node.selected { outline: 1px solid var(--vscode-foreground); outline-offset: 3px; }
+  .canvas-node.target { outline: 2px dashed var(--vscode-foreground); outline-offset: 3px; }
   .canvas.dragging .canvas-node.selected { z-index: 1; }
   .canvas-node:focus-visible { outline: 2px solid var(--vscode-focusBorder); outline-offset: 3px; }
-  .canvas-node.dimmed, .canvas-line.dimmed { opacity: 0.3; }
+  .canvas-node.dimmed, .canvas-line.dimmed, .canvas-control.dimmed { opacity: 0.3; }
+  .canvas-line.dimmed.to-cut, .canvas-control.cutLine:hover { opacity: 1; }
   button.link { background: none; border: none; padding: 0; color: var(--vscode-textLink-foreground); cursor: pointer; font: inherit; text-decoration: underline; }
 </style>
 </head>

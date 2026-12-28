@@ -342,6 +342,60 @@ test('a drop that cannot be kept is told, the page drawn from what stands, and o
   assert.deepStrictEqual(model.storedCanvasQueue(context.workspaceState), before);
 });
 
+test('lines drawn on the page have a node wait for as many others as lead to it, also from the end of one mission to the start of the next, and one cut ends its wait alone', async () => {
+  const [panel] = panels;
+  const node = (id: string, path: string, changes: object = {}) =>
+    ({ id, subject: { kind: 'mission', path, title: path }, state: 'waiting', run: { kind: 'autoAssign' }, values: {}, waitsFor: [], place: { x: 0, y: 0 }, released: false, ...changes }) as import('../canvasQueue').CanvasNode;
+  const queue = { paused: true, nodes: [node('m1', ALPHA), node('m2', ALPHA, { released: true }), node('n1', 'mission_beta/'), node('n2', 'mission_beta/', { waitsFor: ['gone'] })] };
+  stored.set(model.CANVAS_QUEUE_KEY, queue);
+  const waits = () => model.storedCanvasQueue(context.workspaceState).nodes.map(({ waitsFor }) => waitsFor);
+  errors.length = 0;
+  for (const [from, to] of [['m1', 'm2'], ['m2', 'n1'], ['m1', 'n1'], ['n1', 'n2']]) {
+    panel.receive?.({ type: 'drawLine', from, to });
+    await until(() => last(panel).lines.some((line) => line.from === from && line.to === to), 'the line is posted');
+  }
+  assert.deepStrictEqual(waits(), [[], ['m1'], ['m2', 'm1'], ['gone', 'n1']]);
+  for (const [from, to] of [['m1', 'n1'], ['gone', 'n2']]) {
+    panel.receive?.({ type: 'cutLine', from, to });
+    await until(() => !last(panel).lines.some((line) => line.from === from && line.to === to), 'the cut is posted');
+  }
+  assert.deepStrictEqual(waits(), [[], ['m1'], ['m2'], ['n1']]);
+  const kept = model.storedCanvasQueue(context.workspaceState);
+  assert.deepStrictEqual(kept.nodes.map(({ waitsFor, ...rest }) => rest), queue.nodes.map(({ waitsFor, ...rest }) => rest), 'nothing else of a node changes, its release included');
+  assert.deepStrictEqual(errors, []);
+});
+
+test('a line that would close a circle is refused with its nodes named, as is any other the queue does not take, and the canvas stays as it was', async () => {
+  const [panel] = panels;
+  const before = model.storedCanvasQueue(context.workspaceState);
+  const told = async (message: object, text: string) => {
+    errors.length = 0;
+    const posts = panel.posted.length;
+    panel.receive?.(message);
+    await until(() => errors.length > 0 && panel.posted.length > posts, 'the refusal is told and the page drawn from what stands');
+    assert.deepStrictEqual(errors, [text]);
+    assert.deepStrictEqual(model.storedCanvasQueue(context.workspaceState), before);
+    assert.deepStrictEqual(last(panel).lines.map(({ from, to }) => [from, to]), [['m1', 'm2'], ['m2', 'n1'], ['n1', 'n2']]);
+  };
+  const [first, second, third] = ['Auto-assign (number 1 added) of mission_alpha/', 'Auto-assign (number 2 added) of mission_alpha/', 'Auto-assign (number 1 added) of mission_beta/'];
+  await told({ type: 'drawLine', from: 'n1', to: 'm1' }, `The line was not drawn: the line would lead back. ${third} waits for ${second}, ${second} for ${first}, and ${first} would wait for ${third}.`);
+  await told({ type: 'drawLine', from: 'm1', to: 'm2' }, 'The line was not drawn: the line stands already.');
+  await told({ type: 'drawLine', from: 'm1', to: 'z9' }, 'The line was not drawn: the action is no longer in the queue.');
+  await told({ type: 'cutLine', from: 'm1', to: 'n1' }, 'The line was not cut: the line does not stand any more.');
+  failing = true;
+  errors.length = 0;
+  panel.receive?.({ type: 'cutLine', from: 'm1', to: 'm2' });
+  await until(() => errors.length > 0, 'the failure is told');
+  failing = false;
+  assert.deepStrictEqual(errors, ['The line was not cut: the disk is full']);
+  assert.deepStrictEqual(model.storedCanvasQueue(context.workspaceState), before);
+  const posts = panel.posted.length;
+  for (const wrong of [{ type: 'drawLine', from: 'm1' }, { type: 'cutLine', from: 7, to: 'm2' }]) {
+    panel.receive?.(wrong);
+  }
+  assert.strictEqual(panel.posted.length, posts);
+});
+
 test('a closed window is posted nothing, and the command opens it afresh', () => {
   const [panel] = panels;
   panel.close?.();

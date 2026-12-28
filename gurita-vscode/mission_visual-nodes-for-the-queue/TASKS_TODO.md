@@ -1,11 +1,5 @@
 # TASKS TODO
 
-## Drawing and Cutting Lines by Pointer
-
-Let the user set a wait by drawing a line with the pointer from a node's single plain exit to another node, any two nodes being joined so and a node waiting for as many others as lines lead to it, and cut a line again on the canvas; a line that would close a circle is refused as it is drawn, with the nodes of the circle named, and the canvas stays as it was. The mission needs it because connecting nodes by drawing lines is how the user sets what runs after what, also from the end of one mission's flow to the start of the next, which takes the place of a series. It is verified by page tests that draw, refuse, and cut a line and by the window's tests of the waits kept.
-
----
-
 ## Starting a Flow on the Canvas
 
 Give each flow on the canvas, meaning all nodes joined by lines, a control that starts it by itself and releases the nodes it holds at that moment, and show a node that is only laid out apart from a released one; a node added to a started flow stays laid out until the user starts the flow again, and the pause of the whole queue stays beside it. The mission needs it because the queue no longer starts at once whatever is added: nodes start only once the user has started them. It is verified by page tests of the control and the two looks and by the window's and the engine's tests that nothing laid out starts before its flow is started.

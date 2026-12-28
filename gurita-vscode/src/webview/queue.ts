@@ -9,6 +9,12 @@
 // for what a new node needs; the canvas posted once one was added names it, and the page selects it,
 // gives it the focus, and pans it into the frame.
 //
+// Where the lines leave a node, at the middle of its right edge, stands its exit. A press on it that moves
+// draws a line from there to the pointer, and let go on another node it is posted with the ids of both,
+// for the extension to have the second wait for the first or to refuse it; let go anywhere else it is
+// nothing. A line to a waiting node has a `✕` at its middle that cuts it. The page draws or takes away no
+// line of its own: the next canvas posted tells which ones stand.
+//
 // The canvas is one surface under a frame that cuts it off. Each node is an element placed on the
 // surface by a transform of its own, and the lines are paths in one SVG layer lying on the same surface,
 // so the one transform of the surface pans and zooms all of them as a whole. Dragging the empty canvas
@@ -78,6 +84,9 @@ declare function acquireVsCodeApi(): VsCodeApi;
     lines: Line[];
   }
 
+  /** What a control on a node or on a line has posted. */
+  type Asked = { type: string; id: string } | { type: string; from: string; to: string };
+
   const READING_LINE = 'Reading the queue…';
   const EMPTY_LINE = 'Nothing is queued.';
   const PAUSE = 'Pause queue';
@@ -86,6 +95,8 @@ declare function acquireVsCodeApi(): VsCodeApi;
   const ADD_HINT = 'Add an action for a mission or an idea, laid out until you start it';
   const ADD_BEHIND = 'Add the next action behind this one';
   const REMOVE = 'Remove this action';
+  const DRAW = 'Draw a line from here to the action that is to wait for this one';
+  const CUT = 'Cut this line';
   const CLEAR_DONE = 'Clear everything done';
   const RUNS_LINE = 'The queue is running: each action of a started flow starts once all it waits for is done.';
   const PAUSED_LINE = 'The queue is paused: runs already going go on to their end, and nothing new starts.';
@@ -117,18 +128,26 @@ declare function acquireVsCodeApi(): VsCodeApi;
   /** Whether the nodes standing were brought into the frame once. */
   let framed = false;
   /**
-   * The press panning the canvas or dragging a node: its pointer, where that one was last, whether it
-   * moved anything yet, and, on a node, that one's id with the point of it, from its corner, it was taken
-   * at, and what the node's control pressed asks for.
+   * The press panning the canvas, dragging a node, or drawing a line: its pointer, where that one was
+   * last, whether it moved anything yet, what the control pressed asks for, and, on a node, that one's id
+   * with the point of it, from its corner, it was taken at, and whether it was taken at its exit, from
+   * which a line is drawn.
    */
-  let press: { pointer: number; x: number; y: number; moved: boolean; node?: { id: string; at: Place; asks?: string } } | undefined;
+  let press: { pointer: number; x: number; y: number; moved: boolean; asks?: Asked; node?: { id: string; at: Place; draws: boolean } } | undefined;
   /** The canvas as drawn last, with what was drawn for each of its nodes and lines. */
   let canvas: Canvas | undefined;
   let nodes = new Map<string, { node: CanvasNode; drawn: HTMLElement }>();
-  let lines: { line: Line; drawn: SVGPathElement }[] = [];
+  let lines: { line: Line; drawn: SVGPathElement; cut?: HTMLElement }[] = [];
+  /** The layer the lines are drawn in, made anew with each redraw. */
+  let layer: SVGSVGElement | undefined;
+  /** The path of the line being drawn, which stands in the lines' layer only meanwhile. */
+  const drawnLine = document.createElementNS(SVG, 'path');
+  drawnLine.setAttribute('class', 'canvas-drawn-line');
   /** The ids of the node pointed at and of the one selected. */
   let pointed: string | undefined;
   let selected: string | undefined;
+  /** The `data-focus` of the control pointed at that cuts a line. */
+  let pointedCut: string | undefined;
   /** Set while the canvas is drawn anew, when the focus is only given back. */
   let drawing = false;
   /** The clocks the page as drawn holds, each with the moment it counts from. */
@@ -209,7 +228,32 @@ declare function acquireVsCodeApi(): VsCodeApi;
     return drawn;
   }
 
-  /** One node, its five lines standing whether or not it has something for each, with its controls after them. */
+  /** The exit of a node, which only the pointer uses, so that nothing but the node itself takes the focus. */
+  function nodeExit(): HTMLElement {
+    // No `div`, which the stylesheet takes for one of the node's five lines.
+    const drawn = element('span', undefined, 'canvas-exit');
+    drawn.dataset.exit = '';
+    drawn.title = DRAW;
+    drawn.setAttribute('aria-hidden', 'true');
+    return drawn;
+  }
+
+  /** The control cutting `line`, for the pointer alone, so that no line is a stop on the keyboard's way from node to node. */
+  function cutControl({ from, to }: Line): HTMLButtonElement {
+    const drawn = element('button', '✕', 'canvas-control cutLine');
+    drawn.type = 'button';
+    drawn.dataset.asks = 'cutLine';
+    drawn.dataset.from = from;
+    drawn.dataset.to = to;
+    drawn.dataset.focus = `cutLine-${from}-${to}`;
+    drawn.title = CUT;
+    drawn.setAttribute('tabindex', '-1');
+    const [first, second] = [from, to].map((id) => nodes.get(id)?.node);
+    drawn.setAttribute('aria-label', `${CUT}: ${first === undefined ? 'a removed action' : `${first.name} of ${first.title}`} to ${second?.name} of ${second?.title}`);
+    return drawn;
+  }
+
+  /** One node, its five lines standing whether or not it has something for each, with its exit and its controls after them. */
   function drawNode(node: CanvasNode): HTMLElement {
     const state = node.waitsForUser ? WAITS_FOR_USER : STATE_WORDS[node.state];
     const drawn = element('div', undefined, node.waitsForUser ? `canvas-node ${node.state} waits-for-user` : `canvas-node ${node.state}`);
@@ -238,6 +282,7 @@ declare function acquireVsCodeApi(): VsCodeApi;
       element('div', state, 'canvas-node-state'),
       element('div', node.subject ?? '', 'canvas-node-subject'),
       line,
+      nodeExit(),
       nodeControl(node, '+', 'addBehind', ADD_BEHIND),
       ...(node.state === 'waiting' ? [nodeControl(node, '✕', 'removeNode', REMOVE)] : []),
     );
@@ -262,12 +307,23 @@ declare function acquireVsCodeApi(): VsCodeApi;
     return to === undefined ? undefined : way(nodes.get(line.from)?.node.place, to);
   }
 
-  /** The layer holding every line whose node stands, one path each. */
+  /** Has the control cutting a line, where it has one, stand at the line's middle. */
+  function putCut({ line, cut }: { line: Line; cut?: HTMLElement }): void {
+    const to = nodes.get(line.to)?.node.place;
+    if (cut !== undefined && to !== undefined) {
+      const from = nodes.get(line.from)?.node.place;
+      // The bend is the same at both ends, so the middle of the line is that of its ends.
+      const x = from === undefined ? to.x - STUB / 2 : (from.x + NODE.width + to.x) / 2;
+      cut.style.transform = placedAt({ x, y: ((from ?? to).y + to.y + NODE.height) / 2 });
+    }
+  }
+
+  /** The layer holding every line whose node stands, one path each, each to a waiting node getting the control that cuts it. */
   function drawLines(posted: readonly Line[]): SVGSVGElement {
-    const layer = document.createElementNS(SVG, 'svg');
-    layer.setAttribute('class', 'canvas-lines');
+    const made = document.createElementNS(SVG, 'svg');
+    made.setAttribute('class', 'canvas-lines');
     // Each node says in its hover text what it waits for.
-    layer.setAttribute('aria-hidden', 'true');
+    made.setAttribute('aria-hidden', 'true');
     lines = posted.flatMap((line) => {
       const d = wayOf(line);
       if (d === undefined) {
@@ -276,10 +332,12 @@ declare function acquireVsCodeApi(): VsCodeApi;
       const drawn = document.createElementNS(SVG, 'path');
       drawn.setAttribute('class', `canvas-line ${line.progress}`);
       drawn.setAttribute('d', d);
-      return [{ line, drawn }];
+      const cut = nodes.get(line.to)?.node.state === 'waiting' ? cutControl(line) : undefined;
+      putCut({ line, cut });
+      return [{ line, drawn, cut }];
     });
-    layer.append(...lines.map(({ drawn }) => drawn));
-    return layer;
+    made.append(...lines.map(({ drawn }) => drawn));
+    return made;
   }
 
   /** Has the surface stand where the pan and the zoom put it. */
@@ -301,24 +359,59 @@ declare function acquireVsCodeApi(): VsCodeApi;
     }
     held.node = { ...held.node, place };
     held.drawn.style.transform = placedAt(place);
-    for (const { line, drawn } of lines) {
-      if (line.from === id || line.to === id) {
-        drawn.setAttribute('d', wayOf(line) ?? '');
+    for (const each of lines) {
+      if (each.line.from === id || each.line.to === id) {
+        each.drawn.setAttribute('d', wayOf(each.line) ?? '');
+        putCut(each);
       }
     }
   }
 
-  /** Has the node being dragged, where one is, stand under the pointer by the point it was taken at. */
-  function followPointer(): void {
-    if (press?.node !== undefined && press.moved) {
-      const { x, y } = onSurface(press.x, press.y);
-      putNode(press.node.id, { x: x - press.node.at.x, y: y - press.node.at.y });
-    }
+  /** The node a line being drawn leads from, undefined while none is drawn or once that node is gone. */
+  function drawnFrom(): CanvasNode | undefined {
+    return press?.node?.draws && press.moved ? nodes.get(press.node.id)?.node : undefined;
   }
 
-  /** Marks the selected node, and dims all but the nodes of the idea or mission of the one pointed at, or else selected, with the lines between them. */
+  /**
+   * The node under the pointer that a line being drawn would lead to, the topmost where several lie there,
+   * undefined over the empty canvas and over the node it leads from. It is told by the places alone, since
+   * the frame has captured the pointer and is all the browser names.
+   */
+  function drawnTo(): CanvasNode | undefined {
+    const from = drawnFrom();
+    if (press === undefined || from === undefined) {
+      return undefined;
+    }
+    const at = onSurface(press.x, press.y);
+    const under = [...nodes.values()].filter(({ node: { place } }) => at.x >= place.x && at.x <= place.x + NODE.width && at.y >= place.y && at.y <= place.y + NODE.height);
+    const top = under[under.length - 1]?.node;
+    return top?.id === from.id ? undefined : top;
+  }
+
+  /** Has the node being dragged stand under the pointer by the point it was taken at, or the line being drawn reach to the pointer, where there is either. */
+  function followPointer(): void {
+    if (press?.node === undefined || !press.moved) {
+      return;
+    }
+    const { x, y } = onSurface(press.x, press.y);
+    if (!press.node.draws) {
+      putNode(press.node.id, { x: x - press.node.at.x, y: y - press.node.at.y });
+      return;
+    }
+    const from = drawnFrom();
+    drawnLine.setAttribute('d', from === undefined ? '' : way(from.place, { x, y: y - NODE.height / 2 }));
+    showBroughtOut();
+  }
+
+  /**
+   * Marks the selected node, the waiting one a line being drawn would lead to, and the line whose control
+   * is pointed at, and dims all but the nodes of the idea or mission of the one pointed at, or else
+   * selected, with the lines between them; while a line is drawn nothing is dimmed, since it may lead to
+   * any node.
+   */
   function showBroughtOut(): void {
-    const of = nodes.get(pointed ?? '') ?? nodes.get(selected ?? '');
+    const of = drawnFrom() === undefined ? nodes.get(pointed ?? '') ?? nodes.get(selected ?? '') : undefined;
+    const target = drawnTo();
     const belongs = (id: string): boolean => {
       const node = nodes.get(id)?.node;
       return of === undefined || (node?.kind === of.node.kind && node.path === of.node.path);
@@ -326,14 +419,18 @@ declare function acquireVsCodeApi(): VsCodeApi;
     for (const [id, { drawn }] of nodes) {
       drawn.classList.toggle('dimmed', !belongs(id));
       drawn.classList.toggle('selected', id === selected);
+      drawn.classList.toggle('target', id === target?.id && target.state === 'waiting');
     }
-    for (const { line, drawn } of lines) {
-      drawn.classList.toggle('dimmed', !belongs(line.to) || (line.progress !== 'gone' && !belongs(line.from)));
+    for (const { line, drawn, cut } of lines) {
+      const dim = !belongs(line.to) || (line.progress !== 'gone' && !belongs(line.from));
+      drawn.classList.toggle('dimmed', dim);
+      cut?.classList.toggle('dimmed', dim);
+      drawn.classList.toggle('to-cut', cut !== undefined && cut.dataset.focus === pointedCut);
     }
   }
 
   /** The value of the data attribute `name` on `target` or the nearest element it stands in that has one. */
-  function dataAt(target: EventTarget | null, name: 'node' | 'asks'): string | undefined {
+  function dataAt(target: EventTarget | null, name: 'node' | 'asks' | 'exit' | 'from' | 'to' | 'focus'): string | undefined {
     for (let at = target instanceof HTMLElement ? target : null; at !== null; at = at.parentElement) {
       if (at.dataset[name] !== undefined) {
         return at.dataset[name];
@@ -345,6 +442,15 @@ declare function acquireVsCodeApi(): VsCodeApi;
   /** The id of the node `target` is or stands in, or undefined for the empty canvas. */
   function nodeAt(target: EventTarget | null): string | undefined {
     return dataAt(target, 'node');
+  }
+
+  /** What the control `target` is or stands in has posted, undefined where it is none: one on a line names both its nodes, one on a node that node. */
+  function askedAt(target: EventTarget | null): Asked | undefined {
+    const [type, id, from, to] = [dataAt(target, 'asks'), nodeAt(target), dataAt(target, 'from'), dataAt(target, 'to')];
+    if (type === undefined) {
+      return undefined;
+    }
+    return from !== undefined && to !== undefined ? { type, from, to } : id === undefined ? undefined : { type, id };
   }
 
   function select(id: string | undefined): void {
@@ -372,13 +478,17 @@ declare function acquireVsCodeApi(): VsCodeApi;
   /** Draws `posted`, bringing its node of the id `show` out where one was just added. */
   function draw(posted: Canvas, show?: string): void {
     const active = document.activeElement instanceof HTMLElement ? document.activeElement.dataset.focus : undefined;
-    const activeNode = nodeAt(document.activeElement);
+    const activeNode = nodeAt(document.activeElement) ?? dataAt(document.activeElement, 'to');
     drawing = true;
     canvas = posted;
     clocks = [];
     nodes = new Map(posted.nodes.map((node) => [node.id, { node, drawn: drawNode(node) }]));
     drawHead(posted);
-    surface.replaceChildren(drawLines(posted.lines), ...[...nodes.values()].map(({ drawn }) => drawn));
+    layer = drawLines(posted.lines);
+    if (drawnFrom() !== undefined) {
+      layer.append(drawnLine);
+    }
+    surface.replaceChildren(layer, ...lines.flatMap(({ cut }) => (cut === undefined ? [] : [cut])), ...[...nodes.values()].map(({ drawn }) => drawn));
     frame.replaceChildren(surface, ...(posted.nodes.length === 0 ? [element('p', EMPTY_LINE, 'queue-empty')] : []));
     if (!framed && posted.nodes.length > 0) {
       const least = (of: (place: Place) => number): number => Math.min(...posted.nodes.map(({ place }) => of(place)));
@@ -408,12 +518,12 @@ declare function acquireVsCodeApi(): VsCodeApi;
     if (event.button !== 0 || (press !== undefined && press.pointer !== event.pointerId)) {
       return;
     }
-    press = { pointer: event.pointerId, x: event.clientX, y: event.clientY, moved: false };
+    press = { pointer: event.pointerId, x: event.clientX, y: event.clientY, moved: false, asks: askedAt(event.target) };
     const id = nodeAt(event.target);
     const place = nodes.get(id ?? '')?.node.place;
     if (id !== undefined && place !== undefined) {
       const { x, y } = onSurface(event.clientX, event.clientY);
-      press.node = { id, at: { x: x - place.x, y: y - place.y }, asks: dataAt(event.target, 'asks') };
+      press.node = { id, at: { x: x - place.x, y: y - place.y }, draws: dataAt(event.target, 'exit') !== undefined };
       // The focus tells nothing of a press on a node that has it already.
       select(id);
     }
@@ -427,8 +537,15 @@ declare function acquireVsCodeApi(): VsCodeApi;
     if (!press.moved && Math.hypot(by.x, by.y) <= STILL) {
       return;
     }
+    const starts = !press.moved;
     press = { ...press, x: event.clientX, y: event.clientY, moved: true };
-    if (press.node === undefined) {
+    if (press.node?.draws) {
+      if (starts) {
+        frame.classList.toggle('drawing', true);
+        layer?.append(drawnLine);
+      }
+      followPointer();
+    } else if (press.node === undefined) {
       frame.classList.toggle('panning', true);
       pan = { x: pan.x + by.x, y: pan.y + by.y };
       showView();
@@ -441,19 +558,29 @@ declare function acquireVsCodeApi(): VsCodeApi;
     if (press === undefined || event.pointerId !== press.pointer) {
       return;
     }
-    const { moved, node } = press;
+    const { moved, node, asks } = press;
+    const line = { from: drawnFrom()?.id, to: drawnTo()?.id };
     press = undefined;
     frame.classList.toggle('panning', false);
     frame.classList.toggle('dragging', false);
     const dropped = event.type === 'pointerup';
+    if (!moved && dropped && asks !== undefined) {
+      vscode.postMessage(asks);
+      return;
+    }
+    if (node?.draws) {
+      frame.classList.toggle('drawing', false);
+      drawnLine.remove();
+      showBroughtOut();
+      if (dropped && line.to !== undefined) {
+        vscode.postMessage({ type: 'drawLine', ...line });
+      }
+      return;
+    }
     if (node === undefined) {
       if (!moved && dropped) {
         select(undefined);
       }
-      return;
-    }
-    if (!moved && dropped && node.asks !== undefined) {
-      vscode.postMessage({ type: node.asks, id: node.id });
       return;
     }
     const place = nodes.get(node.id)?.node.place;
@@ -470,9 +597,9 @@ declare function acquireVsCodeApi(): VsCodeApi;
   frame.addEventListener('pointercancel', release);
   // A press tells its control as it is let go, above; only a click no pointer made, a key's, is told here.
   frame.addEventListener('click', (event) => {
-    const [id, asks] = [nodeAt(event.target), dataAt(event.target, 'asks')];
-    if (event.detail === 0 && id !== undefined && asks !== undefined) {
-      vscode.postMessage({ type: asks, id });
+    const asks = askedAt(event.target);
+    if (event.detail === 0 && asks !== undefined) {
+      vscode.postMessage(asks);
     }
   });
 
@@ -496,14 +623,15 @@ declare function acquireVsCodeApi(): VsCodeApi;
     { passive: false },
   );
 
-  const point = (id: string | undefined): void => {
-    if (id !== pointed) {
-      pointed = id;
+  const point = (target: EventTarget | null): void => {
+    const [id, cut] = [nodeAt(target), dataAt(target, 'from') === undefined ? undefined : dataAt(target, 'focus')];
+    if (id !== pointed || cut !== pointedCut) {
+      [pointed, pointedCut] = [id, cut];
       showBroughtOut();
     }
   };
-  frame.addEventListener('pointerover', (event) => point(nodeAt(event.target)));
-  frame.addEventListener('pointerleave', () => point(undefined));
+  frame.addEventListener('pointerover', (event) => point(event.target));
+  frame.addEventListener('pointerleave', () => point(null));
 
   frame.addEventListener('focusin', (event) => {
     const id = nodeAt(event.target);

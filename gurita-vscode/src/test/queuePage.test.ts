@@ -6,8 +6,8 @@ import { NODE_STEP } from '../canvasChanges';
 import { FakeElement, FakeText, Page, loadScript, stylesheetRules } from './fakePage';
 
 // The queue's window's page script, run against the small stand-in for the DOM in `fakePage.ts`: the
-// canvas it draws, how it is panned and zoomed, how its nodes are dragged, added, and removed, and what
-// is brought out on it.
+// canvas it draws, how it is panned and zoomed, how its nodes are dragged, added, and removed, how
+// its lines are drawn and cut, and what is brought out on it.
 
 const NOW = 1_000_000;
 
@@ -88,7 +88,7 @@ test('the page posts ready on loading and draws one reading line until the first
 test('each node is an element placed by a transform on the one surface the lines lie on too, all of one size and with the same five lines', () => {
   const page = load();
   const [surface] = parts(page, 'canvas-surface');
-  assert.deepStrictEqual(surface.children.map((each) => (each as FakeElement).className), ['canvas-lines', 'canvas-node done', 'canvas-node running', 'canvas-node stopped', 'canvas-node waiting']);
+  assert.deepStrictEqual(surface.children.map((each) => (each as FakeElement).className), ['canvas-lines', 'canvas-control cutLine', 'canvas-control cutLine', 'canvas-node done', 'canvas-node running', 'canvas-node stopped', 'canvas-node waiting']);
   const nodes = parts(page, 'canvas-node');
   assert.deepStrictEqual(nodes.map((each) => each.style.transform), ['translate(0px, 0px)', 'translate(300px, 40px)', 'translate(-100.5px, 300px)', 'translate(600px, 0px)']);
   assert.deepStrictEqual(nodes.map((each) => each.children.slice(0, 5).map(text)), [
@@ -406,6 +406,135 @@ test('a control on a node is pressed by the pointer, through a redraw too, or by
   assert.deepStrictEqual(asked(), [{ type: 'moveNode', id: 'a3', place: { x: 640, y: 10 } }]);
 });
 
+const exitOf = (page: Page, id: string): FakeElement => nodeOf(page, id).all().find((each) => each.has('canvas-exit')) as FakeElement;
+const cuts = (page: Page): FakeElement[] => parts(page, 'cutLine');
+const drawnLine = (page: Page): string | undefined => parts(page, 'canvas-drawn-line')[0]?.getAttribute('d');
+/** What the page posted since the last time it was asked, but for its ready message. */
+const postedSince = (page: Page): unknown[] => page.posted.splice(0).filter((each) => (each as { type: string }).type !== 'ready');
+
+/** The point of the window at which the middle of the node of the id `id` lies. */
+function middleOf(page: Page, id: string): { clientX: number; clientY: number } {
+  const [left, top, zoom] = view(page);
+  const [x, y] = placeOf(page, id);
+  const { width, height } = nodeOf(page, id).style;
+  return { clientX: left + (x + parseFloat(width) / 2) * zoom, clientY: top + (y + parseFloat(height) / 2) * zoom };
+}
+
+test('a line is drawn from the one exit of a node, in any state, to another node, of its own mission or another, at every zoom, and is posted as it is let go', () => {
+  for (const notches of [0, 6, -4]) {
+    const page = load();
+    for (let step = 0; step < Math.abs(notches); step++) {
+      frame(page).fire('wheel', { deltaY: Math.sign(notches) * 50, ctrlKey: true, clientX: 300, clientY: 200 });
+    }
+    assert.deepStrictEqual(NODES.map(({ id }) => nodeOf(page, id).all().filter((each) => each.has('canvas-exit')).map(({ tagName }) => tagName)), [['span'], ['span'], ['span'], ['span']], 'none is styled as a line of its node');
+    postedSince(page);
+    const [before, places, drawn] = [view(page), NODES.map(({ id }) => placeOf(page, id)), ways(page)];
+    for (const [from, to] of [['a1', 'a3'], ['b1', 'a3'], ['a3', 'b1'], ['a2', 'b1']]) {
+      exitOf(page, from).fire('pointerdown', { clientX: 1, clientY: 1 });
+      frame(page).fire('pointermove', { clientX: 3, clientY: 2 });
+      assert.strictEqual(drawnLine(page), undefined, 'a press that hardly moves draws nothing');
+      const at = middleOf(page, to);
+      frame(page).fire('pointermove', at);
+      const [x, y] = placeOf(page, from);
+      const { width, height } = nodeOf(page, from).style;
+      const ends = /^M (\S+) (\S+) C \S+ \S+ \S+ \S+ (\S+) (\S+) M /.exec(drawnLine(page) ?? '')?.slice(1).map(Number) ?? [];
+      const [left, top, zoom] = before;
+      const wanted = [x + parseFloat(width), y + parseFloat(height) / 2, (at.clientX - left) / zoom, (at.clientY - top) / zoom];
+      assert.ok(ends.length === 4 && ends.every((each, index) => Math.abs(each - wanted[index]) < 1), `${ends} from the exit to the pointer, ${wanted}`);
+      assert.deepStrictEqual([frame(page).has('drawing'), postedSince(page)], [true, []]);
+      frame(page).fire('pointerup', at);
+      assert.deepStrictEqual(postedSince(page), [{ type: 'drawLine', from, to }]);
+      assert.deepStrictEqual([drawnLine(page), frame(page).has('drawing')], [undefined, false]);
+    }
+    assert.deepStrictEqual([view(page), NODES.map(({ id }) => placeOf(page, id)), ways(page)], [before, places, drawn], 'nothing else moves, and only what is posted next holds the line');
+  }
+});
+
+test('a line being drawn goes on through a redraw and the wheel, dims nothing, and brings out the waiting node it would lead to', () => {
+  const page = load();
+  exitOf(page, 'b1').fire('pointerdown');
+  assert.ok(dimmed(page).includes('a3'));
+  const targets = () => parts(page, 'target').map((each) => each.dataset.node);
+  frame(page).fire('pointermove', middleOf(page, 'a3'));
+  assert.deepStrictEqual([dimmed(page), targets()], [[], ['a3']]);
+  const line = drawnLine(page);
+  post(page);
+  assert.deepStrictEqual([drawnLine(page), dimmed(page), targets()], [line, [], ['a3']]);
+  frame(page).fire('wheel', { deltaX: 300 });
+  assert.notStrictEqual(drawnLine(page), line);
+  assert.deepStrictEqual(targets(), []);
+  frame(page).fire('pointermove', middleOf(page, 'a2'));
+  assert.deepStrictEqual(targets(), [], 'one that runs already can wait for nothing');
+  frame(page).fire('pointermove', middleOf(page, 'a3'));
+  postedSince(page);
+  frame(page).fire('pointerup');
+  assert.deepStrictEqual([postedSince(page), targets()], [[{ type: 'drawLine', from: 'b1', to: 'a3' }], []]);
+});
+
+test('a line let go beside the nodes or on its own node, one broken off, a press on an exit alone, and one whose node is gone post nothing', () => {
+  const page = load();
+  const own = middleOf(page, 'a1');
+  postedSince(page);
+  const draw = (at: { clientX: number; clientY: number }, end: string) => {
+    exitOf(page, 'a1').fire('pointerdown', { clientX: 1, clientY: 1 });
+    frame(page).fire('pointermove', at);
+    frame(page).fire(end, at);
+    assert.deepStrictEqual([postedSince(page), drawnLine(page), frame(page).has('drawing')], [[], undefined, false]);
+  };
+  draw({ clientX: 790, clientY: 590 }, 'pointerup');
+  draw(own, 'pointerup');
+  draw(middleOf(page, 'a3'), 'pointercancel');
+  draw({ clientX: 2, clientY: 1 }, 'pointerup');
+  exitOf(page, 'a1').fire('pointerdown', { clientX: 1, clientY: 1 });
+  frame(page).fire('pointermove', middleOf(page, 'a3'));
+  post(page, { nodes: NODES.slice(1), lines: [] });
+  assert.strictEqual(drawnLine(page), undefined);
+  frame(page).fire('pointerup');
+  assert.deepStrictEqual(postedSince(page), []);
+});
+
+test('each line to a waiting node, one from a removed node too, has a control at its middle that cuts it, following a node dragged', () => {
+  const page = load({ ...CANVAS, lines: [...LINES, { from: 'z9', to: 'a3', progress: 'gone' }] });
+  const shown = () => cuts(page).map(({ dataset, style }) => [dataset.from, dataset.to, style.transform]);
+  assert.deepStrictEqual(shown(), [['a2', 'a3', 'translate(555px, 76px)'], ['b1', 'a3', 'translate(354.75px, 206px)'], ['z9', 'a3', 'translate(580px, 56px)']]);
+  assert.deepStrictEqual(cuts(page).map((each) => each.getAttribute('aria-label')), [
+    'Cut this line: Complete tasks of Alpha <b> to Finish mission of Alpha <b>',
+    'Cut this line: Give input of Beta to Finish mission of Alpha <b>',
+    'Cut this line: a removed action to Finish mission of Alpha <b>',
+  ]);
+  postedSince(page);
+  for (const at of [0, 1, 2]) {
+    const { from, to } = cuts(page)[at].dataset;
+    cuts(page)[at].fire('pointerdown', { clientX: 50, clientY: 50 });
+    post(page, { lines: [...LINES, { from: 'z9', to: 'a3', progress: 'gone' }] });
+    frame(page).fire('pointerup', { clientX: 50, clientY: 50 });
+    frame(page).fire('click', { detail: 1 });
+    assert.deepStrictEqual(postedSince(page), [{ type: 'cutLine', from, to }]);
+  }
+  cuts(page)[0].fire('pointerdown');
+  frame(page).fire('pointermove', { clientX: 60 });
+  frame(page).fire('pointerup');
+  assert.deepStrictEqual(postedSince(page), [], 'a press that moves cuts nothing');
+  nodeOf(page, 'a3').fire('pointerdown');
+  frame(page).fire('pointermove', { clientX: 20, clientY: 40 });
+  assert.deepStrictEqual(shown().map((each) => each[2]), ['translate(565px, 96px)', 'translate(364.75px, 226px)', 'translate(600px, 96px)']);
+});
+
+test('the line whose control is pointed at is brought out, and the focus goes to its waiting node once it is cut', () => {
+  const page = load();
+  const out = () => parts(page, 'canvas-line').flatMap((each, at) => (each.has('to-cut') ? [at] : []));
+  cuts(page)[1].fire('pointerover');
+  assert.deepStrictEqual(out(), [2]);
+  post(page);
+  assert.deepStrictEqual(out(), [2], 'through a redraw too');
+  frame(page).fire('pointerleave');
+  assert.deepStrictEqual(out(), []);
+  page.activate(cuts(page)[1]);
+  post(page, { lines: LINES.slice(0, 2) });
+  assert.ok(nodeOf(page, 'a3').focused);
+  assert.ok(cuts(page).every((each) => each.getAttribute('tabindex') === '-1'), 'no line is a stop between the nodes');
+});
+
 test('a node just added is selected, given the focus, and brought into the frame, once', () => {
   const page = load();
   const [, y] = view(page);
@@ -459,9 +588,9 @@ test('the stylesheet cuts each line of a node to one, colours nodes and lines by
   assert.strictEqual(rule('.canvas')?.get('overflow'), 'clip', 'a focused node scrolls nothing');
   assert.strictEqual(rule('.canvas-lines')?.get('pointer-events'), 'none');
   assert.strictEqual(rule('.canvas-surface')?.get('transform-origin'), '0 0');
-  for (const name of ['dimmed', 'selected']) {
+  for (const name of ['dimmed', 'selected', 'target', 'to-cut']) {
     const own = [rule(`.canvas-node.${name}`), rule(`.canvas-line.${name}`)].flatMap((each) => [...(each?.keys() ?? [])]);
-    assert.ok(own.length > 0 && own.every((each) => ['opacity', 'outline', 'outline-offset'].includes(each)), `${name} takes no colour from the state`);
+    assert.ok(own.length > 0 && own.every((each) => ['opacity', 'outline', 'outline-offset', 'stroke-width'].includes(each)), `${name} takes no colour from the state`);
   }
   const source = fs.readFileSync(path.join(__dirname, '..', '..', 'src', 'webview', 'queue.ts'), 'utf8');
   assert.doesNotMatch(source, /innerHTML|setAttribute\('style'|^import /m, 'neither markup, nor a style the content policy refuses, nor a library');
