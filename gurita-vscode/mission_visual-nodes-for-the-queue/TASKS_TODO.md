@@ -1,11 +1,5 @@
 # TASKS TODO
 
-## Dragging Nodes on the Canvas
-
-Let a node be dragged anywhere on the canvas by the pointer, its lines following it, and keep the place it is dropped at in the stored queue, so that it stands there again after a redraw, a hidden tab, and a reload. The mission needs it because the user lays a flow out freely, in the manner of n8n, and where a node stands is changed by dragging only: moving a node never changes what runs. It is verified by page tests that drag a node across the surface at more than one zoom and by the window's tests of the place kept.
-
----
-
 ## Adding and Removing Nodes on the Canvas
 
 Offer on the canvas a control that adds a node for a live mission or an idea not handed over, picked from the list the queue already asks with, its action and all that needs asked for as today, and a `+` on each node's edge that adds the next node behind it, joined to it by a line and standing on the same idea or mission; a waiting node is removed on the canvas too. The mission needs it because nodes are added and edited on the canvas itself: every node so added waits and is only laid out, every action of its idea or mission is offered whatever step that one stands at, and only a variant the queue takes is accepted. It is verified by page tests of the controls and by the window's tests of what each adds to and takes out of the stored queue.

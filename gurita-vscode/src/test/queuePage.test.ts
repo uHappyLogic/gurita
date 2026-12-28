@@ -6,7 +6,7 @@ import { NODE_STEP } from '../canvasChanges';
 import { FakeElement, FakeText, Page, loadScript, stylesheetRules } from './fakePage';
 
 // The queue's window's page script, run against the small stand-in for the DOM in `fakePage.ts`: the
-// canvas it draws, how it is panned and zoomed, and what is brought out on it.
+// canvas it draws, how it is panned and zoomed, how its nodes are dragged, and what is brought out on it.
 
 const NOW = 1_000_000;
 
@@ -54,6 +54,21 @@ function view(page: Page): number[] {
   assert.ok(found !== null, transform);
   return found.slice(1).map((each) => Math.round(Number(each) * 1000) / 1000);
 }
+
+/** Where the node of the id `id` stands on the surface, rounded. */
+function placeOf(page: Page, id: string): number[] {
+  const { transform } = nodeOf(page, id).style;
+  const found = /^translate\((.+)px, (.+)px\)$/.exec(transform);
+  assert.ok(found !== null, transform);
+  return found.slice(1).map((each) => Math.round(Number(each) * 1000) / 1000);
+}
+
+/** Every move the page posted, its place rounded. */
+const moves = (page: Page): unknown[] =>
+  (page.posted as { type: string; id: string; place: { x: number; y: number } }[]).filter(({ type }) => type === 'moveNode').map(({ id, place }) => [id, ...[place.x, place.y].map((each) => Math.round(each * 1000) / 1000)]);
+
+/** The path of each line as drawn. */
+const ways = (page: Page): string[] => parts(page, 'canvas-line').map((each) => each.getAttribute('d') as string);
 
 /** The ids of the nodes, and the ends of the lines, that are dimmed. */
 const dimmed = (page: Page): string[] => [
@@ -135,11 +150,92 @@ test('dragging the empty canvas pans it as a whole, through a redraw too, and no
   frame(page).fire('pointermove', { clientX: 400, clientY: 400, pointerId: 7 });
   assert.deepStrictEqual([view(page), frame(page).has('panning')], [[x + 60, y - 20, 1], false]);
   assert.deepStrictEqual(parts(page, 'canvas-node').map((each) => each.style.transform), places);
-  for (const [target, button] of [[nodeOf(page, 'a1').children[1] as FakeElement, 0], [frame(page), 2]] as const) {
-    target.fire('pointerdown', { button });
-    target.fire('pointermove', { clientX: 90, clientY: 90 });
-    assert.deepStrictEqual(view(page), [x + 60, y - 20, 1], 'neither a press on a node nor another button pans');
+  frame(page).fire('pointerdown', { button: 2 });
+  frame(page).fire('pointermove', { clientX: 90, clientY: 90 });
+  assert.deepStrictEqual(view(page), [x + 60, y - 20, 1], 'another button pans nothing');
+});
+
+test('a node is dragged across the surface at every zoom, staying under the pointer, with its lines and nothing else following, and its place is posted as it is dropped', () => {
+  for (const notches of [0, 8, -4]) {
+    const page = load();
+    for (let step = 0; step < Math.abs(notches); step++) {
+      frame(page).fire('wheel', { deltaY: Math.sign(notches) * 50, ctrlKey: true, clientX: 300, clientY: 200 });
+    }
+    const before = view(page);
+    const [, , zoom] = before;
+    assert.strictEqual(Math.sign(1 - zoom), Math.sign(notches));
+    const drawn = ways(page);
+    const others = () => ['a1', 'b1', 'a3'].map((id) => placeOf(page, id));
+    const stood = others();
+    (nodeOf(page, 'a2').children[1] as FakeElement).fire('pointerdown', { clientX: 400, clientY: 100 });
+    assert.deepStrictEqual(frame(page).captured, [1], 'the drag goes on outside the window');
+    frame(page).fire('pointermove', { clientX: 402, clientY: 101 });
+    assert.deepStrictEqual(placeOf(page, 'a2'), [300, 40], 'a press that hardly moves drags nothing');
+    frame(page).fire('pointermove', { clientX: 200, clientY: 300 });
+    frame(page).fire('pointermove', { clientX: 0, clientY: 350, pointerId: 8 });
+    frame(page).fire('pointermove', { clientX: 150, clientY: 350 });
+    const [x, y] = placeOf(page, 'a2');
+    assert.ok(Math.abs(x - (300 - 250 / zoom)) < 0.5 && Math.abs(y - (40 + 250 / zoom)) < 0.5, `at the zoom ${zoom} it stands at ${x}, ${y}`);
+    assert.deepStrictEqual([view(page), others(), frame(page).has('dragging')], [before, stood, true]);
+    const moved = ways(page);
+    assert.deepStrictEqual(moved.map((way, at) => way !== drawn[at]), [true, true, false, false], 'the lines at both its sides follow, no other');
+    assert.deepStrictEqual(moves(page), []);
+    frame(page).fire('pointerup', { clientX: 150, clientY: 350 });
+    assert.deepStrictEqual([moves(page), frame(page).has('dragging')], [[['a2', x, y]], false]);
+    frame(page).fire('pointermove', { clientX: 10, clientY: 10 });
+    assert.deepStrictEqual(placeOf(page, 'a2'), [x, y], 'it stays where it was dropped');
+    // Drawn anew at the place kept, it and its lines stand the same.
+    const [{ place }] = (page.posted as { type: string; place: unknown }[]).filter(({ type }) => type === 'moveNode');
+    post(page, { nodes: NODES.map((node) => (node.id === 'a2' ? { ...node, place } : node)) });
+    assert.deepStrictEqual([placeOf(page, 'a2'), ways(page)], [[x, y], moved]);
   }
+});
+
+test('a drag goes on through a redraw, and the node stays under the pointer as the wheel pans or zooms meanwhile', () => {
+  const page = load();
+  nodeOf(page, 'a2').fire('pointerdown', { clientX: 400, clientY: 100 });
+  frame(page).fire('pointermove', { clientX: 450, clientY: 120 });
+  const way = ways(page);
+  post(page);
+  assert.deepStrictEqual([placeOf(page, 'a2'), ways(page)], [[350, 60], way], 'the canvas posted meanwhile holds its old place');
+  frame(page).fire('wheel', { deltaX: 30, deltaY: 10 });
+  assert.deepStrictEqual(placeOf(page, 'a2'), [380, 70]);
+  /** The point of the window at which the node's corner stands. */
+  const corner = () => {
+    const [left, top, zoom] = view(page);
+    const [x, y] = placeOf(page, 'a2');
+    return [450 - (left + x * zoom), 120 - (top + y * zoom)].map((each) => Math.round((each / zoom) * 10) / 10);
+  };
+  const taken = corner();
+  frame(page).fire('wheel', { deltaY: -50, ctrlKey: true, clientX: 10, clientY: 10 });
+  assert.ok(view(page)[2] > 1);
+  assert.deepStrictEqual(corner(), taken);
+  frame(page).fire('pointerup');
+  assert.deepStrictEqual(moves(page), [['a2', ...placeOf(page, 'a2')]]);
+});
+
+test('a press on a node that drags nothing, a drag broken off, and one whose node is gone move nothing', () => {
+  const page = load();
+  const drag = () => {
+    nodeOf(page, 'a2').fire('pointerdown', { clientX: 400, clientY: 100 });
+    frame(page).fire('pointermove', { clientX: 500, clientY: 100 });
+  };
+  const way = ways(page);
+  nodeOf(page, 'a2').fire('pointerdown');
+  frame(page).fire('pointermove', { clientX: 2 });
+  frame(page).fire('pointerup');
+  assert.deepStrictEqual(parts(page, 'selected').map((each) => each.dataset.node), ['a2'], 'it only selects');
+  drag();
+  frame(page).fire('pointercancel');
+  assert.deepStrictEqual([placeOf(page, 'a2'), ways(page), frame(page).has('dragging')], [[300, 40], way, false], 'it stands where it stood');
+  drag();
+  nodeOf(page, 'a1').fire('pointerdown', { pointerId: 2 });
+  frame(page).fire('pointermove', { clientX: 90, clientY: 90, pointerId: 2 });
+  assert.deepStrictEqual([placeOf(page, 'a1'), placeOf(page, 'a2')], [[0, 0], [400, 40]], 'a second finger drags nothing beside it');
+  post(page, { nodes: NODES.filter(({ id }) => id !== 'a2'), lines: [] });
+  frame(page).fire('pointermove', { clientX: 510, clientY: 100 });
+  frame(page).fire('pointerup');
+  assert.deepStrictEqual([moves(page), frame(page).has('dragging')], [[], false]);
 });
 
 test('the wheel pans the canvas, and with Ctrl or Cmd held zooms it about the pointer, within limits', () => {

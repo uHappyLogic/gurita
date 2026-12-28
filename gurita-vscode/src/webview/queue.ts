@@ -10,6 +10,10 @@
 // trackpad gives, zooms about the pointer. The first nodes drawn are brought to the frame's top left
 // corner, and a node reached by keyboard outside the frame is panned into it.
 //
+// Dragging a node moves it alone, its lines following, and keeps the point it was taken at under the
+// pointer, also while the wheel pans or zooms. Where it is dropped is posted once, for the extension to
+// keep, and the next canvas posted tells where it stands; a drag the browser breaks off puts it back.
+//
 // Every node has one fixed size, set here since the lines are measured from it, and the same five lines,
 // each cut to one: the title of its idea or mission, the action's name, its state in words, a running
 // one's saying where a task of it waits for the user, its shortened subject, and the line following the
@@ -19,7 +23,7 @@
 // them is pointed at or selected, by a press or by the keyboard's focus: the rest is dimmed then. A press
 // on the empty canvas and Escape select nothing again.
 //
-// A redraw changes what the frame holds and never the frame, so a pan under way goes on through it, and
+// A redraw changes what the frame holds and never the frame, so a drag under way goes on through it, and
 // keeps the pan, the zoom, the selected node, and the focus, which goes to the control clearing what is
 // done where the focused node is gone. All listening is done on the frame, so a node drawn anew needs no
 // listener of its own. Every value is drawn as text, never as markup, since it comes from the workspace,
@@ -102,8 +106,11 @@ declare function acquireVsCodeApi(): VsCodeApi;
   let zoom = 1;
   /** Whether the nodes standing were brought into the frame once. */
   let framed = false;
-  /** The press panning the canvas: its pointer, where that one was last, and whether it moved the canvas yet. */
-  let press: { pointer: number; x: number; y: number; moved: boolean } | undefined;
+  /**
+   * The press panning the canvas or dragging a node: its pointer, where that one was last, whether it
+   * moved anything yet, and, on a node, that one's id with the point of it, from its corner, it was taken at.
+   */
+  let press: { pointer: number; x: number; y: number; moved: boolean; node?: { id: string; at: Place } } | undefined;
   /** The canvas as drawn last, with what was drawn for each of its nodes and lines. */
   let canvas: Canvas | undefined;
   let nodes = new Map<string, { node: CanvasNode; drawn: HTMLElement }>();
@@ -172,6 +179,11 @@ declare function acquireVsCodeApi(): VsCodeApi;
     );
   }
 
+  /** The transform that has a node stand at `place`. */
+  function placedAt({ x, y }: Place): string {
+    return `translate(${x}px, ${y}px)`;
+  }
+
   /** One node, its five lines standing whether or not it has something for each. */
   function drawNode(node: CanvasNode): HTMLElement {
     const state = node.waitsForUser ? WAITS_FOR_USER : STATE_WORDS[node.state];
@@ -184,7 +196,7 @@ declare function acquireVsCodeApi(): VsCodeApi;
     drawn.setAttribute('aria-label', `${node.name} of ${node.title}, ${state}`);
     drawn.style.width = `${NODE.width}px`;
     drawn.style.height = `${NODE.height}px`;
-    drawn.style.transform = `translate(${node.place.x}px, ${node.place.y}px)`;
+    drawn.style.transform = placedAt(node.place);
     const line = element('div', undefined, 'canvas-node-line');
     if (node.started !== undefined) {
       const clock = element('span', since(node.started), 'canvas-node-clock');
@@ -217,6 +229,12 @@ declare function acquireVsCodeApi(): VsCodeApi;
     return `M ${start.x} ${start.y} C ${start.x + bend} ${start.y} ${end.x - bend} ${end.y} ${end.x} ${end.y} ${arrow}`;
   }
 
+  /** The path of `line` as its nodes stand now, undefined where the node it leads to does not. */
+  function wayOf(line: Line): string | undefined {
+    const to = nodes.get(line.to)?.node.place;
+    return to === undefined ? undefined : way(nodes.get(line.from)?.node.place, to);
+  }
+
   /** The layer holding every line whose node stands, one path each. */
   function drawLines(posted: readonly Line[]): SVGSVGElement {
     const layer = document.createElementNS(SVG, 'svg');
@@ -224,13 +242,13 @@ declare function acquireVsCodeApi(): VsCodeApi;
     // Each node says in its hover text what it waits for.
     layer.setAttribute('aria-hidden', 'true');
     lines = posted.flatMap((line) => {
-      const to = nodes.get(line.to)?.node.place;
-      if (to === undefined) {
+      const d = wayOf(line);
+      if (d === undefined) {
         return [];
       }
       const drawn = document.createElementNS(SVG, 'path');
       drawn.setAttribute('class', `canvas-line ${line.progress}`);
-      drawn.setAttribute('d', way(nodes.get(line.from)?.node.place, to));
+      drawn.setAttribute('d', d);
       return [{ line, drawn }];
     });
     layer.append(...lines.map(({ drawn }) => drawn));
@@ -240,6 +258,35 @@ declare function acquireVsCodeApi(): VsCodeApi;
   /** Has the surface stand where the pan and the zoom put it. */
   function showView(): void {
     surface.style.transform = `translate(${pan.x}px, ${pan.y}px) scale(${zoom})`;
+  }
+
+  /** The point of the surface that the point `x`, `y` of the window lies on. */
+  function onSurface(x: number, y: number): Place {
+    const { left, top } = frame.getBoundingClientRect();
+    return { x: (x - left - pan.x) / zoom, y: (y - top - pan.y) / zoom };
+  }
+
+  /** Has the node of the id `id` stand at `place` on the page alone, every line of it following. */
+  function putNode(id: string, place: Place): void {
+    const held = nodes.get(id);
+    if (held === undefined) {
+      return;
+    }
+    held.node = { ...held.node, place };
+    held.drawn.style.transform = placedAt(place);
+    for (const { line, drawn } of lines) {
+      if (line.from === id || line.to === id) {
+        drawn.setAttribute('d', wayOf(line) ?? '');
+      }
+    }
+  }
+
+  /** Has the node being dragged, where one is, stand under the pointer by the point it was taken at. */
+  function followPointer(): void {
+    if (press?.node !== undefined && press.moved) {
+      const { x, y } = onSurface(press.x, press.y);
+      putNode(press.node.id, { x: x - press.node.at.x, y: y - press.node.at.y });
+    }
   }
 
   /** Marks the selected node, and dims all but the nodes of the idea or mission of the one pointed at, or else selected, with the lines between them. */
@@ -305,6 +352,7 @@ declare function acquireVsCodeApi(): VsCodeApi;
     }
     framed = posted.nodes.length > 0;
     showView();
+    followPointer();
     showBroughtOut();
     keepTicking();
     if (active !== undefined) {
@@ -315,17 +363,20 @@ declare function acquireVsCodeApi(): VsCodeApi;
   }
 
   frame.addEventListener('pointerdown', (event) => {
-    if (event.button !== 0) {
+    // A second finger set down beside the one dragging changes nothing.
+    if (event.button !== 0 || (press !== undefined && press.pointer !== event.pointerId)) {
       return;
     }
+    press = { pointer: event.pointerId, x: event.clientX, y: event.clientY, moved: false };
     const id = nodeAt(event.target);
-    if (id === undefined) {
-      press = { pointer: event.pointerId, x: event.clientX, y: event.clientY, moved: false };
-      frame.setPointerCapture(event.pointerId);
-    } else {
+    const place = nodes.get(id ?? '')?.node.place;
+    if (id !== undefined && place !== undefined) {
+      const { x, y } = onSurface(event.clientX, event.clientY);
+      press.node = { id, at: { x: x - place.x, y: y - place.y } };
       // The focus tells nothing of a press on a node that has it already.
       select(id);
     }
+    frame.setPointerCapture(event.pointerId);
   });
   frame.addEventListener('pointermove', (event) => {
     if (press === undefined || event.pointerId !== press.pointer) {
@@ -335,20 +386,40 @@ declare function acquireVsCodeApi(): VsCodeApi;
     if (!press.moved && Math.hypot(by.x, by.y) <= STILL) {
       return;
     }
-    press = { pointer: press.pointer, x: event.clientX, y: event.clientY, moved: true };
-    frame.classList.toggle('panning', true);
-    pan = { x: pan.x + by.x, y: pan.y + by.y };
-    showView();
+    press = { ...press, x: event.clientX, y: event.clientY, moved: true };
+    if (press.node === undefined) {
+      frame.classList.toggle('panning', true);
+      pan = { x: pan.x + by.x, y: pan.y + by.y };
+      showView();
+    } else {
+      frame.classList.toggle('dragging', true);
+      followPointer();
+    }
   });
   const release = (event: PointerEvent): void => {
     if (press === undefined || event.pointerId !== press.pointer) {
       return;
     }
-    if (!press.moved && event.type === 'pointerup') {
-      select(undefined);
-    }
+    const { moved, node } = press;
     press = undefined;
     frame.classList.toggle('panning', false);
+    frame.classList.toggle('dragging', false);
+    const dropped = event.type === 'pointerup';
+    if (node === undefined) {
+      if (!moved && dropped) {
+        select(undefined);
+      }
+      return;
+    }
+    const place = nodes.get(node.id)?.node.place;
+    if (!moved || place === undefined) {
+      return;
+    }
+    if (dropped) {
+      vscode.postMessage({ type: 'moveNode', id: node.id, place });
+    } else {
+      putNode(node.id, canvas?.nodes.find(({ id }) => id === node.id)?.place ?? place);
+    }
   };
   frame.addEventListener('pointerup', release);
   frame.addEventListener('pointercancel', release);
@@ -368,6 +439,7 @@ declare function acquireVsCodeApi(): VsCodeApi;
         pan = { x: pan.x - event.deltaX, y: pan.y - event.deltaY };
       }
       showView();
+      followPointer();
     },
     { passive: false },
   );

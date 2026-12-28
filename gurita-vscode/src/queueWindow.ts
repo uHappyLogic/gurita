@@ -13,15 +13,16 @@
 // end, a re-read of the session's live read, and an edit of the recipes in the Settings window. While a
 // node runs, its run is also looked at every `RUN_POLL_MS`, since nothing tells of a new task in flight.
 //
-// The window's controls pause the whole queue or resume it, and clear everything done. A change is made
-// on the queue as it is stored by then, through `changeCanvas`, so the engine hears of it; one the queue
-// refuses is told with its reason and leaves the queue as it was.
+// The window's controls pause the whole queue or resume it, and clear everything done, and a node dropped
+// on the page is kept at that place. A change is made on the queue as it is stored by then, through
+// `changeCanvas`, so the engine hears of it; one the queue refuses is told with its reason and leaves the
+// queue as it was.
 
 import * as vscode from 'vscode';
-import { CanvasChange, clearDone } from './canvasChanges';
+import { CanvasChange, clearDone, moveNode } from './canvasChanges';
 import { changeCanvas, onCanvasKept } from './canvasKeeping';
 import { PostedCanvas, canvasRefusalText, postedCanvas } from './canvasPosted';
-import { CanvasQueue, NodeSubject, storedCanvasQueue } from './canvasQueue';
+import { CanvasQueue, NodePlace, NodeSubject, storedCanvasQueue } from './canvasQueue';
 import type { RunFacts } from './canvasWords';
 import { heldCause } from './canvasWork';
 import { onRunningPosted, onSessionRead, onStartingSelection, pageShell, recipeFiles, startLiveRead, webviewOptions } from './pane';
@@ -44,7 +45,7 @@ export const QUEUE_ICON = 'list-ordered';
 export const RUN_POLL_MS = 1000;
 
 /** What the window's page posts. */
-type QueuePageMessage = { type?: 'ready' | 'setPaused' | 'clearDone'; paused?: unknown };
+type QueuePageMessage = { type?: 'ready' | 'setPaused' | 'clearDone' | 'moveNode'; paused?: unknown; id?: unknown; place?: { x?: unknown; y?: unknown } | null };
 
 /** What the extension posts to the window's page. */
 export interface QueueMessage {
@@ -99,6 +100,11 @@ export function openQueue(context: vscode.ExtensionContext): void {
         void setPaused(context, message.paused);
       } else if (message?.type === 'clearDone') {
         void change(context, 'What is done was not cleared', clearDone);
+      } else if (message?.type === 'moveNode' && typeof message.id === 'string') {
+        const { x, y } = message.place ?? {};
+        if (typeof x === 'number' && typeof y === 'number') {
+          void placeNode(context, message.id, { x, y });
+        }
       }
     },
     undefined,
@@ -135,6 +141,15 @@ async function change(context: vscode.ExtensionContext, failed: string, changed:
 /** Pauses the whole queue, or resumes it, in the stored queue. */
 function setPaused(context: vscode.ExtensionContext, paused: boolean): Promise<void> {
   return change(context, `The queue was not ${paused ? 'paused' : 'resumed'}`, (queue) => ({ queue: { ...queue, paused } }));
+}
+
+/** Keeps the node of the id `id` at `place`, where it was dropped. The page shows it there already, so where it could not be kept the page is posted what stands. */
+async function placeNode(context: vscode.ExtensionContext, id: string, place: NodePlace): Promise<void> {
+  await change(context, 'The action was not moved', (queue) => moveNode(queue, id, place));
+  const kept = storedCanvasQueue(context.workspaceState).nodes.find((node) => node.id === id)?.place;
+  if (kept !== undefined && (kept.x !== place.x || kept.y !== place.y)) {
+    postQueue(context);
+  }
 }
 
 /** Posts the queue as it is stored now to its window, while that is open. */

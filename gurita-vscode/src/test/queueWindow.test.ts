@@ -300,6 +300,48 @@ test('a change of the queue made anywhere is posted to the open window at once',
   assert.deepStrictEqual(last(panel).nodes.find(({ id }) => id === 'a2')?.place, { x: 7, y: 9 });
 });
 
+test('a node dropped on the page is kept there, whatever its state, changing nothing else, and stands there again in a page loaded anew and after a reload', async () => {
+  const [panel] = panels;
+  const { dueNodes } = require('../canvasDue') as typeof import('../canvasDue');
+  const before = model.storedCanvasQueue(context.workspaceState);
+  const place = (id: string) => last(panel).nodes.find((node) => node.id === id)?.place;
+  const dropped = { a1: { x: -80.25, y: 410 }, a2: { x: 33, y: -12.5 } };
+  panel.receive?.({ type: 'moveNode', id: 'a1', place: dropped.a1 });
+  panel.receive?.({ type: 'moveNode', id: 'a2', place: dropped.a2 });
+  await until(() => place('a2')?.x === 33, 'the drop is posted');
+  const kept = model.storedCanvasQueue(context.workspaceState);
+  assert.deepStrictEqual(kept, { ...before, nodes: before.nodes.map((node) => ({ ...node, place: dropped[node.id as 'a1' | 'a2'] })) });
+  assert.deepStrictEqual(dueNodes({ ...kept, paused: false }), dueNodes({ ...before, paused: false }));
+  // A page shown again after its tab was hidden is loaded anew, and a reload reads the queue from what was written.
+  stored.set(model.CANVAS_QUEUE_KEY, JSON.parse(JSON.stringify(stored.get(model.CANVAS_QUEUE_KEY))));
+  panel.posted.length = 0;
+  panel.receive?.({ type: 'ready' });
+  assert.deepStrictEqual([place('a1'), place('a2')], [dropped.a1, dropped.a2]);
+});
+
+test('a drop that cannot be kept is told, the page drawn from what stands, and one not in form is passed over', async () => {
+  const [panel] = panels;
+  const before = model.storedCanvasQueue(context.workspaceState);
+  const told = async (id: string, message: string) => {
+    errors.length = 0;
+    const posts = panel.posted.length;
+    panel.receive?.({ type: 'moveNode', id, place: { x: 1, y: 1 } });
+    await until(() => errors.length > 0 && panel.posted.length > posts, 'the page is posted what stands');
+    assert.deepStrictEqual(errors, [message]);
+    assert.deepStrictEqual(last(panel).nodes.map((node) => node.place), before.nodes.map((node) => node.place));
+  };
+  failing = true;
+  await told('a2', 'The action was not moved: the disk is full');
+  failing = false;
+  await told('a9', 'The action was not moved: the action is no longer in the queue.');
+  const posts = panel.posted.length;
+  for (const wrong of [{ id: 'a2' }, { id: 'a2', place: null }, { id: 'a2', place: { x: 1 } }, { id: 7, place: { x: 1, y: 1 } }]) {
+    panel.receive?.({ type: 'moveNode', ...wrong });
+  }
+  assert.strictEqual(panel.posted.length, posts);
+  assert.deepStrictEqual(model.storedCanvasQueue(context.workspaceState), before);
+});
+
 test('a closed window is posted nothing, and the command opens it afresh', () => {
   const [panel] = panels;
   panel.close?.();
