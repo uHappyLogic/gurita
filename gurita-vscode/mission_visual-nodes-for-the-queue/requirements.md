@@ -132,5 +132,9 @@ Nothing is done for the old queue, which was published in no release. The canvas
 
 `USAGE.md` gets a section on the canvas with parts beneath it, as the mission windows and the Settings window have: how nodes are added, joined, branched, saved as a flow, and started, and beside that every control, every state of a node and a line, what holds a node back and how it is freed, what is kept over a reload, and which actions cannot be queued. The rules on the queue now spread over other sections are corrected and refer to it.
 
+### Add a series afterwards
+
+Add a series goes, with its button, its pick lists, and its fixed flow. Saved flows take the place of the fixed flow: to carry several ideas and missions through one after another, the user puts a saved flow on each and draws a line from the end of one to the start of the next. The canvas stays the one way to do this, and no second notion of a flow is kept.
+
 ## Out of Scope
 
