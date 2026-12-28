@@ -61,19 +61,25 @@ guideline, and then starts that same task run.
 
 ## The queue
 
-![The Gurita Queue window with three rows, each naming its mission or idea above its actions, boxes from left to right: Pocket Ledger Foundations with Review requirements running and Derive and complete tasks and Finish mission waiting behind it; Monthly Budgets with Promote to mission, Review requirements, Derive and complete tasks, and Finish mission, a mark ahead of the first saying that it waits for Finish mission of Pocket Ledger Foundations; and Recurring Expenses with Review idea running and Promote to mission waiting; beneath each waiting box the buttons that move it, change its variant or its wait, and remove it, and above the rows the buttons Pause queue, Add a mission or an idea, Add a series, and Clear everything done](media/queue-window.png)
+![The Gurita Queue window: a canvas of nodes joined by lines, each node naming its mission or idea, its action, and its state. At the top Pocket Ledger Foundations, with Review requirements running and Derive and complete tasks and Finish mission waiting behind it; from that Finish mission a line leads down to Monthly Budgets, with Promote to mission, Review requirements, Derive and complete tasks, and Finish mission waiting one behind the other; and beneath them Recurring Expenses, with Review idea running, a rounded condition, Open questions left?, with the exits Yes and No, and Promote to mission waiting on No. The running nodes and the lines leading from them are blue, at the left edge the palette Saved flows holds one flow, Idea to finish, and above stand the buttons Pause queue, Add an action, Clear everything done, and Save as flow](media/queue-window.png)
 
 The queue, behind the numbered list in the view's title bar, is where you line up what is to run next,
-across all your missions and ideas, so that each action starts by itself once what it waits for is
-done. Each mission or idea has a row, whose actions run one after another, while rows that do not wait
-for each other run side by side. You can have any action wait for one of another row, such as an idea's
-promotion for the finish of the mission before it, and **Add a series** lines up several missions and
-ideas that way in one step, each with its actions up to **Finish mission**. An action still waiting can be moved, changed, or
-removed, and **Pause queue** lets what runs go on to its end and starts nothing new. An action that
-stops holds its own row and the rows waiting for it until you run it again, count it as done, or remove
-it, and the other rows go on. Conversations and actions sent to Claude Desktop cannot be queued, and
-the queue's runs go only while the project is open in VS Code: one cut off by closing or reloading the window
-counts as stopped, and the rest of the queue goes on once the project is open again.
+across all your missions and ideas, so that each action starts by itself once all it waits for is
+done. It is a free canvas: every action is a node you drag wherever you like, and a line you draw from one
+node to another has the second wait for the first. The `+` on a node adds the next action behind it, and a
+click on a node opens its settings beside the canvas. The actions of one mission or idea run one at a
+time, while different ones run side by side unless a line joins them, such as an idea's promotion waiting
+for the finish of the mission before it. A node can wait for several others, and a condition, **Open
+questions left?**, has the flow go on one way or the other. Nothing you lay out runs until you click
+**Start flow**, and from then on the colours of the nodes and lines show how far the work has come.
+
+Mark the nodes of a mission or an idea and **Save as flow** keeps them under a name in the palette at the
+canvas's edge, from where you drag them onto any other mission or idea, in every project on your machine.
+**Pause queue** lets what runs go on to its end and starts nothing new. An action that stops holds
+what waits for it until you run it again, count it as done, or remove it, and everything else goes on.
+Conversations and actions sent to Claude Desktop cannot be queued, and the queue's runs go only while the
+project is open in VS Code: one cut off by closing or reloading the window counts as stopped, and the rest
+of the queue goes on once the project is open again.
 
 ## The Settings window
 

@@ -155,11 +155,15 @@ build writes is committed.
     pick; the idea's tab stands beside the mission's, both with the one icon and colour the two share.
   - `media/settings-window.png`: the Settings window after the recording, its harness check finished, with
     the finished mission's row in the side bar.
-  - `media/queue-window.png`: the queue's window, taken last, with three rows: the Pocket Ledger
-    Foundations mission and the Monthly Budgets idea added as a series, the idea's first action waiting
-    for the mission's **Finish mission**, and a second idea, Recurring Expenses, from
-    `scripts/demo_queued_idea.md`, which the script commits only for this still. The first action of the
-    mission's row and of that idea's row run, started by the queue, and every other action waits.
+  - `media/queue-window.png`: the queue's canvas, taken last, zoomed out so its ten nodes show whole, in
+    three rows: the Pocket Ledger Foundations mission from **Review requirements** to **Finish mission**;
+    the Monthly Budgets idea from **Promote to mission** to **Finish mission**, joined behind the
+    mission's finish by a line; and a second idea, Recurring Expenses, from
+    `scripts/demo_queued_idea.md`, which the script commits only for this still, its **Review idea** followed
+    by the condition **Open questions left?** and, on **No**, by its promotion. The palette holds one flow,
+    Idea to finish, saved from the Monthly Budgets nodes. The script lays all of it out as a person does,
+    with the buttons, the pick lists, and the pointer, and starts the two flows last: the first action of
+    the mission and that of Recurring Expenses run, started by the queue, and every other node waits.
 
   The terminal panel is hidden for the last three stills. The five files are
   written together, only when every step succeeded. The GIF and the stills are kept

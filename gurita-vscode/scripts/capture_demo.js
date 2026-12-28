@@ -46,13 +46,14 @@
 //    show; the mission's page once the review has filled `derive tasks` with the questions'
 //    alternatives and picks drawn; after the recording, the Settings window, opened from the
 //    view's title bar once its harness check has finished; and last the queue's window, opened from
-//    there too and filled as a person fills it (`fillQueue`): the seeded mission and the reviewed idea
-//    as a series, the idea's first action waiting for the mission's Finish mission, and beneath them
-//    QUEUED_IDEA, `scripts/demo_queued_idea.md`, committed only once every other capture is taken, with
-//    two actions of its own. The queue starts the first action of two rows at once, against the same
-//    stand-in, and the still is taken while both go. The empty terminal panel is hidden for the last
-//    three, so each shows its window at the width it has while no run goes; a run the queue starts
-//    leaves it hidden.
+//    there too and its canvas filled as a person fills it (`fillQueue`): the seeded mission's steps up to
+//    Finish mission, behind them by a line those of the reviewed idea from its promotion on, saved as a
+//    flow so the palette holds one, and beneath them QUEUED_IDEA, `scripts/demo_queued_idea.md`,
+//    committed only once every other capture is taken, its review followed by a condition and its
+//    promotion. Only then are the two flows started: the queue runs the first action of the mission and
+//    that of QUEUED_IDEA at once, against the same stand-in, and the still is taken while both go. The
+//    empty terminal panel is hidden for the last three, so each shows its window at the width it has
+//    while no run goes; a run the queue starts leaves it hidden.
 //
 // The GIF and the stills are written only together and only when every step succeeded, and the
 // throwaway directory is then removed;
@@ -111,6 +112,16 @@ const IDEA_TEXT = 'Show how long a savings goal takes at a fixed amount a month,
 const JOURNEY_TITLE = 'Savings Goals';
 /** The question answered by hand on its card, and the alternative it is answered with, not the recommended one. */
 const ANSWERED = { question: 'Answer form', alternative: 'Month count' };
+/** The name the flow of the normal steps is saved under for the queue's still. */
+const FLOW_NAME = 'Idea to finish';
+/** The name a condition carries on the queue's canvas. */
+const CONDITION = 'Open questions left?';
+/** How large the queue's canvas is drawn for its still, the largest at which its four nodes in a row and the line looping round them show whole, and where in it its first node stands, in CSS pixels. */
+const CANVAS_ZOOM = 0.75;
+const CANVAS_MARGIN = { x: 54, y: 40 };
+/** How far beneath one another the canvas's three flows are laid out, room for a line between them, and how far the last is moved in, in the canvas's own pixels. */
+const CANVAS_ROW = 220;
+const CANVAS_INDENT = 130;
 /** The longest the GIF runs, in seconds. */
 const MAX_SECONDS = 45;
 
@@ -737,6 +748,8 @@ async function launch(dirs) {
         TMPDIR: os.tmpdir(),
         USER: os.userInfo().username,
         LANG: 'en_US.UTF-8',
+        // A run still going as the session closes would write its bytecode into the home already removed.
+        PYTHONDONTWRITEBYTECODE: '1',
         VSCODE_CLI: '1',
       },
     },
@@ -856,31 +869,146 @@ async function pickEntry(protocol, session, asked, label) {
     session.centreOf('.quick-input-widget .monaco-list-row', `(node) => (node.getAttribute('aria-label') ?? '').startsWith(${JSON.stringify(label)})`), 30000, 100));
 }
 
+/** An expression over `page` giving the canvas's node of the action `name` of the mission or the idea titled `title`, or undefined. */
+const canvasNode = (title, name) => `[...page.querySelectorAll('.canvas-node')].find((node) =>
+  node.querySelector('.canvas-node-title').textContent === ${JSON.stringify(title)} && node.querySelector('.canvas-node-name').textContent === ${JSON.stringify(name)})`;
+
+/** Drags with the left button from the point `from` to the point `to`, the drawn pointer going along. */
+async function drag(protocol, session, from, to) {
+  const mouse = (type, { x, y }) =>
+    protocol.send('Input.dispatchMouseEvent', { type, x, y, button: 'left', buttons: type === 'mouseReleased' ? 0 : 1, clickCount: type === 'mouseMoved' ? 0 : 1 }, session.page);
+  await session.pointTo(from);
+  await mouse('mousePressed', from);
+  for (let step = 1; step <= 10; step += 1) {
+    await mouse('mouseMoved', { x: Math.round(from.x + ((to.x - from.x) * step) / 10), y: Math.round(from.y + ((to.y - from.y) * step) / 10) });
+    await sleep(30);
+  }
+  await mouse('mouseReleased', to);
+  await session.pointTo(to);
+}
+
+/** Types `text` into the input box titled `title` and confirms it with Enter. */
+async function typeEntry(protocol, session, title, text) {
+  await until(`the input box titled "${title}"`, () => session.evaluate(`(() => {
+    const widget = document.querySelector('.quick-input-widget:not([style*="display: none"])');
+    const input = widget?.querySelector('.quick-input-box input');
+    if (!input || widget.querySelector('.quick-input-title')?.textContent !== ${JSON.stringify(title)}) return null;
+    input.focus();
+    return true;
+  })()`), 30000, 100);
+  await protocol.send('Input.insertText', { text }, session.page);
+  await sleep(300);
+  for (const type of ['keyDown', 'keyUp']) {
+    await protocol.send('Input.dispatchKeyEvent', { type, key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13, ...(type === 'keyDown' ? { text: '\r' } : {}) }, session.page);
+  }
+}
+
 /**
- * Fills the open queue's window for its still: the series of `mission` and `idea`, by their titles, the
- * second row waiting for the first, then the row of `alone`, which waits for nothing, with two actions.
- * Returns once the first action of the first and of the last row run and every other one waits.
+ * Zooms the canvas, holding the one `node` at its origin, out to CANVAS_ZOOM and pans it until that node
+ * stands at CANVAS_MARGIN of the canvas, so that every node laid out after it stands in sight.
+ */
+async function fitCanvas(protocol, session, node) {
+  const wheel = (at, deltaX, deltaY, modifiers = 0) =>
+    protocol.send('Input.dispatchMouseEvent', { type: 'mouseWheel', ...at, deltaX, deltaY, modifiers }, session.page);
+  await until('the canvas to be zoomed out and panned', async () => {
+    const at = await webviewPoint(protocol, session, 'the first node of the canvas', node);
+    const now = await inWebview(protocol, `(() => {
+      const box = (${node}).getBoundingClientRect();
+      const frame = page.querySelector('.canvas').getBoundingClientRect();
+      return { zoom: box.width / (${node}).offsetWidth, x: box.x - frame.x, y: box.y - frame.y };
+    })()`);
+    if (!now) {
+      return null;
+    }
+    if (Math.abs(now.zoom - CANVAS_ZOOM) > 0.005) {
+      // With Ctrl held the page zooms by a two-hundredth of the turn, of which it takes 50 at most.
+      await wheel(at, 0, Math.max(-50, Math.min(50, -200 * Math.log(CANVAS_ZOOM / now.zoom))), 2);
+    } else if (Math.abs(now.x - CANVAS_MARGIN.x) > 1.5 || Math.abs(now.y - CANVAS_MARGIN.y) > 1.5) {
+      await wheel(at, now.x - CANVAS_MARGIN.x, now.y - CANVAS_MARGIN.y);
+    } else {
+      return true;
+    }
+    await sleep(300);
+    return null;
+  }, 30000, 100);
+}
+
+/**
+ * Fills the open queue's canvas for its still, as a person fills it, and starts what it holds. Three flows
+ * are laid out by **Add an action** and the `+` of each node: that of `mission`, by its title, from Review
+ * requirements on; that of `idea`, from its promotion to the finish of its mission, saved under FLOW_NAME for
+ * the palette and joined behind the first by a line; and that of `alone`, whose promotion follows its review
+ * only where a condition finds no open question left. Nothing runs while they are laid out: both are started
+ * last, so that the runs still go as the still is taken. Returns once the first action of `mission` and
+ * that of `alone` run, every other one waits, and no node is selected or pointed at.
  */
 async function fillQueue(protocol, session, { mission, idea, alone }) {
-  const press = async (what, className, last = false) => session.click(await webviewPoint(protocol, session, what,
-    `([...page.querySelectorAll(${JSON.stringify(`button.${className}`)})].at(${last ? -1 : 0}) ?? null)`));
-  const lanes = (count) => until(`${count} rows in the queue's window`, () =>
-    inWebview(protocol, `(page.querySelectorAll('.queue-lane').length === ${count} ? true : null)`), 30000, 100);
-  await press('the Add a series button', 'queue-add-series');
-  await pickEntry(protocol, session, 'The mission or the idea that goes first', mission);
-  await pickEntry(protocol, session, `What goes once ${mission} is finished`, idea);
-  await pickEntry(protocol, session, `What goes once ${idea} is finished`, 'Add the series');
-  await lanes(2);
-  await press('the Add a mission or an idea button', 'queue-add-row');
-  await pickEntry(protocol, session, 'The mission or the idea to add a row for', alone);
-  await pickEntry(protocol, session, 'The action to add', 'Review idea');
-  await lanes(3);
-  await press(`the Add action button of ${alone}`, 'queue-add', true);
-  await pickEntry(protocol, session, 'The action to add', 'Promote to mission');
-  await until("the queue's window to show two runs going, all else waiting, and one wait between rows", () => inWebview(protocol, `(() => {
-    const states = [...page.querySelectorAll('.queue-lane')].map((lane) =>
-      [...lane.querySelectorAll('.queue-box')].map((box) => (box.classList.contains('running') ? 'R' : box.classList.contains('waiting') ? 'w' : 'x')).join(''));
-    return states.join(' ') === 'Rww wwww Rw' && page.querySelectorAll('.queue-wait').length === 1 ? true : null;
+  const press = async (what, find) => session.click(await webviewPoint(protocol, session, what, `(${find} ?? null)`));
+  const head = (what, className) => press(`the ${what} button`, `page.querySelector('button.${className}:not([aria-disabled])')`);
+  const control = (title, name, what, selector) => press(`${what} of ${name} of ${title}`, `${canvasNode(title, name)}?.querySelector(${JSON.stringify(selector)})`);
+  const stands = (title, name) => webviewPoint(protocol, session, `the node ${name} of ${title}`, `(${canvasNode(title, name)} ?? null)`);
+  const begin = async (title, name) => {
+    await head('Add an action', 'queue-add');
+    await pickEntry(protocol, session, 'The mission or the idea to add an action for', title);
+    await pickEntry(protocol, session, 'The action to add', name);
+    await stands(title, name);
+  };
+  const follow = async (title, behind, name, exit = '') => {
+    await control(title, behind, 'the +', `[data-asks="addBehind"]${exit}`);
+    await pickEntry(protocol, session, 'The action to add', name);
+    await stands(title, name);
+  };
+  /** Drags the node to `place` on the canvas, counted from the first node, which stands at its origin. */
+  const move = async (title, name, place) => {
+    const from = await stands(title, name);
+    const now = await inWebview(protocol, `(() => {
+      const [, x, y] = /translate\\((.+)px, (.+)px\\)/.exec((${canvasNode(title, name)}).style.transform);
+      return { x: Number(x), y: Number(y) };
+    })()`);
+    await drag(protocol, session, from, { x: Math.round(from.x + (place.x - now.x) * CANVAS_ZOOM), y: Math.round(from.y + (place.y - now.y) * CANVAS_ZOOM) });
+  };
+
+  await begin(mission, 'Review requirements');
+  await fitCanvas(protocol, session, canvasNode(mission, 'Review requirements'));
+  await follow(mission, 'Review requirements', 'Derive and complete tasks');
+  await follow(mission, 'Derive and complete tasks', 'Finish mission');
+
+  await begin(idea, 'Promote to mission');
+  await move(idea, 'Promote to mission', { x: 0, y: CANVAS_ROW });
+  await follow(idea, 'Promote to mission', 'Review requirements');
+  await follow(idea, 'Review requirements', 'Derive and complete tasks');
+  await follow(idea, 'Derive and complete tasks', 'Finish mission');
+  await control(idea, 'Finish mission', 'the box', '[data-asks="markNode"]');
+  await head('Mark all', 'queue-mark-all');
+  await head('Save as flow', 'queue-save-flow');
+  await typeEntry(protocol, session, 'Save as a Flow', FLOW_NAME);
+  await webviewPoint(protocol, session, `the saved flow ${FLOW_NAME} in the palette`, `page.querySelector('.canvas-flow')`);
+  await head('Unmark all', 'queue-unmark-all');
+  await drag(protocol, session,
+    await webviewPoint(protocol, session, `the exit of Finish mission of ${mission}`, `(${canvasNode(mission, 'Finish mission')}?.querySelector('.canvas-exit') ?? null)`),
+    await stands(idea, 'Promote to mission'));
+
+  await begin(alone, 'Review idea');
+  await move(alone, 'Review idea', { x: CANVAS_INDENT, y: 2 * CANVAS_ROW });
+  await follow(alone, 'Review idea', CONDITION);
+  await follow(alone, CONDITION, 'Promote to mission', '[data-outcome="no"]');
+
+  await dismissToasts(session);
+  await control(mission, 'Review requirements', 'Start flow', '[data-asks="startFlow"]');
+  await control(alone, 'Review idea', 'Start flow', '[data-asks="startFlow"]');
+  // A click on the empty canvas leaves no node selected and none pointed at, so none is dimmed.
+  const { x, y } = await stands(alone, 'Review idea');
+  await session.click({ x, y: Math.round(y + CANVAS_ROW * CANVAS_ZOOM) });
+  const wanted = [
+    [mission, 'Review requirements', 'Running'], [mission, 'Derive and complete tasks', 'Waiting'], [mission, 'Finish mission', 'Waiting'],
+    [idea, 'Promote to mission', 'Waiting'], [idea, 'Review requirements', 'Waiting'], [idea, 'Derive and complete tasks', 'Waiting'], [idea, 'Finish mission', 'Waiting'],
+    [alone, 'Review idea', 'Running'], [alone, CONDITION, 'Waiting'], [alone, 'Promote to mission', 'Waiting'],
+  ].map((each) => each.join(' | ')).sort().join('\n');
+  await until("the queue's canvas to show two runs going, all else waiting, and eight lines", () => inWebview(protocol, `(() => {
+    const nodes = [...page.querySelectorAll('.canvas-node')].map((node) =>
+      ['title', 'name', 'state'].map((line) => node.querySelector('.canvas-node-' + line).textContent).join(' | '));
+    return nodes.sort().join('\\n') === ${JSON.stringify(wanted)} && page.querySelectorAll('.canvas-line').length === 8
+      && !page.querySelector('.canvas .dimmed, .canvas-node.selected, .canvas-node.marked') ? true : null;
   })()`), 10000, 100);
 }
 
@@ -1049,7 +1177,8 @@ async function main() {
     for (const [name, output] of Object.entries(STILLS)) {
       fs.copyFileSync(stills[name], output);
     }
-    fs.rmSync(root, { recursive: true, force: true });
+    // The queue's two runs outlive the session by a moment and may still write as this begins.
+    fs.rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 500 });
     process.stdout.write(`Wrote ${path.relative(REPO_ROOT, OUTPUT)}: ${frames.length - 1} frames, ${seconds.toFixed(1)} seconds, ${size} bytes.\n`);
     for (const output of Object.values(STILLS)) {
       process.stdout.write(`Wrote ${path.relative(REPO_ROOT, output)}.\n`);
