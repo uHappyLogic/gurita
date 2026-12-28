@@ -144,5 +144,9 @@ A flow is saved only from nodes that already stand on the queue's canvas for som
 
 A saved flow holds the nodes of one idea or mission and only the lines between them. It is given that one idea or mission when it is used, and an idea's flow goes on over the mission its promotion makes, as a row does today. A line to a node of another idea or mission is no part of the flow: it is left out when the flow is saved, and the user draws it by hand on the canvas once the flow has been put there.
 
+### Normal flow ready-made
+
+The extension ships no flow and offers no example. The list of saved flows is empty at first, and the user adds the four nodes of the normal flow, connects them, and saves the flow once before using it. So the extension has no flow to keep in step with the recipes, and every saved flow is one the user made.
+
 ## Out of Scope
 
