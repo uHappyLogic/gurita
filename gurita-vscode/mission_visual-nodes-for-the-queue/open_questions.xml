@@ -228,6 +228,26 @@
   </open-question>
   <open-question id="Saving a flow">
     <question>A flow is to be saved once and used again on any idea or mission. From what does the user save one: from nodes that already stand on the canvas for some idea or mission, or by drawing it in a place of its own where its nodes belong to no idea or mission yet?</question>
+    <alternative id="From nodes on the canvas">
+      A flow is saved only from nodes that already stand on the queue&apos;s canvas for some idea or mission. The user marks them, all that stand there for it or only some, whatever state they are in, and saves them under a name; the saved flow takes the actions and lines without the idea or mission. There is no other place to draw one, and every node on the canvas belongs to an idea or mission. A saved flow is changed by altering such nodes and saving them again under the same name.
+      <advantage>There is one surface and one way of drawing to learn, for a user who finds the present window&apos;s controls confusing, and what is saved can be a flow that has already proved itself on real work, since done actions stay in the queue until the user clears them.</advantage>
+      <drawback>A flow cannot be prepared or changed without an idea or mission to lay it out on, and laying it out there queues real work: today an action that waits for nothing starts at once unless the whole queue is paused, so how safe this is depends on when nodes start. Nodes tied to one piece of work, such as an answer to a named question, can also be marked by mistake or have to be left out.</drawback>
+    </alternative>
+    <alternative id="In a flow editor of its own">
+      A flow is saved only from a place of its own, apart from the queue&apos;s canvas, where the user draws nodes and lines that belong to no idea or mission and never run. A saved flow is opened there again to be changed. Nodes standing on the queue&apos;s canvas cannot be saved as a flow.
+      <advantage>Drawing a flow is cleanly apart from running one: nothing drawn there can start, no idea or mission is needed, a flow holds only what fits any of them, and a saved flow has an obvious place to be looked at and changed, much as a workflow has in n8n.</advantage>
+      <drawback>A flow the user has already laid out for a mission has to be drawn a second time to be kept, and the extension gets a second surface to build and to tell apart from the canvas, with the same drawing but no states and no running.</drawback>
+    </alternative>
+    <alternative id="From the canvas and in a flow editor">
+      Both ways stand. The user marks nodes that stand on the queue&apos;s canvas for an idea or mission and saves them as a flow, and also has a place of its own where a flow is drawn from nothing, or a saved one is opened and changed, with nodes that belong to no idea or mission and never run.
+      <advantage>Every way to come by a flow is covered: one that worked is kept without redrawing, one can be prepared before any work exists, and a saved one is changed without touching the queue.</advantage>
+      <drawback>It is the most to build, test, and explain: two surfaces that look alike but behave differently, two ways to the same result, and a rule for what is left out of nodes tied to one idea or mission when they are saved.</drawback>
+    </alternative>
+    <alternative id="From unassigned nodes on the same canvas">
+      There is one canvas and no separate editor, but a node on it need not belong to an idea or mission. The user can draw nodes there that are given none, which never run while they have none, and saves a flow by marking nodes on the canvas, those without an idea or mission and those standing for one alike. A saved flow is changed by laying it out on the canvas unassigned, altering it, and saving it again.
+      <advantage>A flow can be prepared with no idea or mission at hand and without anything starting, and one that already ran can be kept too, all on the single surface the user has to learn.</advantage>
+      <drawback>Drafts that never run lie among queued work and must be told apart from it at a glance, and the queue has to hold something it does not know today: every action it keeps now stands in the row of one idea or mission, so the stored form, the counts, and the checks before a start must all allow for nodes with none.</drawback>
+    </alternative>
   </open-question>
   <open-question id="What a saved flow keeps">
     <question>A queued action keeps what it runs, the name of the variant chosen for it, and its typed and selected values. What does a saved flow keep of each of its nodes beside the action it runs and the lines between them: also its variant and its typed text, or are those given anew each time the flow is put on an idea or a mission?</question>
