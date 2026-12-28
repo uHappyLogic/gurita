@@ -128,5 +128,9 @@ Putting a saved flow on an idea or a mission makes nodes like any others, and no
 
 Nothing is done for the old queue, which was published in no release. The canvas's queue is kept under a new key, in a form free of today's rows, and starts empty, and the old value is neither read, told of, nor removed: no conversion, reader, or message is kept for it, and no old action can start unseen. Whoever has such a queue lets it finish or notes what it holds before updating.
 
+### Canvas in the usage reference
+
+`USAGE.md` gets a section on the canvas with parts beneath it, as the mission windows and the Settings window have: how nodes are added, joined, branched, saved as a flow, and started, and beside that every control, every state of a node and a line, what holds a node back and how it is freed, what is kept over a reload, and which actions cannot be queued. The rules on the queue now spread over other sections are corrected and refer to it.
+
 ## Out of Scope
 

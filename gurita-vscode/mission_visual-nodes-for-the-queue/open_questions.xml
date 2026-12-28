@@ -1,40 +1,4 @@
 <open-questions>
-  <open-question id="Canvas in the usage reference">
-    <question>USAGE.md, the extension&apos;s full reference, tells of the queue where it describes the side bar, the pages, and the notifications, and has no section on the queue&apos;s window or its controls. Does it get a section on the canvas that tells how nodes are added, joined, branched, saved as a flow, and started, or does it stay without one?</question>
-    <applied-principle>Counterpart&apos;s form for parallels</applied-principle>
-    <applied-principle>One home, pointed at</applied-principle>
-    <recommendation option="Full reference section">USAGE.md is the full reference a change to the extension reads first, and the canvas gets there what the mission windows and the Settings window have, one section that answers every question on it, the steps for drawing a flow included, and that the sentences on the queue elsewhere refer to.</recommendation>
-    <alternative id="Full reference section">
-      USAGE.md gets a section on the canvas with parts beneath it, as the mission windows and the Settings window have: how nodes are added, joined, branched, saved as a flow, and started, and beside that every control, every state of a node and a line, what holds a node back and how it is freed, what is kept over a reload, and which actions cannot be queued. The rules on the queue now spread over other sections are corrected and refer to it.
-      <advantage>The queue is documented as every other window is, with one place that answers any question on it, for the user and for whoever changes the extension later and is told to read the section on it first.</advantage>
-      <drawback>It is the most text to write and to keep true, in a file already over 4,400 lines long, and a user who only wants to know how to draw a flow has to find those steps among the rules.</drawback>
-    </alternative>
-    <alternative id="No section">
-      USAGE.md gets no section on the canvas. Only its present sentences on the queue, in the parts on the side bar, the pages, and the notifications, are corrected where the canvas makes them untrue, and nothing written elsewhere takes the section&apos;s place beyond the short account of the queue the listing already gives.
-      <advantage>It costs the least to write and to keep: no text has to follow each change to the canvas, and nodes that are added by a plus, dragged, and joined by lines work in the manner the user already knows from other node-based tools.</advantage>
-      <drawback>The document that calls itself the reference for the installed extension stays silent on one of its windows, and what cannot be seen by looking, such as how a branch is set, when a node starts, and what holds one back, is written down nowhere for a user. It holds only as far as the canvas explains itself.</drawback>
-    </alternative>
-    <alternative id="Short how-to section">
-      USAGE.md gets one section on the canvas, written as steps for the user: how to open it, add a node, join two, set a branch, save a flow and put it on an idea or a mission, start it, pause it, and deal with a node that stopped. It leaves out the finer rules, such as what is kept over a reload or what happens in rare cases. The present sentences on the queue are corrected and point to the section.
-      <advantage>It answers just what the user of this mission lacks, knowing how to use the queue and what each control does, in a text short enough to be read through, and it changes only when the way of handling the canvas changes.</advantage>
-      <drawback>It is thinner than the sections on the other windows, which tell every control and state, so a question on a finer rule still finds no answer there, and the section does not serve as the full statement of behavior that notes/extension.md has a change to the extension read first.</drawback>
-    </alternative>
-    <alternative id="Separate queue page">
-      The canvas gets a document of its own beside USAGE.md in gurita-vscode/, which opens with the steps for adding, joining, branching, saving, and starting and goes on with the states and rules. USAGE.md gets no section but links to it where it speaks of the queue, as does the listing.
-      <advantage>The user opens one page that is about the queue alone, instead of searching a reference of over 4,400 lines, and it has room for both the steps and the rules.</advantage>
-      <drawback>The reference no longer stands in one file, and the queue becomes the only window described outside it. A further document has to be kept true, linked, and named in .vscodeignore so that it is not packaged, as USAGE.md is today.</drawback>
-    </alternative>
-    <alternative id="How-to in the listing">
-      USAGE.md gets no section. The steps for adding, joining, branching, saving, and starting go into the listing&apos;s own section The queue in README.md, whose text has to be rewritten for the canvas anyway, and USAGE.md, its present sentences corrected, refers there.
-      <advantage>The steps stand where every user comes past, on the page shown in the marketplaces and inside VS Code for the installed extension, while USAGE.md is not in the package and is reached only by a link to GitHub.</advantage>
-      <drawback>The listing, 150 lines that present the extension in short, grows by instructions that no other window has there. A correction reaches the marketplaces only with a release, and the finer rules still stand nowhere.</drawback>
-    </alternative>
-    <alternative id="Help on the canvas itself">
-      USAGE.md gets no section. The queue&apos;s page itself tells how nodes are added, joined, branched, saved as a flow, and started, in a short help text that shows while the canvas is empty and can be called up again by a control on it. The present sentences in USAGE.md are corrected and say that the help is found there.
-      <advantage>The user reads what a control does at the moment of using it, without knowing that a reference exists, which meets the complaint that started this mission most directly.</advantage>
-      <drawback>It is more to build and test, takes room on a page meant to be simple, and can only be short, so the finer rules still stand nowhere. The reference remains without an account of the window, and a user cannot read up on the canvas before opening it.</drawback>
-    </alternative>
-  </open-question>
   <open-question id="Add a series afterwards">
     <question>Add a series gives several ideas and missions, in an order the user names, the fixed normal flow and makes each wait for the Finish mission of the one before it; its flow can be neither changed nor saved. Once flows can be saved and put on any idea or mission, what becomes of Add a series: does it stay as it is with its fixed flow, does it take a saved flow of the user&apos;s choice, or does it go?</question>
     <applied-principle>Superseded form goes whole</applied-principle>
