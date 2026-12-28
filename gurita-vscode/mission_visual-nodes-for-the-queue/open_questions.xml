@@ -518,6 +518,46 @@
   </open-question>
   <open-question id="Flow on work under way">
     <question>Add a series today adds the fixed flow to a mission only from its present step on and leaves out what its row already holds. When a saved flow is put on an idea or a mission that already stands past some of the flow&apos;s steps, or already has some of its actions on the canvas, are all the flow&apos;s nodes added as saved, or only those still to do?</question>
+    <alternative id="All nodes as saved">
+      Every node of the flow is added, waiting, exactly as the flow was saved, whatever step the idea or mission stands at and whatever the canvas already holds for it. The user removes the nodes not wanted.
+      <advantage>What appears is always the flow the user saved, with no reading of the mission&apos;s step and no matching of nodes, so it works the same for any flow, own recipes and branches included.</advantage>
+      <drawback>Steps already done are run and paid for again unless the user removes them in time: a second Review requirements or a second derivation is a full run. A Promote to mission is passed over by the queue only where the idea was handed over; put on a mission that came from no idea, it has nothing to run on and holds everything behind it. How much time there is to remove a node depends on when nodes start.</drawback>
+    </alternative>
+    <alternative id="Only what is still to do">
+      The extension adds only the nodes from the present step on, and leaves out those the canvas already holds waiting or running for that idea or mission together with everything ahead of them, as Add a series does today. A step that is half done is given as what remains of it: Complete tasks in place of Derive and complete tasks where tasks are already derived, and Approve picks and review again in place of the review where a reviewed mission has questions without picks. Where the present step has to be known and cannot be told, nothing is added and the user is told why.
+      <advantage>The user drops the same flow on anything and gets just the remaining work, with nothing repeated or removed by hand; the rule already exists and is tested in `queueSeries.ts` for the normal flow.</advantage>
+      <drawback>That rule knows only the four fixed actions and their place in one straight line. For a flow the user drew, a node running an own recipe or a discussion belongs to no step, an action may stand in the flow twice, and with branches it cannot be told which way was already taken, so a general rule has to be invented and will sometimes leave out a node the user wanted. The user also sees fewer or other nodes than were saved.</drawback>
+    </alternative>
+    <alternative id="From present step, canvas ignored">
+      The extension leaves out the nodes for steps the idea or mission is already past, told from its documents and commits alone. What already stands on the canvas for it is not looked at, so an action waiting there may come to stand a second time.
+      <advantage>Finished steps are not repeated, while no node is dropped for merely resembling one on the canvas, so an action the user wants twice stays possible and any double is in plain sight.</advantage>
+      <drawback>Dropping a flow on a mission that already has part of it queued gives doubles, such as two derivations or two Finish missions, which the user has to notice and remove. Nodes that belong to no step still need a rule of their own.</drawback>
+    </alternative>
+    <alternative id="Leave out what canvas holds">
+      The extension leaves out only those nodes whose action already stands on the canvas for that idea or mission, whether done, running, or waiting. The step the mission&apos;s documents choose is not looked at.
+      <advantage>It compares only what the user can see on the canvas, so what is left out is easy to understand, and it works for any recipe without knowing which step that recipe belongs to.</advantage>
+      <drawback>Work done outside the queue, or cleared from the canvas since, is not seen, so a mission carried by hand up to its tasks still gets the promotion and the review. An action meant to run again, such as a further review round, is left out because an earlier one stands there.</drawback>
+    </alternative>
+    <alternative id="Passed nodes shown skipped">
+      Every node of the flow is added, so its whole shape stands on the canvas, but those the extension finds already behind the idea or mission, by its present step and by what the canvas holds, are marked skipped from the start and count as done for what waits on them. Only the rest wait to run.
+      <advantage>The user sees the flow as it was saved and also sees at a glance where the mission stands in it, with nothing repeated; `skipped` is a state the queue already has and already counts as done.</advantage>
+      <drawback>It needs the same uncertain judgement of which nodes are behind as leaving them out does, and a node wrongly marked needs a way to be set waiting again, which the queue does not have today. It also fills the canvas with nodes that never run, some beside a node for the same action.</drawback>
+    </alternative>
+    <alternative id="Each node judged at its turn">
+      Every node of the flow is added waiting, and the queue decides only when a node&apos;s turn comes whether its step is already behind the idea or mission; if so it passes the node over as skipped, otherwise it runs it.
+      <advantage>The judgement is made on what is true at that moment, so it stays right when a flow waits long for another mission or when the user does a step by hand meanwhile. It widens the fresh look the queue already takes before each start, which passes over an action whose idea was handed over or whose mission is finished.</advantage>
+      <drawback>When the flow is dropped, the canvas does not show which nodes will run. Every queued action would need a rule for when it counts as already done, and a review or derivation the user deliberately wants a second time would be passed over unless flow nodes are treated differently from nodes added singly.</drawback>
+    </alternative>
+    <alternative id="User picks the starting node">
+      When a flow is put on work already under way, the user is asked from which of its nodes on it is to be added, with the node matching the present step proposed first where the extension can tell it. That node and everything after it are added as saved, with no node replaced by another.
+      <advantage>The user, who knows what has been done and what should be repeated, decides; it works for own recipes and branches, and a step that cannot be told only means that nothing is proposed.</advantage>
+      <drawback>It adds a question to what was to be one drop, and on several missions in turn it is asked each time. A half-done step cannot be cut finer than its node, so at tasks already derived the user must run the derivation again or add Complete tasks by hand. With branches, one starting node does not cover the ways that run beside it.</drawback>
+    </alternative>
+    <alternative id="Refused on work under way">
+      A saved flow can be put only on an idea or mission that stands at the flow&apos;s beginning and has none of its actions on the canvas. Anywhere else it is refused with the reason, and the user adds the remaining nodes singly.
+      <advantage>What is dropped is always the whole flow as saved, with no repeated step, no double, and no guess about what to leave out; it fully serves the use named first, the normal flow dropped on a fresh idea.</advantage>
+      <drawback>The goal has a flow used again on any mission, and most missions are past the promotion that opens the normal flow, so they would need a second saved flow without it or nodes laid by hand. It gives up what Add a series can already do for work under way.</drawback>
+    </alternative>
   </open-question>
   <open-question id="Tie to the saved flow">
     <question>Once a saved flow has been put on an idea or a mission, are the nodes it gave ordinary nodes with no tie to the flow they came from, or do they stay tied to it, so that a later change of the saved flow reaches those of them that have not run yet?</question>
