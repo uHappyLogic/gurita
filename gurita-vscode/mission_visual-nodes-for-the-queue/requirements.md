@@ -124,5 +124,9 @@ The saved flows stand in a palette at the canvas's edge, and the user drags one 
 
 Putting a saved flow on an idea or a mission makes nodes like any others, and nothing is kept of where they came from. A later change of the saved flow counts only for the times it is put somewhere from then on. A node already placed is changed on the canvas by itself, so what stands on the canvas is exactly what will run and only the user's own hand changes it.
 
+### Queue kept before the canvas
+
+Nothing is done for the old queue, which was published in no release. The canvas's queue is kept under a new key, in a form free of today's rows, and starts empty, and the old value is neither read, told of, nor removed: no conversion, reader, or message is kept for it, and no old action can start unseen. Whoever has such a queue lets it finish or notes what it holds before updating.
+
 ## Out of Scope
 
