@@ -80,5 +80,9 @@ The lines set the order wherever they are drawn, and every drawing is accepted. 
 
 Each node carries the title of its idea or mission as a line of its own, cut to one line, so it names its subject in words wherever it is dragged. Pointing at or selecting a node also brings out all the other nodes of the same idea or mission and dims the rest. No standing colour or frame marks the group, and colour on a node is left to tell its state alone.
 
+### Branch conditions
+
+A flow branches on one condition only: whether the node's mission or idea holds an open question once the run before the branch has ended as done, the check the extension already makes from the question document at a review round's end. Nothing else can be asked. A run that stopped takes no way on: it holds what stands behind it until the user picks Run again, Count as done, or Remove, as today.
+
 ## Out of Scope
 
