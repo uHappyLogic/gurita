@@ -139,6 +139,36 @@
   </open-question>
   <open-question id="Branch conditions">
     <question>A flow is to be able to branch, the one example given being one way where a review leaves open questions and another where it leaves none. On what can a flow branch: on that condition alone, or also on other things the extension can read of a run or a mission, such as whether a run ended as done or stopped, or whether tasks remain?</question>
+    <alternative id="Open questions alone">
+      A flow branches on one condition only: whether the node&apos;s mission or idea holds an open question once the run before the branch has ended as done. Nothing else can be asked, and a run that stopped takes no way on: it holds what stands behind it until the user picks Run again, Count as done, or Remove, as today.
+      <advantage>It is the one condition the idea asks for, there is nothing to choose or to learn when setting a branch, and the extension already makes this very check from the question document at the end of a review round.</advantage>
+      <drawback>A flow cannot take another way where tasks are already waiting or where a run stopped, and each condition wanted later is a further change to what is stored and to the canvas.</drawback>
+    </alternative>
+    <alternative id="Mission documents">
+      A flow branches on a short fixed list of facts the extension already reads from a mission&apos;s documents: whether open questions stand, whether any of them lacks a recommended pick, and whether tasks remain. How a run ended is not on the list, so a stopped run still holds what stands behind it until the user acts.
+      <advantage>One saved flow can fit missions at different points, for example going to the task run where tasks remain and to deriving where none do, while a stopped run is still never passed by without the user.</advantage>
+      <drawback>The further facts seldom decide anything in the normal flow, since the shipped review gives every question a pick and a task run that ends as done leaves no task, so the user meets choices that mostly have one outcome.</drawback>
+    </alternative>
+    <alternative id="Open questions and run end">
+      A flow branches on two things: whether open questions stand on the mission or idea, and whether the run before the branch ended as done or stopped. A stopped run with a way drawn for it goes on along that way by itself; one without holds what stands behind it until the user acts, as today. Whether tasks remain cannot be asked.
+      <advantage>It adds the condition users of node editors know best, a way for failure, so a flow left alone overnight can go on after a stop, for example with a second try in another variant, instead of standing still until the user returns.</advantage>
+      <drawback>It gives up, wherever such a way is drawn, the rule that only the user sets a stopped action going, and stopped covers very different ends: a failed line, a terminal the user closed, a paused task run, and a run cut off by a window reload would all take the same way, onto work possibly left half done.</drawback>
+    </alternative>
+    <alternative id="Mission documents and run end">
+      A flow branches on a fixed list of everything the extension already reads that bears on a flow: whether open questions stand, whether any lacks a recommended pick, whether tasks remain, and whether the run before the branch ended as done or stopped. A stopped run with a way drawn for it goes on along that way; one without holds as today. The user picks from the list and can add nothing to it.
+      <advantage>The conditions work together, so that after a stopped task run a flow can tell whether tasks are left to run again, and all of it is picked by name from readings the extension already has.</advantage>
+      <drawback>It is the largest fixed list to word, store, and test, for a user who found the present window confusing, and a drawn way for a stop lets work go on past a failed, closed, or cut-off run with nobody having looked at it.</drawback>
+    </alternative>
+    <alternative id="Open questions and own check">
+      A flow branches on whether open questions stand or on a check the user writes: a shell command run in the project, whose success or failure chooses the way. Tasks, picks, and anything else in the project are asked about through such a check. How the run before ended cannot be asked, so a stopped run holds as today.
+      <advantage>The built-in part stays at the one condition the idea names, while a flow can still turn on things the extension does not read, such as whether the project&apos;s tests pass or a file stands.</advantage>
+      <drawback>Every condition but one asks the user to write a command, which is far from picking and drawing, and the queue gets a new kind of thing to run, with its own time limit, errors, and output to show, and with commands that a saved flow would carry along.</drawback>
+    </alternative>
+    <alternative id="Fixed list and own check">
+      A flow branches on the whole fixed list, whether open questions stand, whether any lacks a recommended pick, whether tasks remain, and whether the run before ended as done or stopped, and beside it on a check the user writes, a shell command whose success or failure chooses the way. A stopped run with a way drawn for it goes on along that way; one without holds as today.
+      <advantage>No condition a flow may need is out of reach: the common ones are picked by name, and anything else in the project can be asked by a command, closest to what n8n allows.</advantage>
+      <drawback>It costs the most to build, test, and explain, carrying both the risk of going on past a stopped run unseen and that of running the user&apos;s own commands from a flow, while the idea names only one condition it needs.</drawback>
+    </alternative>
   </open-question>
   <open-question id="Setting a branch">
     <question>A flow is to be able to branch, so that a node is followed by one of two different nodes depending on a condition. How does the user set that on the canvas: what stands there for the condition, a node of its own or the node whose outcome is asked about, and how does each way out show which outcome it is taken on?</question>
