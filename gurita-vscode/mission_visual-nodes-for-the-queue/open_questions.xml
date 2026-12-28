@@ -1,6 +1,36 @@
 <open-questions>
   <open-question id="Fate of the present window">
     <question>The queue has one window today, the Gurita Queue panel: one lane per idea or mission with its actions as boxes from left to right, opened by the queue icon and a Command Palette command. Once the queue has its canvas of nodes, what becomes of that window: does the canvas take its place, so that the lanes are gone, or do the lanes stay as a second way to see and arrange the same queue?</question>
+    <alternative id="Canvas replaces the lanes">
+      The canvas becomes the whole content of the one Gurita Queue panel, opened by the same queue icon and the same Command Palette command. The lanes, their boxes, and the buttons beneath the boxes are removed from the extension. What those buttons do beyond arranging, such as Pause queue, Clear everything done, and the three choices on a stopped action, is offered on the canvas instead. No other view of the queue is kept.
+      <advantage>There is one place and one way to work the queue, and the window the user finds confusing is gone. Nobody else loses anything, since the lanes were published in no release, and the idea names only the order within one mission as having to stay.</advantage>
+      <drawback>Everything the lanes do today has to work on the canvas before this mission can finish, with nothing to fall back on. The ready overview of one line per idea or mission is lost, and the lanes&apos; page script and its tests are thrown away. How well the queue can be worked without a pointer then rests wholly on what the canvas offers by keyboard.</drawback>
+    </alternative>
+    <alternative id="Canvas with a lane layout">
+      The canvas takes the place of the lanes in the one Gurita Queue panel, and the lanes&apos; page is removed. The canvas has a control that, when pressed, moves its nodes into lanes: one line per idea or mission, its nodes from left to right. They remain the same nodes, handled in the same way, and can be dragged elsewhere afterwards.
+      <advantage>The ordered overview of the lanes can be had back at any time, for instance once the canvas has grown untidy, while there is still only one page to learn and to maintain.</advantage>
+      <drawback>Pressing it overwrites the places the user gave the nodes, unless the earlier places are kept or can be brought back. The layout also has to be worked out for branches and for nodes with several waits, which do not fit on one straight line.</drawback>
+    </alternative>
+    <alternative id="Two editable views in one window">
+      The Gurita Queue panel holds both the canvas and the lanes, with a switch at its head, and opens on the canvas. Both draw the same stored queue, and both can add, order, and remove actions and set waits. The lanes are extended to show, and where possible change, what the canvas brings, namely branches and several waits on one action.
+      <advantage>The user picks the view that suits the moment without leaving the window, and the lanes&apos; finished buttons remain a complete way to arrange plain rows by keyboard.</advantage>
+      <drawback>Every ability of the queue has to be built, tested, and explained twice, and a lane of boxes has no natural form for a branch. The buttons the user finds confusing stay in the window, and an action added in the lanes needs a place on the canvas that nobody chose. It works only if the order within a mission can still be read as a row, which depends on what fixes that order on the canvas.</drawback>
+    </alternative>
+    <alternative id="Read-only lanes in the same window">
+      The Gurita Queue panel opens on the canvas and has a switch to the lanes, which only show the queue: one line per idea or mission, with each action&apos;s name, state, subject, and following line. All buttons beneath the boxes and all adding are taken out of the lanes, and every change is made on the canvas.
+      <advantage>The compact overview by idea and mission stays one click away, without the buttons that confuse the user and without a second set of editing controls to maintain.</advantage>
+      <drawback>A second page still has to be kept up with each new state, branch, and wait the canvas brings. A user who sees a stopped action in the lanes has to switch to the canvas and find its node before doing anything about it.</drawback>
+    </alternative>
+    <alternative id="Read-only lanes in a second window">
+      The canvas takes over the Gurita Queue panel with its icon and command. The lanes move to a window of their own, opened by a further command, and only show the queue, with no buttons to add or change anything.
+      <advantage>The overview can stand in an editor column beside the canvas or a mission&apos;s page, so the user follows all ideas and missions while working on something else.</advantage>
+      <drawback>The user has two windows for one queue to tell apart. The lanes&apos; page has to be kept up with everything the canvas brings, for an overview that partly repeats the counts in the side bar and the line on each mission&apos;s page.</drawback>
+    </alternative>
+    <alternative id="Lanes window left as it is for now">
+      The canvas is added as a second window with an opening command and icon of its own, and the lanes window keeps its present icon, command, and all its buttons. It is changed only as far as it must be to go on drawing the shared queue correctly. Whether it is removed is decided later, once the canvas has been in use.
+      <advantage>The working window stays available while the canvas proves itself, so nothing that can be done today is lost, and the canvas need not offer every present control from its first version.</advantage>
+      <drawback>Two windows change the same queue, and the one the user cannot work with keeps the familiar icon. If a release comes before the decision, the lanes are published for the first time, and removing them later takes something from other users. The lanes also have to cope with branches and several waits they were not built for, and with whatever comes to fix the order within a mission.</drawback>
+    </alternative>
   </open-question>
   <open-question id="Keyboard arranging on the canvas">
     <question>A rule in force says that every arrangement in the queue&apos;s window works by keyboard and that nothing there is dragged, while the canvas is to have its nodes dragged and its waits set by drawing lines. Must everything the user can arrange on the canvas, placing a node, setting and removing a wait, and fixing an order, also be possible by keyboard alone, or may some of it be done with the pointer only?</question>
