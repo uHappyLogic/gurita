@@ -129,6 +129,31 @@
   </open-question>
   <open-question id="Running the middle path">
     <question>Today a user answers open questions one at a time, or has the answer sweep, answer-all-open-questions-with-recommendation, record every standing pick; the sweep takes no Short Title and cannot leave a pick unrecorded. A third path is to record the pick of every question not marked a one-way door and leave the marked ones open for the user. How is that path run: as a skill of its own beside the sweep, or as the sweep itself invoked in another way, and in that case which of the two does the sweep do when it is invoked as today?</question>
+    <alternative id="Skill of its own">
+      The path is a new skill beside the answer sweep, invoked with `--mission &lt;path&gt;` alone like every batch skill. It records the pick of each question not marked a one-way door and leaves the marked ones open. The recording work both skills need (the gather, the batched call, the stops) moves into one shared procedure under `core/shared/` that each follows. The sweep keeps its name and its invocation, and still records every standing pick.
+      <advantage>Each path is told apart by its name alone, in the skill list, a chain line, and a run&apos;s progress. Every present invocation means what it meant, and an installed copy of the plugin that lacks the new skill has no such skill to run, so it cannot record the marked questions by mistake.</advantage>
+      <drawback>It adds a skill to a set that already has four that record answers, with its own fixed console lines and its own entry on the user pages. The sweep&apos;s long text also has to be split into a shared procedure, and the tests that extract its fixed calls from its `SKILL.md` have to follow.</drawback>
+    </alternative>
+    <alternative id="Flag on the sweep, all by default">
+      The path is the answer sweep invoked with a further flag after `--mission &lt;path&gt;`, which makes it leave the marked questions open. Invoked as today, without the flag, the sweep records every standing pick, marked or not.
+      <advantage>One skill keeps the whole of batch recording, so its order, guard, and stops are written once and where they stand now, and every existing chain line and habit goes on doing exactly what it does.</advantage>
+      <drawback>The careful path is the one that has to be asked for: a user who forgets the flag, or does not know it, has the one-way doors recorded unread. An earlier plugin copy has no rule for the flag and may pass over it and record everything. It is also the first optional mode flag on a mission skill, so the sweep needs a parsing rule and a stop for a mistyped flag.</drawback>
+    </alternative>
+    <alternative id="Flag on the sweep, marked left by default">
+      The path is what the answer sweep does when invoked as today: it records the pick of each unmarked question and leaves the marked ones open. Recording every standing pick, marked ones included, stays possible in one run through a further flag after `--mission &lt;path&gt;`.
+      <advantage>The safe behaviour needs no knowledge of the mark: a newcomer who runs the sweep, or a chain that opens with it, never has a one-way door settled unread, and giving that up is a deliberate act.</advantage>
+      <drawback>The same command changes meaning. A present line, in a user&apos;s own recipes and scripts too, silently stops recording everything, and since `derive-tasks` stops while any question is open, an unattended chain that runs the sweep and then derives tasks halts whenever a question is marked. The skill&apos;s name, which says all questions, no longer describes its default. How the shipped chains then behave depends on how the chains are to offer the path.</drawback>
+    </alternative>
+    <alternative id="Required choice on the sweep">
+      The answer sweep takes one of two values that the invocation must name after `--mission &lt;path&gt;`: record every standing pick, or leave the marked questions open. Invoked as today, naming neither, it changes nothing and stops on a fixed line that gives the two forms.
+      <advantage>Neither path is ever taken by accident, and every chain line says in plain sight whether the one-way doors are recorded. It follows the rule `--mission` already keeps, a required value with no fallback.</advantage>
+      <drawback>Every existing line that runs the sweep fails until it is edited: the shipped recipes, the user pages, the hand-use file, and users&apos; own recipes. The plugin and the extension are released apart, so an extension whose recipes still carry the old line stops at its first step against a newer plugin.</drawback>
+    </alternative>
+    <alternative id="No new path, marked questions first">
+      No skill and no flag is added, now or later. The user answers the marked questions by hand, runs the recommendation pass again for the picks those answers cleared, and then runs the answer sweep as today, which records every pick still standing. This is the order `docs/workflow.md` already gives, with the mark telling which questions to answer by hand.
+      <advantage>It needs no change to any answering skill, and the unmarked picks are recorded only after the user&apos;s answers to the one-way doors stand, so none is recorded on an assumption the user then overturns.</advantage>
+      <drawback>Nothing holds a one-way door open: a marked question the user missed, or one the re-run newly marks, is recorded by the sweep unread. The unmarked questions cannot be cleared away first, so a user cannot have the rest answered and come back to a document holding the one-way doors alone, which is what the idea&apos;s chosen middle path asks for.</drawback>
+    </alternative>
   </open-question>
   <open-question id="Picks resting on one-way doors">
     <question>A pick can assume that a sibling question settles on one of its alternatives, and the answer sweep records picks in an order that puts each one after the picks it assumed. On the path that records the picks of the unmarked questions and leaves the one-way doors open, an unmarked question&apos;s pick can assume an answer to a one-way door the user has not given yet. Is such a pick recorded all the same, or is that question left open too until the one-way door it rests on is answered?</question>
