@@ -112,5 +112,9 @@ A click on a node opens an area at the side of the canvas's page that stays open
 
 A saved flow is kept in a new file of the extension's own in `~/.gurita/`, such as `flows.json`, beside `variants.json` and written by the extension alone. It can be used in every project of the user on this machine, and by nobody else, and nothing of it is written into a project's tree. A node whose recipe a project lacks is held there as the queue already holds one.
 
+### What a saved flow keeps
+
+A saved flow keeps each node's action and the name of its variant, and holds only actions that need no typed or picked value. Nodes such as Answer or Give input cannot be saved in a flow and are added by hand on the idea or mission they are for. So a flow is put on any idea or mission with nothing asked for its nodes and can carry no text to the wrong place.
+
 ## Out of Scope
 
