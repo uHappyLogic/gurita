@@ -30,6 +30,36 @@
   </open-question>
   <open-question id="Record of a two-way door">
     <question>The recommendation pass is to judge, with every pick it makes, whether the question is a one-way door, and a path is planned that records the pick of every question that is not one without the user reading it. Does a block judged a two-way door carry a record of that judgment, or is a two-way door simply any block that carries a pick and no mark, so that a pick made without a judgment, by an earlier copy of the plugin for instance, counts as a two-way door too?</question>
+    <alternative id="No record, unmarked means two-way">
+      Only a one-way door leaves a trace in its block. A two-way door is any block that carries a pick and no mark, so a pick made without a judgment counts as a two-way door, and the path that records the unmarked picks records it unread.
+      <advantage>It adds nothing to the blocks that are not marked: the one thing the document, the tool, and the extension learn is the mark itself. Unjudged picks should also be rare, since the project&apos;s rule is that live work is finished with the plugin copy it was started under.</advantage>
+      <drawback>A judgment that was never made cannot be told from one that came out as two-way. A pick standing from before an upgrade, or one whose judgment the pass forgot, is recorded unread, which is the missed one-way door the idea calls the costly error, and the tool cannot refuse a pick that came without a judgment.</drawback>
+    </alternative>
+    <alternative id="Bare record, unjudged picks still count as two-way">
+      Every pick made by the recommendation pass carries its judgment, one-way or two-way, the two-way one as a bare value without a reason, and the tool refuses a new pick that comes without one. A standing pick with no judgment can be told apart as not judged, yet the path treats it as a two-way door and records it.
+      <advantage>The pass can no longer leave a judgment out unnoticed, and picks made before the upgrade neither hold up the path nor have to be made again.</advantage>
+      <drawback>Every block carries an extra value, yet an unjudged pick from an earlier copy is still recorded without the user reading it, so the known gap is visible in the document and not closed.</drawback>
+    </alternative>
+    <alternative id="Bare record, unjudged picks left to the user">
+      Every pick made by the recommendation pass carries its judgment, one-way or two-way, the two-way one as a bare value without a reason, and the tool refuses a new pick that comes without one. A standing pick with no judgment is neither kind of door: the path records only the picks judged two-way and leaves the unjudged ones open beside the one-way doors.
+      <advantage>Nothing is recorded unread unless it was judged easy to reverse, which carries the idea&apos;s rule that doubt goes to the user over to picks nobody judged, and it needs no new work from any pass.</advantage>
+      <drawback>In a mission whose picks all predate the upgrade, the path records nothing and the user faces every question again until the picks are cleared with strip --recommendation and made anew. Without a reason, a wrong two-way judgment also shows no ground a user could check.</drawback>
+    </alternative>
+    <alternative id="Bare record, unjudged picks judged by the next pass">
+      Every pick made by the recommendation pass carries its judgment, one-way or two-way, the two-way one as a bare value without a reason, and the tool refuses a new pick that comes without one. A standing pick with no judgment is unfinished work of the recommendation pass: its next run judges the question and adds the judgment, leaving the pick as it stands, and until then the path does not record that pick.
+      <advantage>Picks from an earlier copy come under the mark by an ordinary re-run, without being cleared or made again and without the user reading them all, and none is recorded unread before it was judged.</advantage>
+      <drawback>The pass gains a second kind of work, judging without picking, with a list filter and a write of its own in the tool, for a case that arises mostly once, at the upgrade. It is viable only if a judgment may be made apart from its pick, which the question on re-judging a standing mark bears on.</drawback>
+    </alternative>
+    <alternative id="Record with a reason, unjudged picks left to the user">
+      Every pick made by the recommendation pass carries its judgment, and a two-way door too carries one sentence, saying why its answer can be undone; the tool refuses a new pick that comes without the judgment and its sentence. A standing pick with no judgment is neither kind of door, and the path leaves it open beside the one-way doors.
+      <advantage>The judgment that lets an answer be recorded unread can be checked, before the path runs and later in the git log, and having to write the sentence makes the pass actually weigh each question.</advantage>
+      <drawback>It puts one more sentence on every unmarked question, the many a user is meant to pass over, and the pass has to write them all, where stock phrases are likely. Picks that predate the upgrade all stay with the user until they are cleared and made anew.</drawback>
+    </alternative>
+    <alternative id="Record with a reason, unjudged picks judged by the next pass">
+      Every pick made by the recommendation pass carries its judgment, and a two-way door too carries one sentence, saying why its answer can be undone; the tool refuses a new pick that comes without the judgment and its sentence. A standing pick with no judgment is judged by the next run of the recommendation pass, which adds the judgment and its sentence and leaves the pick as it stands, and until then the path does not record that pick.
+      <advantage>Every answer recorded unread rests on a stated ground that can be checked, picks from an earlier copy included, and no standing pick has to be cleared to get there.</advantage>
+      <drawback>It is the most to build and to write: a sentence on every question and a second kind of work for the pass and the tool. It is viable only if a judgment may be made apart from its pick, which the question on re-judging a standing mark bears on.</drawback>
+    </alternative>
   </open-question>
   <open-question id="Hand change of the mark">
     <question>The mark of a one-way door is made by the recommendation pass, and is cleared and made again together with the question&apos;s pick. Is that pass the only thing that sets the mark, or can a user who disagrees also put it on a question the pass left unmarked, or take it off one, while the pick stands?</question>
