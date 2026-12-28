@@ -142,6 +142,31 @@
   </open-question>
   <open-question id="Normal flow ready-made">
     <question>The flow the canvas is for first is the normal one: Promote to mission, Review requirements, Derive and complete tasks, Finish mission. Is it there as a saved flow from the start, with nothing to draw, or does the user draw and save it once before using it?</question>
+    <alternative id="Ready-made and fixed">
+      The extension ships the normal flow and it stands among the saved flows of every project from the start. It can be neither changed, renamed, nor deleted; a user who wants it otherwise saves a flow of their own under another name, and the shipped one goes on standing beside it.
+      <advantage>The flow the canvas is for first works at first opening with nothing to draw, and it cannot be broken or lost. The extension already holds it as one constant, `FLOW` in `src/queueSeries.ts`, so every new version can keep it in step with the names in `shipped_recipes.md`.</advantage>
+      <drawback>The one flow the user will use most is the one they cannot adjust: a single changed node means a second, nearly equal flow, and the shipped one can never be cleared from the list.</drawback>
+    </alternative>
+    <alternative id="Ready-made, changeable, with a reset">
+      The extension ships the normal flow and it stands among the saved flows from the start. The user can change or delete it like a flow of their own; the extension then keeps their form in its place, and a Reset returns the shipped one. While it is unchanged it follows what each new version ships.
+      <advantage>Nothing has to be drawn, and the flow can still be shaped to the user&apos;s habits without a second copy or the risk of losing the original. It behaves as the shipped recipes&apos; variants already do in the Settings window, where a changed or deleted one is brought back by Reset.</advantage>
+      <drawback>It is the most to build: shipped and changed forms have to be told apart, a deletion remembered, and a Reset offered that no other saved flow has. A changed flow also no longer follows a later version that renames one of its recipes.</drawback>
+    </alternative>
+    <alternative id="Placed once as the user&apos;s own">
+      The first time the saved flows are read where none were ever kept, the extension writes the normal flow among them. From then on it is an ordinary saved flow, changed, renamed, and deleted like any other, with no tie to the extension, no Reset, and no update from a later version.
+      <advantage>Nothing has to be drawn, and there is only one kind of saved flow to understand and to build, with every one of them fully the user&apos;s.</advantage>
+      <drawback>A flow changed badly or deleted has to be drawn again by hand, and the copy goes stale when a later version renames a recipe it names. How often it is placed depends on where saved flows are kept: once for the user, or once for each project or repository.</drawback>
+    </alternative>
+    <alternative id="Ready-drawn, saved by the user">
+      No saved flow is there at the start. While there is none, the canvas offers the normal flow as a ready-drawn example, its four nodes and lines laid out in one step; the user looks it over, changes what they like, and saves it under a name, after which it is a saved flow like any other.
+      <advantage>The user has no nodes to find and connect, yet sees how a flow is built and saved before relying on it, which serves someone who found the present window&apos;s controls confusing. It also keeps to the goal&apos;s wording that the flow is saved once and then dropped on any idea.</advantage>
+      <drawback>A step still stands before the first use, and the example is one more thing on the canvas to explain. It depends on how a flow is saved and when nodes start: the four nodes must be able to lie there without an idea or mission, or without running at once.</drawback>
+    </alternative>
+    <alternative id="Drawn and saved by the user">
+      The extension ships no flow and offers no example. The list of saved flows is empty at first, and the user adds the four nodes, connects them, and saves the flow once before using it.
+      <advantage>It is the least to build and maintain: no shipped flow to keep in step with the recipes, and every saved flow is one the user made and knows. It follows the goal&apos;s wording literally, and drawing four nodes in a row is a small job done once.</advantage>
+      <drawback>The first thing a new user meets is an empty canvas, and they must know the four actions and their order, and learn adding, connecting, and saving, before the main use works at all. Where saved flows are kept decides whether that is once for good or again in each project.</drawback>
+    </alternative>
   </open-question>
   <open-question id="Placing a saved flow">
     <question>A saved flow is to be dropped on any idea or mission, yet an idea or a mission with nothing queued has no node on the canvas to drop it on. How does the user put a saved flow on an idea or a mission: where are the saved flows offered, and how is the idea or mission chosen?</question>
