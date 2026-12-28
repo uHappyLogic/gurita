@@ -136,5 +136,9 @@ Nothing is done for the old queue, which was published in no release. The canvas
 
 Add a series goes, with its button, its pick lists, and its fixed flow. Saved flows take the place of the fixed flow: to carry several ideas and missions through one after another, the user puts a saved flow on each and draws a line from the end of one to the start of the next. The canvas stays the one way to do this, and no second notion of a flow is kept.
 
+### Saving a flow
+
+A flow is saved only from nodes that already stand on the queue's canvas for some idea or mission. The user marks them, all that stand there for it or only some, whatever state they are in, and saves them under a name; the saved flow takes the actions and lines without the idea or mission. There is no other place to draw one, and every node on the canvas belongs to an idea or mission. A saved flow is changed by altering such nodes and saving them again under the same name.
+
 ## Out of Scope
 
