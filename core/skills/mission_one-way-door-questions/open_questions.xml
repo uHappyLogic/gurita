@@ -4,6 +4,26 @@
   </open-question>
   <open-question id="What the mark judges">
     <question>The recommendation pass picks one of a question&apos;s alternatives and is to mark the question as a one-way door when its answer will be hard to reverse. Is a question judged by its recommended answer alone, so that it stays unmarked when its pick is easy to reverse though another of its alternatives would not be, or by every answer it could get, so that one alternative that is hard to reverse is enough to mark it?</question>
+    <alternative id="Recommended answer alone">
+      A question is judged by its pick only: it is marked when recording that pick would be hard to undo, which includes a pick that does little now but closes off another alternative for good. An alternative that was not picked never marks the question, however hard to reverse it would be itself.
+      <advantage>It judges exactly what would happen if the user did not read the question. A path that records recommendations unread records only the pick, so an unmarked question is one whose recorded answer can be gone back on, and the marked set stays small enough to be read alone.</advantage>
+      <drawback>The mark says nothing about the weight of the choice itself. A user who takes another alternative on an unmarked question can walk through a one-way door without a warning, and one who relies on the marks never learns that a weighty alternative was turned down for them. The mark also hangs on the pick, so a new pick over the same alternatives can turn it on or off.</drawback>
+    </alternative>
+    <alternative id="Any of its alternatives">
+      A question is judged by every alternative in its set that no recorded decision has closed: it is marked as soon as one of them, picked or not, would be hard to undo. The mark&apos;s reason names what that alternative would make permanent.
+      <advantage>It misses the fewest one-way doors, the error the idea calls the costly one: whichever listed answer the user gives, the mark has warned of it. It also rests on the alternative set, which stays fixed when a pick is cleared and made again, so a changed pick alone does not change the mark.</advantage>
+      <drawback>It marks far more. The alternatives pass lists every viable option, so many questions hold at least one that touches a released format, a public name, or much work, even where the pick is trivial to undo. The more questions are marked, the less the mark tells the user which few to read, and a reason can describe something the recommended answer would never do.</drawback>
+    </alternative>
+    <alternative id="Pick and its close rivals">
+      A question is judged by its pick and by those alternatives the pass finds nearly as good as the pick: it is marked when any of these would be hard to undo. An alternative that the pass finds clearly weaker does not count, even when it is hard to reverse.
+      <advantage>It brings the user in where a weighty answer is really in play, including where an easily reversed pick only narrowly beat a hard one, without an unlikely alternative marking the question.</advantage>
+      <drawback>It adds a second judgment, how close a rival is, that nothing records today: a block holds one pick with a one-line rationale, and the pick procedure asks for a single preference without hedging. Two runs can draw the line differently, and a user cannot check from the block why a hard alternative did or did not count.</drawback>
+    </alternative>
+    <alternative id="No fixed rule">
+      The pass is told what a one-way door is and to mark in doubt, but not which answers to judge by. It decides for each question whether the pick alone or the other alternatives too should weigh.
+      <advantage>It adds no rule before any mark has been seen in use, and lets the pass weigh an unusual question on its own terms. A rule can still be written once real marks show where they go wrong.</advantage>
+      <drawback>A mark, and above all its absence, has no fixed meaning: the user cannot tell whether an unmarked question has a safe pick or only safe alternatives, and like questions can be marked differently from run to run. That weakens the ground for having unmarked questions answered unread.</drawback>
+    </alternative>
   </open-question>
   <open-question id="Mark form and earlier copies">
     <question>The mark of a one-way door and the one sentence naming what cannot be undone are to be kept in the question&apos;s block of a mission&apos;s open_questions.xml, beside its pick. Today the open-question tool and Gurita for VS Code each refuse a whole document that holds an element or attribute they do not know, and the plugin and the extension are released apart. In what form are the mark and its reason written into a block, as an element or attribute of their own or within what a block holds already, and with that, what does an earlier copy of the plugin or of the extension make of a document holding them: must it still read the document, or may it refuse it?</question>
