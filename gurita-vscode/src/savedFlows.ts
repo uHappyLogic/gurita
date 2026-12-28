@@ -21,9 +21,12 @@
 // not in form as a whole; a flow not in form is passed over by itself, and so is a further one of a name
 // read already. A file that is there but cannot be read is an error, so that nothing is written over it.
 // This module imports nothing from `vscode`.
+//
+// What nodes standing on the canvas are saved as is told here too (`flowOfNodes`): the lines between them
+// alone, and none of the nodes that take a typed or a picked value.
 
 import * as fs from 'node:fs';
-import { NodePlace, OUTCOMES, Outcome, QueuedRun, isCondition, readPlace, readRun } from './canvasQueue';
+import { CanvasNode, NodePlace, OUTCOMES, Outcome, QueuedRun, isCondition, readPlace, readRun } from './canvasQueue';
 import { writeWhole } from './variantStore';
 
 /** The path of the saved flows' file, under the person's home directory beside the variant store. */
@@ -49,6 +52,31 @@ export interface SavedFlow {
   /** Its nodes in the order they are to be added in, which is each one's turn on the canvas. */
   readonly nodes: readonly SavedNode[];
   readonly lines: readonly SavedLine[];
+}
+
+/** Whether `node` can stand in a saved flow: a value typed or picked for it, even one left blank, was given for its own idea or mission alone. */
+export function isSavable({ values }: Pick<CanvasNode, 'values'>): boolean {
+  return Object.keys(values).length === 0;
+}
+
+/**
+ * What the canvas's `nodes`, those of one idea or mission in the order they were added in, are saved as:
+ * the savable ones, whatever their states, with the lines between these. A line to any other node is left
+ * out, and nothing takes its place, so two nodes joined only through one left out are joined no more.
+ */
+export function flowOfNodes(nodes: readonly CanvasNode[]): Omit<SavedFlow, 'name'> {
+  const saved = nodes.filter(isSavable);
+  const at = new Map(saved.map(({ id }, index) => [id, index]));
+  return {
+    nodes: saved.map(({ run, place }) => ({ run, place })),
+    lines: saved.flatMap(({ waitsFor, exits }, to) =>
+      waitsFor.flatMap((id): SavedLine[] => {
+        const from = at.get(id);
+        const exit = exits?.[id];
+        return from === undefined ? [] : [{ from, to, ...(exit === undefined ? {} : { exit }) }];
+      }),
+    ),
+  };
 }
 
 /** The path of the saved flows' file, its leading `~` expanded to the home directory `home`. */
@@ -176,4 +204,11 @@ export function serializeSavedFlows(flows: readonly SavedFlow[]): string {
 /** Writes `flows` to `file` in place of all it holds, creating its directory when missing. */
 export function writeSavedFlows(file: string, flows: readonly SavedFlow[]): void {
   writeWhole(file, serializeSavedFlows(flows));
+}
+
+/** Keeps `flow` in `file` as it stands by now: in the place of the one of its name, or behind all others where there is none. */
+export function saveFlow(file: string, flow: SavedFlow): void {
+  const flows = readSavedFlows(file);
+  const held = flows.some(({ name }) => name === flow.name);
+  writeSavedFlows(file, held ? flows.map((each) => (each.name === flow.name ? flow : each)) : [...flows, flow]);
 }

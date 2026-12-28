@@ -32,7 +32,8 @@
 // leaves where that is a condition, and one cut there ends that
 // wait. By keyboard the same lines are drawn and cut from a waiting node, the other node picked from a list
 // as `queueArranging.ts` states: what the node waits for, or which of its own idea or mission it runs before
-// or after. A change is made on the queue as it is stored by then, through `changeCanvas`, so the engine
+// or after. The nodes marked on the page are saved as a flow under a name asked for, as `flowSaving.ts`
+// states, which changes nothing in the queue. A change is made on the queue as it is stored by then, through `changeCanvas`, so the engine
 // hears of it; one the queue refuses, as a line that would close a circle, is told with its reason and
 // leaves the queue as it was.
 
@@ -44,6 +45,7 @@ import { PostedCanvas, canvasRefusalText, holdsValues, postedCanvas } from './ca
 import { CanvasNode, CanvasQueue, NodePlace, NodeSubject, OUTCOMES, Outcome, storedCanvasQueue } from './canvasQueue';
 import { RunFacts, keptText, subjectName } from './canvasWords';
 import { heldCause } from './canvasWork';
+import { saveMarked } from './flowSaving';
 import { readFinishedMissions } from './finishedMissions';
 import { openFinishedWindow } from './finishedWindow';
 import { onRunningPosted, onSessionRead, onStartingSelection, pageShell, readRecipeList, sessionRead, sessionRoot, startLiveRead, webviewOptions } from './pane';
@@ -71,6 +73,8 @@ type QueuePageMessage = {
   type?: string;
   paused?: unknown;
   id?: unknown;
+  /** The ids of the nodes marked to be saved as a flow. */
+  nodes?: unknown;
   /** The ids of the two nodes a line joins, `to` waiting for `from`. */
   from?: unknown;
   to?: unknown;
@@ -145,6 +149,8 @@ export function openQueue(context: vscode.ExtensionContext): void {
         void change(context, NOT_CLEARED, (queue) => clearDone(queue));
       } else if (message?.type === 'addNode') {
         void addNew(context);
+      } else if (message?.type === 'saveFlow' && Array.isArray(message.nodes)) {
+        void saveMarked(storedCanvasQueue(context.workspaceState), message.nodes);
       } else if (typeof message?.type === 'string' && Object.hasOwn(NODE_ASKS, message.type) && typeof message.id === 'string') {
         void NODE_ASKS[message.type](context, message.id, outcomeOf(message.exit));
       } else if (message?.type === 'changeVariant' && typeof message.id === 'string' && typeof message.value === 'string') {

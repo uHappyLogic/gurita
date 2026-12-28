@@ -3888,9 +3888,10 @@ export function pageShell(webview: vscode.Webview, scripts: vscode.Uri[], title:
   .input-panel .input-refusal { margin: 0; min-height: 1.2em; color: var(--vscode-errorForeground); }
   .queue { position: fixed; inset: 0; display: flex; flex-direction: column; }
   .queue-head { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 0.4em 0.8em; padding: 0.6em 1em; border-bottom: 1px solid var(--vscode-panel-border); }
+  .queue-marked { font-weight: 600; }
   .queue-status { color: var(--vscode-descriptionForeground); }
   .queue-status.paused { color: var(--vscode-editorWarning-foreground); }
-  button.queue-clear-done[aria-disabled="true"] { opacity: 0.5; cursor: default; }
+  .queue-head button[aria-disabled="true"] { opacity: 0.5; cursor: default; }
   .queue-empty { margin: 1em; color: var(--vscode-descriptionForeground); }
   .queue-body { flex: 1 1 0; min-height: 0; display: flex; }
   .canvas { position: relative; flex: 1 1 0; min-width: 0; overflow: clip; touch-action: none; user-select: none; cursor: grab; }
@@ -3918,6 +3919,9 @@ export function pageShell(webview: vscode.Webview, scripts: vscode.Uri[], title:
   .canvas-control.openFinished { left: -4px; bottom: -12px; width: auto; height: 18px; padding: 0 6px; font-size: 11px; line-height: 14px; white-space: nowrap; border-radius: 9px; }
   .canvas-arranging { position: absolute; right: -4px; bottom: -12px; display: flex; gap: 4px; }
   .canvas-arranging .canvas-control { position: static; flex: none; width: auto; height: 18px; padding: 0 6px; font-size: 11px; line-height: 14px; white-space: nowrap; border-radius: 9px; }
+  .canvas-control.markNode { left: -12px; top: 22px; width: 18px; height: 18px; font-size: 12px; line-height: 14px; border-radius: 3px; }
+  .canvas-node.marked .markNode { color: var(--vscode-editor-background); background: var(--vscode-foreground); }
+  .canvas-node:not(:hover):not(:focus-within):not(.selected):not(.marked) .markNode { opacity: 0; pointer-events: none; }
   .canvas-node:not(:hover):not(:focus-within):not(.selected) .clearSubject, .canvas-node:not(:hover):not(:focus-within):not(.selected) .openFinished, .canvas-node:not(:hover):not(:focus-within):not(.selected) .canvas-arranging { opacity: 0; pointer-events: none; }
   .canvas-control.cutLine { left: 0; top: 0; margin: -9px 0 0 -9px; width: 18px; height: 18px; font-size: 10px; line-height: 14px; }
   .canvas-exit { position: absolute; right: -10px; top: calc(50% - 8px); box-sizing: border-box; width: 16px; height: 16px; background: var(--vscode-editor-background); border: 2px solid var(--vscode-foreground); border-radius: 50%; cursor: crosshair; }

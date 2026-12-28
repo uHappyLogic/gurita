@@ -37,6 +37,13 @@
 // idea or mission to run before or after. The focus stays where it is through the redraw that follows. Two
 // controls on the node's bottom edge name the keys and ask the same by the pointer.
 //
+// Nodes are marked to be saved as a flow, in whatever state they are: by the box on a node's left edge, or
+// by `M` on a node that holds the focus, each of which marks the node or takes its mark away. The marked ones
+// are always of one idea or mission, since a flow is, so marking a node of another one begins anew there.
+// The head tells how many are marked, marks all of that idea or mission or none, and has the marked ones
+// saved; the extension asks for the name. The marks are the page's own and stay through a redraw, and only
+// the ids of the marked nodes are posted.
+//
 // A click on a node, a press that moves nothing, opens the settings area at the canvas's side, and so does
 // Enter on a node, which has the focus go on into it. It shows the node's state and every field posted of
 // what the node holds, and stays open from node to node until its `✕` or Escape closes it or its node is gone. It stands beside the
@@ -180,6 +187,14 @@ declare function acquireVsCodeApi(): VsCodeApi;
   const DRAW = 'Draw a line from here to the action that is to wait for this one';
   const CUT = 'Cut this line';
   const CLEAR_DONE = 'Clear everything done';
+  const MARK = 'Mark this action, to save the marked ones as a flow (M)';
+  const MARK_KEY = 'M';
+  const MARKED_SIGN = '✓';
+  const SAVE_FLOW = 'Save as flow';
+  const SAVE_FLOW_HINT = 'Save the marked actions with the lines between them under a name';
+  const NOTHING_MARKED_HINT = `Mark the actions to save first: with the box on the left edge of each, or with ${MARK_KEY} on the one in focus`;
+  const MARK_ALL = 'Mark all';
+  const UNMARK_ALL = 'Unmark all';
   const RUNS_LINE = 'The queue is running: each action of a started flow starts once all it waits for is done.';
   const PAUSED_LINE = 'The queue is paused: runs already going go on to their end, and nothing new starts.';
   const STATE_WORDS: Record<State, string> = { waiting: 'Waiting', running: 'Running', done: 'Done', stopped: 'Stopped', skipped: 'Skipped', notRecorded: 'Not recorded' };
@@ -193,8 +208,8 @@ declare function acquireVsCodeApi(): VsCodeApi;
   const EDIT_TEXT = 'Edit text';
   const NO_TEXT = 'Nothing typed';
 
-  /** What a control on a node has posted, beside the node's id and, on an exit of a condition, its outcome. */
-  type NodeAsk = 'addBehind' | 'pickWait' | 'fixOrder' | 'removeNode' | 'startFlow' | 'runAgain' | 'countAsDone' | 'copyText' | 'useAgain' | 'dismissNode' | 'clearSubject' | 'openFinished';
+  /** What a control on a node has posted, but for `markNode`, which the page does itself, beside the node's id and, on an exit of a condition, its outcome. */
+  type NodeAsk = 'addBehind' | 'pickWait' | 'fixOrder' | 'removeNode' | 'startFlow' | 'runAgain' | 'countAsDone' | 'copyText' | 'useAgain' | 'dismissNode' | 'clearSubject' | 'openFinished' | 'markNode';
 
   /** One of the choices in the row on a node's top edge. */
   interface NodeChoice {
@@ -285,6 +300,8 @@ declare function acquireVsCodeApi(): VsCodeApi;
   /** The ids of the node pointed at and of the one selected. */
   let pointed: string | undefined;
   let selected: string | undefined;
+  /** The ids of the nodes marked to be saved as a flow, all of one idea or mission. */
+  let marked: ReadonlySet<string> = new Set();
   /** The id of the node the settings area shows, undefined while it is closed, and that node as the area was drawn from it, as text to compare. */
   let shown = savedShown();
   let shownAs = '';
@@ -333,7 +350,7 @@ declare function acquireVsCodeApi(): VsCodeApi;
     }
   }
 
-  /** A control labelled `label` that posts `message`, `focus` naming it across a redraw; with no message it is idle by `aria-disabled` alone, so it keeps the focus. */
+  /** A control labelled `label` that posts `message`, or calls it where it is something the page does itself, `focus` naming it across a redraw; with no message it is idle by `aria-disabled` alone, so it keeps the focus. */
   function control(label: string, className: string, focus: string, message: unknown): HTMLButtonElement {
     const node = element('button', label, `control ${className}`);
     node.type = 'button';
@@ -341,12 +358,35 @@ declare function acquireVsCodeApi(): VsCodeApi;
     if (message === undefined) {
       node.setAttribute('aria-disabled', 'true');
     } else {
-      node.addEventListener('click', () => vscode.postMessage(message));
+      node.addEventListener('click', () => (typeof message === 'function' ? message() : vscode.postMessage(message)));
     }
     return node;
   }
 
-  /** The control pausing or resuming the whole queue and the one clearing what is done, beside the line saying whether it is paused. */
+  /** The nodes of the idea or mission `of` belongs to, in the order they were added in. */
+  function ownNodes(of: CanvasNode): CanvasNode[] {
+    return (canvas?.nodes ?? []).filter(({ kind, path }) => kind === of.kind && path === of.path);
+  }
+
+  /** The control saving the marked nodes as a flow and, while any is marked, how many are, with the controls marking all of their idea or mission and none. */
+  function markControls(): HTMLElement[] {
+    const first = nodes.get([...marked][0] ?? '')?.node;
+    const own = first === undefined ? [] : ownNodes(first);
+    const ids = own.filter(({ id }) => marked.has(id)).map(({ id }) => id);
+    const save = control(SAVE_FLOW, 'queue-save-flow', 'save-flow', first === undefined ? undefined : { type: 'saveFlow', nodes: ids });
+    save.title = first === undefined ? NOTHING_MARKED_HINT : SAVE_FLOW_HINT;
+    if (first === undefined) {
+      return [save];
+    }
+    return [
+      save,
+      element('span', `${ids.length} of ${own.length} marked of ${first.title}`, 'queue-marked'),
+      control(MARK_ALL, 'queue-mark-all', 'mark-all', ids.length === own.length ? undefined : () => mark(own.map(({ id }) => id))),
+      control(UNMARK_ALL, 'queue-unmark-all', 'unmark-all', () => mark([])),
+    ];
+  }
+
+  /** The controls of the whole queue and of the marked nodes, beside the line saying whether the queue is paused. */
   function drawHead({ paused, clearable }: Canvas): void {
     const line = element('span', paused ? PAUSED_LINE : RUNS_LINE, paused ? 'queue-status paused' : 'queue-status');
     line.setAttribute('role', 'status');
@@ -356,6 +396,7 @@ declare function acquireVsCodeApi(): VsCodeApi;
       control(paused ? RESUME : PAUSE, 'queue-pause', 'pause', { type: 'setPaused', paused: !paused }),
       add,
       control(CLEAR_DONE, 'queue-clear-done', 'clear-done', clearable ? { type: 'clearDone' } : undefined),
+      ...markControls(),
       line,
     );
   }
@@ -415,6 +456,13 @@ declare function acquireVsCodeApi(): VsCodeApi;
     drawn.dataset.exit = exit?.outcome ?? '';
     drawn.title = exit === undefined ? DRAW : `Draw a line from here to the action that is to follow on ${exit.words}`;
     drawn.setAttribute('aria-hidden', 'true');
+    return drawn;
+  }
+
+  /** The box on the left edge of `node` that marks it, for the pointer alone, since a key does the same from the node itself; `drawMarks` has it show whether the node is marked. */
+  function markBox(node: CanvasNode): HTMLButtonElement {
+    const drawn = nodeControl(node, '', 'markNode', MARK);
+    drawn.setAttribute('tabindex', '-1');
     return drawn;
   }
 
@@ -484,10 +532,7 @@ declare function acquireVsCodeApi(): VsCodeApi;
     drawn.title = node.hover;
     drawn.setAttribute('tabindex', '0');
     drawn.setAttribute('role', 'group');
-    drawn.setAttribute('aria-label', `${node.exits === undefined ? '' : 'Condition: '}${node.name} of ${node.title}, ${state}`);
-    if (node.state === 'waiting') {
-      drawn.setAttribute('aria-keyshortcuts', ARRANGING.map(({ key }) => key).join(' '));
-    }
+    drawn.setAttribute('aria-keyshortcuts', [...(node.state === 'waiting' ? ARRANGING.map(({ key }) => key) : []), MARK_KEY].join(' '));
     drawn.style.width = `${NODE.width}px`;
     drawn.style.height = `${NODE.height}px`;
     drawn.style.transform = placedAt(node.place);
@@ -513,8 +558,62 @@ declare function acquireVsCodeApi(): VsCodeApi;
       ...nodeChoices(node),
       ...arrangingControls(node),
       ...(node.finished ? [nodeControl(node, OPEN_FINISHED, 'openFinished', OPEN_FINISHED_HINT)] : []),
+      markBox(node),
     );
     return drawn;
+  }
+
+  /** What `node` is called to a user who does not see it: its name, its idea or mission, its state, and whether it is marked. */
+  function nodeLabel(node: CanvasNode): string {
+    return `${node.exits === undefined ? '' : 'Condition: '}${node.name} of ${node.title}, ${stateOf(node)}${marked.has(node.id) ? ', marked' : ''}`;
+  }
+
+  /** Has every node show whether it is marked, and the head what can be done with the marked ones; a mark on a node that is gone, or no longer of the idea or mission of the first one, goes. */
+  function drawMarks(): void {
+    const [first] = [...marked].flatMap((id) => nodes.get(id)?.node ?? []);
+    marked = new Set(first === undefined ? [] : ownNodes(first).filter(({ id }) => marked.has(id)).map(({ id }) => id));
+    for (const [id, { node, drawn }] of nodes) {
+      const is = marked.has(id);
+      drawn.classList.toggle('marked', is);
+      drawn.setAttribute('aria-label', nodeLabel(node));
+      const box = drawn.querySelector<HTMLElement>(`[data-focus="${quoted(`markNode-${id}`)}"]`);
+      if (box !== null) {
+        box.textContent = is ? MARKED_SIGN : '';
+        box.setAttribute('aria-pressed', String(is));
+      }
+    }
+    if (canvas !== undefined) {
+      drawHead(canvas);
+    }
+  }
+
+  /** Marks the nodes of the ids `ids` and no other, the focus staying where it is, or going to the control saving them where its own is gone. */
+  function mark(ids: readonly string[]): void {
+    const active = document.activeElement instanceof HTMLElement ? document.activeElement.dataset.focus : undefined;
+    marked = new Set(ids);
+    drawMarks();
+    if (active !== undefined) {
+      (focusable(active) ?? focusable('save-flow'))?.focus({ preventScroll: true });
+    }
+  }
+
+  /** Marks the node of the id `id`, or takes its mark away; one of another idea or mission than those marked is then marked alone. */
+  function toggleMark(id: string): void {
+    const node = nodes.get(id)?.node;
+    if (node !== undefined) {
+      const beside = ownNodes(node).filter((each) => marked.has(each.id)).map((each) => each.id);
+      mark(marked.has(id) ? beside.filter((each) => each !== id) : [...beside, id]);
+    }
+  }
+
+  /** `text` as it stands in a quoted attribute of a selector. */
+  function quoted(text: string): string {
+    return text.replace(/["\\]/g, '\\$&');
+  }
+
+  /** What the page holds under the `data-focus` `focus`, or null. */
+  function focusable(focus: string): HTMLElement | null {
+    return root.querySelector<HTMLElement>(`[data-focus="${quoted(focus)}"]`);
   }
 
   /** The select that has one of `choices` picked for the field `label` of `node`, standing on what the node holds until a canvas posted tells otherwise. */
@@ -828,7 +927,7 @@ declare function acquireVsCodeApi(): VsCodeApi;
     clocks = [];
     const starts = flowStarts(posted);
     nodes = new Map(posted.nodes.map((node) => [node.id, { node, drawn: drawNode(node, starts.has(node.id)) }]));
-    drawHead(posted);
+    drawMarks();
     layer = drawLines(posted.lines);
     if (drawnFrom() !== undefined) {
       layer.append(drawnLine);
@@ -859,10 +958,18 @@ declare function acquireVsCodeApi(): VsCodeApi;
     if (added !== undefined) {
       added.drawn.focus({ preventScroll: true });
     } else if (active !== undefined) {
-      const named = (focus: string): HTMLElement | null => root.querySelector<HTMLElement>(`[data-focus="${focus.replace(/["\\]/g, '\\$&')}"]`);
-      (named(active) ?? named(`node-${activeNode}`) ?? named('clear-done'))?.focus({ preventScroll: true });
+      (focusable(active) ?? focusable(`node-${activeNode}`) ?? focusable('clear-done'))?.focus({ preventScroll: true });
     }
     drawing = false;
+  }
+
+  /** Does what a control pressed `asks` for: a mark is the page's own, and everything else is posted. */
+  function answer(asks: Asked): void {
+    if (asks.type === 'markNode' && 'id' in asks) {
+      toggleMark(asks.id);
+    } else {
+      vscode.postMessage(asks);
+    }
   }
 
   frame.addEventListener('pointerdown', (event) => {
@@ -918,7 +1025,7 @@ declare function acquireVsCodeApi(): VsCodeApi;
     frame.classList.toggle('dragging', false);
     const dropped = event.type === 'pointerup';
     if (!moved && dropped && asks !== undefined) {
-      vscode.postMessage(asks);
+      answer(asks);
       return;
     }
     if (node?.draws) {
@@ -958,7 +1065,7 @@ declare function acquireVsCodeApi(): VsCodeApi;
   frame.addEventListener('click', (event) => {
     const asks = askedAt(event.target);
     if (event.detail === 0 && asks !== undefined) {
-      vscode.postMessage(asks);
+      answer(asks);
     }
   });
 
@@ -1018,6 +1125,9 @@ declare function acquireVsCodeApi(): VsCodeApi;
       if (id !== undefined && arranges !== undefined && nodes.get(id)?.node.state === 'waiting') {
         event.preventDefault();
         vscode.postMessage({ type: arranges.asks, id });
+      } else if (id !== undefined && event.key.toUpperCase() === MARK_KEY) {
+        event.preventDefault();
+        toggleMark(id);
       }
     }
   });

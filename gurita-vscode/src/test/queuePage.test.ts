@@ -465,7 +465,7 @@ test('every choice on a node asks once with its id, by the pointer through a red
 test('the choices that many nodes have show on the node pointed at, selected, or in focus alone, and those of a node that needs the user always', () => {
   const hidden = stylesheetRules().filter(({ declarations }) => declarations.get('opacity') === '0').flatMap(({ selectors }) => selectors);
   const elsewhere = '.canvas-node:not(:hover):not(:focus-within):not(.selected)';
-  assert.deepStrictEqual(hidden.filter((each) => each.includes('.canvas')), [`${elsewhere} .clearSubject`, `${elsewhere} .openFinished`, `${elsewhere} .canvas-arranging`]);
+  assert.deepStrictEqual(hidden.filter((each) => each.includes('.canvas')), [`${elsewhere}:not(.marked) .markNode`, `${elsewhere} .clearSubject`, `${elsewhere} .openFinished`, `${elsewhere} .canvas-arranging`]);
 });
 
 /** The nodes `a3`, `a7`, and `a8` laid out behind the running `a2`, `a7` ahead of `a8`, and `b2` by itself, `b1` having no flow to start. */
@@ -832,7 +832,7 @@ test('the keys ask for nothing on a node that does not wait, on the empty canvas
   page.posted.length = 0;
   for (const { id } of EACH_STATE.slice(1)) {
     ['w', 'o'].forEach((key) => nodeOf(page, id).fire('keydown', { key }));
-    assert.strictEqual(nodeOf(page, id).getAttribute('aria-keyshortcuts'), undefined);
+    assert.strictEqual(nodeOf(page, id).getAttribute('aria-keyshortcuts'), 'M');
   }
   frame(page).fire('keydown', { key: 'w' });
   for (const held of [{ ctrlKey: true }, { metaKey: true }, { altKey: true }, { repeat: true }]) {
@@ -840,7 +840,7 @@ test('the keys ask for nothing on a node that does not wait, on the empty canvas
   }
   nodeOf(page, 's0').fire('keydown', { key: 'x' });
   assert.deepStrictEqual(page.posted, []);
-  assert.strictEqual(nodeOf(page, 's0').getAttribute('aria-keyshortcuts'), 'W O');
+  assert.strictEqual(nodeOf(page, 's0').getAttribute('aria-keyshortcuts'), 'W O M');
 });
 
 test('two controls of a waiting node alone name its keys and ask the same by the pointer, no stop of the Tab key, and give way to the one opening a finished mission', () => {
@@ -1042,6 +1042,82 @@ test('a node the opened area would push out of the frame is panned into it, and 
   page = loadScript('queue.js', measure, { state });
   post(page, { nodes: [WITH_FIELDS[0]], lines: [] });
   assert.deepStrictEqual([area(page), parts(page, 'selected')], [undefined, []], 'not on one gone meanwhile');
+});
+
+/** The ids of the marked nodes, each showing it in its box and in its words too. */
+const marked = (page: Page): string[] =>
+  parts(page, 'canvas-node').flatMap((each) => {
+    const box = each.all().find(({ dataset }) => dataset.asks === 'markNode') as FakeElement;
+    const [is, words] = [each.has('marked'), (each.getAttribute('aria-label') as string).endsWith(', marked')];
+    assert.deepStrictEqual([box.getAttribute('aria-pressed'), text(box), words], [String(is), is ? '✓' : '', is]);
+    return is ? [each.dataset.node] : [];
+  });
+/** Presses the box marking the node of the id `id`. */
+function pressMark(page: Page, id: string): void {
+  (controlOf(page, id, 'markNode') as FakeElement).fire('pointerdown');
+  frame(page).fire('pointerup');
+}
+const head = (page: Page, name: string): FakeElement => parts(page, name)[0];
+
+test('nodes in any state are marked and unmarked by their box, through a redraw too, and the marked ones alone are posted to be saved', () => {
+  const nodes = [...EACH_STATE, { ...EACH_STATE[0], id: 'c1', exits: [{ outcome: 'yes', words: 'Yes' }, { outcome: 'no', words: 'No' }] }].map((node) => ({ ...node, ...ALPHA }));
+  const page = load({ ...CANVAS, nodes, lines: [] });
+  page.posted.length = 0;
+  const save = () => head(page, 'queue-save-flow');
+  assert.deepStrictEqual([marked(page), save().getAttribute('aria-disabled'), parts(page, 'queue-marked')], [[], 'true', []]);
+  save().click();
+  assert.deepStrictEqual(page.posted, [], 'with nothing marked there is nothing to save');
+  // Marked last to first, they are posted in the order they were added in.
+  [...nodes].reverse().forEach(({ id }) => pressMark(page, id));
+  assert.deepStrictEqual(marked(page), nodes.map(({ id }) => id));
+  pressMark(page, nodes[1].id);
+  const left = nodes.filter((_, at) => at !== 1).map(({ id }) => id);
+  post(page, { nodes, lines: [] });
+  assert.deepStrictEqual([marked(page), parts(page, 'canvas-settings')], [left, []]);
+  assert.strictEqual(text(head(page, 'queue-marked')), `${left.length} of ${nodes.length} marked of Alpha <b>`);
+  assert.deepStrictEqual(page.posted, [], 'a mark is the page\'s own');
+  save().click();
+  assert.deepStrictEqual(page.posted, [{ type: 'saveFlow', nodes: left }]);
+  post(page, { nodes: nodes.slice(2), lines: [] });
+  assert.deepStrictEqual(marked(page), left.slice(1), 'the mark goes with its node');
+});
+
+test('the marked nodes are of one idea or mission: one of another begins anew there, and all of that one are marked, or none, at once', () => {
+  const page = load();
+  pressMark(page, 'a1');
+  pressMark(page, 'a3');
+  assert.deepStrictEqual(marked(page), ['a1', 'a3']);
+  pressMark(page, 'b1');
+  assert.deepStrictEqual([marked(page), text(head(page, 'queue-marked'))], [['b1'], '1 of 1 marked of Beta']);
+  pressMark(page, 'a2');
+  head(page, 'queue-mark-all').click();
+  assert.deepStrictEqual([marked(page), head(page, 'queue-mark-all').getAttribute('aria-disabled')], [['a1', 'a2', 'a3'], 'true']);
+  page.activate(head(page, 'queue-unmark-all'));
+  head(page, 'queue-unmark-all').click();
+  assert.deepStrictEqual([marked(page), parts(page, 'queue-unmark-all')], [[], []]);
+  assert.ok(head(page, 'queue-save-flow').focused, 'the focus does not fall off the page');
+});
+
+test('by the key M a focused node is marked and unmarked in any state, the focus staying on it, and a press on the box that moves marks nothing', () => {
+  const page = load();
+  page.posted.length = 0;
+  for (const [id, key] of [['a1', 'm'], ['a2', 'M'], ['a3', 'm']]) {
+    page.activate(nodeOf(page, id));
+    nodeOf(page, id).fire('keydown', { key });
+    assert.ok(nodeOf(page, id).focused);
+  }
+  assert.deepStrictEqual(marked(page), ['a1', 'a2', 'a3']);
+  nodeOf(page, 'a2').fire('keydown', { key: 'm' });
+  for (const held of [{ ctrlKey: true }, { metaKey: true }, { altKey: true }, { repeat: true }]) {
+    nodeOf(page, 'a2').fire('keydown', { key: 'm', ...held });
+  }
+  frame(page).fire('keydown', { key: 'm' });
+  assert.deepStrictEqual([marked(page), page.posted], [['a1', 'a3'], []]);
+  assert.strictEqual(controlOf(page, 'a2', 'markNode')?.getAttribute('tabindex'), '-1');
+  controlOf(page, 'a2', 'markNode')?.fire('pointerdown', { clientX: 300, clientY: 60 });
+  frame(page).fire('pointermove', { clientX: 340, clientY: 60 });
+  frame(page).fire('pointerup');
+  assert.deepStrictEqual([marked(page), moves(page).length], [['a1', 'a3'], 1]);
 });
 
 test('the clocks tick while a node runs and stop with the last one', () => {

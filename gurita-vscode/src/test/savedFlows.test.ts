@@ -3,8 +3,9 @@ import * as assert from 'node:assert';
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
-import { SavedFlow, readSavedFlows, savedFlowsFile, writeSavedFlows } from '../savedFlows';
+import { SavedFlow, flowOfNodes, readSavedFlows, saveFlow, savedFlowsFile, writeSavedFlows } from '../savedFlows';
 import { variantStoreFile } from '../variantStore';
+import { canvasOf } from './shortCanvas';
 
 // The file of the saved flows, written and read in a temporary home: what it holds of a flow, and that
 // a missing file and one not in form read as no flow.
@@ -151,4 +152,27 @@ test('a file that is there but cannot be read is an error, never no flow', (t) =
   const file = homeFile(t);
   fs.mkdirSync(file, { recursive: true });
   assert.throws(() => readSavedFlows(file), { code: 'EISDIR' });
+});
+
+test('nodes in every state are saved in the order they were added in, with the lines between them alone, each by its exit', () => {
+  const { nodes } = canvasOf('a1:done a2:stopped>a1,b1,z9 a3*:done=yes>a2 a4:skipped>a3.no a5:running>a3.yes a6?>a4,a5 a7:notRecorded');
+  const flow = flowOfNodes(nodes);
+  assert.deepStrictEqual(flow.nodes, nodes.map(({ run, place }) => ({ run, place })));
+  assert.deepStrictEqual(flow.lines, [{ from: 0, to: 1 }, { from: 1, to: 2 }, { from: 2, to: 3, exit: 'no' }, { from: 2, to: 4, exit: 'yes' }, { from: 3, to: 5 }, { from: 4, to: 5 }]);
+  assert.deepStrictEqual(flowOfNodes(nodes.slice(3)).lines, [{ from: 0, to: 2 }, { from: 1, to: 2 }], 'none from a node not marked');
+});
+
+test('a node that takes a typed or picked value, one left blank too, is no part of a flow, nor is any line to it, and nothing joins its neighbours instead', () => {
+  const values: Record<string, Record<string, string>> = { a2: { 'Short Title': 'Which cache', 'answer text': 'On disk.' }, a4: { note: '' } };
+  const nodes = canvasOf('a1 a2>a1 a3>a2,a1 a4>a3 a5>a4').nodes.map((node) => ({ ...node, values: values[node.id] ?? {} }));
+  assert.deepStrictEqual(flowOfNodes(nodes), { nodes: [0, 2, 4].map((at) => ({ run: nodes[at].run, place: nodes[at].place })), lines: [{ from: 0, to: 1 }] });
+});
+
+test('a flow is saved behind the others, or in the place of the one of its name, on the file as it stands by then', (t) => {
+  const file = homeFile(t);
+  saveFlow(file, NORMAL);
+  saveFlow(file, BRANCHED);
+  const again = { ...BRANCHED, name: NORMAL.name };
+  saveFlow(file, again);
+  assert.deepStrictEqual(readSavedFlows(file), [again, BRANCHED]);
 });

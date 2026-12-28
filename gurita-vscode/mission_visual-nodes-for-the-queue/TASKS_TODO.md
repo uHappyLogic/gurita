@@ -1,11 +1,5 @@
 # TASKS TODO
 
-## Saving a Flow From Marked Nodes
-
-Let the user mark nodes that stand on the canvas for one idea or mission, all of them or only some, whatever state they are in, and save them under a name: the saved flow takes their actions with the names of their variants, a condition node among them too, and only the lines between them, a line to a node of another idea or mission being left out, as is a node that needs a typed or picked value, such as Answer or Give input, and a flow saved again under the same name takes the place of the one kept. The mission needs it because a flow is saved only from nodes that already stand on the canvas, there being no other place to draw one. It is verified by page tests of the marking and by the window's tests of what is written for marked nodes of one mission, a line to another mission and a node holding typed text among them.
-
----
-
 ## Palette and Placing of Saved Flows
 
 Show the saved flows in a palette at the canvas's edge, from which the user drags one onto the canvas: dropped on a node, or among the nodes, of an idea or a mission it goes to that one, dropped on empty canvas it opens a QuickPick of the live missions and the ideas not handed over, the list the queue already asks with, and lands where it was dropped once one is picked, and from the keyboard it is put through the same QuickPick, its nodes placed by the extension. Every node of the flow is then added, waiting and only laid out, exactly as the flow was saved, whatever step the idea or mission stands at and whatever the canvas already holds for it, with nothing asked for its nodes and nothing kept of where they came from, so that a later change of the saved flow leaves them as they are, an idea's flow goes on over the mission its promotion makes, and a node whose recipe the project lacks is held as the queue already holds one. The mission needs it so that the normal flow, Promote to mission, Review requirements, Derive and complete tasks, Finish mission, saved once, is dropped on any idea, and it is verified by page tests of the drag and the drop and by the window's tests of the nodes and lines added on a mission, on an idea, and on one that already holds nodes.

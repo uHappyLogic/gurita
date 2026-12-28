@@ -29,6 +29,9 @@ interface Item {
 /** The QuickPicks shown, and what the next ones are answered with, a label, a place, or undefined for one dismissed. */
 const shown: { title: string; items: Item[] }[] = [];
 let picks: (string | number | undefined)[] = [];
+/** The input boxes shown, and the names the next ones are answered with, none left dismissing them. */
+const boxes: { title?: string; validateInput?: (value: string) => unknown }[] = [];
+let names: string[] = [];
 /** The input panels opened, by title, and what the next ones are answered with, none left closing the tab. */
 const inputs: string[] = [];
 /** What each input panel opened on, as its page is answered. */
@@ -61,6 +64,7 @@ const stub = {
     file: (fsPath: string) => ({ fsPath }),
   },
   ViewColumn: { Active: -1 },
+  InputBoxValidationSeverity: { Info: 1, Warning: 2, Error: 3 },
   TreeItemCollapsibleState: { None: 0, Collapsed: 1, Expanded: 2 },
   TreeItem: class {},
   ThemeIcon: class {
@@ -136,6 +140,10 @@ const stub = {
       const found = typeof next === 'number' ? items[next] : items.find((each) => each.label === next);
       assert.ok(next === undefined || found !== undefined, `${title} offers ${next}`);
       return Promise.resolve(found);
+    },
+    showInputBox: (options: (typeof boxes)[number]) => {
+      boxes.push(options);
+      return Promise.resolve(names.shift());
     },
     showErrorMessage: (message: string) => {
       errors.push(message);
@@ -828,6 +836,82 @@ test("each node of a finished mission opens that mission's window, under the tit
   }
   await refusedWith({ type: 'openFinished', id: 'z9' }, 'The finished mission was not opened: the action is no longer in the queue.');
   assert.strictEqual(finishedWindows.length, 1);
+});
+
+const FLOWS = path.join(home, '.gurita', 'flows.json');
+const flowsNow = (): unknown => JSON.parse(fs.readFileSync(FLOWS, 'utf8')).flows;
+
+/** Has the nodes of the ids `marked` saved, the picks answered with `answers` and the input box with `name`, and has the queue stand as it was. */
+async function savedAs(marked: unknown[], answers: (string | undefined)[], name?: string): Promise<void> {
+  const before = queueNow();
+  boxes.length = 0;
+  names = name === undefined ? [] : [name];
+  assert.deepStrictEqual(await sent({ type: 'saveFlow', nodes: marked }, answers), before);
+  assert.deepStrictEqual([names, queuePosts], [[], []]);
+}
+
+test('the marked nodes of one mission are saved under a name typed, a line to another mission and a node holding typed text left out, which is told', async () => {
+  const alpha = { subject: ON_ALPHA };
+  keep(laid('a1:done a2:stopped>a1,b1 a3*>a2 a4?>a3.no a5>a3.yes a6>a5 b1 b2>a4', {
+    a1: { ...alpha, run: recipe('Review requirements', 'claude'), place: { x: 10, y: 20 } },
+    a2: { ...alpha, run: { kind: 'autoAssign' } },
+    a3: alpha,
+    a4: { ...alpha, run: recipe('Finish mission', 'on codex'), place: { x: 700, y: -30 } },
+    a5: { ...alpha, run: recipe('answer-open-question', 'claude'), values: { 'Short Title': 'Which cache', 'answer text': 'On disk, always.' } },
+    a6: alpha,
+  }));
+  assert.ok(!fs.existsSync(FLOWS));
+  // The order they were marked in tells nothing.
+  await savedAs(['a5', 'a4', 'a3', 'a2', 'a1'], [], '  Normal ');
+  assert.deepStrictEqual(flowsNow(), [{
+    name: 'Normal',
+    nodes: [
+      { run: recipe('Review requirements', 'claude'), place: { x: 10, y: 20 } },
+      { run: { kind: 'autoAssign' }, place: nodeOf(queueNow(), 'a2').place },
+      { run: { kind: 'condition', asks: 'openQuestions' }, place: nodeOf(queueNow(), 'a3').place },
+      { run: recipe('Finish mission', 'on codex'), place: { x: 700, y: -30 } },
+    ],
+    lines: [{ from: 0, to: 1 }, { from: 1, to: 2 }, { from: 2, to: 3, exit: 'no' }],
+  }]);
+  assert.doesNotMatch(fs.readFileSync(FLOWS, 'utf8'), /Alpha|mission_|On disk|Which cache/);
+  assert.deepStrictEqual([shown, errors], [[], []]);
+  assert.match(notices.join(), /^The flow Normal was saved with 4 actions\. Left out, needing a typed or picked value: .*\(Which cache\)\.$/);
+});
+
+test('a flow saved again under its name, picked or typed, takes the place of the one kept, and one of another name stands beside it', async () => {
+  const names = () => (flowsNow() as { name: string; nodes: unknown[] }[]).map(({ name, nodes }) => [name, nodes.length]);
+  await savedAs(['a1'], ['New flow…'], 'Other');
+  assert.deepStrictEqual([names(), notices], [[['Normal', 4], ['Other', 1]], ['The flow Other was saved with 1 action.']]);
+  assert.deepStrictEqual(shown[0].items.map(({ label }) => label), ['New flow…', 'Normal']);
+  await savedAs(['a1', 'a2'], ['Normal']);
+  assert.deepStrictEqual([names(), boxes], [[['Normal', 2], ['Other', 1]], []]);
+  await savedAs(['a1', 'a2', 'a4'], ['New flow…'], 'Other');
+  assert.deepStrictEqual(names(), [['Normal', 2], ['Other', 3]]);
+  const validate = boxes[0].validateInput as (value: string) => unknown;
+  assert.deepStrictEqual([validate('Third'), validate(' Other ')], [undefined, { message: 'Takes the place of the saved flow Other.', severity: 2 }]);
+  assert.match(String(validate('  ')), /^Type a name/);
+});
+
+test('a name dismissed saves nothing, and marked nodes that make no flow and a file that cannot be read or written are told and leave it as it was', async () => {
+  const before = flowsNow();
+  await savedAs(['a1'], [undefined]);
+  await savedAs(['a1'], ['New flow…']);
+  assert.deepStrictEqual([errors, notices], [[], []]);
+  for (const [marked, why] of [
+    [['z9', 7], 'none of the marked actions is in the queue any more.'],
+    [['a1', 'b1'], 'the marked actions belong to more than one mission or idea.'],
+    [['a5'], 'every marked action needs a typed or picked value, which no flow holds.'],
+  ] as const) {
+    await savedAs([...marked], []);
+    assert.deepStrictEqual([errors, shown, boxes], [[`The flow was not saved: ${why}`], [], []]);
+  }
+  assert.deepStrictEqual(flowsNow(), before);
+  fs.rmSync(FLOWS);
+  fs.mkdirSync(FLOWS);
+  await savedAs(['a1'], []);
+  assert.match(errors.join(), /^The flow was not saved: EISDIR/);
+  assert.deepStrictEqual([boxes, fs.readdirSync(path.dirname(FLOWS))], [[], ['flows.json']]);
+  fs.rmdirSync(FLOWS);
 });
 
 test('with no mission or idea standing there is nothing to pick, which is told', async () => {
