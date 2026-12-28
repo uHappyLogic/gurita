@@ -465,7 +465,7 @@ test('every choice on a node asks once with its id, by the pointer through a red
 test('the choices that many nodes have show on the node pointed at, selected, or in focus alone, and those of a node that needs the user always', () => {
   const hidden = stylesheetRules().filter(({ declarations }) => declarations.get('opacity') === '0').flatMap(({ selectors }) => selectors);
   const elsewhere = '.canvas-node:not(:hover):not(:focus-within):not(.selected)';
-  assert.deepStrictEqual(hidden.filter((each) => each.includes('.canvas')), [`${elsewhere} .clearSubject`, `${elsewhere} .openFinished`]);
+  assert.deepStrictEqual(hidden.filter((each) => each.includes('.canvas')), [`${elsewhere} .clearSubject`, `${elsewhere} .openFinished`, `${elsewhere} .canvas-arranging`]);
 });
 
 /** The nodes `a3`, `a7`, and `a8` laid out behind the running `a2`, `a7` ahead of `a8`, and `b2` by itself, `b1` having no flow to start. */
@@ -675,6 +675,86 @@ test('the focus stays on a control of a node through a redraw, and goes to its n
   page.activate(controlOf(page, 'a3', 'removeNode') as FakeElement);
   post(page, { nodes: NODES.map((node) => (node.id === 'a3' ? { ...node, state: 'running' } : node)) });
   assert.ok(nodeOf(page, 'a3').focused);
+});
+
+test('by keys alone a focused waiting node asks for a wait and for its order, the focus staying on it through the redraw that follows', () => {
+  const page = load();
+  page.posted.length = 0;
+  const redrawn: [string, string, object[]][] = [
+    ['w', 'pickWait', [...LINES, { from: 'a1', to: 'a3', progress: 'done' }]],
+    ['W', 'pickWait', LINES.filter(({ to }) => to !== 'a3')],
+    ['o', 'fixOrder', [...LINES, { from: 'a1', to: 'a3', progress: 'done' }]],
+  ];
+  for (const [key, type, lines] of redrawn) {
+    page.activate(nodeOf(page, 'a3'));
+    nodeOf(page, 'a3').fire('keydown', { key });
+    assert.deepStrictEqual(page.posted.splice(0), [{ type, id: 'a3' }]);
+    assert.strictEqual(ways(page).length, LINES.length, 'the page changes no line by itself');
+    post(page, { lines });
+    assert.deepStrictEqual([ways(page).length, nodeOf(page, 'a3').focused], [lines.length, true]);
+    post(page);
+  }
+  // On a control of the node the keys are the node's too, and the focus stays on that control.
+  const next = controlOf(page, 'a3', 'addBehind') as FakeElement;
+  page.activate(next);
+  next.fire('keydown', { key: 'w' });
+  assert.deepStrictEqual(page.posted.splice(0), [{ type: 'pickWait', id: 'a3' }]);
+  post(page);
+  assert.ok(controlOf(page, 'a3', 'addBehind')?.focused);
+});
+
+test('the keys ask for nothing on a node that does not wait, on the empty canvas, with Ctrl, Cmd, or Alt held, or as they repeat', () => {
+  const page = load({ ...CANVAS, nodes: EACH_STATE, lines: [] });
+  page.posted.length = 0;
+  for (const { id } of EACH_STATE.slice(1)) {
+    ['w', 'o'].forEach((key) => nodeOf(page, id).fire('keydown', { key }));
+    assert.strictEqual(nodeOf(page, id).getAttribute('aria-keyshortcuts'), undefined);
+  }
+  frame(page).fire('keydown', { key: 'w' });
+  for (const held of [{ ctrlKey: true }, { metaKey: true }, { altKey: true }, { repeat: true }]) {
+    nodeOf(page, 's0').fire('keydown', { key: 'w', ...held });
+  }
+  nodeOf(page, 's0').fire('keydown', { key: 'x' });
+  assert.deepStrictEqual(page.posted, []);
+  assert.strictEqual(nodeOf(page, 's0').getAttribute('aria-keyshortcuts'), 'W O');
+});
+
+test('two controls of a waiting node alone name its keys and ask the same by the pointer, no stop of the Tab key, and give way to the one opening a finished mission', () => {
+  const page = load({ ...CANVAS, nodes: EACH_STATE, lines: [] });
+  page.posted.length = 0;
+  assert.deepStrictEqual(parts(page, 'canvas-arranging').map((each) => [each.tagName, each.parentElement?.dataset.node]), [['span', 's0']]);
+  for (const [asks, words] of [['pickWait', 'Waits for (W)'], ['fixOrder', 'Order (O)']]) {
+    const control = controlOf(page, 's0', asks) as FakeElement;
+    assert.deepStrictEqual([text(control), control.getAttribute('tabindex')], [words, '-1']);
+    control.fire('pointerdown');
+    frame(page).fire('pointerup');
+    assert.deepStrictEqual(page.posted.splice(0), [{ type: asks, id: 's0' }]);
+  }
+  post(page, { nodes: [{ ...EACH_STATE[0], finished: true }], lines: [] });
+  assert.deepStrictEqual([parts(page, 'canvas-arranging').length, parts(page, 'openFinished').length], [0, 1]);
+  nodeOf(page, 's0').fire('keydown', { key: 'w' });
+  assert.deepStrictEqual(page.posted, [{ type: 'pickWait', id: 's0' }]);
+});
+
+test('adding, removing, and starting are done by keys alone too, the focus going to the node added, and staying on the one started', () => {
+  const page = load({ ...CANVAS, ...LAID_OUT });
+  page.posted.length = 0;
+  /** Presses the control that asks for `asks` as Enter or Space does, which is a stop of the Tab key. */
+  const press = (id: string, asks: string): void => {
+    const control = controlOf(page, id, asks) as FakeElement;
+    assert.deepStrictEqual([control.tagName, control.getAttribute('tabindex')], ['button', undefined]);
+    page.activate(control);
+    control.fire('click', { detail: 0 });
+  };
+  press('a7', 'addBehind');
+  page.send({ type: 'queue', queue: { ...CANVAS, ...LAID_OUT, nodes: [...LAID_OUT.nodes, { ...NODES[3], id: 'a9', laidOut: true, place: { x: 860, y: 140 } }] }, show: 'a9' });
+  assert.ok(nodeOf(page, 'a9').focused);
+  press('a9', 'removeNode');
+  post(page, LAID_OUT);
+  press('b2', 'startFlow');
+  post(page, { ...LAID_OUT, nodes: LAID_OUT.nodes.map((node) => (node.id === 'b2' ? { ...node, laidOut: undefined } : node)), flows: [] });
+  assert.ok(nodeOf(page, 'b2').focused);
+  assert.deepStrictEqual(page.posted, [{ type: 'addBehind', id: 'a7' }, { type: 'removeNode', id: 'a9' }, { type: 'startFlow', id: 'b2' }], 'no place is posted, the extension giving it');
 });
 
 /** What `a3` holds, of every kind of field. */

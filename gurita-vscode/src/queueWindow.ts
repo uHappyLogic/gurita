@@ -28,7 +28,9 @@
 // is given another variant, checked as one added is, or put on another question, alternative, or decision
 // standing open by then, and its typed text is edited in the input panel. A line drawn
 // on the page from one node to another has the second wait for the first, and one cut there ends that
-// wait. A change is made on the queue as it is stored by then, through `changeCanvas`, so the engine
+// wait. By keyboard the same lines are drawn and cut from a waiting node, the other node picked from a list
+// as `queueArranging.ts` states: what the node waits for, or which of its own idea or mission it runs before
+// or after. A change is made on the queue as it is stored by then, through `changeCanvas`, so the engine
 // hears of it; one the queue refuses, as a line that would close a circle, is told with its reason and
 // leaves the queue as it was.
 
@@ -44,7 +46,7 @@ import { readFinishedMissions } from './finishedMissions';
 import { openFinishedWindow } from './finishedWindow';
 import { onRunningPosted, onSessionRead, onStartingSelection, pageShell, readRecipeList, sessionRead, sessionRoot, startLiveRead, webviewOptions } from './pane';
 import { askAction, askSubject, standingValues } from './queueAdding';
-import { againRefusal, askOtherText, variantRefusal } from './queueArranging';
+import { againRefusal, askOrder, askOtherText, askWait, variantRefusal } from './queueArranging';
 import { ideaRunNote, missionTaskInFlight, runNotes } from './runs';
 
 /** The view type of the queue's window. */
@@ -147,10 +149,10 @@ export function openQueue(context: vscode.ExtensionContext): void {
         void changeNodeSelected(context, message.id, message.value as Record<string, string>);
       } else if (message?.type === 'drawLine' && typeof message.from === 'string' && typeof message.to === 'string') {
         const { from, to } = message;
-        void change(context, 'The line was not drawn', (queue) => drawLine(queue, from, to));
+        void change(context, NOT_DRAWN, (queue) => drawLine(queue, from, to));
       } else if (message?.type === 'cutLine' && typeof message.from === 'string' && typeof message.to === 'string') {
         const { from, to } = message;
-        void change(context, 'The line was not cut', (queue) => cutLine(queue, from, to));
+        void change(context, NOT_CUT, (queue) => cutLine(queue, from, to));
       } else if (message?.type === 'moveNode' && typeof message.id === 'string') {
         const { x, y } = message.place ?? {};
         if (typeof x === 'number' && typeof y === 'number') {
@@ -209,6 +211,10 @@ export const ADDED_ALONE = 'The action it was to follow is no longer in the queu
 
 /** The failure a clearing is told behind. */
 const NOT_CLEARED = 'What is done was not cleared';
+
+/** The failures a line drawn and one cut are told behind. */
+const NOT_DRAWN = 'The line was not drawn';
+const NOT_CUT = 'The line was not cut';
 
 /** The failure an addition is told behind. */
 const NOT_ADDED = 'The action was not added';
@@ -311,6 +317,36 @@ async function editText(context: vscode.ExtensionContext, id: string): Promise<v
   }
 }
 
+/** The waiting node of the id `id` with the queue it stands in now, or undefined, told behind `failed`, where it waits no more. */
+async function waitingNode(context: vscode.ExtensionContext, id: string, failed: string): Promise<{ queue: CanvasQueue; node: CanvasNode } | undefined> {
+  const queue = storedCanvasQueue(context.workspaceState);
+  const node = queue.nodes.find((each) => each.id === id);
+  if (node?.state === 'waiting') {
+    return { queue, node };
+  }
+  await change(context, failed, () => refused(node === undefined ? 'notHeld' : 'started'));
+  return undefined;
+}
+
+/** Asks which other node the waiting one of the id `id` is to wait for, or to wait for no more, and draws or cuts that line. */
+async function pickWait(context: vscode.ExtensionContext, id: string): Promise<void> {
+  const now = await waitingNode(context, id, 'What the action waits for was not changed');
+  const picked = now === undefined ? undefined : await askWait(now.queue, now.node);
+  if (picked !== undefined) {
+    const { from, waited } = picked;
+    await change(context, waited ? NOT_CUT : NOT_DRAWN, (queue) => (waited ? cutLine(queue, from, id) : drawLine(queue, from, id)));
+  }
+}
+
+/** Asks which other node of its idea or mission the waiting one of the id `id` is to run before or after, and draws the line that fixes it. */
+async function fixOrder(context: vscode.ExtensionContext, id: string): Promise<void> {
+  const now = await waitingNode(context, id, 'The order was not changed');
+  const picked = now === undefined ? undefined : await askOrder(now.queue, now.node);
+  if (picked !== undefined) {
+    await change(context, NOT_DRAWN, (queue) => drawLine(queue, picked.from, picked.to));
+  }
+}
+
 /** Has `use` take the text the node of the id `id` did not record, or tells behind `failed` that it stands there no more. */
 async function useKeptText(context: vscode.ExtensionContext, id: string, failed: string, use: (text: string) => PromiseLike<void>): Promise<void> {
   const node = storedNode(context, id);
@@ -343,6 +379,8 @@ function openFinished(context: vscode.ExtensionContext, id: string): void {
 /** What each control on a node has done, by the type its page posts with the node's id. */
 const NODE_ASKS: Readonly<Record<string, (context: vscode.ExtensionContext, id: string) => Promise<void> | void>> = {
   addBehind: (context, id) => addNext(context, id),
+  pickWait,
+  fixOrder,
   removeNode: (context, id) => change(context, 'The action was not removed', (queue) => removeNode(queue, id)),
   startFlow: (context, id) => change(context, 'The flow was not started', (queue) => startFlow(queue, id)),
   runAgain: runNodeAgain,

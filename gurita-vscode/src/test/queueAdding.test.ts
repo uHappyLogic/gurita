@@ -152,7 +152,7 @@ const load = Module._load;
 Module._load = (request, parent, isMain) => (request === 'vscode' ? stub : load(request, parent, isMain));
 const pane = require('../pane') as typeof import('../pane');
 const { NO_SUBJECT_MESSAGE, ON_MADE_MISSION, askAction, askSubject } = require('../queueAdding') as typeof import('../queueAdding');
-const { NOTHING_TO_WAIT_FOR, REMOVED_NODE, WAITED_FOR, againRefusal, askOtherText, askWait } = require('../queueArranging') as typeof import('../queueArranging');
+const { NOTHING_TO_ORDER, NOTHING_TO_WAIT_FOR, REMOVED_NODE, WAITED_FOR, againRefusal, askOrder, askOtherText, askWait } = require('../queueArranging') as typeof import('../queueArranging');
 const { ADDED_ALONE, openQueue, registerQueueWindow } = require('../queueWindow') as typeof import('../queueWindow');
 const { CANVAS_QUEUE_KEY, storedCanvasQueue } = require('../canvasQueue') as typeof import('../canvasQueue');
 const { SELECTIONS_KEY } = require('../selections') as typeof import('../selections');
@@ -369,6 +369,22 @@ test('a wait is picked or taken away from a list of the other nodes, each beside
   assert.deepStrictEqual([shown, notices], [[], [NOTHING_TO_WAIT_FOR]]);
 });
 
+test('the order of a node is picked against the others of its mission or idea alone, after each still to be done and before each still waiting', async () => {
+  const queue = laid('a1:done a2:running a3 b1 a4>a3 a5:stopped', { a4: { values: { 'Short Title': 'Which cache' } } });
+  const order = (id: string, answers: (string | undefined)[] = [], of = queue) => asked(() => askOrder(of, nodeOf(of, id)), answers);
+  assert.deepStrictEqual(await order('a3', ['After Recipe a2']), { from: 'a2', to: 'a3' });
+  assert.strictEqual(shown[0].title, 'When Recipe a3 of Mission a runs');
+  assert.deepStrictEqual(shown[0].items.map(({ label, detail }) => [label, detail]), [
+    ['After Recipe a2', 'Action 2 of 5 added there · Running'],
+    ['After Recipe a4', 'Action 4 of 5 added there · Waiting · Which cache'],
+    ['After Recipe a5', 'Action 5 of 5 added there · Stopped'],
+  ], 'the line to a4 stands already');
+  assert.deepStrictEqual(await order('a4', ['Before Recipe a3']), { from: 'a4', to: 'a3' });
+  assert.strictEqual(await order('a4', [undefined]), undefined);
+  assert.strictEqual(await order('b1'), undefined);
+  assert.deepStrictEqual([shown, notices], [[], [NOTHING_TO_ORDER]]);
+});
+
 test('a stopped node in a variant the queue does not take is not to be run again, but one the queue itself ran in another is', () => {
   const run = recipe('discuss-in-mission-context', 'fable high');
   assert.match(againRefusal(context, { run }) ?? '', / cannot be queued in its variant fable high: it holds an interactive line/);
@@ -494,6 +510,51 @@ async function refusedWith(message: object, text: string): Promise<void> {
   assert.deepStrictEqual(await sent(message), before);
   assert.deepStrictEqual([errors, shown, queuePosts.length], [[text], [], 1]);
 }
+
+test('a wait of a focused node is set and taken away from the list, on a node of another mission and on one removed too, as a line drawn and cut does', async () => {
+  const start = laid('a1:running a2 b1 b2>b1,z9');
+  keep(start);
+  const waits = async (id: string, answers: (string | undefined)[]): Promise<readonly string[]> => nodeOf(await sent({ type: 'pickWait', id }, answers), id).waitsFor;
+  assert.deepStrictEqual(await waits('b2', ['Recipe a2']), ['b1', 'z9', 'a2']);
+  assert.deepStrictEqual(queuePosts.at(-1)?.queue.lines.at(-1), { from: 'a2', to: 'b2', progress: 'waiting' });
+  assert.deepStrictEqual(await waits('b2', [REMOVED_NODE]), ['b1', 'a2']);
+  assert.deepStrictEqual(await waits('b2', ['Recipe b1']), ['a2']);
+  assert.deepStrictEqual(await waits('b2', [undefined]), ['a2'], 'a pick dismissed changes nothing');
+  const { nodes } = queueNow();
+  assert.deepStrictEqual(nodes, start.nodes.map((node) => (node.id === 'b2' ? { ...node, waitsFor: ['a2'] } : node)), 'nothing else changes');
+  assert.deepStrictEqual(errors, []);
+});
+
+test('the order of a focused node is fixed either way by the line between the two, and in the stored queue as it stands by then', async () => {
+  const start = laid('a1 a2 a3 b1');
+  keep(start);
+  assert.deepStrictEqual((await sent({ type: 'fixOrder', id: 'a2' }, ['After Recipe a3'])).nodes.map(({ waitsFor }) => waitsFor), [[], ['a3'], [], []]);
+  assert.deepStrictEqual((await sent({ type: 'fixOrder', id: 'a2' }, ['Before Recipe a1'])).nodes.map(({ waitsFor }) => waitsFor), [['a2'], ['a3'], [], []]);
+  assert.deepStrictEqual([errors, queuePosts.at(-1)?.queue.lines], [[], [{ from: 'a2', to: 'a1', progress: 'waiting' }, { from: 'a3', to: 'a2', progress: 'waiting' }]]);
+  for (const [type, answer] of [['pickWait', 'Recipe a3'], ['fixOrder', 'After Recipe a3']]) {
+    keep(start);
+    queuePosts.length = 0;
+    await asked(async () => {
+      fromPage({ type, id: 'a2' });
+      // The list stands open as the node starts.
+      keep(laid('a1 a2:running a3 b1'));
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    }, [answer]);
+    assert.deepStrictEqual([queueNow(), errors], [laid('a1 a2:running a3 b1'), ['The line was not drawn: the action is not waiting any more.']]);
+  }
+});
+
+test('a wait or an order that would close a circle is refused with its nodes named, and one asked of a node that waits no more is asked nothing for', async () => {
+  const start = laid('a1:running a2 a3>a2');
+  keep(start);
+  const circle = 'The line was not drawn: the line would lead back. Recipe a3 of Mission a waits for Recipe a2 of Mission a, and Recipe a2 of Mission a would wait for Recipe a3 of Mission a.';
+  for (const [type, id, answer] of [['pickWait', 'a2', 'Recipe a3'], ['fixOrder', 'a2', 'After Recipe a3'], ['fixOrder', 'a3', 'Before Recipe a2']]) {
+    assert.deepStrictEqual(await sent({ type, id }, [answer]), start);
+    assert.deepStrictEqual([errors, queuePosts.length], [[circle], 1]);
+  }
+  await refusedWith({ type: 'pickWait', id: 'a1' }, 'What the action waits for was not changed: the action is not waiting any more.');
+  await refusedWith({ type: 'fixOrder', id: 'a9' }, 'The order was not changed: the action is no longer in the queue.');
+});
 
 test('a stopped node is run again, counted as done, or removed, and once it is not stopped any more each is told and changes nothing', async () => {
   const run = recipe('Finish mission', 'opus high');

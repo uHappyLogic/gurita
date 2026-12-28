@@ -26,6 +26,11 @@
 // nothing. A line to a waiting node has a `✕` at its middle that cuts it. The page draws or takes away no
 // line of its own: the next canvas posted tells which ones stand.
 //
+// By keyboard both are done from a waiting node that holds the focus, itself or by one of its controls: `W`
+// has the extension ask for another node to wait for or to wait for no more, and `O` for one of the same
+// idea or mission to run before or after. The focus stays where it is through the redraw that follows. Two
+// controls on the node's bottom edge name the keys and ask the same by the pointer.
+//
 // A click on a node, a press that moves nothing, opens the settings area at the canvas's side, and so does
 // Enter on a node, which has the focus go on into it. It shows the node's state and every field posted of
 // what the node holds, and stays open from node to node until its `✕` or Escape closes it or its node is gone. It stands beside the
@@ -170,7 +175,7 @@ declare function acquireVsCodeApi(): VsCodeApi;
   const NO_TEXT = 'Nothing typed';
 
   /** What a control on a node has posted, beside the node's id. */
-  type NodeAsk = 'addBehind' | 'removeNode' | 'startFlow' | 'runAgain' | 'countAsDone' | 'copyText' | 'useAgain' | 'dismissNode' | 'clearSubject' | 'openFinished';
+  type NodeAsk = 'addBehind' | 'pickWait' | 'fixOrder' | 'removeNode' | 'startFlow' | 'runAgain' | 'countAsDone' | 'copyText' | 'useAgain' | 'dismissNode' | 'clearSubject' | 'openFinished';
 
   /** One of the choices in the row on a node's top edge. */
   interface NodeChoice {
@@ -202,6 +207,12 @@ declare function acquireVsCodeApi(): VsCodeApi;
         return [];
     }
   }
+
+  /** What a waiting node takes by a key while it holds the focus, each with the control that names the key. */
+  const ARRANGING: readonly (NodeChoice & { key: string })[] = [
+    { asks: 'pickWait', key: 'W', label: 'Waits for', hint: 'Pick another action this one is to wait for, or is to wait for no more' },
+    { asks: 'fixOrder', key: 'O', label: 'Order', hint: 'Have this action run before or after another one of its mission or idea' },
+  ];
 
   const SVG = 'http://www.w3.org/2000/svg';
   /** The size every node is drawn in, in the surface's own pixels; `NODE_STEP` of `canvasChanges.ts` is to stay larger. */
@@ -354,6 +365,26 @@ declare function acquireVsCodeApi(): VsCodeApi;
     return [row];
   }
 
+  /**
+   * The row of the controls that arrange the waiting `node`, for the pointer alone, since the keys they name
+   * do the same from the node itself. A node of a finished mission has the control opening it there instead.
+   */
+  function arrangingControls(node: CanvasNode): HTMLElement[] {
+    if (node.state !== 'waiting' || node.finished) {
+      return [];
+    }
+    // No `div`, as the exit is none.
+    const row = element('span', undefined, 'canvas-arranging');
+    row.append(
+      ...ARRANGING.map(({ asks, key, label, hint }) => {
+        const drawn = nodeControl(node, `${label} (${key})`, asks, hint);
+        drawn.setAttribute('tabindex', '-1');
+        return drawn;
+      }),
+    );
+    return [row];
+  }
+
   /** The exit of a node, which only the pointer uses, so that nothing but the node itself takes the focus. */
   function nodeExit(): HTMLElement {
     // No `div`, which the stylesheet takes for one of the node's five lines.
@@ -410,6 +441,9 @@ declare function acquireVsCodeApi(): VsCodeApi;
     drawn.setAttribute('tabindex', '0');
     drawn.setAttribute('role', 'group');
     drawn.setAttribute('aria-label', `${node.name} of ${node.title}, ${state}`);
+    if (node.state === 'waiting') {
+      drawn.setAttribute('aria-keyshortcuts', ARRANGING.map(({ key }) => key).join(' '));
+    }
     drawn.style.width = `${NODE.width}px`;
     drawn.style.height = `${NODE.height}px`;
     drawn.style.transform = placedAt(node.place);
@@ -434,6 +468,7 @@ declare function acquireVsCodeApi(): VsCodeApi;
       nodeControl(node, '+', 'addBehind', ADD_BEHIND),
       ...(node.state === 'waiting' ? [nodeControl(node, '✕', 'removeNode', REMOVE)] : []),
       ...nodeChoices(node),
+      ...arrangingControls(node),
       ...(node.finished ? [nodeControl(node, OPEN_FINISHED, 'openFinished', OPEN_FINISHED_HINT)] : []),
     );
     return drawn;
@@ -927,6 +962,13 @@ declare function acquireVsCodeApi(): VsCodeApi;
       event.preventDefault();
       showSettings(event.target.dataset.node);
       area.focus({ preventScroll: true });
+    } else if (!event.ctrlKey && !event.metaKey && !event.altKey && !event.repeat) {
+      const id = nodeAt(event.target);
+      const arranges = ARRANGING.find(({ key }) => key === event.key.toUpperCase());
+      if (id !== undefined && arranges !== undefined && nodes.get(id)?.node.state === 'waiting') {
+        event.preventDefault();
+        vscode.postMessage({ type: arranges.asks, id });
+      }
     }
   });
   area.addEventListener('keydown', (event) => {

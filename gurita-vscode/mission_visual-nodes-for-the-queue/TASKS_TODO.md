@@ -1,11 +1,5 @@
 # TASKS TODO
 
-## Keyboard Commands on a Focused Node
-
-Make whatever changes what runs and when possible by keyboard alone, through commands on a focused node: a list of the other nodes from which a wait is picked or taken away, with a circle refused as when a line is drawn, and a command that fixes the node's order against another node of its idea or mission, as a line drawn between the two does, while adding, removing, and starting are reached by keyboard too and a node added by keyboard gets its place from the extension. The mission needs it because of the rule in force only the ban on dragging is lifted: the keyboard keeps reaching every arrangement that bears on a run, and only where a node stands is changed by dragging alone. It is verified by page tests that make each change with key presses alone, the focus staying on the node through the redraw.
-
----
-
 ## Condition Nodes in the Stored Queue
 
 Add the condition node to the canvas's stored queue and to its changes: a node of its own that runs nothing, stands behind the node whose outcome is asked about with one way in, and has two exits, one for each outcome, so that a line drawn from it names the exit it leaves and the two ways cannot be given the same outcome, its one condition being whether its idea or mission holds an open question. The mission needs it because a flow can branch, on that one condition only, while action nodes keep a single plain exit. It is verified by unit tests of the reader, in which a condition node or an exit not in form only holds work back, of the changes that add a condition node and draw a line from each exit, and of the circle check through a condition node.

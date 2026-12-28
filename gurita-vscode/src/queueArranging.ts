@@ -1,6 +1,7 @@
 // What the user is asked as a node of the canvas is changed: its typed text, edited in the input panel
-// opened on the text it holds, and the other node a wait on is to be set or taken away, picked from a list
-// naming each node's mission or idea beside it. All of it works by keyboard. Whether a waiting node can
+// opened on the text it holds, the other node a wait on is to be set or taken away, picked from a list
+// naming each node's mission or idea beside it, and the other node of its own mission or idea it is to run
+// before or after, given back as the line that fixes that order. All of it works by keyboard. Whether a waiting node can
 // run in a variant picked in its settings, and whether a stopped one can be run again in the variant it
 // holds, is told here too, with nothing asked. As in `queueAdding.ts`, nothing here
 // changes the queue: the change is made on the queue as it stands once all was given. A pick dismissed or
@@ -21,6 +22,8 @@ import { queueRefusal } from './queueVariants';
 export const REMOVED_NODE = 'An action no longer in the queue';
 export const WAITED_FOR = 'Waited for now, picking it takes the wait away';
 export const NOTHING_TO_WAIT_FOR = 'The queue holds no other action still to be done.';
+/** What is told when a node has none of its own mission or idea beside it to run before or after. */
+export const NOTHING_TO_ORDER = 'The queue holds no other action of the same mission or idea whose order with this one is still open.';
 
 const STATE_WORDS: Readonly<Record<ActionState, string>> = { waiting: 'Waiting', running: 'Running', done: 'Done', stopped: 'Stopped', skipped: 'Skipped', notRecorded: 'Not recorded' };
 
@@ -59,6 +62,13 @@ export async function askOtherText(context: vscode.ExtensionContext, node: Canva
   return text === undefined ? undefined : { name, text };
 }
 
+/** What tells `node` from the others of its mission or idea in a list: its turn there, its state, its subject, and `more`. */
+function toldApart({ nodes }: CanvasQueue, node: CanvasNode, more: readonly string[] = []): string {
+  const own = nodes.filter((other) => subjectKey(other.subject) === subjectKey(node.subject));
+  const subject = subjectOf(node);
+  return [`Action ${own.indexOf(node) + 1} of ${own.length} added there`, STATE_WORDS[node.state], ...(subject === undefined ? [] : [subject]), ...more].join(' · ');
+}
+
 /** A wait picked for a node: the id of the other one, and whether it is waited for now, so that the pick takes that wait away. */
 export interface PickedWait {
   readonly from: string;
@@ -76,18 +86,11 @@ export async function askWait(queue: CanvasQueue, node: CanvasNode): Promise<Pic
     if (each.id === node.id || (countsAsDone(each.state) && !waited)) {
       return [];
     }
-    const own = queue.nodes.filter((other) => subjectKey(other.subject) === subjectKey(each.subject));
-    const subject = subjectOf(each);
     return [
       {
         label: actionName(each.run),
         description: `${each.subject.kind === 'mission' ? 'Mission' : 'Idea'} · ${subjectName(each.subject)}`,
-        detail: [
-          `Action ${own.indexOf(each) + 1} of ${own.length} added there`,
-          STATE_WORDS[each.state],
-          ...(subject === undefined ? [] : [subject]),
-          ...(waited ? [WAITED_FOR] : []),
-        ].join(' · '),
+        detail: toldApart(queue, each, waited ? [WAITED_FOR] : []),
         value: { from: each.id, waited },
       },
     ];
@@ -98,4 +101,34 @@ export async function askWait(queue: CanvasQueue, node: CanvasNode): Promise<Pic
     return undefined;
   }
   return pick(`What ${nodeName(queue, node)} waits for`, 'It starts only once every action it waits for is done', choices);
+}
+
+/** The line that fixes the order of two nodes: the one of the id `to` waits for the one of the id `from`. */
+export interface PickedOrder {
+  readonly from: string;
+  readonly to: string;
+}
+
+/**
+ * Asks which other node of its own mission or idea the waiting `node` is to run before or after, and gives
+ * back the line that has it so. It can run after each one still to be done and before each one still
+ * waiting, but where that line stands already. An order that would close a circle is listed too, its
+ * refusal naming the nodes.
+ */
+export async function askOrder(queue: CanvasQueue, node: CanvasNode): Promise<PickedOrder | undefined> {
+  const choices = queue.nodes.flatMap((each): Choice<PickedOrder>[] => {
+    if (each.id === node.id || subjectKey(each.subject) !== subjectKey(node.subject)) {
+      return [];
+    }
+    const [name, detail] = [actionName(each.run), toldApart(queue, each)];
+    return [
+      ...(countsAsDone(each.state) || node.waitsFor.includes(each.id) ? [] : [{ label: `After ${name}`, detail, value: { from: each.id, to: node.id } }]),
+      ...(each.state !== 'waiting' || each.waitsFor.includes(node.id) ? [] : [{ label: `Before ${name}`, detail, value: { from: node.id, to: each.id } }]),
+    ];
+  });
+  if (choices.length === 0) {
+    void vscode.window.showInformationMessage(NOTHING_TO_ORDER);
+    return undefined;
+  }
+  return pick(`When ${nodeName(queue, node)} runs`, `The other action of ${subjectName(node.subject)} it runs before or after`, choices);
 }
