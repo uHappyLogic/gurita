@@ -22,7 +22,7 @@ import { countsAsDone } from './queue';
 import { isReviewRound } from './queueActions';
 
 /** The nodes `ids` name and every one they stand behind, on through further lines, or, with `open`, through those alone that still hold: a node that counts as done is then neither given nor gone on from. */
-function behindThese({ nodes }: CanvasQueue, ids: readonly string[], open = false): Set<CanvasNode> {
+export function behindThese({ nodes }: CanvasQueue, ids: readonly string[], open = false): Set<CanvasNode> {
   const held = new Map(nodes.map((node) => [node.id, node]));
   const found = new Set<CanvasNode>();
   const add = (id: string): void => {
@@ -143,13 +143,15 @@ export const CUT_OFF = 'Cut off as VS Code closed or reloaded';
 /**
  * `queue` with every running node stopped, noted as cut off, or undefined where none runs. It is for
  * the moment the project is opened, when no run goes yet: a run ends with the editor, so one whose end
- * was not marked by then was cut off, whatever it had done.
+ * was not marked by then was cut off, whatever it had done. No run told of that stop, so it is to be
+ * told of.
  */
 export function stopCutOff(queue: CanvasQueue): CanvasQueue | undefined {
   if (queue.nodes.every(({ state }) => state !== 'running')) {
     return undefined;
   }
-  return { ...queue, nodes: queue.nodes.map((node) => (node.state === 'running' ? { ...node, state: 'stopped', note: CUT_OFF } : node)) };
+  const cutOff = ({ told: _, ...node }: CanvasNode): CanvasNode => ({ ...node, state: 'stopped', note: CUT_OFF });
+  return { ...queue, nodes: queue.nodes.map((node) => (node.state === 'running' ? cutOff(node) : node)) };
 }
 
 /**

@@ -178,10 +178,10 @@ export function changeText(queue: CanvasQueue, id: string, name: string, text: s
  * Has the stopped node wait to be started anew, from its first line, released, since the user sets it
  * going by this. It keeps its waits on nodes that count as done, whose lines show what it came after,
  * and loses every other, one on a node removed since included: it had started already, so nothing but
- * a pause or a run going is to hold it.
+ * a pause or a run going is to hold it. That its stop was told of goes, so that a new hold is told anew.
  */
 export function runAgain(queue: CanvasQueue, id: string): CanvasChange {
-  return onStopped(queue, id, ({ end: _, ranIn: __, note: ___, ...node }) => {
+  return onStopped(queue, id, ({ end: _, ranIn: __, note: ___, told: ____, ...node }) => {
     const done = new Set(queue.nodes.filter(({ state }) => countsAsDone(state)).map((each) => each.id));
     return replaced(queue, { ...node, state: 'waiting', released: true, waitsFor: node.waitsFor.filter((each) => done.has(each)) });
   });
@@ -189,7 +189,7 @@ export function runAgain(queue: CanvasQueue, id: string): CanvasChange {
 
 /** Marks the stopped node done, so every wait on it is over. */
 export function countAsDone(queue: CanvasQueue, id: string): CanvasChange {
-  return onStopped(queue, id, ({ end: _, note: __, ...node }) => replaced(queue, { ...node, state: 'done' }));
+  return onStopped(queue, id, ({ end: _, note: __, told: ___, ...node }) => replaced(queue, { ...node, state: 'done' }));
 }
 
 /** Takes every done node out, of `subject` alone where one is given, with the waits on them; what is still to be done, or was not recorded, stays. */

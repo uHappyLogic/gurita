@@ -59,11 +59,19 @@ export function drawLine(queue: CanvasQueue, from: string, to: string): CanvasCh
   );
 }
 
-/** Cuts the line from `from`, which the queue need not hold any more, to the node `to`, which then waits only for what else leads to it. */
+/**
+ * Cuts the line from `from`, which the queue need not hold any more, to the node `to`, which then waits
+ * only for what else leads to it. Cut from a node removed since, it ends the hold the user may have been
+ * told of, so whatever holds the node next is to be told anew.
+ */
 export function cutLine(queue: CanvasQueue, from: string, to: string): CanvasChange {
-  return onWaiting(queue, to, (node) =>
-    node.waitsFor.includes(from) ? replaced(queue, { ...node, waitsFor: node.waitsFor.filter((id) => id !== from) }) : refused('notJoined'),
-  );
+  return onWaiting(queue, to, ({ told, ...node }) => {
+    if (!node.waitsFor.includes(from)) {
+      return refused('notJoined');
+    }
+    const stays = told === true && queue.nodes.some(({ id }) => id === from);
+    return replaced(queue, { ...node, ...(stays ? { told } : {}), waitsFor: node.waitsFor.filter((id) => id !== from) });
+  });
 }
 
 /**

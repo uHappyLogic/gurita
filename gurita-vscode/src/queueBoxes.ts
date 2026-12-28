@@ -113,8 +113,8 @@ export function actionName(run: QueuedRun): string {
   return run.kind === 'autoAssign' ? AUTO_ASSIGN_ACTION : buttonAction(run.recipe) ?? run.recipe;
 }
 
-/** The name `row` is shown under: its noted title, or its path where it has none. */
-export function rowName(row: QueueRow): string {
+/** The name `row`, or the idea or mission of a node of the canvas, is shown under: its noted title, or its path where it has none. */
+export function rowName(row: Pick<QueueRow, 'title' | 'path'>): string {
   return row.title.trim() === '' ? row.path : row.title;
 }
 
@@ -130,7 +130,7 @@ export function typedName({ values }: QueuedAction): string | undefined {
 }
 
 /** The typed values of `action` holding more than blanks, each with its placeholder's name. */
-function typedValues({ values }: QueuedAction): [string, string][] {
+function typedValues({ values }: Pick<QueuedAction, 'values'>): [string, string][] {
   return Object.entries(values).filter(([name, value]) => !Object.hasOwn(SELECTED_VALUES, name) && value.trim() !== '');
 }
 
@@ -144,7 +144,7 @@ export function keptText(action: QueuedAction): string {
 }
 
 /** The shortened subject of `action`, or undefined for one queued on nothing and with nothing typed. */
-export function subjectOf(action: QueuedAction): string | undefined {
+export function subjectOf(action: Pick<QueuedAction, 'values'>): string | undefined {
   const { values } = action;
   const alternative = values['Alternative Id'];
   const title = values['Short Title'] ?? values['Decision Identifier'];

@@ -1,11 +1,5 @@
 # TASKS TODO
 
-## Queued Work Outside the Queue Window
-
-Work out from the canvas's queue what shows outside the queue's window, as `queuedWork.ts` does from rows today: for the side-bar row of a mission or an idea a count such as `2 queued` and the list of its waiting actions, for its page's status area the one line naming the next action and all it waits for, a flow still to be started among that, and which idea or mission is held, by what, and whether that is still to be told of. The mission needs it because the side bar, the pages, the bell, and the notifications read the stored queue and the causes the engine holds actions for, never the window, and must go on doing so once the rows are gone. It is verified by unit tests of the words and the holds over laid-out queues, with nothing given for a mission or an idea that has no node waiting.
-
----
-
 ## Engine on the Canvas Queue
 
 Move `queueEngine.ts`, and with it everything that shows the queue outside its window, onto the canvas's queue: it starts each due node through the functions the page buttons start with, after the same fresh looks as today, marks each run's end on its node, places runs started by hand and actions clicked during a run as nodes, an action clicked on a mission's or an idea's page counting as released, follows a promotion, skips rounds, stops what was cut off, and tells of holds and of the whole queue being done, and it reads the old value no more, so no old action can start unseen. The mission needs it because the engine alone starts what the canvas lays out; the present window is left drawing the old value, which nothing starts any more, until the canvas takes its place. It is verified by `queueEngine.test.ts` and the tests of the side bar and the pages run against the canvas's queue, no node starting before its flow is started and none while a run of its idea or mission goes.

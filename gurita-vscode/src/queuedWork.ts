@@ -12,7 +12,8 @@
 // came, a wait on an action no longer in the queue included. An action that only waits for what comes by
 // itself (`Hold.awaited`) holds no row so, nor does one waiting for an action of another row that is held:
 // that other row is the one to deal with. Which held rows are still to be told of follows from what
-// each row notes (`holdsToTell`). This module imports nothing from `vscode`.
+// each row notes (`holdsToTell`). The same for the canvas's queue stands in `canvasWork.ts`, which takes
+// the causes and the words of an action from here. This module imports nothing from `vscode`.
 
 import { Queue, QueueRow, QueuedAction, countsAsDone, placeOf, withTold } from './queue';
 import { actionName, placeName, rowName, stoppedLine, subjectOf } from './queueBoxes';
@@ -48,19 +49,24 @@ export function setHeld(holds: ReadonlyMap<string, Hold>): boolean {
   return !same;
 }
 
+/** Why the engine holds the action or the node of the id `id`, or undefined where it does not. */
+export function engineHold(id: string): Hold | undefined {
+  return heldFor.get(id);
+}
+
 /** The cause the engine holds the action of the id `id` for, or undefined where it does not. */
 export function heldCause(id: string): string | undefined {
-  return heldFor.get(id)?.cause;
+  return engineHold(id)?.cause;
 }
 
 /** `action` by its name, with its shortened subject where it has one. */
-function named(action: QueuedAction): string {
+export function named(action: Pick<QueuedAction, 'run' | 'values'>): string {
   const subject = subjectOf(action);
   return `${actionName(action.run)}${subject === undefined ? '' : ` (${subject})`}`;
 }
 
 /** `name` led by the state of the action it names, where that says more than that it waits too. */
-function withState(name: string, { state }: QueuedAction): string {
+export function withState(name: string, { state }: Pick<QueuedAction, 'state'>): string {
   return state === 'waiting' ? name : `the ${state} ${name}`;
 }
 

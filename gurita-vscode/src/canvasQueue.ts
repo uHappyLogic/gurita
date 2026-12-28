@@ -48,6 +48,12 @@ export interface CanvasNode extends Omit<QueuedAction, 'waitsFor'> {
   readonly place: NodePlace;
   /** Whether the user has started it, by its flow, a click on a page, or a run by hand; one not released is only laid out. */
   readonly released: boolean;
+  /**
+   * Set while the node holds its idea or mission and nothing more is to be told of it: the notification
+   * of the hold was shown, or the run whose stop began it told of itself. It holds nothing back, and
+   * goes once the node holds its idea or mission no more.
+   */
+  readonly told?: true;
 }
 
 /** The canvas's whole queue: its nodes in the order they were added in, and whether it is paused. */
@@ -58,6 +64,12 @@ export interface CanvasQueue {
 
 /** The queue of a project whose canvas holds nothing yet: no node, and not paused. */
 export const EMPTY_CANVAS_QUEUE: CanvasQueue = { paused: false, nodes: [] };
+
+/** `queue` with every node `nodes` holds for noted as told of its hold, or, with `told` false, as not. */
+export function withNodesTold(queue: CanvasQueue, nodes: (node: CanvasNode) => boolean, told: boolean): CanvasQueue {
+  const noted = ({ told: _, ...node }: CanvasNode): CanvasNode => (told ? { ...node, told } : node);
+  return { ...queue, nodes: queue.nodes.map((node) => (nodes(node) ? noted(node) : node)) };
+}
 
 /** A stored node's idea or mission, its known fields alone, or undefined when it is not in form. */
 function readSubject(value: unknown): NodeSubject | undefined {
@@ -92,7 +104,7 @@ function readNode(value: unknown): CanvasNode | undefined {
   if (action === undefined || subject === undefined || place === undefined || waitsFor === undefined) {
     return undefined;
   }
-  return { ...action, subject, waitsFor, place, released: value.released === true };
+  return { ...action, subject, waitsFor, place, released: value.released === true, ...(value.told === true ? { told: true } : {}) };
 }
 
 /**
