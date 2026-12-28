@@ -72,5 +72,9 @@ Whatever changes what runs and when can be done by keyboard alone, through comma
 
 The canvas is written in the extension itself, with no library, so the rule that the VSIX carries no library stands. Each node is an HTML element placed by a transform on one surface that is panned and zoomed as a whole, and the lines are paths in one SVG layer lying on the same surface. Dragging, panning, zooming, and drawing a line are pointer and wheel handlers in the queue's page script, compiled by `tsc` as today and within the page's content policy. The nodes stay ordinary page elements, so focus, the theme's colours, the page tests, and the capture script go on working as on every other page.
 
+### Order within one mission
+
+The lines set the order wherever they are drawn, and every drawing is accepted. Where two nodes of one idea or mission are free at the same moment, the queue runs them one after another, the one added to the canvas first going first; a node that is free is not kept back by an earlier-added one still waiting for something else. The user fixes a different order by drawing a line between the two. No node starts while a run of the same idea or mission goes, and moving a node never changes what runs.
+
 ## Out of Scope
 

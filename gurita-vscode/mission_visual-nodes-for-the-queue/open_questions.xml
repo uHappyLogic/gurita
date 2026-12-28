@@ -1,40 +1,4 @@
 <open-questions>
-  <open-question id="Order within one mission">
-    <question>Today a row holds the actions of one idea or mission in the order they run, and a wait can name only an action of another row. On a free canvas no lane holds that order. What fixes the order in which the nodes of one idea or mission run, the lines drawn between them alone or an order kept beside the lines, and what happens where two nodes of the same idea or mission are free to run at the same moment: is such a drawing refused, or does the queue run them one after another in an order it works out?</question>
-    <applied-principle>Build on what stands</applied-principle>
-    <applied-principle>Guard only what breaks</applied-principle>
-    <recommendation option="Lines first, then order added">Two nodes of one mission left unordered break nothing once the queue runs them one after another, which it already does by starting no action while a run of the same idea or mission goes and by keeping a stored order that breaks the tie, so every drawing is accepted, nothing stands still, and moving a node never changes what runs.</recommendation>
-    <alternative id="Lines first, then order added">
-      The lines set the order wherever they are drawn, and every drawing is accepted. Where two nodes of one idea or mission are free at the same moment, the queue runs them one after another, the one added to the canvas first going first; a node that is free is not kept back by an earlier-added one still waiting for something else. The user fixes a different order by drawing a line between the two.
-      <advantage>Nothing is refused and nothing stands still, and moving a node never changes what runs. It is a small step from the present code: the queue already starts no action while a run of the same idea or mission goes, and actions are already kept in a stored order that can break the tie.</advantage>
-      <drawback>The deciding order is not seen on the canvas, so two nodes drawn side by side look parallel, as they would be in n8n, and the user learns which goes first only when it starts, unless the nodes show it. A stopped node also holds only what the lines put behind it, so its mission&apos;s other nodes run on, where today a stop holds the whole row.</drawback>
-    </alternative>
-    <alternative id="Lines alone, unordered refused">
-      The lines are the only order. Any two nodes of one idea or mission must stand one behind the other along the lines, directly or through further nodes; only nodes that can never both run, such as those on two ways of one branch, are exempt. A change that would leave two of them free at the same moment is refused with the two nodes named: a second line out of a node to another node of the same mission, removing the line between two of them, or adding a node of that mission joined to none of its others.
-      <advantage>What is drawn is exactly what runs: the order can be read off the canvas with nothing to know beside it, no rule for ties is needed, and a stopped node still holds everything behind it in its mission, as today.</advantage>
-      <drawback>It forbids ordinary steps of drawing. A node cannot be put down first and joined afterwards, and putting a node between two others, or reversing two, has to be one single change, because every state in between is refused. The check must also tell nodes on different ways of a branch from truly unordered ones, so it depends on what a branch can be and on whether lines may lead back.</drawback>
-    </alternative>
-    <alternative id="Lines alone, unordered held">
-      The lines are the only order, and every drawing is accepted. Where two nodes of one idea or mission are free to run at the same moment, the queue starts neither: both are marked on the canvas as having no order between them, and they wait until the user draws a line from one to the other or removes one.
-      <advantage>The user draws freely, in any sequence of steps, and the queue still never picks an order the user did not draw. It fits the rule in force that anything unclear in the queue may only hold work back.</advantage>
-      <drawback>A forgotten line stops a mission&apos;s work, possibly hours into a run nobody is watching, over a choice that often does not matter. The held state needs its own mark, its own wording, and a notification beside those of the present holds.</drawback>
-    </alternative>
-    <alternative id="Lines alone, missing ones drawn">
-      The lines are the only order, and the extension keeps them complete by drawing the missing ones itself. A node added for an idea or mission that already has nodes is joined behind its last one; one put between two nodes takes over their line; when a node or a line is taken away, the nodes it leaves unordered are joined again. Nodes on different ways of one branch get no line between them. The user changes the order by moving these lines like any others.
-      <advantage>The order is always complete and always visible as lines, with nothing refused, nothing held, and no hidden rule. The usual flow, one node after another, needs hardly any drawing.</advantage>
-      <drawback>Lines appear and come back that the user did not draw, so a line inside a mission cannot simply be deleted, which is unlike n8n. The extension needs a rule for where each such line goes, which is unclear once a mission&apos;s nodes end in several ways of a branch and so depends on how branches are drawn.</drawback>
-    </alternative>
-    <alternative id="Lines first, then canvas position">
-      The lines set the order wherever they are drawn, and every drawing is accepted. Where two nodes of one idea or mission are free at the same moment, the queue runs them one after another by where they stand on the canvas: the one higher up first, and of two at the same height the one further left. The user fixes a different order by drawing a line or by dragging a node.
-      <advantage>Nothing is refused and nothing stands still, and the tie is decided by something the user can see and change with the same gesture as everything else on the canvas.</advantage>
-      <drawback>Dragging a node to tidy the picture can silently change which work runs first, so a node&apos;s place stops being mere layout, and two nodes at nearly the same height are hard to tell apart by eye. As the lines alone say what stands behind what, a stopped node no longer holds the rest of its mission, as it does today.</drawback>
-    </alternative>
-    <alternative id="Kept order beside lines">
-      Each idea or mission keeps one complete order of its nodes beside the lines, as a row does today. A node shows its number in that order, and the user changes the number at the node. The nodes run strictly by it, a later one never overtaking an earlier one that still waits, so two are never free at once. Lines inside one mission are not needed for the order; one drawn against it is refused, and lines otherwise set waits on nodes of other ideas or missions.
-      <advantage>It keeps today&apos;s rule and most of its code as they are: one next action per idea or mission, a stop that holds the whole of it, and runs started by hand taking a clear place in the order. No drawing can leave the order open.</advantage>
-      <drawback>The order lives in two places, numbers inside a mission and lines between missions, so a flow has to be read by numbers instead of by following lines, against the goal of connecting nodes by lines in the manner of n8n. One straight order also fits two ways of a branch badly, so it depends on how branches are followed and on whether lines may lead back.</drawback>
-    </alternative>
-  </open-question>
   <open-question id="Mission shown on nodes">
     <question>Today every action stands in the lane of its idea or mission, which names it once at the lane&apos;s head. On a canvas where nodes are dragged anywhere, how does the user see which idea or mission a node acts on, and which nodes belong to the same one?</question>
     <applied-principle>In sight, detail beside</applied-principle>
@@ -760,7 +724,6 @@
     <question>Today a run started by hand on an idea or a mission is taken into its row as a running action, and a page button clicked while a run goes puts its action directly behind that run. On the canvas, where does a node appear that the user did not place there, and how is it joined to the nodes already standing for that idea or mission?</question>
     <applied-principle>Standing rule holds whole</applied-principle>
     <applied-principle>A person&apos;s own work survives</applied-principle>
-    <depends-on question="Order within one mission" option="Lines first, then order added"/>
     <recommendation option="Joined in, others stay put">A run by hand stays an action of its idea or mission that holds what follows it when it stops, which the lines then show as a row does today, while every node stays exactly where the user put it.</recommendation>
     <alternative id="Joined in, others stay put">
       The extension sets the node into the way of its idea or mission and draws its lines itself: a run started by hand directly ahead of the nodes that come next, an action clicked during a run directly behind that run, several in the order of their clicks, with the line that led to the next nodes now leading through the new one. No standing node is moved: the new one goes to the nearest free spot beside the run or the next node, such as just below the line it was set into. As today, a run by hand gets a node only where something of its idea or mission waits; where nothing stood there before, the nodes go to a free spot below everything on the canvas.
