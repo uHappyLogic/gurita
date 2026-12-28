@@ -67,6 +67,36 @@
   </open-question>
   <open-question id="Add a series afterwards">
     <question>Add a series gives several ideas and missions, in an order the user names, the fixed normal flow and makes each wait for the Finish mission of the one before it; its flow can be neither changed nor saved. Once flows can be saved and put on any idea or mission, what becomes of Add a series: does it stay as it is with its fixed flow, does it take a saved flow of the user&apos;s choice, or does it go?</question>
+    <alternative id="Keep the fixed flow">
+      Add a series stays as it is. In one step the user names several ideas and missions in order; each gets the built-in normal flow (Promote to mission, Review requirements, Derive and complete tasks, Finish mission) from its present step on, and its first added action waits for the Finish mission of the one before. Saved flows are put on one idea or mission at a time and have no part in the series.
+      <advantage>It keeps the working step untouched, with all it already works out: it opens each flow at the step the mission&apos;s documents and commits choose, puts Complete tasks or Approve picks and review again in place of the usual step where needed, and leaves out what is already queued.</advantage>
+      <drawback>Two kinds of flow stand side by side, and the one that serves several missions at once is the one the user can neither see as a saved flow nor change. Whoever saves a normal flow of their own, with a branch or an extra review in it, still has to place it on each mission and draw the waits between them by hand.</drawback>
+    </alternative>
+    <alternative id="One saved flow for the series">
+      Add a series asks for one saved flow, then for the ideas and missions in their order. Every one of them gets that same flow, and each waits for the end of the flow of the one before it. The fixed flow built into the step goes, so a series is only ever made of a saved flow.
+      <advantage>There is one notion of a flow everywhere: what the user drew and saved, branches included, is carried through any number of ideas and missions in one step, with one more pick than today.</advantage>
+      <drawback>What the fixed flow relied on has to be worked out for any flow: which node opens it on a mission already under way, and what the next mission waits for where the flow has several ends or no Finish mission. Without a Finish mission, a mission sharing the scope of the one before has its task work kept back by the scope gate. With no saved flow there, the step can add nothing, so it depends on whether the normal flow comes ready-made.</drawback>
+    </alternative>
+    <alternative id="A saved flow for each">
+      Add a series asks for the ideas and missions in their order and, with each, for the saved flow it gets, so one series can hold different flows. Each waits for the end of the flow of the one before it. The fixed flow built into the step goes.
+      <advantage>It fits a series of unlike work in one step, such as an idea that needs the whole flow behind a mission that needs only a short one of the user&apos;s own.</advantage>
+      <drawback>It asks for two picks per idea or mission, even in the common series where all get the same flow, in a chain of pick lists that is already long. It also has to work out the opening node and the end to wait for in any flow, for several different flows within one series, and can add nothing while no flow is saved.</drawback>
+    </alternative>
+    <alternative id="Fixed flow or one saved flow">
+      Add a series keeps the built-in normal flow and offers the saved flows beside it. The user picks one of them for the whole series, the built-in one standing first, then names the ideas and missions in their order. Each waits for the end of the flow of the one before it, which for the built-in flow is its Finish mission.
+      <advantage>The usual series works at once with nothing saved and with today&apos;s fitting to each mission&apos;s present step, while a flow of the user&apos;s own can be used for a series as well.</advantage>
+      <drawback>Two ways of working out what a mission gets have to be kept and tested, the one written for the fixed flow and a general one for saved flows, and the two may treat a mission already under way differently. If the normal flow is also there as a saved flow, the list shows it twice.</drawback>
+    </alternative>
+    <alternative id="Fixed flow, changed for some">
+      Add a series keeps the built-in normal flow as what every idea and mission of the series gets, and lets the user give any one of them a saved flow in its place while naming the order. Each waits for the end of the flow of the one before it.
+      <advantage>The usual series costs no more picks than today, and a single mission that needs a different flow can still be part of the same series.</advantage>
+      <drawback>It is the most to build and to explain: the fixed flow&apos;s own working out, a general one for saved flows, waits between unlike flows, and a choice within the pick of each mission that is easily overlooked, for a user who already finds the queue&apos;s controls confusing.</drawback>
+    </alternative>
+    <alternative id="Remove Add a series">
+      Add a series goes, with its button, its pick lists, and its fixed flow. To carry several ideas and missions through one after another, the user puts a saved flow on each and draws a line from the end of one to the start of the next.
+      <advantage>There is one way to do everything, the canvas itself: one control fewer to understand, the order of the missions seen as lines the user drew, and no second notion of a flow to keep.</advantage>
+      <drawback>A series of several missions takes a placement for each and a line between every two, where one step does it today, and a forgotten line lets two missions run side by side. The fitting to a mission&apos;s present step is lost with it unless putting a saved flow on a mission does the same, and a flow placed before its line is drawn may already have started, which depends on when nodes start.</drawback>
+    </alternative>
   </open-question>
   <open-question id="Drawing means and library">
     <question>The extension&apos;s pages are plain DOM compiled by tsc with no bundler, none draws with SVG or a canvas element, the page&apos;s content policy allows styles by nonce alone, and a rule in force says the VSIX carries no library. With what are the canvas, its nodes, and the lines between them drawn and handled in the queue&apos;s page, and is that written in the extension itself or done with a third-party library packaged with it?</question>
