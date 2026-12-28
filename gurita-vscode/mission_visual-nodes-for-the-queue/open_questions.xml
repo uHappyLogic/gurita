@@ -1,40 +1,4 @@
 <open-questions>
-  <open-question id="Setting a branch">
-    <question>A flow is to be able to branch, so that a node is followed by one of two different nodes depending on a condition. How does the user set that on the canvas: what stands there for the condition, a node of its own or the node whose outcome is asked about, and how does each way out show which outcome it is taken on?</question>
-    <applied-principle>Goal&apos;s wording is the bar</applied-principle>
-    <applied-principle>Hold it by construction</applied-principle>
-    <recommendation option="Condition node with two exits">It is the form of n8n&apos;s IF node, the manner the goal names, so the fork is seen at a glance as a thing of its own, and its two worded exits belong to one condition, so the two ways cannot be given the same outcome.</recommendation>
-    <alternative id="Condition node with two exits">
-      The condition is a node of its own, added with the + or by drawing a line like any other node, with a look that tells it from an action. It stands behind the node whose outcome is asked about, runs nothing, and shows its condition in words, such as &quot;Open questions left?&quot;, chosen in its settings. It has one way in and two exits on its edge, each with its outcome in words beside it, such as Yes and No; the user draws a line from each exit to the node that follows on that outcome. Action nodes keep a single plain exit.
-      <advantage>It is how n8n&apos;s IF node works, the manner the goal names, so the fork is seen at a glance as a thing of its own and the user meets a form already known. It can also stand where no single action&apos;s outcome is asked about, such as behind a node that waits for several others.</advantage>
-      <drawback>Every branch costs an extra node and an extra line, and the queue gains a kind of node that runs nothing: today every stored action names what it runs, and the counts of queued actions, the states, and the due rule all take each entry for a run, so each must learn to treat this one apart.</drawback>
-    </alternative>
-    <alternative id="Outcome exits always on the action node">
-      The node whose outcome is asked about carries the branch itself. Every action node that has outcomes a flow can branch on, such as Review requirements, shows from the start one exit per outcome on its edge, each with its outcome in words beside it, such as &quot;Questions left&quot; and &quot;No questions&quot;, and next to them a plain exit that is taken whatever the outcome. The user sets a branch only by drawing lines from the outcome exits; there is no setting and no further node.
-      <advantage>Nothing has to be found or switched on: the node itself shows that it can branch and on what, and a branch is set by drawing two lines, the one gesture the canvas is built on.</advantage>
-      <drawback>Nodes that never branch carry the extra exits all the same, so the normal flow, which needs none, looks busier, and a line drawn from an outcome exit by mistake makes an unconditional step conditional. The more conditions a flow can branch on, the more exits such a node must show, so it holds only while that list is short.</drawback>
-    </alternative>
-    <alternative id="Outcome exits switched on in node settings">
-      The node whose outcome is asked about carries the branch itself, but only once the user asks for it. Every action node starts with one plain exit; in its settings the user turns on branching and picks the condition, and the plain exit is then replaced by two, each with its outcome in words beside it, such as &quot;Questions left&quot; and &quot;No questions&quot;. The user draws a line from each to the node that follows on that outcome.
-      <advantage>A branch adds no node, the outcome is told on the very node that brings it about, and nodes that do not branch stay as plain as today; n8n&apos;s own nodes gain an error output in the same way.</advantage>
-      <drawback>That a node can branch is hidden in its settings, for a user whose complaint is not knowing what the present window&apos;s controls do. Switching it on or off on a node that already has a line behind it also needs a rule for which exit that line then belongs to, and one node can ask only one condition.</drawback>
-    </alternative>
-    <alternative id="Condition on the line">
-      The condition belongs to the line and no node carries it. Every node has one plain exit from which any number of lines are drawn; a click on a line lets the user pick when it is taken, always or on one outcome of the node it comes from, and the outcome stands in words as a label on the line, a line without a label being taken always. Two lines from one node with opposite outcomes make the branch.
-      <advantage>A line already is the wait, so the condition becomes one more property of it: no new kind of node and no new exits, a line already drawn is made conditional where it stands, and conditional and unconditional lines can leave the same node side by side.</advantage>
-      <drawback>Nothing ties the two ways together, so the user can give both lines the same outcome, or give only one and leave the flow with no way on for the other. The labels lie on lines that cross and move as nodes are dragged, and a thin line has to be hit with a click.</drawback>
-    </alternative>
-    <alternative id="Condition on the following node">
-      The condition belongs to the node that is to be reached. In a node&apos;s settings the user picks &quot;Run only when&quot; with one outcome of what it waits for, and the node shows that condition in words on itself; the lines into it are plain, and the node before it has one plain exit and no mark. A branch is two following nodes with opposite conditions.
-      <advantage>It is the nearest to what the queue has, where an action is looked at when its turn comes and is passed over as skipped where its condition does not hold, so exits, lines, and the kinds of node stay as they are.</advantage>
-      <drawback>The canvas shows no fork: two like lines leave a node, and which one is taken is learned only by reading the nodes at their ends, against what a node-based editor leads its user to expect. As with lines, nothing ensures that the two conditions cover both outcomes, and a node that waits for several others has to name whose outcome it asks about.</drawback>
-    </alternative>
-    <alternative id="Condition node and outcome exits together">
-      Both forms stand on the canvas, each for its own kind of condition. How a node&apos;s own run ended is asked on that node: turned on in its settings, a second exit appears, and the two are marked in words, such as Done and Stopped. What is read of the mission, such as whether open questions remain, is asked by a condition node of its own with its condition in words and two exits marked Yes and No.
-      <advantage>Each condition stands where it belongs, a run&apos;s end on the run and the mission&apos;s state as a question of its own, which is how n8n itself divides its error output from its IF node.</advantage>
-      <drawback>There are two ways to set a branch to learn, build, store, and test, and the user must know which condition is found where. It pays off only on the condition that a flow may branch on how a run ended as well as on what the mission holds, which the question on branch conditions settles.</drawback>
-    </alternative>
-  </open-question>
   <open-question id="Way not taken">
     <question>When a flow branches, only one of its ways is taken. What becomes of the nodes on the way not taken: are they marked skipped as an action passed over is today, or do they stay waiting? And does a node that waits for one of them, such as the node where both ways meet again, take that wait as done?</question>
     <applied-principle>Standing rule holds whole</applied-principle>

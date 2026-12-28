@@ -84,5 +84,9 @@ Each node carries the title of its idea or mission as a line of its own, cut to 
 
 A flow branches on one condition only: whether the node's mission or idea holds an open question once the run before the branch has ended as done, the check the extension already makes from the question document at a review round's end. Nothing else can be asked. A run that stopped takes no way on: it holds what stands behind it until the user picks Run again, Count as done, or Remove, as today.
 
+### Setting a branch
+
+The condition is a node of its own, added with the `+` or by drawing a line like any other node, with a look that tells it from an action. It stands behind the node whose outcome is asked about, runs nothing, and shows its condition in words, such as "Open questions left?", chosen in its settings. It has one way in and two exits on its edge, each with its outcome in words beside it, such as Yes and No, and the user draws a line from each exit to the node that follows on that outcome. Both exits belong to the one condition, so the two ways cannot be given the same outcome. Action nodes keep a single plain exit.
+
 ## Out of Scope
 
