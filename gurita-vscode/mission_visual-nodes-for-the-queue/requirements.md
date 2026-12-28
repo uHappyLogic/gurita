@@ -156,5 +156,9 @@ Every node of the flow is added, waiting, exactly as the flow was saved, whateve
 
 The extension sets a node the user did not place into the way of its idea or mission and draws its lines itself: a run started by hand directly ahead of the nodes that come next, an action clicked during a run directly behind that run, several in the order of their clicks, with the line that led to the next nodes now leading through the new one. No standing node is moved: the new one goes to the nearest free spot beside the run or the next node, such as just below the line it was set into. As today, a run by hand gets a node only where something of its idea or mission waits; where nothing stood there before, the nodes go to a free spot below everything on the canvas.
 
+### Listing still of the canvas
+
+`scripts/capture_demo.js` takes `media/queue-window.png` again, now of the canvas holding several ideas and missions with nodes running and waiting and lines between them. Its `fillQueue` step, which presses the present window's buttons and waits for its lanes and boxes, is rewritten to fill the canvas and wait for its nodes. The listing's section on the queue, the still's description, and `BUILDING.md`'s account of the still are reworded to match. The listing keeps its four stills and its one GIF.
+
 ## Out of Scope
 
