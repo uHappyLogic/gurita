@@ -108,5 +108,9 @@ Nodes start only once the user has started them. Each flow, meaning all nodes jo
 
 A click on a node opens an area at the side of the canvas's page that stays open from node to node, with the flow still in view. It shows everything the node holds, and the variant and the selected values are changed in it. The typed text is only shown there, with a button that opens it in the input panel, the editor tab with one large text field used today, which keeps a long text through a hidden tab and which no redraw of the queue's page touches. The rule that the window has no details area is withdrawn for the canvas.
 
+### Saved flow storage
+
+A saved flow is kept in a new file of the extension's own in `~/.gurita/`, such as `flows.json`, beside `variants.json` and written by the extension alone. It can be used in every project of the user on this machine, and by nobody else, and nothing of it is written into a project's tree. A node whose recipe a project lacks is held there as the queue already holds one.
+
 ## Out of Scope
 

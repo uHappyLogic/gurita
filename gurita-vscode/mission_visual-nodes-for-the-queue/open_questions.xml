@@ -1,46 +1,4 @@
 <open-questions>
-  <open-question id="Saved flow storage">
-    <question>The queue is kept in the project&apos;s workspaceState on one machine, and nothing of it is written into a project&apos;s tree or the user&apos;s home, where the extension keeps only variants.json and reads the user&apos;s own recipes. Where is a saved flow kept, and so where can it be used again: only in the project it was saved in on this machine, in every project of the user, or by everyone who has the project&apos;s repository?</question>
-    <applied-principle>State at its owner&apos;s scope</applied-principle>
-    <applied-principle>Goal&apos;s wording is the bar</applied-principle>
-    <applied-principle>Counterpart&apos;s form for parallels</applied-principle>
-    <recommendation option="Own file in the home">A flow is saved once and then stands in every project of the user, kept as the variants its nodes name are kept, in a file of ~/.gurita/ the extension alone writes, with nothing written into a project&apos;s tree, and a node whose recipe a project lacks is held there as the queue already holds one.</recommendation>
-    <alternative id="Own file in the home">
-      A saved flow is kept in a new file of the extension&apos;s own in ~/.gurita/, such as flows.json, beside variants.json and written by the extension alone. It can be used in every project of the user on this machine, and by nobody else.
-      <advantage>A flow is saved once and then stands in every project, which fits the normal flow since its four recipes are shipped ones, and it stays private, outlives a project&apos;s workspace storage, is shared by every editor on the machine, and is a plain file the user can copy or back up.</advantage>
-      <drawback>A flow naming a recipe from one project&apos;s gurita_recipes.md, or a variant only that project has, is offered in projects where that node cannot run, so the extension must handle a missing recipe; it is also one more file with a form to check, and it reaches another machine or a colleague only by copying.</drawback>
-    </alternative>
-    <alternative id="Project on this machine">
-      A saved flow is kept in the project&apos;s workspaceState, under a key of its own beside gurita.queue. It can be used on every idea and mission of that project, on this machine and in this editor only.
-      <advantage>It is the way the extension already keeps the queue, the selections, and the task picks: no new file, nothing written into the project&apos;s tree or the user&apos;s home, and a flow is only ever offered where the recipes it was saved with are read.</advantage>
-      <drawback>The normal flow has to be made again in every project, on every machine, and in a second editor, and the user can neither see, copy, nor back up what is kept, so a lost workspace storage loses the flows with it.</drawback>
-    </alternative>
-    <alternative id="Part of variants.json">
-      A saved flow is kept as a further part of ~/.gurita/variants.json, beside the stored variants, the picked defaults, and the harness values. It can be used in every project of the user on this machine, and by nobody else.
-      <advantage>A flow stands in every project with no new file: the existing reader and its write by rename are used again, and a flow and the stored variants its nodes may name stay together in one file.</advantage>
-      <drawback>The flows share the fate of the variants: the file is written whole from the parts the running version knows, so an editor still on an older version of the extension drops every flow at its next settings change, and one malformed record in the parts the reader checks has the whole file refused. A flow naming one project&apos;s recipe is offered in projects without it here too.</drawback>
-    </alternative>
-    <alternative id="Editor&apos;s synced storage">
-      A saved flow is kept in VS Code&apos;s own storage for the user, globalState, with its key marked for Settings Sync. It can be used in every project of the user, and on each of their machines where Settings Sync is on.
-      <advantage>It is the only place that carries a user&apos;s flows to their other machines by itself, with no file to copy and nothing written into the home or a project&apos;s tree.</advantage>
-      <drawback>The extension uses globalState nowhere today, so this adds a third kind of place beside workspaceState and ~/.gurita/; the flows cannot be seen or edited as a file, are not shared between two different editors, and may arrive on a machine that lacks the own recipes and stored variants they name, since ~/.gurita/ is not synced.</drawback>
-    </alternative>
-    <alternative id="File in the repository">
-      A saved flow is kept in a file at the project&apos;s root, such as gurita_flows.json beside gurita_recipes.md, written by the extension and committed by the user. It can be used by everyone who has the repository, in that project only.
-      <advantage>A team shares one way of working: the flow travels with the repository to every clone and machine, has a history in git, and stands beside the project recipes it may name.</advantage>
-      <drawback>Saving a flow changes the project&apos;s tree, which nothing of the queue does today, and leaves a change to commit, also in projects where the user wants no such file or may not add one; the normal flow has to be put into every repository again, and a flow naming the user&apos;s own recipe or variant does not run for others.</drawback>
-    </alternative>
-    <alternative id="Home or project, chosen">
-      A saved flow is kept in one of two places the user chooses when saving it: a file of the extension&apos;s own in ~/.gurita/, for every project of the user on this machine, or a file in the project&apos;s root, for everyone who has the repository. The canvas offers the flows of both and marks where each comes from.
-      <advantage>It serves both the user&apos;s own flow used everywhere and a team&apos;s shared one, along the same line the extension already draws between recipes.md in the home and gurita_recipes.md in the project.</advantage>
-      <drawback>Every saving asks one question more, on a canvas meant to end the confusion over what each control does, and there are two files to read, check, and test, two flows of one name to tell apart, and a file written into the project&apos;s tree whenever the second is chosen.</drawback>
-    </alternative>
-    <alternative id="Home or this project, chosen">
-      A saved flow is kept in one of two places the user chooses when saving it: a file of the extension&apos;s own in ~/.gurita/, for every project of the user on this machine, or the project&apos;s workspaceState, for this project on this machine only. Nothing is written into the project&apos;s tree and no flow is shared with others.
-      <advantage>The normal flow stands in every project, while a flow built on one project&apos;s own recipes stays out of the projects where it could not run, all without a change to any repository.</advantage>
-      <drawback>Every saving asks one question more and two stores have to be read and kept apart, yet neither place reaches a colleague or another machine, and the flows kept for one project alone are lost with its workspace storage.</drawback>
-    </alternative>
-  </open-question>
   <open-question id="What a saved flow keeps">
     <question>A queued action keeps what it runs, the name of the variant chosen for it, and its typed and selected values. What does a saved flow keep of each of its nodes beside the action it runs and the lines between them: also its variant and its typed text, or are those given anew each time the flow is put on an idea or a mission?</question>
     <applied-principle>Counterpart&apos;s form for parallels</applied-principle>
@@ -333,7 +291,6 @@
   <open-question id="Normal flow ready-made">
     <question>The flow the canvas is for first is the normal one: Promote to mission, Review requirements, Derive and complete tasks, Finish mission. Is it there as a saved flow from the start, with nothing to draw, or does the user draw and save it once before using it?</question>
     <applied-principle>Goal&apos;s wording is the bar</applied-principle>
-    <depends-on question="Saved flow storage" option="Own file in the home"/>
     <recommendation option="Drawn and saved by the user">The goal has the normal flow saved once by its user, four nodes in a row drawn a single time, so the extension ships no flow to keep in step with the recipes and every saved flow is one the user made and knows.</recommendation>
     <alternative id="Drawn and saved by the user">
       The extension ships no flow and offers no example. The list of saved flows is empty at first, and the user adds the four nodes, connects them, and saves the flow once before using it.
