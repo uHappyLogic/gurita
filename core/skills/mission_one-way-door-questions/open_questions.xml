@@ -63,6 +63,31 @@
   </open-question>
   <open-question id="Hand change of the mark">
     <question>The mark of a one-way door is made by the recommendation pass, and is cleared and made again together with the question&apos;s pick. Is that pass the only thing that sets the mark, or can a user who disagrees also put it on a question the pass left unmarked, or take it off one, while the pick stands?</question>
+    <alternative id="Only the pass sets the mark">
+      The recommendation pass is the only thing that puts a mark on a question or leaves it off, and this mission builds no way to change one by hand. A user who disagrees acts on the question instead: answers an unmarked one by hand before the unmarked picks are recorded, records the pick of a marked one with the present single-question skill, or clears the pick and runs the pass again.
+      <advantage>Nothing new is built, and a mark always means one thing, the pass&apos;s own judgment made together with the pick it stands beside; the present answering skills already give a disagreeing user the outcome they want on any single question.</advantage>
+      <drawback>A user who sees that an unmarked question is a one-way door but is not ready to answer it has no way to hold it back when the unmarked picks are recorded together, and clearing the pick to run the pass again may bring the same judgment back.</drawback>
+    </alternative>
+    <alternative id="User may add a mark, kept with the pick">
+      A user may put the mark on a question the pass left unmarked, giving the one sentence that names what cannot be undone, but may not take off a mark the pass made. The open-question tool writes the mark, and it lives as long as the pick: when the pick is cleared the mark goes with it, and the pass judges the question afresh.
+      <advantage>It covers the costly error, a missed one-way door, by letting the user hold a question back without answering it yet, while the mark keeps the single life it shares with the pick and needs no record of who made it.</advantage>
+      <drawback>The user&apos;s mark is lost without a word when another answer or a changed goal clears the pick, so the next pass can leave the question unmarked and its pick can then be recorded unread; a mark the user finds needless stays until the question is answered. It also adds a write path with its own commit, tests, and user pages.</drawback>
+    </alternative>
+    <alternative id="User may add a mark, kept until answered">
+      A user may put the mark on a question the pass left unmarked, giving the one sentence that names what cannot be undone, but may not take off a mark the pass made. The added mark is recorded as the user&apos;s: it stays on the question when the pick is cleared and made again, the pass leaves it alone, and it goes only when the user withdraws it or the question is answered.
+      <advantage>A question the user has claimed is never recorded unread, whatever clears its pick in between, so the user&apos;s word is given once and holds.</advantage>
+      <drawback>The question&apos;s block must tell a user&apos;s mark from the pass&apos;s, and a mark can then stand on a block without a pick, which parts from the idea&apos;s rule that mark and pick are cleared together; strip, the pass, and the readers of the document must each know the difference. It is viable only if the form chosen for the mark can carry who made it. The user&apos;s reason can also go stale with nothing judging it again.</drawback>
+    </alternative>
+    <alternative id="User may add or remove, kept with the pick">
+      A user may put the mark on a question the pass left unmarked, giving the one sentence that names what cannot be undone, and may take a mark off a question the pass marked. The open-question tool writes either change, and it lives as long as the pick: when the pick is cleared, the pass judges the question afresh and the user&apos;s change is gone.
+      <advantage>The user can correct the pass both ways, including the needless marks that marking in doubt will produce, and what the skills and the extension show then matches the user&apos;s own view, with one kind of mark and no record of who made it.</advantage>
+      <drawback>A correction is lost without a word when the pick is cleared, so the user may have to make it again after each round of picks. Taking a mark off also lets the pick be recorded unread, though recording that pick directly gives the same outcome in one step, so half of the new write path adds little.</drawback>
+    </alternative>
+    <alternative id="User may add or remove, kept until answered">
+      A user may put the mark on a question the pass left unmarked, giving the one sentence that names what cannot be undone, and may take a mark off a question the pass marked. Either change is recorded as the user&apos;s: it holds when the pick is cleared and made again, the pass does not judge that question&apos;s mark, and it ends only when the user withdraws it or the question is answered.
+      <advantage>The user has the last word on which questions are theirs to decide, in both directions, and gives it once however often the picks are made again.</advantage>
+      <drawback>It is the largest change to the document: a block must hold both a user&apos;s mark and a user&apos;s refusal of one, apart from the pass&apos;s judgment and also while no pick stands, so it is viable only if the form of the mark and the record kept of an unmarked question allow for that. A removal that outlives its pick can also hide a question that a later answer has made hard to reverse, which is the costly error.</drawback>
+    </alternative>
   </open-question>
   <open-question id="Re-judging a standing mark">
     <question>The recommendation pass never picks again for a question whose pick stands, and the mark of a one-way door is cleared and made again only together with that pick. A mark can go stale while its pick still holds: an answer recorded since, or questions a later review added, can make a question that was easy to reverse hard to reverse, or the other way round. Is a standing mark judged again only once its pick has been cleared, or also when something changes what is reversible while the pick stands?</question>
