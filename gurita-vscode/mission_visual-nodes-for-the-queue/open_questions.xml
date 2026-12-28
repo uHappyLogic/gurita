@@ -1,1 +1,77 @@
-<open-questions/>
+<open-questions>
+  <open-question id="Fate of the present window">
+    <question>The queue has one window today, the Gurita Queue panel: one lane per idea or mission with its actions as boxes from left to right, opened by the queue icon and a Command Palette command. Once the queue has its canvas of nodes, what becomes of that window: does the canvas take its place, so that the lanes are gone, or do the lanes stay as a second way to see and arrange the same queue?</question>
+  </open-question>
+  <open-question id="Keyboard arranging on the canvas">
+    <question>A rule in force says that every arrangement in the queue&apos;s window works by keyboard and that nothing there is dragged, while the canvas is to have its nodes dragged and its waits set by drawing lines. Must everything the user can arrange on the canvas, placing a node, setting and removing a wait, and fixing an order, also be possible by keyboard alone, or may some of it be done with the pointer only?</question>
+  </open-question>
+  <open-question id="Add a series afterwards">
+    <question>Add a series gives several ideas and missions, in an order the user names, the fixed normal flow and makes each wait for the Finish mission of the one before it; its flow can be neither changed nor saved. Once flows can be saved and put on any idea or mission, what becomes of Add a series: does it stay as it is with its fixed flow, does it take a saved flow of the user&apos;s choice, or does it go?</question>
+  </open-question>
+  <open-question id="Drawing means and library">
+    <question>The extension&apos;s pages are plain DOM compiled by tsc with no bundler, none draws with SVG or a canvas element, the page&apos;s content policy allows styles by nonce alone, and a rule in force says the VSIX carries no library. With what are the canvas, its nodes, and the lines between them drawn and handled in the queue&apos;s page, and is that written in the extension itself or done with a third-party library packaged with it?</question>
+  </open-question>
+  <open-question id="Order within one mission">
+    <question>Today a row holds the actions of one idea or mission in the order they run, and a wait can name only an action of another row. On a free canvas no lane holds that order. What fixes the order in which the nodes of one idea or mission run, the lines drawn between them alone or an order kept beside the lines, and what happens where two nodes of the same idea or mission are free to run at the same moment: is such a drawing refused, or does the queue run them one after another in an order it works out?</question>
+  </open-question>
+  <open-question id="Mission shown on nodes">
+    <question>Today every action stands in the lane of its idea or mission, which names it once at the lane&apos;s head. On a canvas where nodes are dragged anywhere, how does the user see which idea or mission a node acts on, and which nodes belong to the same one?</question>
+  </open-question>
+  <open-question id="Branch conditions">
+    <question>A flow is to be able to branch, the one example given being one way where a review leaves open questions and another where it leaves none. On what can a flow branch: on that condition alone, or also on other things the extension can read of a run or a mission, such as whether a run ended as done or stopped, or whether tasks remain?</question>
+  </open-question>
+  <open-question id="Setting a branch">
+    <question>A flow is to be able to branch, so that a node is followed by one of two different nodes depending on a condition. How does the user set that on the canvas: what stands there for the condition, a node of its own or the node whose outcome is asked about, and how does each way out show which outcome it is taken on?</question>
+  </open-question>
+  <open-question id="Way not taken">
+    <question>When a flow branches, only one of its ways is taken. What becomes of the nodes on the way not taken: are they marked skipped as an action passed over is today, or do they stay waiting? And does a node that waits for one of them, such as the node where both ways meet again, take that wait as done?</question>
+  </open-question>
+  <open-question id="Lines leading back">
+    <question>Today the queue refuses every circle of waits, and an action that is done never runs a second time. With branches drawn on a canvas, may a line lead back to a node that already ran, so that a part of a flow is repeated, such as a further review round for as long as open questions remain, or does every flow only ever lead onward?</question>
+  </open-question>
+  <open-question id="Round skipping beside branches">
+    <question>Today the queue follows one condition by itself: when a round of Approve picks and review again ends as done and leaves no open question, the rounds waiting directly behind it are skipped. Once the user can draw a branch on what a review leaves, does the queue go on skipping those rounds by itself, or does it skip nothing but what a branch the user set passes by?</question>
+  </open-question>
+  <open-question id="When nodes start">
+    <question>Today the queue runs by default: an action added with nothing to wait for starts at once, and beside the pause of the whole queue there is no state in which actions are laid out but not yet running. On a canvas that would start a node before the user has drawn the line it is to wait for. Do nodes go on starting as soon as nothing holds them, also while a flow is still being drawn or changed, or only once the user starts them, and is that start then given for the whole canvas or for each flow by itself?</question>
+  </open-question>
+  <open-question id="Where node settings open">
+    <question>A click on a node is to open its settings, while a rule in force says the queue&apos;s window has no details area, and what a change needs is asked for today in a QuickPick or the input panel. Where do a node&apos;s settings open: in an area of the canvas&apos;s own page, or in the QuickPick and the input panel as today?</question>
+  </open-question>
+  <open-question id="Saved flow storage">
+    <question>The queue is kept in the project&apos;s workspaceState on one machine, and nothing of it is written into a project&apos;s tree or the user&apos;s home, where the extension keeps only variants.json and reads the user&apos;s own recipes. Where is a saved flow kept, and so where can it be used again: only in the project it was saved in on this machine, in every project of the user, or by everyone who has the project&apos;s repository?</question>
+  </open-question>
+  <open-question id="Saving a flow">
+    <question>A flow is to be saved once and used again on any idea or mission. From what does the user save one: from nodes that already stand on the canvas for some idea or mission, or by drawing it in a place of its own where its nodes belong to no idea or mission yet?</question>
+  </open-question>
+  <open-question id="What a saved flow keeps">
+    <question>A queued action keeps what it runs, the name of the variant chosen for it, and its typed and selected values. What does a saved flow keep of each of its nodes beside the action it runs and the lines between them: also its variant and its typed text, or are those given anew each time the flow is put on an idea or a mission?</question>
+  </open-question>
+  <open-question id="Subjects of a saved flow">
+    <question>On the canvas a node of one idea or mission can wait for nodes of others. Does a saved flow always hold the actions of a single idea or mission, which it is given when it is used, or can it hold the nodes of several, each given an idea or mission of its own then?</question>
+  </open-question>
+  <open-question id="Normal flow ready-made">
+    <question>The flow the canvas is for first is the normal one: Promote to mission, Review requirements, Derive and complete tasks, Finish mission. Is it there as a saved flow from the start, with nothing to draw, or does the user draw and save it once before using it?</question>
+  </open-question>
+  <open-question id="Placing a saved flow">
+    <question>A saved flow is to be dropped on any idea or mission, yet an idea or a mission with nothing queued has no node on the canvas to drop it on. How does the user put a saved flow on an idea or a mission: where are the saved flows offered, and how is the idea or mission chosen?</question>
+  </open-question>
+  <open-question id="Flow on work under way">
+    <question>Add a series today adds the fixed flow to a mission only from its present step on and leaves out what its row already holds. When a saved flow is put on an idea or a mission that already stands past some of the flow&apos;s steps, or already has some of its actions on the canvas, are all the flow&apos;s nodes added as saved, or only those still to do?</question>
+  </open-question>
+  <open-question id="Tie to the saved flow">
+    <question>Once a saved flow has been put on an idea or a mission, are the nodes it gave ordinary nodes with no tie to the flow they came from, or do they stay tied to it, so that a later change of the saved flow reaches those of them that have not run yet?</question>
+  </open-question>
+  <open-question id="Nodes the queue places">
+    <question>Today a run started by hand on an idea or a mission is taken into its row as a running action, and a page button clicked while a run goes puts its action directly behind that run. On the canvas, where does a node appear that the user did not place there, and how is it joined to the nodes already standing for that idea or mission?</question>
+  </open-question>
+  <open-question id="Queue kept before the canvas">
+    <question>The present queue, rows of actions with no place on a canvas, is kept in the project&apos;s workspaceState and has been published in no release. When the extension with the canvas first opens a project holding such a queue, are its rows carried over and laid out on the canvas by the extension, or is that queue left out?</question>
+  </open-question>
+  <open-question id="Listing still of the canvas">
+    <question>The listing&apos;s section on the queue shows the present window in the still media/queue-window.png, which scripts/capture_demo.js takes last in its session by pressing that window&apos;s buttons and waiting for its lanes and boxes. Is that still taken again of the canvas by the capture script, or is the listing left with what it shows today?</question>
+  </open-question>
+  <open-question id="Canvas in the usage reference">
+    <question>USAGE.md, the extension&apos;s full reference, tells of the queue where it describes the side bar, the pages, and the notifications, and has no section on the queue&apos;s window or its controls. Does it get a section on the canvas that tells how nodes are added, joined, branched, saved as a flow, and started, or does it stay without one?</question>
+  </open-question>
+</open-questions>
