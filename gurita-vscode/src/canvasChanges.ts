@@ -15,8 +15,9 @@
 //
 // A change that cannot be made is refused with its reason, and the queue it was asked of stands as it
 // was. No change here adds a wait, so none can close a circle: the lines between the nodes are drawn
-// and cut, and a flow is started, in `canvasLines.ts`, whose refusals are named here too. This module
-// imports nothing from `vscode`.
+// and cut, and a flow is started, in `canvasLines.ts`, whose refusals are named here too. What the
+// queue changes by itself stands in `canvasUpkeep.ts`, which finds its nodes' places here
+// (`nearestPlace`). This module imports nothing from `vscode`.
 
 import { subjectKey } from './canvasDue';
 import { CanvasNode, CanvasQueue, NodePlace, NodeSubject } from './canvasQueue';
@@ -99,6 +100,30 @@ export function freePlace({ nodes }: CanvasQueue, subject: Pick<NodeSubject, 'ki
   // From the top down, so that a spot moved beneath one node is never again covered by one looked at before.
   const inTheWay = nodes.map(({ place }) => place).filter((place) => Math.abs(place.x - x) < NODE_STEP.x).sort((a, b) => a.y - b.y);
   return { x, y: inTheWay.reduce((y, place) => (Math.abs(place.y - y) < NODE_STEP.y ? place.y + NODE_STEP.y : y), last.place.y) };
+}
+
+/** Whether a node standing at `one` and one at `other` would cover each other; a drag leaves broken numbers, whose rounding is not to count. */
+function covers(one: NodePlace, other: NodePlace): boolean {
+  return NODE_STEP.x - Math.abs(one.x - other.x) > 0.001 && NODE_STEP.y - Math.abs(one.y - other.y) > 0.001;
+}
+
+/** The place nearest to `wanted` on which a new node covers no other, of two as near the lower one. */
+export function nearestPlace({ nodes }: CanvasQueue, wanted: NodePlace): NodePlace {
+  const places = nodes.map(({ place }) => place);
+  // The nearest free spot is the wanted one or lies, in one direction or both, just clear of a node.
+  const xs = [wanted.x, ...places.flatMap(({ x }) => [x + NODE_STEP.x, x - NODE_STEP.x])];
+  const ys = [wanted.y, ...places.flatMap(({ y }) => [y + NODE_STEP.y, y - NODE_STEP.y])].sort((a, b) => b - a);
+  const distance = ({ x, y }: NodePlace): number => Math.round(Math.hypot(x - wanted.x, y - wanted.y));
+  // Beneath everything there is always one.
+  let nearest: NodePlace = { x: wanted.x, y: Math.max(wanted.y, ...places.map(({ y }) => y + NODE_STEP.y)) };
+  for (const y of ys) {
+    for (const x of xs) {
+      if (distance({ x, y }) < distance(nearest) && !places.some((place) => covers(place, { x, y }))) {
+        nearest = { x, y };
+      }
+    }
+  }
+  return nearest;
 }
 
 /** Adds `added`, waiting for nothing and only laid out, at `place`, or at a free one where none is given; its turn is the last. */

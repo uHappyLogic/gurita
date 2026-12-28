@@ -1,8 +1,9 @@
 // The run queue as the canvas lays it out: one node for each action the user put on an idea or a
 // mission, and whether the queue is paused. A node holds its idea or mission, its state, what it runs
 // with its values, every node it waits for, its place on the surface, and whether it is released,
-// which it is once the user has started its flow. A line on the canvas is a wait and nothing else: it
-// may join any two nodes, those of one idea or mission included, and a node may wait for several.
+// which it is once the user has started its flow or the action itself. A line on the canvas is a wait
+// and nothing else: it may join any two nodes, those of one idea or mission included, and a node may
+// wait for several.
 // The nodes stand in the order they were added in, which is each one's turn: of two nodes of one
 // idea or mission free at the same moment the one standing first goes first. Where a node is placed
 // on the surface bears on no run.
@@ -26,6 +27,8 @@ export interface NodeSubject {
   readonly kind: RowKind;
   readonly path: string;
   readonly title: string;
+  /** On a mission made of an idea the node was added for, the path of that idea, which its actions on the idea still run on. */
+  readonly idea?: string;
 }
 
 /** Where a node stands on the canvas's surface, in the surface's own pixels, whatever the pan and the zoom; either may be negative. */
@@ -43,7 +46,7 @@ export interface CanvasNode extends Omit<QueuedAction, 'waitsFor'> {
    */
   readonly waitsFor: readonly string[];
   readonly place: NodePlace;
-  /** Whether the user has started it; one not released is only laid out. */
+  /** Whether the user has started it, by its flow, a click on a page, or a run by hand; one not released is only laid out. */
   readonly released: boolean;
 }
 
@@ -61,7 +64,10 @@ function readSubject(value: unknown): NodeSubject | undefined {
   if (!isRecord(value) || (value.kind !== 'mission' && value.kind !== 'idea') || !isFilled(value.path) || typeof value.title !== 'string') {
     return undefined;
   }
-  return { kind: value.kind, path: value.path, title: value.title };
+  if (value.idea === undefined) {
+    return { kind: value.kind, path: value.path, title: value.title };
+  }
+  return value.kind === 'mission' && isFilled(value.idea) ? { kind: value.kind, path: value.path, title: value.title, idea: value.idea } : undefined;
 }
 
 /** A stored node's place, or undefined when it is not in form. */

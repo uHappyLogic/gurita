@@ -10,8 +10,9 @@ import { ACTION_STATES, QUEUE_KEY } from '../queue';
 
 const ALPHA = { kind: 'mission', path: 'pkg/mission_alpha/', title: 'Alpha' } as const;
 const BETA = { kind: 'idea', path: 'ideas/beta/', title: '' } as const;
+const GAMMA = { kind: 'mission', path: 'mission_gamma/', title: 'Gamma', idea: 'ideas/gamma/' } as const;
 
-/** A queue holding every state, both kinds of subject and of run, a wait within a mission, and one for several nodes. */
+/** A queue holding every state, both kinds of subject and of run, a mission made of an idea, a wait within a mission, and one for several nodes. */
 const QUEUE: CanvasQueue = {
   paused: false,
   nodes: [
@@ -43,6 +44,7 @@ const QUEUE: CanvasQueue = {
     },
     { id: 'a5', subject: ALPHA, state: 'waiting', run: { kind: 'recipe', recipe: 'Finish mission', variant: 'codex' }, values: {}, waitsFor: ['a2', 'b1'], place: { x: 480, y: 0 }, released: true },
     { id: 'b2', subject: BETA, state: 'waiting', run: { kind: 'recipe', recipe: 'Promote to mission', variant: 'default' }, values: {}, waitsFor: [], place: { x: 480, y: 340 }, released: false },
+    { id: 'c1', subject: GAMMA, state: 'waiting', run: { kind: 'autoAssign' }, values: {}, waitsFor: [], place: { x: 480, y: 480 }, released: false },
   ],
 };
 
@@ -119,6 +121,8 @@ test('a node not in form is passed over, what waits for it goes on waiting, and 
     (node) => (node.subject.kind = 'task'),
     (node) => (node.subject.path = ''),
     (node) => delete node.subject.title,
+    (node) => (node.subject.idea = ' '),
+    (node) => (node.subject = { ...BETA, idea: 'ideas/beta/' }),
     (node) => (node.state = 'paused'),
     (node) => delete node.state,
     (node) => (node.run = { kind: 'chain' }),

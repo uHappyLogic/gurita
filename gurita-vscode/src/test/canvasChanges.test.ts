@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import * as assert from 'node:assert';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
-import { CanvasChange, NODE_STEP, NewNode, addNode, changeSelected, changeText, changeVariant, clearDone, countAsDone, dismissNode, freePlace, moveNode, removeNode, runAgain } from '../canvasChanges';
+import { CanvasChange, NODE_STEP, NewNode, addNode, changeSelected, changeText, changeVariant, clearDone, countAsDone, dismissNode, freePlace, moveNode, nearestPlace, removeNode, runAgain } from '../canvasChanges';
 import { dueNodes } from '../canvasDue';
 import { CanvasNode, CanvasQueue, NodePlace, readCanvasQueue } from '../canvasQueue';
 import { ACTION_STATES } from '../queue';
@@ -77,6 +77,22 @@ test('a free place never covers a node, however many are added', () => {
     assert.ok(queue.nodes.every((each) => Math.abs(each.place.x - place.x) >= NODE_STEP.x || Math.abs(each.place.y - place.y) >= NODE_STEP.y), id);
     queue = after(queue, (each) => addNode(each, fresh(id)));
   }
+});
+
+test('the place nearest to a wanted one is that one where it is free, else the nearest beside what stands there, below before above', () => {
+  const { x, y } = NODE_STEP;
+  assert.deepStrictEqual(nearestPlace(canvasOf(''), { x: 7, y: -3 }), { x: 7, y: -3 });
+  const one = canvasOf('a1');
+  assert.deepStrictEqual(nearestPlace(one, { x, y: 5 }), { x, y: 5 });
+  assert.deepStrictEqual(nearestPlace(one, { x: 10, y: 0 }), { x: 10, y });
+  assert.deepStrictEqual(nearestPlace(one, { x: 10, y: -20 }), { x: 10, y: -y });
+  assert.deepStrictEqual(nearestPlace(one, { x: x - 30, y: 0 }), { x, y: 0 });
+  // A dragged node stands at a broken place, whose rounding neither covers the spot below it nor sends one above.
+  const dragged = put(one, 'a1', { place: { x: 0.1, y: 1 / 3 } });
+  assert.deepStrictEqual(nearestPlace(dragged, { x: 0.1, y: 1 / 3 }), { x: 0.1, y: 1 / 3 + y });
+  // The spots below and above are taken, and so are the ones beside those.
+  const column = { ...canvasOf('a1 a2 a3'), nodes: canvasOf('a1 a2 a3').nodes.map((each, at) => ({ ...each, place: { x: 0, y: (at - 1) * y } })) };
+  assert.deepStrictEqual(nearestPlace(column, { x: 0, y: 0 }), { x, y: 0 });
 });
 
 test('a node in any state is moved, which changes nothing but its place', () => {

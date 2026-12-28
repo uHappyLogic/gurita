@@ -33,8 +33,11 @@
 // passed over (`passOverRounds`). A fifth is made as the project is opened: every action still marked
 // running then is stopped (`stopCutOff`). This module imports nothing from `vscode`.
 
+import { CUT_OFF } from './canvasUpkeep';
 import { Queue, QueuePlace, QueueRow, QueuedAction, RowKind, countsAsDone, inState, isClearable, passedOver, placeOf, withTold } from './queue';
 import { isReviewRound } from './queueActions';
+
+export { CUT_OFF };
 
 /**
  * Why a change was refused: `notHeld`, the queue holds no action of an id it names; `started`, the
@@ -358,9 +361,6 @@ export function passOverRounds(queue: Queue, id: string, note: string): Queue {
   const other = behind.findIndex((each) => each.state !== 'waiting' || !isReviewRound(each.run));
   return (other < 0 ? behind : behind.slice(0, other)).reduce((now, each) => passedOver(now, each.id, note), queue);
 }
-
-/** The note of an action whose run the editor ended with itself. */
-export const CUT_OFF = 'Cut off as VS Code closed or reloaded';
 
 /**
  * `queue` with every running action stopped, noted as cut off, or undefined where none runs. It is

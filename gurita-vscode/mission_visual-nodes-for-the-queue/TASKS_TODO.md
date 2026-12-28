@@ -1,11 +1,5 @@
 # TASKS TODO
 
-## Changes the Queue Makes by Itself
-
-Add the changes to the canvas's queue that nobody asks for on the canvas: a run started by hand gets a running node directly ahead of the nodes of its idea or mission that come next, only where something of that one waits, and an action clicked during a run gets a released node directly behind that run, several in the order of their clicks, the line that led to the next nodes now leading through the new one and no standing node moved, the new one going to the nearest free spot beside the run or the next node, or to a free spot below everything on the canvas where nothing of its idea or mission stood before. Beside these, the nodes of an idea go on as those of the mission made of it, every node still running as the project is opened is stopped as cut off, and the rounds of Approve picks and review again joined directly behind a round that left no open question are skipped, up to the first other node. The mission needs them so that the engine can go on doing on nodes what it does on rows today, and they are verified by unit tests of each change.
-
----
-
 ## Queued Work Outside the Queue Window
 
 Work out from the canvas's queue what shows outside the queue's window, as `queuedWork.ts` does from rows today: for the side-bar row of a mission or an idea a count such as `2 queued` and the list of its waiting actions, for its page's status area the one line naming the next action and all it waits for, a flow still to be started among that, and which idea or mission is held, by what, and whether that is still to be told of. The mission needs it because the side bar, the pages, the bell, and the notifications read the stored queue and the causes the engine holds actions for, never the window, and must go on doing so once the rows are gone. It is verified by unit tests of the words and the holds over laid-out queues, with nothing given for a mission or an idea that has no node waiting.
