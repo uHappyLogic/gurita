@@ -32,3 +32,7 @@ The idea holds what the author finds wrong with the queue's present window, what
 - **Branches** What a flow can branch on, and how a branch is set and followed
 - **Saved flows** How a flow is saved, where it is kept, and how it is put on an idea or a mission
 - **Starting a flow** When the nodes of a flow start to run, also while it is still being drawn or changed
+
+## Open questions
+
+Handed over as `gurita-vscode/mission_visual-nodes-for-the-queue/`. Every open question under this line stood open then and is left unanswered; an answer may since stand in `gurita-vscode/mission_visual-nodes-for-the-queue/requirements.md`, and none is promised.
