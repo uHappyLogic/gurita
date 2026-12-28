@@ -1,11 +1,5 @@
 # TASKS TODO
 
-## Due Rule for the Canvas Nodes
-
-Work out from the canvas's stored queue alone which waiting nodes are due: a node is due once it is released and every node it waits for counts as done; of two nodes of one idea or mission free at the same moment the one added first goes first, and a free node is not kept back by an earlier-added one still waiting for something else; none is due while another node of its idea or mission runs, a stopped node holds what stands behind it, and a paused queue has none. The mission needs it so that the lines set the order wherever they are drawn while the actions of one mission still run one after another, and it tells too whether the whole queue is done, beside the present rule, which goes on running until the engine moves over. It is verified by unit tests over laid-out queues, a node waiting for several others and two unjoined nodes of one mission among them.
-
----
-
 ## User Changes to Single Nodes
 
 Add the changes the user makes to one node of the canvas's queue, each giving the next queue or a refusal with its reason: a node is added, waiting and only laid out, with a free place from the extension where none is given; its place is moved, which changes nothing that runs; a waiting node is removed or has its variant, its selected values, or its typed text changed; a stopped one is run again, counted as done, or removed; and what is done is cleared, and a node not recorded dismissed, with the waits on them. The mission needs them as the one way every control of the canvas alters a node, a done node never running again and what is done staying until the user clears it. It is verified by unit tests of each change and each refusal.

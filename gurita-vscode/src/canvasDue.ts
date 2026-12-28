@@ -1,0 +1,48 @@
+// The canvas's rule for which waiting nodes are due, worked out from its queue as it stands and
+// nothing else. A node is free once it is released and every node it waits for counts as done,
+// whichever idea or mission those belong to. The nodes of one idea or mission run one after another:
+// none of them is due while another runs, and of several free at the same moment only the one added
+// first is, which an earlier-added one that is not free does not keep back. Ideas and missions are
+// otherwise independent, and any number of them have a node due at once. A paused queue has none.
+//
+// What a stopped node holds follows from the same rule: it never counts as done by itself, so no node
+// waiting for it comes due, nor one waiting for a node it holds, on through further waits, while a
+// node of the same idea or mission that no line joins to it goes on. The same goes for a wait on a
+// node the queue does not hold. A node passed over without a run counts as done.
+//
+// Whether the whole queue is done is told here too (`isCanvasQueueDone`). The rule for the rows of
+// `queue.ts` stands beside this one, in `queueDue.ts`. This module imports nothing from `vscode`.
+
+import { CanvasNode, CanvasQueue, NodeSubject } from './canvasQueue';
+import { countsAsDone } from './queue';
+
+/** What tells one idea or mission from every other; its title is only noted and may differ from node to node. */
+function subjectKey({ kind, path }: NodeSubject): string {
+  return `${kind}:${path}`;
+}
+
+/** The waiting nodes of `queue` that are to start now, at most one of each idea or mission, in the order they were added in. */
+export function dueNodes({ paused, nodes }: CanvasQueue): CanvasNode[] {
+  if (paused) {
+    return [];
+  }
+  const done = new Set(nodes.filter(({ state }) => countsAsDone(state)).map(({ id }) => id));
+  const taken = new Set(nodes.filter(({ state }) => state === 'running').map(({ subject }) => subjectKey(subject)));
+  return nodes.filter(({ state, released, waitsFor, subject }) => {
+    const key = subjectKey(subject);
+    if (state !== 'waiting' || !released || taken.has(key) || !waitsFor.every((id) => done.has(id))) {
+      return false;
+    }
+    taken.add(key);
+    return true;
+  });
+}
+
+/**
+ * Whether the whole of `queue` is done: every node of it counts as done, so none waits, one only laid
+ * out included, runs, or is stopped, and at least one was done and not passed over, so that a queue
+ * nothing ran in is not.
+ */
+export function isCanvasQueueDone({ nodes }: CanvasQueue): boolean {
+  return nodes.every(({ state }) => countsAsDone(state)) && nodes.some(({ state }) => state === 'done');
+}
