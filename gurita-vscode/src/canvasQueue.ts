@@ -17,7 +17,7 @@
 // pause is not in form or anything of it was passed over. This module imports nothing from `vscode`.
 
 import type { WorkspaceStorage } from './assignmentStores';
-import { QueuedAction, RowKind, isFilled, isRecord, readAction } from './queue';
+import { ActionState, QueuedAction, QueuedEnd, RowKind, isFilled, isRecord, readAction } from './queue';
 
 /** The `workspaceState` key the canvas's queue is kept under. */
 export const CANVAS_QUEUE_KEY = 'gurita.canvasQueue';
@@ -69,6 +69,32 @@ export const EMPTY_CANVAS_QUEUE: CanvasQueue = { paused: false, nodes: [] };
 export function withNodesTold(queue: CanvasQueue, nodes: (node: CanvasNode) => boolean, told: boolean): CanvasQueue {
   const noted = ({ told: _, ...node }: CanvasNode): CanvasNode => (told ? { ...node, told } : node);
   return { ...queue, nodes: queue.nodes.map((node) => (nodes(node) ? noted(node) : node)) };
+}
+
+/** What is noted of a node as its state is marked: how its run ended, the variant it was started in where that is not its kept one, and why it was passed over or stopped with no end told. */
+export interface NodeMark {
+  readonly end?: QueuedEnd;
+  readonly ranIn?: string;
+  readonly note?: string;
+}
+
+/**
+ * `queue` with its node of the id `id` in `state`, noted with what `mark` holds and an `end` telling
+ * nothing left out; every other node stays as it stands. What an earlier state noted goes, that its hold
+ * was told of included, but for the variant its run was started in, which only waiting again drops.
+ */
+export function inNodeState(queue: CanvasQueue, id: string, state: ActionState, { end, ranIn, note }: NodeMark = {}): CanvasQueue {
+  const marked = ({ end: _, note: __, told: ___, ranIn: before, ...node }: CanvasNode): CanvasNode => {
+    const started = ranIn ?? (state === 'waiting' ? undefined : before);
+    return {
+      ...node,
+      state,
+      ...(started === undefined ? {} : { ranIn: started }),
+      ...(end === undefined || Object.keys(end).length === 0 ? {} : { end }),
+      ...(note === undefined ? {} : { note }),
+    };
+  };
+  return { ...queue, nodes: queue.nodes.map((node) => (node.id === id ? marked(node) : node)) };
 }
 
 /** A stored node's idea or mission, its known fields alone, or undefined when it is not in form. */

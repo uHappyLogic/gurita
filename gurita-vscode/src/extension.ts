@@ -22,6 +22,7 @@
 // Every change of the queue kept draws the side bar and the shown pages afresh, which tell what waits in it.
 
 import * as vscode from 'vscode';
+import { onCanvasKept } from './canvasKeeping';
 import { registerCommitDocuments } from './commitDocuments';
 import { openBridge } from './discordBridge';
 import { missionRunReports, registerInteractions, registerMissionKeeping, tellLayoutChanged } from './discordMissions';
@@ -31,7 +32,7 @@ import { gitRunHistory } from './lastRun';
 import { registerMissionTree } from './missionTree';
 import { postPages, postRunning, recipeStage, refreshMissions, registerMissionWindows, runEndNotice, startLiveRead } from './pane';
 import { goOnWithQueue, registerQueueEngine } from './queueEngine';
-import { onQueueKept, registerQueueWindow } from './queueWindow';
+import { registerQueueWindow } from './queueWindow';
 import { registerRuns } from './runs';
 import { registerSettingsWindow } from './settingsWindow';
 
@@ -119,7 +120,7 @@ export function activate(context: vscode.ExtensionContext): void {
     runs: registerQueueEngine(context),
   });
   context.subscriptions.push(
-    onQueueKept(() => {
+    onCanvasKept(() => {
       postPages(context);
       redrawIdeaWindows(context);
       tree.redraw();

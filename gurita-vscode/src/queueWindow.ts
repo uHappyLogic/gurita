@@ -8,8 +8,8 @@
 // Its `webview.html` is set once, to the page shell every window shares with the page script
 // `out/webview/queue.js`, which posts a ready message on every load and draws the queue it is
 // answered with: the one `workspaceState` holds, as `queueBoxes.ts` words it for the page, with the
-// recipes read afresh. The queue is posted again while the window is open by `postQueue`, which every
-// change of the stored queue has called once it is kept (`queueKept`), and after a run's start or end, a re-read of the
+// recipes read afresh. The queue is posted again while the window is open by `postQueue`, which each
+// change made in the window has called once it is kept, and after a run's start or end, a re-read of the
 // session's live read, and an edit of the recipes in the Settings window. While an action runs, its
 // run is also looked at every `RUN_POLL_MS`, since nothing tells of a new task in flight. The
 // window's controls pause the whole queue or resume it, and add a row or an action: what is added is
@@ -25,13 +25,11 @@
 // from the live read and stands finished in the project's record opens that finished mission's
 // window; the record is read while the queue's window is open and holds such a row not yet found
 // there, as it opens and after each re-read (`lookForFinishes`). A change the queue refuses is told with its reason, the
-// rows and actions that would wait for each other named, and leaves the queue as it was. What a
-// change made due is started by the queue's engine (`queueEngine.ts`), which hears of each change
-// kept (`onQueueChanged`) and tells which actions it holds for a cause of their own (`showHeld`), a
-// cause `queuedWork.ts` keeps in memory alone, since the engine finds it again. What shows the queue
-// outside this window, the side bar's rows and the missions' and ideas' pages, hears of every change
-// kept, the engine's own marks included, and of each change of those causes, whether or not the window
-// is open (`onQueueKept`).
+// rows and actions that would wait for each other named, and leaves the queue as it was.
+//
+// The queue drawn and changed here is the one of rows (`queue.ts`), which nothing starts any more: the
+// engine starts the nodes of the canvas's queue alone (`queueEngine.ts`), and what shows outside this
+// window is that queue too (`canvasKeeping.ts`). So a change made here is kept and drawn, and no more.
 
 import * as vscode from 'vscode';
 import { readFinishedMissions } from './finishedMissions';
@@ -42,7 +40,7 @@ import { askAction, askRow, askSeries, seriesChange } from './queueAdding';
 import { againRefusal, askOtherText, askOtherVariant, askWait } from './queueArranging';
 import { PostedQueue, RowRunFacts, keptText, postedQueue, refusalText, rowName } from './queueBoxes';
 import { Change, addAction, addRow, changeText, changeVariant, changeWait, clearDone, clearRow, countAsDone, dismissAction, moveAction, removeAction, runAgain } from './queueChanges';
-import { Hold, heldCause, setHeld } from './queuedWork';
+import { heldCause } from './queuedWork';
 import { Recipe, readRecipes } from './recipes';
 import { ideaRunNote, missionTaskInFlight, runNotes } from './runs';
 
@@ -92,53 +90,6 @@ let postedRuns = '';
 
 /** The missions gone from the live read that the project's record was found to hold as finished, by path. */
 const finishes = new Set<string>();
-
-/** Has the actions that `holds` names shown as held, each for its cause, and no other one, wherever the queue shows. */
-export function showHeld(context: vscode.ExtensionContext, holds: ReadonlyMap<string, Hold>): void {
-  if (setHeld(holds)) {
-    queueKept(context);
-  }
-}
-
-/** What is called after each change the user made to the stored queue, in the window or by a click behind a run. */
-const changeListeners: (() => void)[] = [];
-
-/** Calls `listener` after each change the user made to the queue (`changeQueue`), once it is kept, until the returned disposable is disposed. */
-export function onQueueChanged(listener: () => void): vscode.Disposable {
-  changeListeners.push(listener);
-  return {
-    dispose(): void {
-      const index = changeListeners.indexOf(listener);
-      if (index >= 0) {
-        changeListeners.splice(index, 1);
-      }
-    },
-  };
-}
-
-/** What is called each time the stored queue, or what its actions are held for, was changed, by the user or by the engine. */
-const keptListeners: (() => void)[] = [];
-
-/** Calls `listener` each time a change of the stored queue is kept, whoever made it (`queueKept`), until the returned disposable is disposed. */
-export function onQueueKept(listener: () => void): vscode.Disposable {
-  keptListeners.push(listener);
-  return {
-    dispose(): void {
-      const index = keptListeners.indexOf(listener);
-      if (index >= 0) {
-        keptListeners.splice(index, 1);
-      }
-    },
-  };
-}
-
-/** Draws the queue afresh wherever it shows, in its window and outside it, which whatever changes the stored queue calls once `keepQueue` kept it. */
-export function queueKept(context: vscode.ExtensionContext): void {
-  postQueue(context);
-  for (const listener of [...keptListeners]) {
-    listener();
-  }
-}
 
 /** Registers the Queue command and what has the open window drawn afresh. */
 export function registerQueueWindow(context: vscode.ExtensionContext): void {
@@ -216,7 +167,7 @@ export function openQueue(context: vscode.ExtensionContext): void {
  * kept. A change refused or a write that fails is told behind `failed`, `gone` standing for what
  * the queue no longer holds.
  */
-export async function changeQueue(
+async function changeQueue(
   context: vscode.ExtensionContext,
   failed: string,
   change: (queue: Queue) => Change,
@@ -234,10 +185,7 @@ export async function changeQueue(
     postQueue(context);
     return;
   }
-  queueKept(context);
-  for (const listener of [...changeListeners]) {
-    listener();
-  }
+  postQueue(context);
 }
 
 /** Pauses the whole queue, or resumes it, in the stored queue. */

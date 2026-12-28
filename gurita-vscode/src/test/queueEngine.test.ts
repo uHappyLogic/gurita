@@ -5,7 +5,7 @@ import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 // The queue's engine against a stub of the `vscode` module standing in for the editor and a git
-// fixture holding missions and ideas: the activated extension starts the queued actions of the stored
+// fixture holding missions and ideas: the activated extension starts the nodes of the stored canvas's
 // queue as they fall due, each a terminal of the stub's, and marks them from the end files the tests
 // write as the runner does.
 const Module = require('node:module') as {
@@ -48,8 +48,6 @@ const notices: string[] = [];
 /** The button the information notifications are answered with, and the view type of every window brought forward. */
 let pressed: string | undefined;
 const revealed: string[] = [];
-/** The labels the next QuickPicks are answered with. */
-let picks: string[] = [];
 
 const stub = {
   env: { remoteName: undefined },
@@ -136,10 +134,7 @@ const stub = {
       return Promise.resolve(items.find((each) => each === pressed));
     },
     showWarningMessage: () => Promise.resolve(undefined),
-    showQuickPick: (items: { label: string }[]) => {
-      const label = picks.shift();
-      return Promise.resolve(items.find((each) => each.label === label));
-    },
+    showQuickPick: () => Promise.resolve(undefined),
     showErrorMessage: (message: string) => {
       errors.push(message);
       return Promise.resolve(undefined);
@@ -155,6 +150,9 @@ const { openIdeaWindow } = require('../ideaWindow') as typeof import('../ideaWin
 const pane = require('../pane') as typeof import('../pane');
 const runs = require('../runs') as typeof import('../runs');
 const model = require('../queue') as typeof import('../queue');
+const canvas = require('../canvasQueue') as typeof import('../canvasQueue');
+const changes = require('../canvasChanges') as typeof import('../canvasChanges');
+const lines = require('../canvasLines') as typeof import('../canvasLines');
 const { readRecipes } = require('../recipes') as typeof import('../recipes');
 const { setHarnessEnabled } = require('../harnessSettings') as typeof import('../harnessSettings');
 const { deleteVariant, pickDefault, replaceLineValue } = require('../variantEdits') as typeof import('../variantEdits');
@@ -182,11 +180,11 @@ const context = {
     keys: () => [...stored.keys()],
     get: (key: string) => stored.get(key),
     update: (key: string, value: unknown) => {
-      if (failing && key === model.QUEUE_KEY) {
+      if (failing && key === canvas.CANVAS_QUEUE_KEY) {
         return Promise.reject(new Error('the disk is full'));
       }
       stored.set(key, value);
-      if (key === model.QUEUE_KEY) {
+      if (key === canvas.CANVAS_QUEUE_KEY) {
         const call = afterWrite;
         afterWrite = undefined;
         call?.();
@@ -238,21 +236,55 @@ git('commit', '-q', '-m', `Mission-definition: ${ALPHA}`);
 extension.activate(context);
 openQueue(context);
 
-type Action = import('../queue').QueuedAction;
+type Node = import('../canvasQueue').CanvasNode;
+type Change = import('../canvasChanges').CanvasChange;
 
-/** A waiting action running the recipe `recipe` in the variant `variant`, with `more` laid over it. */
-const act = (id: string, recipe: string, variant: string, more: Partial<Action> = {}): Action => ({ id, state: 'waiting', run: { kind: 'recipe', recipe, variant }, values: {}, ...more });
+/** An action to lay out: a released waiting node still to be given its mission or idea, its line, and its place, `waitsFor` one it waits for beside the one ahead of it. */
+type Action = Omit<Node, 'subject' | 'place' | 'waitsFor'> & { readonly waitsFor?: string };
+
+/** A released waiting action running the recipe `recipe` in the variant `variant`, with `more` laid over it. */
+const act = (id: string, recipe: string, variant: string, more: Partial<Action> = {}): Action => ({ id, state: 'waiting', run: { kind: 'recipe', recipe, variant }, values: {}, released: true, ...more });
 const REVIEW = ['Review requirements', 'starting state, review, alternatives, picks'] as const;
 const FINISH = ['Finish mission', 'opus high'] as const;
 const REVIEW_IDEA = ['review-mission-idea', 'fable xhigh'] as const;
-const row = (at: string, ...actions: Action[]): import('../queue').QueueRow => ({ id: `row ${at}`, kind: at.startsWith('ideas/') ? 'idea' : 'mission', path: at, title: at, actions });
+/** How many flows were laid out, each beneath the one before it. */
+let laid = 0;
+/** The flow of `actions` on the mission or idea at `at`, each joined by a line to the one ahead of it. */
+const row = (at: string, ...actions: Action[]): Node[] => {
+  const y = laid++ * changes.NODE_STEP.y;
+  return actions.map(({ waitsFor, ...action }, place) => ({
+    ...action,
+    subject: { kind: at.startsWith('ideas/') ? 'idea' : 'mission', path: at, title: at },
+    waitsFor: [...(place === 0 ? [] : [actions[place - 1].id]), ...(waitsFor === undefined ? [] : [waitsFor])],
+    place: { x: place * changes.NODE_STEP.x, y },
+  }));
+};
 
-const queue = () => model.storedQueue(context.workspaceState);
-/** The state of every action of the stored queue, by id. */
-const states = (): Record<string, string> => Object.fromEntries(queue().rows.flatMap((each) => each.actions.map(({ id, state }) => [id, state])));
+const queue = () => canvas.storedCanvasQueue(context.workspaceState);
+/** Lays `rows` as the whole stored queue, paused, with nothing told of it. */
+const lay = (...rows: Node[][]): void => void stored.set(canvas.CANVAS_QUEUE_KEY, { paused: true, nodes: rows.flat() });
+/** The node of the stored queue of the id `id`. */
+const nodeOf = (id: string): Node | undefined => queue().nodes.find((each) => each.id === id);
+/** The state of every node of the stored queue, by id. */
+const states = (): Record<string, string> => Object.fromEntries(queue().nodes.map(({ id, state }) => [id, state]));
+/** Why the engine holds the node of the id `id`, as every view of the queue tells it. */
+const cause = (id: string): string | undefined => (require('../queuedWork') as typeof import('../queuedWork')).engineHold(id)?.cause;
 
-/** The states of the actions of the row of `at`, in their order. */
-const rowStates = (at: string): string[] => queue().rows.find((each) => each.path === at)?.actions.map(({ state }) => state) ?? [];
+/** The nodes of the mission or idea at `at`, none ahead of one of them it waits for, and else in their turns. */
+function inLine(at: string): Node[] {
+  let left = queue().nodes.filter(({ subject }) => subject.path === at);
+  const order: Node[] = [];
+  while (left.length > 0) {
+    const next = left.find(({ waitsFor }) => !left.some(({ id }) => waitsFor.includes(id)));
+    assert.ok(next !== undefined, 'no circle is closed');
+    order.push(next);
+    left = left.filter((each) => each !== next);
+  }
+  return order;
+}
+
+/** The states of the nodes of `at`, in their order. */
+const rowStates = (at: string): string[] => inLine(at).map(({ state }) => state);
 
 /** Waits until `condition` holds, failing with `what` after a few seconds. */
 async function until(condition: () => boolean, what: string): Promise<void> {
@@ -271,18 +303,26 @@ async function calm(): Promise<void> {
   await new Promise((resolve) => setTimeout(resolve, 60));
 }
 
-/** Clicks the window's control that pauses the queue, or resumes it. */
-const setPaused = (paused: boolean) => receivers.get('gurita.queue')?.({ type: 'setPaused', paused });
+/** Makes `make` to the queue as a change of the user's, a refusal noted among the errors. */
+const change = (make: (queue: import('../canvasQueue').CanvasQueue) => Change): void =>
+  void (require('../canvasKeeping') as typeof import('../canvasKeeping')).changeCanvas(context, 'The queue was not changed', make).then((refusal) => {
+    if (refusal !== undefined) {
+      errors.push(refusal.reason);
+    }
+  });
 
-/** Lays `rows` as the whole stored queue, paused, and resumes it from the window, every run of an earlier test closed. */
-async function begin(...rows: import('../queue').QueueRow[]): Promise<void> {
+/** Pauses the queue, or resumes it. */
+const setPaused = (paused: boolean) => change((now) => ({ queue: { ...now, paused } }));
+
+/** Lays `rows` as the whole stored queue, paused, and resumes it, every run of an earlier test closed. */
+async function begin(...rows: Node[][]): Promise<void> {
   // Emptied first, so that nothing an earlier test left waiting starts as its runs close.
-  stored.set(model.QUEUE_KEY, { paused: true, rows: [] });
+  lay();
   terminals.splice(0).forEach((terminal) => closeTerminal?.(terminal));
   await calm();
   terminals.length = errors.length = notices.length = 0;
   stub.window.activeTerminal = undefined;
-  stored.set(model.QUEUE_KEY, { paused: true, rows });
+  lay(...rows);
   setPaused(false);
 }
 
@@ -374,7 +414,7 @@ test('a stopped run holds its row and the rows waiting for it, with where it sto
   await until(() => terminals.length === 2, 'the mission and the idea started');
   endRun(ALPHA, { outcome: 'stopped', line: 2, total: 4, skill: 'review-mission-requirements' });
   await until(() => states().a1 === 'stopped', 'the stop is marked');
-  assert.deepStrictEqual(model.placeOf(queue(), 'a1')?.action.end, { line: 2, total: 4, skill: 'review-mission-requirements' });
+  assert.deepStrictEqual(nodeOf('a1')?.end, { line: 2, total: 4, skill: 'review-mission-requirements' });
   endRun(IDEAS[0]);
   await until(() => states().i2 === 'running', 'the idea goes on');
   await calm();
@@ -401,18 +441,54 @@ test('four queued idea reviews start together, with no limit and no setting for 
   assert.ok(!Object.keys(manifest.contributes.configuration.properties).some((each) => /queue/i.test(each)));
 });
 
-test('an action added in the window starts at once, and one added under a pause stays waiting', async () => {
-  await begin();
-  picks = [BETA, 'Finish mission'];
-  receivers.get('gurita.queue')?.({ type: 'addRow' });
-  await until(() => Object.values(states())[0] === 'running', 'the added action started');
-  assert.deepStrictEqual(terminals.map((each) => each.name), [`Gurita: Finish mission (${BETA})`]);
-  setPaused(true);
-  picks = [ALPHA, 'Finish mission'];
-  receivers.get('gurita.queue')?.({ type: 'addRow' });
-  await until(() => queue().rows.length === 2, 'the second one is added');
+test('a flow only laid out starts nothing until the user starts it, each flow by itself, and a node added to it later waits for a further start', async () => {
+  const laidOut = { released: false } as const;
+  await begin(row(ALPHA, act('a1', ...REVIEW, laidOut), act('a2', ...FINISH, laidOut)), row(BETA, act('b1', ...REVIEW, laidOut)));
+  pane.refreshMissions(context);
   await calm();
-  assert.deepStrictEqual([Object.values(states()), terminals.length], [['running', 'waiting'], 1]);
+  assert.deepStrictEqual([states(), terminals.length], [{ a1: 'waiting', a2: 'waiting', b1: 'waiting' }, 0]);
+
+  change((now) => lines.startFlow(now, 'a2'));
+  await until(() => states().a1 === 'running', 'the started flow went off');
+  const run = { kind: 'recipe', recipe: REVIEW[0], variant: REVIEW[1] } as const;
+  change((now) => changes.addNode(now, { id: 'a3', subject: { kind: 'mission', path: ALPHA, title: ALPHA }, run, values: {} }));
+  change((now) => lines.drawLine(now, 'a2', 'a3'));
+  endRun(ALPHA);
+  await until(() => states().a2 === 'running', 'the second node of the flow started');
+  endRun(ALPHA);
+  await until(() => states().a2 === 'done', 'what was started is done');
+  await calm();
+  assert.deepStrictEqual([states(), terminals.length, notices], [{ a1: 'done', a2: 'done', a3: 'waiting', b1: 'waiting' }, 2, []], 'neither the other flow nor the added node started, and the queue is not told done');
+
+  change((now) => lines.startFlow(now, 'a1'));
+  await until(() => states().a3 === 'running', 'the added node started once its flow was started again');
+  assert.deepStrictEqual([states().b1, errors], ['waiting', []]);
+});
+
+test('of the nodes of one mission free at once one runs at a time, the one added first going first, past an earlier one that still waits', async () => {
+  await begin(row(ALPHA, act('a1', ...FINISH, { waitsFor: 'i1' })), row(ALPHA, act('a2', ...REVIEW)), row(ALPHA, act('a3', ...FINISH)), row(IDEAS[0], act('i1', ...REVIEW_IDEA)));
+  await until(() => terminals.length === 2, 'the first free node and the idea started');
+  await calm();
+  assert.deepStrictEqual(states(), { a1: 'waiting', a2: 'running', a3: 'waiting', i1: 'running' });
+  endRun(IDEAS[0]);
+  await until(() => states().i1 === 'done', 'the wait is over');
+  await calm();
+  assert.deepStrictEqual([states().a1, terminals.length], ['waiting', 2], 'no node starts beside the run of its mission');
+  endRun(ALPHA);
+  await until(() => states().a1 === 'running', 'the one added first goes first');
+  assert.strictEqual(states().a3, 'waiting');
+});
+
+test('a node that waits for several starts once the last of them is done, whichever missions and ideas they are of', async () => {
+  const joined = row(BETA, act('b1', ...FINISH)).map((each) => ({ ...each, waitsFor: ['a1', 'i1'] }));
+  await begin(row(ALPHA, act('a1', ...REVIEW)), row(IDEAS[0], act('i1', ...REVIEW_IDEA)), joined);
+  await until(() => terminals.length === 2, 'the two it waits for started');
+  endRun(ALPHA);
+  await until(() => states().a1 === 'done', 'the first one is done');
+  await calm();
+  assert.deepStrictEqual([states().b1, terminals.length], ['waiting', 2]);
+  endRun(IDEAS[0]);
+  await until(() => states().b1 === 'running', 'it started');
 });
 
 test('under a pause the runs going end as they do, nothing new starts, and resuming goes on', async () => {
@@ -483,14 +559,14 @@ test('an action whose run could not be started is stopped, its held row told of 
   await calm();
   const refusal = `Auto-assign of ${ALPHA} was not started: no task_assignment_guideline.md stands in the project root.`;
   assert.deepStrictEqual([notices, errors], [[`${ALPHA} is held in the queue: Auto-assign · ${refusal}`], []]);
-  assert.strictEqual(firstBox(ALPHA)?.line, refusal, 'its box tells it too');
+  assert.strictEqual(nodeOf('a1')?.note, refusal, 'its node keeps it too');
   assert.deepStrictEqual([terminals.length, states().a2], [0, 'waiting']);
 });
 
 test('an action never starts beside a run already going on its mission, nor is refused for it', async () => {
   await begin();
   runs.startChain(context, root, ALPHA, 'By hand', ['echo one'], {});
-  stored.set(model.QUEUE_KEY, { paused: true, rows: [row(ALPHA, act('a1', ...FINISH))] });
+  lay(row(ALPHA, act('a1', ...FINISH)));
   setPaused(false);
   await calm();
   assert.deepStrictEqual([rowStates(ALPHA), terminals.length, notices], [['running', 'waiting'], 1, []]);
@@ -504,9 +580,6 @@ const headless = (model: string): string => `claude -p "/gurita:finish-mission -
 const TALK = 'claude "/gurita:finish-mission --mission <path>" --model "opus" --effort high; # interactive';
 const DESK = 'claude-desktop "/gurita:finish-mission --mission <path>"; # interactive';
 const CODEX = "codex exec '$gurita:finish-mission --mission <path>' -m gpt-5.5 -c model_reasoning_effort=high;";
-/** The first box of the lane of `at`, as the queue's window was posted it last. */
-const firstBox = (at: string) => (posts.get('gurita.queue') as import('../queueWindow').QueueMessage).queue.lanes.find((each) => each.path === at)?.boxes[0];
-
 /** Runs `check` with `text` as the project's recipe file and `disabled` as the harnesses the Settings window disabled, both taken back after it. */
 async function withRecipes(text: string, disabled: ('claude' | 'codex')[], check: () => Promise<void>): Promise<void> {
   fs.writeFileSync(RECIPES, text);
@@ -521,7 +594,7 @@ async function withRecipes(text: string, disabled: ('claude' | 'codex')[], check
   }
 }
 
-test('an action whose kept variant can no longer be queued starts in the default where that fits, else in the first that does, and its box names both', async () => {
+test('an action whose kept variant can no longer be queued starts in the default where that fits, else in the first that does, both being noted on its node', async () => {
   const cases: [string, string, ('claude' | 'codex')[], string, string][] = [
     ['made interactive', weekly(['plain', headless('opus')], ['kept', TALK]), [], 'plain', 'opus'],
     ['sent to Claude Desktop', weekly(['plain', headless('opus')], ['kept', DESK]), [], 'plain', 'opus'],
@@ -535,12 +608,11 @@ test('an action whose kept variant can no longer be queued starts in the default
       await begin(row(ALPHA, act('a1', 'Weekly', 'kept')));
       await until(() => terminals.length === 1, `${what}: another variant started`);
       assert.match(linesOf(terminals[0])[0], new RegExp(`--model "${model}"`), what);
-      const [action] = queue().rows[0].actions;
-      assert.deepStrictEqual([action.state, action.ranIn, action.run], ['running', ran, { kind: 'recipe', recipe: 'Weekly', variant: 'kept' }], what);
-      assert.strictEqual(firstBox(ALPHA)?.line, `in ${ran} instead of kept`, what);
+      const node = nodeOf('a1');
+      assert.deepStrictEqual([node?.state, node?.ranIn, node?.run], ['running', ran, { kind: 'recipe', recipe: 'Weekly', variant: 'kept' }], what);
       endRun(ALPHA);
       await until(() => states().a1 === 'done', `${what}: it is done`);
-      assert.strictEqual(firstBox(ALPHA)?.line, `Finished · in ${ran} instead of kept`, what);
+      assert.strictEqual(nodeOf('a1')?.ranIn, ran, what);
       assert.deepStrictEqual(errors, [], what);
     });
   }
@@ -553,7 +625,7 @@ test("the default picked in the Settings window is the one an action falls back 
     await until(() => terminals.length === 3, 'all three started');
     assert.match(linesOf(runOf(ALPHA))[0], /--model "sonnet"/);
     assert.match(linesOf(runOf(BETA))[0], /--model "opus"/);
-    assert.deepStrictEqual(queue().rows.map((each) => each.actions[0].ranIn), ['picked', undefined, REVIEW_IDEA[1]]);
+    assert.deepStrictEqual(queue().nodes.map((each) => each.ranIn), ['picked', undefined, REVIEW_IDEA[1]]);
   });
 });
 
@@ -562,27 +634,27 @@ test('where no variant of the recipe can be queued the action waits in its place
     pane.openMissionWindow(context, ALPHA);
     receivers.get('gurita.mission')?.({ type: 'ready' });
     await begin(row(ALPHA, act('a1', 'Weekly', 'kept'), act('a2', ...FINISH)), row(BETA, act('b1', ...FINISH, { waitsFor: 'a1' })));
-    const cause = 'No variant of it can be queued now: talk holds an interactive line; desk ends in Claude Desktop; kept has a line on a disabled harness';
-    await until(() => firstBox(ALPHA)?.line === cause, 'the cause is shown');
+    const unfit = 'No variant of it can be queued now: talk holds an interactive line; desk ends in Claude Desktop; kept has a line on a disabled harness';
+    await until(() => cause('a1') === unfit, 'the cause is shown');
     await calm();
     assert.deepStrictEqual([states(), terminals.length, errors, notices], [{ a1: 'waiting', a2: 'waiting', b1: 'waiting' }, 0, [], []]);
-    assert.strictEqual(posts.get('gurita.mission')?.queued, `Next in the queue: Weekly · 1 behind it · ${cause}`);
+    assert.strictEqual(posts.get('gurita.mission')?.queued, `Next in the queue: Weekly · 1 behind it · ${unfit}`);
     setHarnessEnabled(STORE, 'codex', true);
     await pane.recipesChanged(context);
     await until(() => states().a1 === 'running', 'it started once its harness was enabled');
     assert.match(linesOf(terminals[0])[0], /^codex exec/);
-    assert.strictEqual(queue().rows[0].actions[0].ranIn, undefined, 'the chosen variant itself ran');
+    assert.strictEqual(nodeOf('a1')?.ranIn, undefined, 'the chosen variant itself ran');
   });
 });
 
 test('an action whose recipe is gone waits with that cause, and starts by itself once the recipe file holds it again, with nothing else telling of it', async () => {
   await withRecipes(NIGHTLY, [], async () => {
     await begin(row(ALPHA, act('a1', 'Weekly', 'kept')));
-    await until(() => firstBox(ALPHA)?.line === 'The recipes hold no variant of Weekly any more', 'the cause is shown');
+    await until(() => cause('a1') === 'The recipes hold no variant of Weekly any more', 'the cause is shown');
     assert.deepStrictEqual([states(), terminals.length, errors], [{ a1: 'waiting' }, 0, []]);
     fs.writeFileSync(RECIPES, weekly(['back', headless('opus')]));
     await until(() => states().a1 === 'running', 'it started once the recipe came back');
-    assert.strictEqual(queue().rows[0].actions[0].ranIn, 'back');
+    assert.strictEqual(nodeOf('a1')?.ranIn, 'back');
   });
 });
 
@@ -592,16 +664,16 @@ test('an action that stopped in another variant than the chosen one is run again
     await until(() => terminals.length === 1, 'the default started');
     endRun(ALPHA, { outcome: 'stopped', line: 1, total: 1 });
     await until(() => states().a1 === 'stopped', 'it stopped');
-    assert.strictEqual(firstBox(ALPHA)?.line, 'On line 1 of 1 · in plain instead of kept');
-    receivers.get('gurita.queue')?.({ type: 'changeAction', action: 'a1', change: 'runAgain' });
+    assert.deepStrictEqual([nodeOf('a1')?.end, nodeOf('a1')?.ranIn], [{ line: 1, total: 1 }, 'plain']);
+    choose('a1', 'runAgain');
     await until(() => terminals.length === 2, 'it is run again in the default');
     endRun(ALPHA, { outcome: 'stopped', line: 1, total: 1 });
     await until(() => states().a1 === 'stopped', 'it stopped again');
     fs.writeFileSync(RECIPES, weekly(['plain', headless('opus')], ['kept', headless('haiku')]));
-    receivers.get('gurita.queue')?.({ type: 'changeAction', action: 'a1', change: 'runAgain' });
+    choose('a1', 'runAgain');
     await until(() => terminals.length === 3, 'it is run again in the chosen one');
     assert.match(linesOf(terminals[2])[0], /--model "haiku"/);
-    assert.deepStrictEqual([queue().rows[0].actions[0].ranIn, errors], [undefined, []]);
+    assert.deepStrictEqual([nodeOf('a1')?.ranIn, errors], [undefined, []]);
   });
 });
 
@@ -610,7 +682,7 @@ test('nothing starts while the queue cannot be kept', async () => {
   await until(() => terminals.length === 1, 'the row started');
   endRun(ALPHA);
   await until(() => states().a1 === 'done' && states().a2 === 'running' && states().b1 === 'running', 'both went on');
-  stored.set(model.QUEUE_KEY, { paused: false, rows: [row(IDEAS[0], act('i1', ...REVIEW_IDEA))] });
+  stored.set(canvas.CANVAS_QUEUE_KEY, { paused: false, nodes: row(IDEAS[0], act('i1', ...REVIEW_IDEA)) });
   failing = true;
   pane.refreshMissions(context);
   await until(() => errors.length > 0, 'the failure is told');
@@ -742,9 +814,8 @@ test('a run by hand going as the first action is queued behind it is part of the
   for (const outcome of ['finished', 'stopped']) {
     await begin();
     byHand(ALPHA);
-    assert.deepStrictEqual(queue().rows, [], 'nothing is queued by the run itself');
-    picks = [ALPHA, 'Finish mission'];
-    receivers.get('gurita.queue')?.({ type: 'addRow' });
+    assert.deepStrictEqual(queue().nodes, [], 'nothing is queued by the run itself');
+    change((now) => ({ queue: { ...now, nodes: row(ALPHA, act('a1', ...FINISH)) } }));
     await until(() => rowStates(ALPHA).length === 2, 'the run was taken in');
     await calm();
     assert.deepStrictEqual([rowStates(ALPHA), terminals.length], [['running', 'waiting'], 1]);
@@ -774,7 +845,7 @@ test('an end that would hold the row for a queued run holds it for one by hand, 
     await calm();
     assert.deepStrictEqual([rowStates(ALPHA), states().b1], [[state, state === 'done' ? 'running' : 'waiting'], 'waiting'], what);
     if (what === 'stopped') {
-      assert.deepStrictEqual(queue().rows[1].actions[0].end, { line: 1, total: 2, skill: 'derive-tasks' });
+      assert.deepStrictEqual(inLine(ALPHA)[0].end, { line: 1, total: 2, skill: 'derive-tasks' });
     }
   }
 });
@@ -798,7 +869,7 @@ test('a click on a page is kept in the row as the action it started, Auto-assign
     await calm();
     start();
     await until(() => rowStates(at)[0] === 'running', 'the click is in the row');
-    const { run, values } = queue().rows[1].actions[0];
+    const { run, values } = inLine(at)[0];
     return { run, values };
   };
   const post = (message: object) => () => receivers.get('gurita.mission')?.({ mission: ALPHA, ...message });
@@ -823,20 +894,21 @@ test('a click on a page is kept in the row as the action it started, Auto-assign
 
 test('a run by hand leaves a row held by a stopped action as it is, however it ends', async () => {
   for (const outcome of ['finished', 'stopped']) {
-    const rows = [{ ...row(ALPHA, act('a1', ...REVIEW, { state: 'stopped', end: { line: 1, total: 4 } }), act('a2', ...FINISH)), told: true as const }, row(BETA, act('b1', ...FINISH, { waitsFor: 'a2' }))];
+    const rows = [row(ALPHA, act('a1', ...REVIEW, { state: 'stopped', end: { line: 1, total: 4 }, told: true }), act('a2', ...FINISH)), row(BETA, act('b1', ...FINISH, { waitsFor: 'a2' }))];
     await begin(...rows);
     byHand(ALPHA);
     await calm();
-    assert.deepStrictEqual(queue().rows, rows);
+    assert.deepStrictEqual(queue().nodes, rows.flat());
     endRun(ALPHA, { outcome });
     await until(() => runs.runningMissions().length === 0, 'the run ended');
     await calm();
-    assert.deepStrictEqual([queue().rows, terminals.length], [rows, 1], outcome);
+    assert.deepStrictEqual([queue().nodes, terminals.length], [rows.flat(), 1], outcome);
   }
 });
 
-/** Makes `change` to the action of the id `action`, as the button of its box in the queue's window does. */
-const choose = (action: string, change: string) => receivers.get('gurita.queue')?.({ type: 'changeAction', action, change });
+const CHOICES = { runAgain: changes.runAgain, countAsDone: changes.countAsDone, remove: changes.removeNode, dismiss: changes.dismissNode };
+/** Makes the choice `choice` on the node of the id `id`, as the user does on the canvas. */
+const choose = (id: string, choice: keyof typeof CHOICES) => change((now) => CHOICES[choice](now, id));
 
 /** Lays a row whose first action stops on its second line, one more waiting in it, and a row waiting for the stopped one, and lets it stop. */
 async function stopFirst(): Promise<void> {
@@ -856,7 +928,7 @@ test('Run again starts a stopped action anew from its first line, and what it he
   await until(() => terminals.length === 2, 'it started again');
   assert.deepStrictEqual(handed(terminals[1]), first, 'as the whole run it was');
   assert.deepStrictEqual(states(), { a1: 'running', a2: 'waiting', b1: 'waiting' });
-  assert.strictEqual(model.placeOf(queue(), 'a1')?.action.end, undefined, 'where it stopped before is forgotten');
+  assert.strictEqual(nodeOf('a1')?.end, undefined, 'where it stopped before is forgotten');
   endRun(ALPHA);
   await until(() => states().a2 === 'running' && states().b1 === 'running', 'its row and the one waiting for it went on');
   assert.deepStrictEqual([states().a1, errors], ['done', []]);
@@ -869,17 +941,17 @@ test('Count as done lets the row of a stopped action go on and ends the wait ano
   assert.deepStrictEqual([states().a1, terminals.length, errors], ['done', 3, []]);
 });
 
-test('Remove lets the row of a stopped action go on, and a row that waited for it stays held until its wait is changed', async () => {
+test('Remove takes a stopped node out, and what waited for it stays held until its line is cut', async () => {
   await stopFirst();
   choose('a1', 'remove');
-  await until(() => states().a2 === 'running', 'its own row went on');
-  endRun(ALPHA);
-  await until(() => states().a2 === 'done', 'its own row is done');
+  await until(() => states().a1 === undefined, 'it is removed');
   await calm();
-  assert.deepStrictEqual([states(), terminals.length], [{ a2: 'done', b1: 'waiting' }, 2]);
-  picks = ['Wait for no other row'];
-  choose('b1', 'wait');
-  await until(() => states().b1 === 'running', 'the other row started once its wait was taken away');
+  assert.deepStrictEqual([states(), terminals.length], [{ a2: 'waiting', b1: 'waiting' }, 1]);
+  change((now) => lines.cutLine(now, 'a1', 'b1'));
+  await until(() => states().b1 === 'running', 'the one started once its line was cut');
+  assert.strictEqual(states().a2, 'waiting');
+  change((now) => lines.cutLine(now, 'a1', 'a2'));
+  await until(() => states().a2 === 'running', 'and then the other');
   assert.deepStrictEqual(errors, []);
 });
 
@@ -903,16 +975,42 @@ test('under a pause an action to run again waits for the queue to be resumed, an
   await until(() => states().a1 === 'running', 'it started behind it');
 });
 
-test('a stopped run by hand in a variant the queue does not take is not run again, told with the reason, and is still counted as done', async () => {
-  const stopped = act('a1', 'discuss-in-mission-context', 'fable high', { state: 'stopped', values: { question: 'Why?' } });
-  await begin(row(ALPHA, stopped, act('a2', ...FINISH)));
-  choose('a1', 'runAgain');
-  await until(() => errors.length > 0, 'the refusal is told');
+/** Lays `rows` as the queue of rows, which the queue's window still draws, and has that window draw it. */
+function layRows(...rows: import('../queue').QueueRow[]): void {
+  stored.set(model.QUEUE_KEY, { paused: false, rows });
+  receivers.get('gurita.queue')?.({ type: 'ready' });
+}
+/** A row of the queue's window for the mission at `path`, holding `action` alone. */
+const oldRow = (path: string, title: string, action: import('../queue').QueuedAction): import('../queue').QueueRow => ({ id: `row ${path}`, kind: 'mission', path, title, actions: [action] });
+
+test('the queue of rows kept before the canvas is not read: nothing of it starts or takes in a run, whatever is done to it in its window', async () => {
+  await begin();
+  layRows(oldRow(ALPHA, ALPHA, { id: 'o1', state: 'waiting', run: { kind: 'recipe', recipe: REVIEW[0], variant: REVIEW[1] }, values: {} }));
+  const paused = () => model.storedQueue(context.workspaceState).paused;
+  for (const to of [true, false]) {
+    receivers.get('gurita.queue')?.({ type: 'setPaused', paused: to });
+    await until(() => paused() === to, 'the rows are paused and resumed in their window');
+  }
+  pane.refreshMissions(context);
   await calm();
+  assert.strictEqual(terminals.length, 0);
+  byHand(ALPHA);
+  endRun(ALPHA);
+  await until(() => runs.runningMissions().length === 0, 'a run by hand ended');
+  await calm();
+  assert.deepStrictEqual([terminals.length, queue().nodes, notices, errors], [1, [], [], []]);
+  assert.deepStrictEqual(model.storedQueue(context.workspaceState).rows[0].actions.map(({ id, state }) => [id, state]), [['o1', 'waiting']]);
+  stored.delete(model.QUEUE_KEY);
+});
+
+test("a stopped action of the window's rows in a variant the queue does not take is not run again there, told with the reason", async () => {
+  await begin();
+  layRows(oldRow(ALPHA, ALPHA, { id: 'o1', state: 'stopped', run: { kind: 'recipe', recipe: 'discuss-in-mission-context', variant: 'fable high' }, values: { question: 'Why?' } }));
+  receivers.get('gurita.queue')?.({ type: 'changeAction', action: 'o1', change: 'runAgain' });
+  await until(() => errors.length > 0, 'the refusal is told');
   assert.match(errors[0], /^The action was not run again: .+ cannot be queued in its variant fable high: it holds an interactive line/);
-  assert.deepStrictEqual([states(), terminals.length], [{ a1: 'stopped', a2: 'waiting' }, 0]);
-  choose('a1', 'countAsDone');
-  await until(() => states().a2 === 'running', 'the row went on');
+  assert.strictEqual(model.placeOf(model.storedQueue(context.workspaceState), 'o1')?.action.state, 'stopped');
+  stored.delete(model.QUEUE_KEY);
 });
 
 test('a run by hand still going once the stopped action holds the row no more is part of the row from then on', async () => {
@@ -930,7 +1028,7 @@ test('a run by hand still going once the stopped action holds the row no more is
 test('under a paused queue a run by hand starts at once, and the row waits on until the queue is resumed', async () => {
   await begin();
   setPaused(true);
-  stored.set(model.QUEUE_KEY, { paused: true, rows: [row(ALPHA, act('a1', ...FINISH))] });
+  lay(row(ALPHA, act('a1', ...FINISH)));
   assert.strictEqual(byHand(ALPHA), true);
   assert.deepStrictEqual([rowStates(ALPHA), terminals.length], [['running', 'waiting'], 1]);
   endRun(ALPHA);
@@ -949,7 +1047,24 @@ test('a run by hand on a mission with nothing waiting changes nothing in the que
   endRun(ALPHA, { outcome: 'stopped' });
   await until(() => !runs.runningMissions().includes(ALPHA), 'the run ended');
   await calm();
-  assert.deepStrictEqual(queue().rows, rows);
+  assert.deepStrictEqual(queue().nodes, rows.flat());
+});
+
+test('a run by hand and an action clicked during it go ahead of a flow only laid out, the clicked one released and the flow not', async () => {
+  await begin(row(ALPHA, act('a1', ...REVIEW, { released: false }), act('a2', ...FINISH, { released: false })));
+  await withPage(async (post) => {
+    byHand(ALPHA);
+    assert.deepStrictEqual(rowStates(ALPHA), ['running', 'waiting', 'waiting']);
+    post({ type: 'runRecipe', recipe: NIGHTLY_FIRST[0], variant: NIGHTLY_FIRST[1] });
+    await until(() => rowStates(ALPHA).length === 4, 'the click is placed');
+    assert.deepStrictEqual(inLine(ALPHA).map(({ released }) => released), [true, true, false, false]);
+    endRun(ALPHA);
+    await until(() => terminals.length === 2, 'the clicked action started');
+    endRun(ALPHA);
+    await until(() => rowStates(ALPHA)[1] === 'done', 'and finished');
+    await calm();
+    assert.deepStrictEqual([rowStates(ALPHA), terminals.length, errors], [['done', 'done', 'waiting', 'waiting'], 2, []]);
+  });
 });
 
 test('a run by hand that gets ahead of an action just being started goes ahead of it in the row', async () => {
@@ -964,7 +1079,7 @@ test('a run by hand that gets ahead of an action just being started goes ahead o
   assert.deepStrictEqual(rowStates(ALPHA), ['done', 'running', 'waiting']);
 });
 
-test("a queued run's task that waits for the user is told, marked in the window and on the page, and holds its own row and what waits for it alone", async () => {
+test("a queued run's task that waits for the user is told, marked on the page, and holds its own row and what waits for it alone", async () => {
   const COMPLETE = ['Complete tasks', 'per-task assignment'] as const;
   fs.writeFileSync(path.join(root, ALPHA, 'TASKS_TODO.md'), taskList('Build It'));
   try {
@@ -973,13 +1088,12 @@ test("a queued run's task that waits for the user is told, marked in the window 
     pane.openMissionWindow(context, ALPHA);
     receivers.get('gurita.mission')?.({ type: 'ready' });
     await calm();
-    const boxes = () => posts.get('gurita.queue').queue.lanes.flatMap((lane: { boxes: { id: string; state: string; waitsForUser?: true }[] }) => lane.boxes.filter((box) => box.waitsForUser).map((box) => [box.id, box.state]));
+    const waits = () => posts.get('gurita.mission').runs.find((each: { mission: string }) => each.mission === ALPHA)?.waits;
     const file = option(runOf(ALPHA), '--session-file');
     const reopened = { title: 'Build It', harness: 'claude', ended_on: null };
     fs.writeFileSync(file, JSON.stringify({ sessions: [], reopened }));
-    await until(() => boxes().length === 1, 'the box is marked');
-    assert.deepStrictEqual(boxes(), [['a1', 'running']]);
-    assert.strictEqual(posts.get('gurita.mission').runs.find((each: { mission: string }) => each.mission === ALPHA).waits, 'Build It');
+    await until(() => waits() === 'Build It', 'the page is told');
+    assert.strictEqual(states().a1, 'running');
     assert.strictEqual(notices.length, 1);
     assert.match(notices[0], /the task "Build It" waits for you/);
     assert.deepStrictEqual(runOf(ALPHA).shows, [], "the queue's run still shows no terminal by itself");
@@ -990,7 +1104,7 @@ test("a queued run's task that waits for the user is told, marked in the window 
     assert.deepStrictEqual(states(), { a1: 'running', a2: 'waiting', b1: 'done', b2: 'running', i1: 'waiting' });
 
     fs.writeFileSync(file, JSON.stringify({ sessions: [] }));
-    await until(() => boxes().length === 0, 'the mark goes as the task ends');
+    await until(() => waits() === undefined, 'the mark goes as the task ends');
     fs.writeFileSync(path.join(root, ALPHA, 'TASKS_TODO.md'), taskList());
     endRun(ALPHA);
     await until(() => states().a2 === 'running' && states().i1 === 'running', 'its row and the one waiting for it go on');
@@ -1025,7 +1139,7 @@ async function withPage(check: (post: (message: object) => void) => Promise<void
 
 /** What stands in the row of `at`: each action's state with its recipe, or Auto-assign, and its values. */
 const standing = (at: string) =>
-  (queue().rows.find((each) => each.path === at)?.actions ?? []).map(({ state, run, values }) => [state, run.kind === 'recipe' ? run.recipe : run.kind, values]);
+  inLine(at).map(({ state, run, values }) => [state, run.kind === 'recipe' ? run.recipe : run.kind, values]);
 
 test('clicks on a page while a run goes are placed directly behind it in their order, ahead of what waits, and run in turn', async () => {
   await begin(row(ALPHA, act('a1', ...REVIEW), act('a2', ...FINISH)));
@@ -1042,7 +1156,7 @@ test('clicks on a page while a run goes are placed directly behind it in their o
     receivers.get('gurita.input')?.({ type: 'run', value: 'On disk.\n\nIt "lasts".' });
     await until(() => rowStates(ALPHA).length === 6, 'the answer is placed too');
     await calm();
-    assert.deepStrictEqual(queue().rows[0].actions.map((each) => each.alternative), [undefined, undefined, undefined, 'In memory.', undefined, undefined], 'what the chosen one says is kept');
+    assert.deepStrictEqual(inLine(ALPHA).map((each) => each.alternative), [undefined, undefined, undefined, 'In memory.', undefined, undefined], 'what the chosen one says is kept');
     assert.deepStrictEqual(standing(ALPHA), [
       ['running', REVIEW[0], {}],
       ['waiting', ANSWER[0], { 'Short Title': 'Which cache', 'answer text': 'On disk.\n\nIt "lasts".' }],
@@ -1070,17 +1184,17 @@ test('a click during a run by hand makes the row, the run standing ahead of it, 
   await withPage(async (post) => {
     post({ type: 'runRecipe', recipe: NIGHTLY_FIRST[0], variant: NIGHTLY_FIRST[1] });
     await until(() => terminals.length === 1, 'the first click started its run');
-    assert.deepStrictEqual(queue().rows, []);
+    assert.deepStrictEqual(queue().nodes, []);
     post({ type: 'runRecipe', recipe: NIGHTLY_FIRST[0], variant: 'first' });
     await until(() => rowStates(ALPHA).length === 2, 'the second is queued behind it');
-    assert.deepStrictEqual([rowStates(ALPHA), queue().rows[0].title, terminals.length], [['running', 'waiting'], ALPHA, 1]);
+    assert.deepStrictEqual([rowStates(ALPHA), queue().nodes[0].subject.title, terminals.length], [['running', 'waiting'], ALPHA, 1]);
     endRun(ALPHA);
     await until(() => terminals.length === 2, 'and starts once it finished');
 
     setPaused(true);
     endRun(ALPHA);
     await until(() => rowStates(ALPHA)[1] === 'done', 'it is done');
-    stored.set(model.QUEUE_KEY, { ...queue(), rows: [row(ALPHA, act('a1', ...FINISH))] });
+    lay(row(ALPHA, act('a1', ...FINISH)));
     await calm();
     receivers.get('gurita.mission')?.({ type: 'ready' });
     post({ type: 'runRecipe', recipe: NIGHTLY_FIRST[0], variant: NIGHTLY_FIRST[1] });
@@ -1125,7 +1239,7 @@ test('a click that cannot be kept is told, and the queue stays as it was', async
     post({ type: 'runRecipe', recipe: NIGHTLY_FIRST[0], variant: NIGHTLY_FIRST[1] });
     await until(() => errors.length > 0, 'the failure is told');
     failing = false;
-    assert.deepStrictEqual([errors, queue().rows], [['The action was not queued: the disk is full'], []]);
+    assert.deepStrictEqual([errors, queue().nodes], [['The action was not queued: the disk is full'], []]);
   });
 });
 
@@ -1138,7 +1252,7 @@ test('a click during a run on an action ending in Claude Desktop, no conversatio
   byHand(ALPHA);
   assert.strictEqual(pane.clickAction(ALPHA, run, lines), undefined);
   assert.strictEqual(pane.placedBehindRun(idle), true, 'nor is it placed behind a run that started since the click');
-  assert.deepStrictEqual([errors.length, notices, queue().rows], [2, [], []]);
+  assert.deepStrictEqual([errors.length, notices, queue().nodes], [2, [], []]);
   assert.match(errors[0], /^Nightly cannot be queued in its variant desk: its last line goes to Claude Desktop/);
 });
 
@@ -1174,26 +1288,23 @@ test("the open pages of a mission and an idea are posted what waits for them at 
 });
 
 const queueWindow = (message: object) => receivers.get('gurita.queue')?.(message);
-/** The lane of `at` as the queue's window was posted it last. */
+/** The lane of `at` as the queue's window, which still draws the rows, was posted it last. */
 const laneOf = (at: string) => (posts.get('gurita.queue') as import('../queueWindow').QueueMessage).queue.lanes.find((each) => each.path === at);
 
-test('a finished run stays in the window until it is cleared, and the row that waited for it goes on past the clearing', async () => {
+test('a finished node stays until it is cleared, and one that waited for it goes on past the clearing', async () => {
   await begin(row(ALPHA, act('a1', ...REVIEW)), row(BETA, act('b1', ...REVIEW), act('b2', ...FINISH, { waitsFor: 'a1' })));
-  await until(() => terminals.length === 2, 'both rows started');
-  queueWindow({ type: 'clearRow', row: `row ${ALPHA}` });
-  await until(() => errors.length === 1, 'the refusal is told');
-  assert.deepStrictEqual(errors, ['The row was not cleared: it holds an action still to be done.']);
+  await until(() => terminals.length === 2, 'both flows started');
   endRun(ALPHA);
-  await until(() => states().a1 === 'done', 'the first row is completed');
+  await until(() => states().a1 === 'done', 'the first one is done');
   await calm();
-  assert.deepStrictEqual([laneOf(ALPHA)?.completed, laneOf(ALPHA)?.boxes.map(({ state }) => state)], [true, ['done']], 'nothing done leaves by itself');
-  queueWindow({ type: 'clearRow', row: `row ${ALPHA}` });
-  await until(() => laneOf(ALPHA) === undefined, 'the row is cleared');
+  assert.strictEqual(states().a1, 'done', 'nothing done leaves by itself');
+  change((now) => changes.clearDone(now, { kind: 'mission', path: ALPHA }));
+  await until(() => states().a1 === undefined, 'it is cleared');
   assert.deepStrictEqual(states(), { b1: 'running', b2: 'waiting' });
   endRun(BETA);
-  await until(() => terminals.length === 3, 'the action that waited for the cleared one started');
-  queueWindow({ type: 'clearDone' });
-  await until(() => laneOf(BETA)?.boxes.length === 1, 'the finished action is cleared, the running one kept');
+  await until(() => terminals.length === 3, 'the node that waited for the cleared one started');
+  change((now) => changes.clearDone(now));
+  await until(() => states().b1 === undefined, 'the finished node is cleared, the running one kept');
   assert.deepStrictEqual(states(), { b2: 'running' });
   endRun(BETA);
   await until(() => states().b2 === 'done', 'its end is marked all the same');
@@ -1207,16 +1318,16 @@ test("a row whose mission was removed by its finish keeps its title and path and
     git('commit', '-q', '-m', `Mission-definition: ${at}`);
   }
   pane.refreshMissions(context);
-  await begin({ ...row(finished, act('g1', ...FINISH)), title: 'The noted title' }, row(dropped, act('d1', ...FINISH)));
-  await until(() => terminals.length === 2, 'both rows started');
+  await begin();
+  const done = (id: string): import('../queue').QueuedAction => ({ id, state: 'done', run: { kind: 'recipe', recipe: FINISH[0], variant: FINISH[1] }, values: {} });
+  layRows(oldRow(finished, 'The noted title', done('g1')), oldRow(dropped, dropped, done('d1')));
   queueWindow({ type: 'openFinished', row: `row ${finished}` });
   assert.deepStrictEqual([laneOf(finished)?.finished, receivers.has('gurita.finishedMission')], [false, false], 'a live mission has no such window');
   git('rm', '-r', '-q', dropped);
   git('commit', '-q', '-m', 'Drop it');
   git('rm', '-r', '-q', finished);
   git('commit', '-q', '-m', `Mission-finish: ${finished}\n\nThe finished title\n\n- It was built.`);
-  endRun(finished);
-  endRun(dropped);
+  pane.refreshMissions(context);
   await until(() => laneOf(finished)?.finished === true, 'the finish is found');
   assert.deepStrictEqual([laneOf(finished)?.title, laneOf(finished)?.path, laneOf(finished)?.completed], ['The noted title', finished, true]);
   assert.strictEqual(laneOf(dropped)?.finished, false);
@@ -1227,6 +1338,7 @@ test("a row whose mission was removed by its finish keeps its title and path and
   await until(() => posts.has('gurita.finishedMission'), 'its window is answered');
   const { mission } = posts.get('gurita.finishedMission') as import('../finishedWindow').FinishedMessage;
   assert.deepStrictEqual([mission.path, mission.title, mission.summary.state === 'read' && mission.summary.summary.summary], [finished, 'The noted title', '- It was built.']);
+  stored.delete(model.QUEUE_KEY);
 });
 
 const HANDED_OVER = '# An idea\n\n## Goal\n\nA goal.\n\n## Open questions\n\nHanded over as `mission_made/`.\n';
@@ -1252,8 +1364,8 @@ function removeAt(at: string, message: string): void {
   git('commit', '-q', '-m', message);
 }
 
-/** The state and the note of each action of the row of `at`. */
-const notes = (at: string) => queue().rows.find((each) => each.path === at)?.actions.map(({ state, note }) => [state, note]);
+/** The state and the note of each node of `at`, in their order. */
+const notes = (at: string) => inLine(at).map(({ state, note }) => [state, note]);
 
 test('the actions on a mission finished meanwhile are passed over with a note, whatever their variant, and what waits for them goes on', async () => {
   const at = 'mission_epsilon/';
@@ -1266,7 +1378,6 @@ test('the actions on a mission finished meanwhile are passed over with a note, w
   await until(() => states().b1 === 'running', 'the row waiting for a skipped action started');
   await until(() => states().e3 === 'skipped', 'the whole row is passed over');
   assert.deepStrictEqual(notes(at), Array(3).fill(['skipped', MISSION_FINISHED]));
-  assert.deepStrictEqual([laneOf(at)?.boxes[0].line, laneOf(at)?.completed], [MISSION_FINISHED, true]);
   assert.deepStrictEqual([terminals.map((each) => each.name), errors], [[`Gurita: Finish mission (${BETA})`], []]);
 });
 
@@ -1289,19 +1400,19 @@ test('a mission or an idea removed without its finish or a handover holds its ro
   removeAt(mission, 'Drop the mission');
   removeAt(idea, 'Drop the idea');
   await begin(row(mission, act('z1', ...REVIEW), act('z2', ...FINISH)), row(idea, act('d1', ...REVIEW_IDEA)), row(BETA, act('b1', ...FINISH, { waitsFor: 'z2' })), row(ALPHA, act('a1', ...REVIEW)));
-  await until(() => laneOf(mission)?.boxes[0].line === MISSION_REMOVED && laneOf(idea)?.boxes[0].line === IDEA_REMOVED, 'both causes are shown');
+  await until(() => cause('z1') === MISSION_REMOVED && cause('d1') === IDEA_REMOVED, 'both causes are shown');
   await until(() => states().a1 === 'running', 'a row that depends on neither starts');
   await calm();
   assert.deepStrictEqual(states(), { z1: 'waiting', z2: 'waiting', d1: 'waiting', b1: 'waiting', a1: 'running' });
-  assert.deepStrictEqual([laneOf(mission)?.boxes[0].hover.includes(MISSION_REMOVED), laneOf(mission)?.boxes[1].line], [true, FINISH[1]], 'the first action alone tells the cause');
+  assert.strictEqual(cause('z2'), undefined, 'the first node alone tells the cause');
   assert.deepStrictEqual([terminals.length, errors], [1, []]);
 
   git('revert', '--no-edit', 'HEAD~1');
   pane.refreshMissions(context);
   await until(() => states().z1 === 'running', 'the mission stands again, and its row goes on');
-  assert.notStrictEqual(laneOf(mission)?.boxes[0].line, MISSION_REMOVED);
+  await until(() => cause('z1') === undefined, 'and is held for nothing');
   choose('d1', 'remove');
-  await until(() => laneOf(idea)?.boxes.length === 0, 'the action on the idea is removed');
+  await until(() => states().d1 === undefined, 'the action on the idea is removed');
   await begin();
   removeAt(mission, 'Drop the mission again');
 });
@@ -1316,7 +1427,7 @@ test("an action whose mission is gone, and whose finish cannot be read, stays wa
   try {
     // Nothing is re-read here, so the live read stands as the working tool gave it.
     await begin(row(at, act('t1', ...REVIEW)));
-    await until(() => laneOf(at)?.boxes[0].line?.startsWith('Its mission is gone, and whether it was finished could not be read: ') === true, 'the cause is shown');
+    await until(() => cause('t1')?.startsWith('Its mission is gone, and whether it was finished could not be read: ') === true, 'the cause is shown');
     assert.deepStrictEqual([states(), terminals.length], [{ t1: 'waiting' }, 0]);
   } finally {
     PACKAGED['bundled/missions.py'] = tool;
@@ -1372,12 +1483,11 @@ test("an idea's row goes on as its mission's once the queued promotion lands, it
   promote(idea, mission, 'The journey');
   pane.refreshMissions(context);
   await calm();
-  assert.deepStrictEqual([laneOf(idea)?.kind, laneOf(mission)], ['idea', undefined], "the row is the idea's until the run ended");
+  assert.deepStrictEqual([inLine(idea).length, inLine(mission)], [3, []], "the nodes are the idea's until the run ended");
   endRun(idea);
   await until(() => states().r === 'running', 'the first action on the mission started');
-  const lane = laneOf(mission);
-  assert.deepStrictEqual([lane?.id, lane?.kind, lane?.title, lane?.boxes.map(({ id }) => id)], [`row ${idea}`, 'mission', 'The journey', ['p', 'r', 'f']]);
-  assert.deepStrictEqual([laneOf(idea), queue().rows.length], [undefined, 2], 'there is one row for the two');
+  assert.deepStrictEqual(inLine(mission).map(({ id, subject }) => [id, subject]), ['p', 'r', 'f'].map((id) => [id, { kind: 'mission', path: mission, title: 'The journey', idea }]));
+  assert.deepStrictEqual(inLine(idea), [], 'none is left with the idea');
   assert.strictEqual(runOf(mission).env.GURITA_PATH, mission);
   assert.strictEqual(states().b1, 'waiting');
   endRun(mission);
@@ -1391,19 +1501,20 @@ test('with no promotion ahead of it an action on the mission holds the row with 
   await begin(row(idea, act('p', ...PROMOTE), act('r', ...REVIEW)), row(BETA, act('b1', ...FINISH, { waitsFor: 'p' })));
   await until(() => states().p === 'running', 'the promotion started');
   await begin(row(idea, act('r', ...REVIEW), act('p', ...PROMOTE), act('f', ...FINISH)), row(BETA, act('b1', ...FINISH, { waitsFor: 'r' })));
-  await until(() => laneOf(idea)?.boxes[0].line === NOT_PROMOTED, 'the cause is shown');
+  await until(() => cause('r') === NOT_PROMOTED, 'the cause is shown');
   assert.deepStrictEqual([states(), terminals.length], [{ r: 'waiting', p: 'waiting', f: 'waiting', b1: 'waiting' }, 0]);
-  choose('p', 'earlier');
+  change((now) => lines.cutLine(now, 'r', 'p'));
+  change((now) => lines.drawLine(now, 'p', 'r'));
   await until(() => states().p === 'running', 'the promotion put ahead of it started');
   promote(idea, mission, 'Behind');
   endRun(idea);
   await until(() => states().r === 'running', 'the action goes on');
-  assert.deepStrictEqual(queue().rows.map((each) => each.path), [mission, BETA]);
+  assert.deepStrictEqual(queue().nodes.map(({ subject }) => subject.path), [mission, mission, mission, BETA]);
 
   const other = 'ideas/unmade/';
   await define(other, PLAIN_IDEA);
-  await begin(row(other, act('r', ...REVIEW), act('i', ...REVIEW_IDEA)));
-  await until(() => laneOf(other)?.boxes[0].line === NOT_PROMOTED, 'the row is held');
+  await begin(row(other, act('r', ...REVIEW)), row(other, act('i', ...REVIEW_IDEA)));
+  await until(() => cause('r') === NOT_PROMOTED, 'the row is held');
   choose('r', 'remove');
   await until(() => states().i === 'running', 'removing the action lets the row go on');
 });
@@ -1412,7 +1523,7 @@ test('an idea promoted by hand has its held row go on as the mission, whose wind
   const [idea, mission] = ['ideas/hand/', 'mission_hand/'];
   await define(idea, PLAIN_IDEA);
   await begin(row(idea, act('r', ...REVIEW), act('p', ...PROMOTE)));
-  await until(() => laneOf(idea)?.boxes[0].line === NOT_PROMOTED, 'the row is held');
+  await until(() => cause('r') === NOT_PROMOTED, 'the row is held');
   await promoteByHand(idea);
   await until(() => rowStates(idea)[0] === 'running', 'the run by hand stands ahead of what waits');
   const from = opened.length;
@@ -1452,17 +1563,17 @@ test("the window of a mission the queue's promotion made does not open for a pro
   assert.deepStrictEqual(missionWindows(from), ['Loud']);
 });
 
-test("a row the mission got while its promotion still went is taken into the idea's, also under a pause", async () => {
+test("a node the mission got while its promotion still went stands beside those of the idea, also under a pause", async () => {
   const [idea, mission] = ['ideas/joined/', 'mission_joined/'];
   await define(idea, PLAIN_IDEA);
   await begin(row(idea, act('p', ...PROMOTE), act('f', ...FINISH)));
   await until(() => states().p === 'running', 'the promotion started');
   setPaused(true);
   promote(idea, mission, 'Joined');
-  stored.set(model.QUEUE_KEY, { ...queue(), rows: [...queue().rows, row(mission, act('r', ...REVIEW))] });
+  stored.set(canvas.CANVAS_QUEUE_KEY, { ...queue(), nodes: [...queue().nodes, ...row(mission, act('r', ...REVIEW))] });
   endRun(idea);
-  await until(() => queue().rows.length === 1, 'the two are one');
-  assert.deepStrictEqual([queue().rows[0].path, states()], [mission, { p: 'done', f: 'waiting', r: 'waiting' }]);
+  await until(() => inLine(mission).length === 3, 'all are nodes of the mission');
+  assert.deepStrictEqual([inLine(idea), states()], [[], { p: 'done', f: 'waiting', r: 'waiting' }]);
   await calm();
   assert.strictEqual(terminals.length, 1, 'nothing starts under the pause');
 });
@@ -1477,8 +1588,8 @@ test('an action on the mission of an idea gone from the tree is passed over wher
   git('commit', '-q', '-m', `Mission-finish: ${mission}\n\nThe past title\n\n- It was built.`);
   removeAt(dropped, 'Drop the idea');
   await begin(row(idea, act('r', ...REVIEW)), row(dropped, act('d', ...REVIEW)));
-  await until(() => states().r === 'skipped' && laneOf(dropped)?.boxes[0].line === IDEA_REMOVED, 'the one is passed over and the other held');
-  assert.deepStrictEqual([laneOf(mission)?.title, notes(mission), states().d], ['The past title', [['skipped', MISSION_FINISHED]], 'waiting']);
+  await until(() => states().r === 'skipped' && cause('d') === IDEA_REMOVED, 'the one is passed over and the other held');
+  assert.deepStrictEqual([nodeOf('r')?.subject.title, notes(mission), states().d], ['The past title', [['skipped', MISSION_FINISHED]], 'waiting']);
   assert.deepStrictEqual([terminals.length, errors], [0, []]);
 });
 
@@ -1499,21 +1610,19 @@ test('an answer, a chosen alternative, and an input whose question or alternativ
     await begin(row(ALPHA, ...lost, act('a4', ...FINISH)), row(idea, gone, act('i2', ...INPUT, { values: { 'Short Title': 'Who reads it', 'idea input': 'Newcomers' } })), row(BETA, act('b1', ...REVIEW, { waitsFor: 'a3' })));
     await until(() => terminals.length === 3, 'both rows and the one waiting for a passed over action went on');
     assert.deepStrictEqual(states(), { a1: 'notRecorded', a2: 'notRecorded', a3: 'notRecorded', a4: 'running', i1: 'notRecorded', i2: 'running', b1: 'running' });
-    const kept = (action: Action, note: string) => ({ ...action, state: 'notRecorded', note });
-    assert.deepStrictEqual(queue().rows[0].actions.slice(0, 3), [kept(lost[0], QUESTION_GONE), kept(lost[1], QUESTION_GONE), kept(lost[2], ALTERNATIVE_GONE)]);
-    assert.deepStrictEqual(queue().rows[1].actions[0], kept(gone, QUESTION_GONE));
-    const [box] = laneOf(ALPHA)?.boxes ?? [];
-    assert.deepStrictEqual([box.state, box.subject, box.line], ['notRecorded', 'Which name', QUESTION_GONE]);
+    const kept = ({ id, run, values, alternative }: Action, note: string) => [id, 'notRecorded', run, values, alternative, note];
+    const held = (...ids: string[]) => ids.map(nodeOf).map((node) => [node?.id, node?.state, node?.run, node?.values, node?.alternative, node?.note]);
+    assert.deepStrictEqual(held('a1', 'a2', 'a3', 'i1'), [kept(lost[0], QUESTION_GONE), kept(lost[1], QUESTION_GONE), kept(lost[2], ALTERNATIVE_GONE), kept(gone, QUESTION_GONE)]);
     assert.deepStrictEqual([errors, notices], [[], []]);
 
     endRun(ALPHA);
     endRun(idea);
     await until(() => states().a4 === 'done' && states().i2 === 'done', 'their runs ended');
-    queueWindow({ type: 'clearDone' });
+    change((now) => changes.clearDone(now));
     await until(() => states().a4 === undefined, 'what is done is cleared');
     assert.deepStrictEqual([rowStates(ALPHA), rowStates(idea)], [Array(3).fill('notRecorded'), ['notRecorded']], 'what was not recorded stays');
-    ['a1', 'a2', 'a3', 'i1'].forEach((id, at) => setTimeout(() => choose(id, 'dismiss'), at * 20));
-    await until(() => queue().rows.every((each) => each.path === BETA), 'each goes as it is dismissed');
+    ['a1', 'a2', 'a3', 'i1'].forEach((id) => choose(id, 'dismiss'));
+    await until(() => queue().nodes.every(({ subject }) => subject.path === BETA), 'each goes as it is dismissed');
   });
   await begin();
   removeAt(idea, 'Tidy up');
@@ -1531,10 +1640,10 @@ test('an answer and a chosen alternative start on a question that stands, matche
 
 test('an answer whose question document cannot be read stays waiting with the cause, and starts once it can', async () => {
   const answer = act('a1', ...ANSWER, { values: { 'Short Title': 'Which cache', 'answer text': 'On disk.' } });
-  for (const [text, cause] of [[undefined, /^The open questions could not be read: open_questions.xml is missing$/], ['<<<<<<< ours\n', /^The open questions could not be read: open_questions.xml holds a merge-conflict marker/]] as const) {
+  for (const [text, words] of [[undefined, /^The open questions could not be read: open_questions.xml is missing$/], ['<<<<<<< ours\n', /^The open questions could not be read: open_questions.xml holds a merge-conflict marker/]] as const) {
     await withQuestions(text, async () => {
       await begin(row(ALPHA, answer, act('a2', ...FINISH)));
-      await until(() => cause.test(laneOf(ALPHA)?.boxes[0].line ?? ''), 'the cause is shown');
+      await until(() => words.test(cause('a1') ?? ''), 'the cause is shown');
       await calm();
       assert.deepStrictEqual([states(), terminals.length], [{ a1: 'waiting', a2: 'waiting' }, 0]);
       fs.writeFileSync(path.join(root, ALPHA, 'open_questions.xml'), QUESTIONS);
@@ -1601,7 +1710,7 @@ const DERIVE = ['Derive tasks', 'answer, derive'] as const;
 const EXECUTE = ['Complete tasks', 'per-task assignment'] as const;
 const PREPARE = ['Derive and complete tasks', 'answer, derive, assign, complete'] as const;
 
-test("task work whose scope another started mission holds stays waiting, its box naming the holder, and starts by itself once the holder's finish landed", async () => {
+test("task work whose scope another started mission holds stays waiting, its cause naming the holder, and starts by itself once the holder's finish landed", async () => {
   fs.writeFileSync(path.join(root, ALPHA, 'TASKS_TODO.md'), taskList('Build It'));
   fs.writeFileSync(RECIPES, `${NIGHTLY}\n### Add one\n\n#### only\n\`\`\`\nclaude -p "/gurita:submit-task --mission <path> Tidy up" --model "opus" --effort high;\n\`\`\`\n`);
   await withGate(async (gate) => {
@@ -1615,19 +1724,19 @@ test("task work whose scope another started mission holds stays waiting, its box
       await calm();
       // The holder's own Finish mission is queued nowhere.
       await begin(row(ALPHA, act('a1', recipe, variant), act('a2', ...FINISH)), row(BETA, act('b1', ...FINISH, { waitsFor: 'a1' })), row(IDEAS[0], act('i1', ...REVIEW_IDEA)));
-      const cause = `Its scope is held by The holder ${at}`;
-      await until(() => laneOf(ALPHA)?.boxes[0].line === cause, `the holder ${recipe} waits for is named`);
+      const heldBy = `Its scope is held by The holder ${at}`;
+      await until(() => cause('a1') === heldBy, `the holder ${recipe} waits for is named`);
       await until(() => states().i1 === 'running', 'a row that does not depend on it goes on');
       pane.refreshMissions(context);
       await calm();
       assert.deepStrictEqual(states(), { a1: 'waiting', a2: 'waiting', b1: 'waiting', i1: 'running' }, 'it holds its place for as long as the hold lasts');
-      assert.deepStrictEqual([terminals.length, laneOf(ALPHA)?.boxes[0].hover.includes(cause), errors, notices], [1, true, [], []]);
+      assert.deepStrictEqual([terminals.length, errors, notices], [1, [], []]);
 
       gate(undefined);
       removeAt(holder, `Mission-finish: ${holder}\n\nThe holder\n\n- It was built.`);
       pane.refreshMissions(context);
       await until(() => states().a1 === 'running', `${recipe} started once the scope is free`);
-      assert.notStrictEqual(laneOf(ALPHA)?.boxes[0].line, cause);
+      await until(() => cause('a1') === undefined, 'and is held for nothing');
     }
   });
   fs.writeFileSync(path.join(root, ALPHA, 'TASKS_TODO.md'), taskList());
@@ -1663,7 +1772,7 @@ test('task work whose scope gate cannot be checked stays waiting with the cause,
   await withGate(async (gate) => {
     gate('Error: the repository is a shallow clone');
     await begin(row(ALPHA, act('a1', ...DERIVE)));
-    await until(() => laneOf(ALPHA)?.boxes[0].line === 'Whether its scope is held could not be checked: Error: the repository is a shallow clone', 'the cause is shown');
+    await until(() => cause('a1') === 'Whether its scope is held could not be checked: Error: the repository is a shallow clone', 'the cause is shown');
     assert.deepStrictEqual([states(), terminals.length], [{ a1: 'waiting' }, 0]);
     gate(undefined);
     pane.refreshMissions(context);
@@ -1682,7 +1791,7 @@ test('the gate is read once ahead of the whole action, so a scope held since kee
     await until(() => terminals.length === 2, 'the task run followed');
     assert.deepStrictEqual([terminals[1].args[1], states()], ['loop', { a1: 'running', a2: 'waiting' }]);
     endRun(ALPHA);
-    await until(() => laneOf(ALPHA)?.boxes[1].line === `Its scope is held by ${BETA}`, 'the next action reads it afresh');
+    await until(() => cause('a2') === `Its scope is held by ${BETA}`, 'the next action reads it afresh');
     assert.deepStrictEqual([terminals.length, states()], [2, { a1: 'done', a2: 'waiting' }]);
   });
   fs.writeFileSync(path.join(root, ALPHA, 'TASKS_TODO.md'), taskList());
@@ -1695,7 +1804,7 @@ test('an action changed while its gate is read starts as it is by then, and one 
       gate('ask');
       await begin(row(ALPHA, act('a1', ...DERIVE)));
       await until(() => fs.existsSync(ASKED), 'the gate is being read');
-      stored.set(model.QUEUE_KEY, { paused: false, rows: [row(ALPHA, ...actions)] });
+      stored.set(canvas.CANVAS_QUEUE_KEY, { paused: false, nodes: row(ALPHA, ...actions) });
       gate(undefined);
       fs.rmSync(ASKED);
       if (actions.length > 0) {
@@ -1721,17 +1830,17 @@ test('of two derivations of overlapping missions whose turns come at once the up
       overlaps(upper, DEFINED(lower));
       gate(undefined, lower);
       await begin(row(upper, act('u1', ...DERIVE), act('u2', ...REVIEW)), row(lower, act('l1', ...PREPARE), act('l2', ...FINISH)), row(IDEAS[0], act('i1', ...REVIEW_IDEA, { waitsFor: 'l1' })), row(IDEAS[1], act('i2', ...REVIEW_IDEA)));
-      await until(() => laneOf(lower)?.boxes[0].line === entering(upper), 'the lower one names the upper mission');
+      await until(() => cause('l1') === entering(upper), 'the lower one names the upper mission');
       await until(() => states().i2 === 'running', 'a row that does not depend on it goes on');
       pane.refreshMissions(context);
       await calm();
       assert.deepStrictEqual(states(), { u1: 'running', u2: 'waiting', l1: 'waiting', l2: 'waiting', i1: 'waiting', i2: 'running' }, 'it holds its place while the run goes');
-      assert.deepStrictEqual([terminals.length, laneOf(lower)?.boxes[0].hover.includes(entering(upper)), errors, notices], [2, true, [], []]);
+      assert.deepStrictEqual([terminals.length, errors, notices], [2, [], []]);
 
       overlaps(lower, STARTED(upper));
       gate(`${upper}\n`, lower);
       pane.refreshMissions(context);
-      await until(() => laneOf(lower)?.boxes[0].line === `Its scope is held by ${upper}`, 'the gate holds it on after the commit, the run still going');
+      await until(() => cause('l1') === `Its scope is held by ${upper}`, 'the gate holds it on after the commit, the run still going');
       endRun(upper);
       await until(() => states().u2 === 'running', 'the upper row goes on');
       await calm();
@@ -1754,9 +1863,9 @@ test('a run started by hand that enters tasks keeps every kind of task work of a
     ] as const) {
       await begin();
       byHand(BETA, ['echo one', enterLine(skill)]);
-      stored.set(model.QUEUE_KEY, { paused: true, rows: [row(ALPHA, act('a1', recipe, variant))] });
+      lay(row(ALPHA, act('a1', recipe, variant)));
       setPaused(false);
-      await until(() => laneOf(ALPHA)?.boxes[0].line === entering(BETA), `${recipe} waits for the run of ${skill}`);
+      await until(() => cause('a1') === entering(BETA), `${recipe} waits for the run of ${skill}`);
       assert.deepStrictEqual([states(), terminals.length], [{ a1: 'waiting' }, 1]);
       if (end === undefined) {
         closeTerminal?.(terminals[0]);
@@ -1783,7 +1892,7 @@ test('task work is kept back by no run that enters no tasks, on no overlapping m
       overlaps(ALPHA, print);
       await begin();
       byHand(BETA, [line]);
-      stored.set(model.QUEUE_KEY, { paused: true, rows: [row(ALPHA, act('a1', action[0], action[1]))] });
+      lay(row(ALPHA, act('a1', action[0], action[1])));
       setPaused(false);
       await until(() => states().a1 === 'running', `${action[0]} started beside ${line} with ${JSON.stringify(print)}`);
     }
@@ -1809,7 +1918,7 @@ test('task work waits too for a run entering tasks that was started by hand whil
     byHand(BETA, [enterLine('derive-tasks')]);
     gate(undefined);
     fs.rmSync(ASKED);
-    await until(() => laneOf(ALPHA)?.boxes[0].line === entering(BETA), 'the run is found');
+    await until(() => cause('a1') === entering(BETA), 'the run is found');
     assert.deepStrictEqual([states(), terminals.length], [{ a1: 'waiting' }, 1]);
   });
 });
@@ -1819,9 +1928,9 @@ test('task work stays waiting with the cause where the overlapping missions cann
     overlaps(ALPHA, 'Error: not a git work tree');
     await begin();
     byHand(BETA, [enterLine('derive-tasks')]);
-    stored.set(model.QUEUE_KEY, { paused: true, rows: [row(ALPHA, act('a1', ...DERIVE))] });
+    lay(row(ALPHA, act('a1', ...DERIVE)));
     setPaused(false);
-    await until(() => laneOf(ALPHA)?.boxes[0].line === 'Whether tasks are being entered in an overlapping scope could not be checked: Error: not a git work tree', 'the cause is shown');
+    await until(() => cause('a1') === 'Whether tasks are being entered in an overlapping scope could not be checked: Error: not a git work tree', 'the cause is shown');
     assert.deepStrictEqual([states(), terminals.length], [{ a1: 'waiting' }, 1]);
     endRun(BETA);
     await until(() => states().a1 === 'running', 'it starts once the run ended');
@@ -1843,7 +1952,7 @@ test('a round that leaves no open question has the rounds directly behind it ski
   endRun(ALPHA);
   await until(() => terminals.length === 3, 'the different action and the one waiting for a skipped round started');
   assert.deepStrictEqual(states(), { a1: 'done', a2: 'skipped', a3: 'skipped', a4: 'running', a5: 'waiting', a6: 'waiting', b1: 'running' });
-  assert.deepStrictEqual(laneOf(ALPHA)?.boxes.slice(1, 3).map((each) => each.line), [CONVERGED, CONVERGED]);
+  assert.deepStrictEqual([nodeOf('a2')?.note, nodeOf('a3')?.note], [CONVERGED, CONVERGED]);
   endRun(ALPHA);
   await until(() => states().a5 === 'running', 'the round behind the different action runs');
   endRun(ALPHA);
@@ -1902,7 +2011,7 @@ test('no round is skipped behind one that stopped, behind another action, or whe
 test('a round started by hand counts as the round of its row, the ones waiting directly behind it skipped once it leaves no open question', async () => {
   await begin();
   runs.startChain(context, root, ALPHA, ROUND[0], ['echo one'], {}, undefined, ROUND[1]);
-  stored.set(model.QUEUE_KEY, { paused: true, rows: [row(ALPHA, act('a1', ...ROUND), act('a2', ...FINISH))] });
+  lay(row(ALPHA, act('a1', ...ROUND), act('a2', ...FINISH)));
   setPaused(false);
   await until(() => rowStates(ALPHA).length === 3, 'the run was taken in');
   endRun(ALPHA);
@@ -1932,8 +2041,8 @@ test('of queued runs that finish none is notified, and one notification tells th
   }
   assert.deepStrictEqual(states(), { a1: 'done', a2: 'done', b1: 'done', i1: 'done' });
   assert.deepStrictEqual([notices, revealed], [[QUEUE_DONE_MESSAGE], ['gurita.queue']], 'once, though two runs ended together');
-  queueWindow({ type: 'clearDone' });
-  await until(() => queue().rows.length === 0, 'what is done is cleared');
+  change((now) => changes.clearDone(now));
+  await until(() => queue().nodes.length === 0, 'what is done is cleared');
   await calm();
   assert.strictEqual(notices.length, 1, 'clearing tells nothing');
 });
@@ -1964,16 +2073,16 @@ test('each queued run that stopped is notified once, also while its window is th
 });
 
 test('what the user counts as done or removes tells nothing of the queue', async () => {
-  for (const change of ['countAsDone', 'remove']) {
+  for (const choice of ['countAsDone', 'remove'] as const) {
     await begin(row(ALPHA, act('a1', ...REVIEW)), row(BETA, act('b1', ...REVIEW)));
     await until(() => terminals.length === 2, 'both rows started');
     endRun(ALPHA);
     endRun(BETA, { outcome: 'stopped' });
     await until(() => states().a1 === 'done' && states().b1 === 'stopped', 'one finished and one stopped');
-    choose('b1', change);
-    await until(() => states().b1 !== 'stopped', `${change} was made`);
+    choose('b1', choice);
+    await until(() => states().b1 !== 'stopped', `${choice} was made`);
     await calm();
-    assert.deepStrictEqual(notices, [`${BETA}: Review requirements stopped.`], change);
+    assert.deepStrictEqual(notices, [`${BETA}: Review requirements stopped.`], choice);
   }
 });
 
@@ -2046,7 +2155,7 @@ test('a run by hand in a row notifies its end as one outside the queue does, als
   }
 });
 
-test('each row that becomes held with no run stopping is told of once, with its cause and a button opening the window, and anew only once it was held no more', async () => {
+test('each mission or idea that becomes held with no run stopping is told of once, with its cause and a button opening the window, and anew only once it was held no more', async () => {
   const [mission, unmade] = ['mission_theta/', 'ideas/unmade-yet/'];
   await define(mission);
   await define(unmade, PLAIN_IDEA);
@@ -2059,25 +2168,24 @@ test('each row that becomes held with no run stopping is told of once, with its 
     await begin(row(mission, act('z1', ...REVIEW), act('z2', ...FINISH)), row(unmade, act('u1', ...FINISH), act('u2', ...REVIEW_IDEA)), row(BETA, act('b1', ...FINISH, { waitsFor: 'z2' })));
     await until(() => notices.length === 2, 'both rows are told of');
     await calm();
-    assert.deepStrictEqual([notices, revealed], [[gone, notMade], ['gurita.queue', 'gurita.queue']], 'one each, and none for the row that waits for a held one');
+    assert.deepStrictEqual([notices, revealed], [[gone, notMade], ['gurita.queue', 'gurita.queue']], 'one each, and none for what waits for a held node');
   } finally {
     pressed = undefined;
   }
   pane.refreshMissions(context);
   await calm();
-  choose('z1', 'remove');
-  await until(() => states().z1 === undefined, 'the held action is removed');
-  await calm();
-  assert.strictEqual(notices.length, 2, 'neither a further look nor another action held in the same row tells of it again');
+  assert.strictEqual(notices.length, 2, 'a further look tells of neither again');
 
   git('revert', '--no-edit', 'HEAD');
   pane.refreshMissions(context);
-  await until(() => states().z2 === 'running', 'the mission stands again, and its row goes on');
-  endRun(mission);
+  for (const id of ['z1', 'z2']) {
+    await until(() => states()[id] === 'running', `the mission stands again, and ${id} started`);
+    endRun(mission);
+  }
   await until(() => states().z2 === 'done' && states().b1 === 'running', 'what it held is over');
   await calm();
   removeAt(mission, 'Drop the mission again');
-  stored.set(model.QUEUE_KEY, { ...queue(), rows: queue().rows.map((each) => (each.path === mission ? { ...each, actions: [act('z3', ...REVIEW)] } : each)) });
+  stored.set(canvas.CANVAS_QUEUE_KEY, { ...queue(), nodes: [...queue().nodes, ...row(mission, act('z3', ...REVIEW))] });
   pane.refreshMissions(context);
   await until(() => notices.length === 3, 'held anew it is told of anew');
   assert.deepStrictEqual([notices[2], errors], [gone, []]);
@@ -2088,8 +2196,8 @@ test("a hold that began with a stopped run keeps that run's one notification, an
   const stops = [`${ALPHA}: Review requirements stopped at line 2 of 4 (review-mission-requirements).`];
   assert.deepStrictEqual(notices, stops, 'the run alone tells of it');
   choose('a1', 'remove');
-  await until(() => notices.length === 2, 'the row that waited for the removed action is told of');
-  assert.strictEqual(notices[1], `${BETA} is held in the queue: Finish mission · The action it waits for is no longer in the queue.`);
+  await until(() => notices.length === 3, 'what waited for the removed node is told of');
+  assert.deepStrictEqual(notices.slice(1), [ALPHA, BETA].map((at) => `${at} is held in the queue: Finish mission · An action it waits for is no longer in the queue.`));
   await withQuestions(undefined, async () => {
     await begin(row(ALPHA, act('a1', ...REVIEW), act('a2', ...ANSWER, { values: { 'Short Title': 'Which cache', 'answer text': 'On disk.' } })));
     await until(() => terminals.length === 1, 'the row started');
@@ -2105,7 +2213,7 @@ test("a hold that began with a stopped run keeps that run's one notification, an
 });
 
 const OUT = path.join(__dirname, '..');
-const { CUT_OFF } = require('../queueChanges') as typeof import('../queueChanges');
+const { CUT_OFF } = require('../canvasUpkeep') as typeof import('../canvasUpkeep');
 
 /**
  * Closes the editor and opens the project again over what `workspaceState` holds: the extension is
@@ -2135,27 +2243,18 @@ function reopen(opening?: (fresh: typeof import('../pane')) => void): typeof imp
   }
 }
 
-/** Opens the queue's window of the extension as `reopen` loaded it. */
-const openQueueAgain = (): void => {
-  (require('../queueWindow') as typeof import('../queueWindow')).openQueue(context);
-  receivers.get('gurita.queue')?.({ type: 'ready' });
-};
-
 /** Waits long enough for a start the engine of the reopened extension `fresh` would make to have been made. */
 async function calmAgain(fresh: typeof import('../pane')): Promise<void> {
   await fresh.untilReadSettled(context);
   await new Promise((resolve) => setTimeout(resolve, 60));
 }
 
-/** Presses the button `change` of the box of the action `action` in the reopened window. */
-const press = (action: string, change: string) => queueWindow({ type: 'changeAction', action, change });
-
 test('on the next opening a run cut off counts as stopped and holds its row and those waiting for it, while what is due starts by itself once the project was read', async () => {
   await begin(row(ALPHA, act('a1', ...REVIEW), act('a2', ...FINISH)), row(BETA, act('b1', ...REVIEW, { waitsFor: 'a1' }), act('b2', ...FINISH)));
   await until(() => terminals.length === 1, 'the first action started');
-  const { paused, rows } = queue();
+  const { paused, nodes } = queue();
   const [done, waiting] = [act('i1', ...REVIEW_IDEA, { state: 'done' }), act('i2', ...REVIEW_IDEA)];
-  stored.set(model.QUEUE_KEY, { paused, rows: [...rows, row(IDEAS[0], done, waiting), row(IDEAS[1], act('j1', ...REVIEW_IDEA, { waitsFor: 'i1' }))] });
+  stored.set(canvas.CANVAS_QUEUE_KEY, { paused, nodes: [...nodes, ...row(IDEAS[0], done, waiting), ...row(IDEAS[1], act('j1', ...REVIEW_IDEA, { waitsFor: 'i1' }))] });
 
   const reads: string[] = [];
   const { createTerminal } = stub.window;
@@ -2177,13 +2276,12 @@ test('on the next opening a run cut off counts as stopped and holds its row and 
   assert.deepStrictEqual(states(), { a1: 'stopped', a2: 'waiting', b1: 'waiting', b2: 'waiting', i1: 'done', i2: 'running', j1: 'running' });
   assert.deepStrictEqual([receivers.has('gurita.queue'), errors], [false, []], 'the window stays closed');
 
-  openQueueAgain();
-  assert.strictEqual(laneOf(ALPHA)?.boxes[0].line, CUT_OFF);
-  press('a1', 'runAgain');
+  assert.strictEqual(nodeOf('a1')?.note, CUT_OFF);
+  choose('a1', 'runAgain');
   await until(() => states().a1 === 'running', 'the user set it going again');
   endRun(ALPHA);
   await until(() => states().a2 === 'running' && states().b1 === 'running', 'what it held goes on');
-  assert.notStrictEqual(laneOf(ALPHA)?.boxes[0].line, CUT_OFF);
+  assert.strictEqual(nodeOf('a1')?.note, undefined);
 });
 
 test('a run cut off after its work had landed is not judged by its commits, and counting it as done lets its row go on', async () => {
@@ -2192,24 +2290,22 @@ test('a run cut off after its work had landed is not judged by its commits, and 
   git('add', finished);
   git('commit', '-q', '-m', `Define ${finished}`);
   removeAt(finished, `Mission-finish: ${finished}\n\nCut off\n\n- It was built.`);
-  stored.set(model.QUEUE_KEY, { paused: false, rows: [row(finished, act('f1', ...FINISH, { state: 'running' })), row(ALPHA, act('a1', ...REVIEW, { waitsFor: 'f1' }))] });
+  stored.set(canvas.CANVAS_QUEUE_KEY, { paused: false, nodes: [row(finished, act('f1', ...FINISH, { state: 'running' })), row(ALPHA, act('a1', ...REVIEW, { waitsFor: 'f1' }))].flat() });
   for (let opening = 0; opening < 2; opening++) {
     const fresh = reopen();
     await calmAgain(fresh);
     assert.deepStrictEqual([states(), terminals.length], [{ f1: 'stopped', a1: 'waiting' }, 0], 'nor is it run again by itself, however often the project is opened');
   }
-  openQueueAgain();
-  press('f1', 'countAsDone');
+  choose('f1', 'countAsDone');
   await until(() => states().a1 === 'running', 'the row that waited for it started');
   assert.deepStrictEqual([states().f1, errors], ['done', []]);
 });
 
 test('a queue left paused stays paused on the next opening, its runs cut off marked, and goes on once it is resumed', async () => {
-  stored.set(model.QUEUE_KEY, { paused: true, rows: [row(ALPHA, act('a1', ...REVIEW, { state: 'running' }), act('a2', ...FINISH)), row(BETA, act('b1', ...REVIEW))] });
+  lay(row(ALPHA, act('a1', ...REVIEW, { state: 'running' }), act('a2', ...FINISH)), row(BETA, act('b1', ...REVIEW)));
   const fresh = reopen();
   await new Promise((resolve) => setTimeout(resolve, 60));
   assert.strictEqual(fresh.liveReadStarted(), false, 'with nothing to start the project is not read for it');
-  openQueueAgain();
   await calmAgain(fresh);
   assert.deepStrictEqual([queue().paused, states(), terminals.length], [true, { a1: 'stopped', a2: 'waiting', b1: 'waiting' }, 0]);
   setPaused(false);
@@ -2218,7 +2314,7 @@ test('a queue left paused stays paused on the next opening, its runs cut off mar
 });
 
 test('a run cut off whose mark cannot be kept is told, and its row stays held all the same', async () => {
-  stored.set(model.QUEUE_KEY, { paused: false, rows: [row(ALPHA, act('a1', ...REVIEW, { state: 'running' }), act('a2', ...FINISH))] });
+  stored.set(canvas.CANVAS_QUEUE_KEY, { paused: false, nodes: [row(ALPHA, act('a1', ...REVIEW, { state: 'running' }), act('a2', ...FINISH))].flat() });
   failing = true;
   try {
     const fresh = reopen();
@@ -2240,30 +2336,29 @@ test('rows found held together as the project is opened share one notification, 
     row(gone, act('g1', ...REVIEW)),
     row(BETA, act('b1', ...FINISH, { waitsFor: 'removed' })),
     // A run that stopped before the editor closed told of itself.
-    { ...row(IDEAS[0], act('i1', ...REVIEW_IDEA, { state: 'stopped' })), told: true as const },
+    row(IDEAS[0], act('i1', ...REVIEW_IDEA, { state: 'stopped', told: true })),
     row(IDEAS[1], act('j1', ...REVIEW_IDEA, { waitsFor: 'a2' })),
   ];
-  stored.set(model.QUEUE_KEY, { paused: false, rows });
+  stored.set(canvas.CANVAS_QUEUE_KEY, { paused: false, nodes: rows.flat() });
   await calmAgain(reopen());
   await until(() => notices.length > 0, 'the held rows are told of');
-  const held = [`${ALPHA}: Review requirements · ${CUT_OFF}`, `${gone}: Review requirements · ${MISSION_REMOVED}`, `${BETA}: Finish mission · The action it waits for is no longer in the queue`];
-  assert.deepStrictEqual([notices, errors], [[`3 rows are held in the queue. ${held.join('; ')}.`], []]);
-  assert.deepStrictEqual(queue().rows.map((each) => each.told), [true, true, true, true, undefined]);
+  const held = [`${ALPHA}: Review requirements · ${CUT_OFF}`, `${gone}: Review requirements · ${MISSION_REMOVED}`, `${BETA}: Finish mission · An action it waits for is no longer in the queue`];
+  assert.deepStrictEqual([notices, errors], [[`3 missions or ideas are held in the queue. ${held.join('; ')}.`], []]);
+  assert.deepStrictEqual(queue().nodes.map((each) => each.told), [true, undefined, true, true, true, undefined]);
 
   await calmAgain(reopen());
   await new Promise((resolve) => setTimeout(resolve, 300));
   assert.deepStrictEqual(notices, [], 'the next opening repeats nothing');
 
-  stored.set(model.QUEUE_KEY, { ...queue(), paused: true });
+  stored.set(canvas.CANVAS_QUEUE_KEY, { ...queue(), paused: true });
   const fresh = reopen();
-  openQueueAgain();
   await calmAgain(fresh);
   setPaused(false);
-  await until(() => laneOf(gone)?.boxes[0].line === MISSION_REMOVED, 'the cause is found again as the queue is resumed');
+  await until(() => cause('g1') === MISSION_REMOVED, 'the cause is found again as the queue is resumed');
   await calmAgain(fresh);
   assert.deepStrictEqual([notices, terminals.length], [[], 0], 'nor does resuming a queue opened under a pause');
 
-  press('a1', 'runAgain');
+  choose('a1', 'runAgain');
   await until(() => states().a1 === 'running', 'the user set the row cut off going');
   await calmAgain(reopen());
   await until(() => notices.length > 0, 'its run cut off again is a new hold');

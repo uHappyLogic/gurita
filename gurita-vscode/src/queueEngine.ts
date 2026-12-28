@@ -1,50 +1,52 @@
-// The queue's engine: what starts the queued actions as they fall due and marks what became of them.
-// Each time something may have made an action due, a change made in the queue's window, the end of a
-// run, a re-read the session's live read keeps, or an edit in the Settings window, it takes the
-// actions `dueActions` gives, from the top row to the bottom one, and starts every one whose mission
-// or idea has no run going, however many runs already go. An action is started as its button starts
-// it, through the same functions, by the path of its row and with the values it was queued with, in
-// its kept variant as the recipes hold it at that moment, or, where that one is gone or can no longer
-// be queued, in another one of its recipe that can (`variantToStart` in `queueVariants.ts`), which is
-// noted with the action for its box to name. Where none can, or its recipe is gone, it stays waiting
-// with that cause shown, and is looked at again every `UNFIT_POLL_MS` until one can, since nothing
-// tells of a recipe file edited by hand.
+// The queue's engine: what starts the nodes of the canvas's queue as they fall due and marks what
+// became of them. It reads and keeps that queue alone (`canvasQueue.ts`); the rows of `queue.ts`, which
+// the queue's window still draws, are nothing to it, so no action of theirs is ever started.
+//
+// Each time something may have made a node due, a change the user made to the queue, the end of a run, a
+// re-read the session's live read keeps, or an edit in the Settings window, it takes the nodes
+// `dueNodes` gives, in the order they were added in, and starts every one whose mission or idea has no
+// run going, however many runs already go. A node only laid out, its flow not started by the user, is
+// never among them. An action is started as its button starts it, through the same functions, by the
+// path of its mission or idea and with the values it was queued with, in its kept variant as the recipes
+// hold it at that moment, or, where that one is gone or can no longer be queued, in another one of its
+// recipe that can (`variantToStart` in `queueVariants.ts`), which is noted on its node. Where none can,
+// or its recipe is gone, it stays waiting with that cause shown, and is looked at again every
+// `UNFIT_POLL_MS` until one can, since nothing tells of a recipe file edited by hand.
 //
 // Just before an action would start, its mission or idea is looked at afresh (`queueSubject.ts`).
-// Where that one ended, the mission finished or the idea handed over, the action is passed over with
-// a note and its row goes on; where it was removed without that, or how it ended cannot be read, the
-// action stays waiting, and so holds its row, with the cause shown in its box until it stands again
-// or the user removes the action. One that stands is started on whatever step it has reached. An
-// answer, a chosen alternative, or an idea input then has its question looked up there too: where that
-// one, or the alternative, is gone, the action is passed over as not recorded, with nothing told but
-// in its box, and its row goes on.
+// Where that one ended, the mission finished or the idea handed over, the node is passed over with a
+// note and what waits for it goes on; where it was removed without that, or how it ended cannot be read,
+// the node stays waiting, and so holds what waits for it, with the cause shown until it stands again or
+// the user removes the node. One that stands is started on whatever step it has reached. An answer, a
+// chosen alternative, or an idea input then has its question looked up there too: where that one, or the
+// alternative, is gone, the node is passed over as not recorded, with nothing told but on it, and what
+// waits for it goes on.
 //
 // An action that derives, adds, or completes tasks (`doesTaskWork`) has two more things looked at last
 // of all, once, ahead of everything it runs (`keptBack`). The first is whether a run is going, started
 // here or by hand, whose lines enter tasks (`entersTasks`) into a mission of an overlapping scope that
 // holds nothing yet (`enteredBeside`), which the gate cannot tell before that run commits its task
 // list. The second is its mission's scope gate (`closedScope`). While such a run goes, or another
-// started mission holds the scope, or either could not be checked, the action stays waiting with that
-// cause, the other mission named, and is looked at again as any held action is: that run's end calls
-// for a look, and its commit and a holder's finish commit each set off a re-read. As the due actions
-// are started one after another from the top row down, the upper one of two that would enter tasks side
-// by side starts, and the lower one finds its run going. No other action is looked at so, nor is a run
-// started by hand.
+// started mission holds the scope, or either could not be checked, the node stays waiting with that
+// cause, the other mission named, and is looked at again as any held node is: that run's end calls
+// for a look, and its commit and a holder's finish commit each set off a re-read. As the due nodes
+// are started one after another in the order they were added in, the earlier one of two that would enter
+// tasks side by side starts, and the later one finds its run going. No other action is looked at so, nor
+// is a run started by hand.
 //
-// The row of an idea goes on as the row of the mission its promotion makes, whoever started that one:
+// The nodes of an idea go on as those of the mission its promotion makes, whoever started that one:
 // at each re-read kept, once no run goes on the idea and its handover mark names a mission the read
-// lists (`followPromotions`), also under a pause. An action on that mission whose turn comes while
-// the row is still the idea's has the mark read afresh, and is held with the cause where no mission
-// was made (`followPromotion`). A promotion started here opens no window (`queuedPromotion` in
-// `pane.ts`).
+// lists (`followPromotions`), also under a pause. A node for that mission whose turn comes while it is
+// still the idea's has the mark read afresh, and is held with the cause where no mission was made
+// (`followPromotion`). A promotion started here opens no window (`queuedPromotion` in `pane.ts`).
 //
 // Nothing is started before the re-read a run's end sets off has settled, since the task run and
-// Auto-assign take their tasks from the session's live read. An action is marked running in the
-// stored queue before its run starts, so none is ever started twice, and done or stopped from its
-// run's end as `runs.ts` tells it, by the one `SubjectRun` both are told with. One whose run could
-// not be started is marked stopped, with the reason its button would tell kept as its note. The terminal of a run
+// Auto-assign take their tasks from the session's live read. A node is marked running in the stored
+// queue before its run starts, so none is ever started twice, and done or stopped from its run's end as
+// `runs.ts` tells it, by the one `SubjectRun` both are told with. One whose run could not be started is
+// marked stopped, with the reason its button would tell kept as its note. The terminal of a run
 // started here, and of every run following it, is not shown by itself (`quiet`). A pause holds back
-// starts alone: `dueActions` gives none, and the ends of the runs going are marked all the same.
+// starts alone: `dueNodes` gives none, and the ends of the runs going are marked all the same.
 //
 // Of the ends of the runs started here `runs.ts` notifies those that stopped alone (`quiet`). One
 // notification tells that the whole queue is done, as the write is kept that leaves nothing in it
@@ -52,51 +54,56 @@
 // was left behind that one. What the user counts as done, removes, or clears shows none.
 //
 // Where a review round finishes and its mission's question document, read as the run ends, holds no
-// open question, the rounds waiting directly behind it in the row are marked skipped in the same
-// write that marks it done (`passOverRounds`), also under a pause, so nothing of the row can start in
-// between. A round is passed over at no other moment, so one behind another action always runs.
+// open question, the rounds joined directly behind it are marked skipped in the same write that marks
+// it done (`passOverRounds`), also under a pause, so none of them can start in between. A round is
+// passed over at no other moment, so one behind another action always runs.
 //
-// A row that becomes held with no run stopping at that moment is told of in one notification naming the
-// row and what holds it, its button opening the queue's window (`tellHolds`): one whose run was cut off,
-// whose mission or idea is gone or not made yet, whose question document cannot be read, whose run could not be
-// started, or whose wait names an action the user removed. It is looked for at the end of every look at
-// the due actions, so that what each row's action is held for is known, and the rows the first look
-// since the project was opened finds held share one notification. That a row was told of is kept with it
-// (`told`), as is, in the write that marks the stop, that a run told of its own. An action that waits
-// for another mission's work or for a variant, and starts by itself (`awaited`), is told of nowhere but in its box.
+// A mission or an idea that becomes held with no run stopping at that moment is told of in one
+// notification naming it and what holds it, its button opening the queue's window (`tellHolds`): by a
+// node whose run was cut off, whose mission or idea is gone or not made yet, whose question document
+// cannot be read, whose run could not be started, or that waits for a node the user removed. It is looked
+// for at the end of every look at the due nodes, so that what each is held for is known, and those the
+// first look since the project was opened finds held share one notification. That a hold was told of is
+// kept on its node (`told`), as is, in the write that marks the stop, that a run told of its own. A node
+// that waits for another mission's work or for a variant, and starts by itself (`awaited`), is told of
+// in no notification.
 //
-// A run ends with the editor, so as the project is opened the engine first marks every action still
+// A run ends with the editor, so as the project is opened the engine first marks every node still
 // noted as running stopped, whatever its run had done, and then starts what is due as after any other
 // change (`goOnWithQueue`): once the first live read has settled, which it starts itself where
 // something is due, and nothing where the queue was left paused.
 //
-// A run started by hand on the mission or idea of a row is taken into that row as a running action,
+// A run started by hand on a mission or an idea of the queue is given a running node of its own there,
 // ahead of the waiting ones (`takeHandRun`), and marked at its end as a queued one is, so it keeps
-// back and holds what a queued run would. It is taken in at its start, or, where nothing waited in
-// the row by then, as soon as something does. While a stopped action holds the row it is not, and one
-// that ends meanwhile leaves no trace there.
+// back and holds what a queued run would. It gets it at its start, or, where nothing waited there by
+// then, as soon as something does. Where a stopped node holds all that waits there it gets none, and one
+// that ends meanwhile leaves no trace.
 //
 // An action clicked on a page or an idea's side-bar row while a run of its mission or idea goes comes
-// here too (`onClickBehindRun` in `pane.ts`) and is put into that one's row directly behind the run,
-// ahead of what waits there (`addBehindRun`), several clicked during one run in the order of their
-// clicks, also where the first one's text was typed last. Which ones those are is kept in memory
-// until the next run on it starts, since a run going ends with the editor.
+// here too (`onClickBehindRun` in `pane.ts`) and gets a released node directly behind the run, ahead of
+// what waits there (`addBehindRun`), several clicked during one run in the order of their clicks, also
+// where the first one's text was typed last. Which ones those are is kept in memory until the next run
+// on it starts, since a run going ends with the editor.
 
 import * as vscode from 'vscode';
 import { AUTO_ASSIGN_ACTION } from './autoAssign';
+import { NewNode } from './canvasChanges';
+import { dueNodes, isCanvasQueueDone, subjectKey } from './canvasDue';
+import { changeCanvas, keepCanvas, onCanvasChanged, showHeld } from './canvasKeeping';
+import { CanvasNode, CanvasQueue, NodeSubject, inNodeState, storedCanvasQueue, withNodesTold } from './canvasQueue';
+import { addBehindRun, goOnAsMission, passOverRounds, stopCutOff, takeHandRun } from './canvasUpkeep';
+import { canvasHeldMessage, canvasHoldsToTell } from './canvasWork';
 import { startOnIdea } from './ideaWindow';
 import { readOverlapping } from './live';
 import { ClickBehindRun, missionAutoAssign, onClickBehindRun, onSessionRead, onStartingSelection, queuedPromotion, readRecipeList, runListed, sessionRead, sessionRoot, untilReadSettled } from './pane';
-import { ActionState, Queue, QueuePlace, QueueRow, asRunning, inState, keepQueue, newQueueId, notStarted, passedOver, storedQueue, withTold } from './queue';
+import { newQueueId } from './queue';
 import { PATH_PLACEHOLDERS, actionKind, actionSubject, doesTaskWork, entersTasks, recipeAction } from './queueActions';
 import { actionName } from './queueBoxes';
-import { NewAction, addBehindRun, goOnAsMission, passOverRounds, stopCutOff, takeHandRun } from './queueChanges';
-import { dueActions, isQueueDone } from './queueDue';
 import { chosenAlternative } from './queueAdding';
 import { CONVERGED, leavesNoQuestion, readOpenQuestion, readPromotion, readSubject } from './queueSubject';
 import { variantToStart } from './queueVariants';
-import { changeQueue, onQueueChanged, openQueue, postQueue, queueKept, showHeld } from './queueWindow';
-import { Hold, heldMessage, holdsToTell } from './queuedWork';
+import { openQueue } from './queueWindow';
+import { Hold } from './queuedWork';
 import { BUTTON_RECIPES, ONE_BLOCK_VARIANT, variantEntry } from './recipes';
 import { RunSubject, SubjectRun, SubjectRunEnd, SubjectRunListener, runningIdeas, runningMissions } from './runs';
 import { readGate } from './stops';
@@ -107,10 +114,10 @@ export const UNFIT_POLL_MS = 2000;
 /** The notification that the whole queue is done. */
 export const QUEUE_DONE_MESSAGE = 'The whole queue is done.';
 
-/** The action that names the one button of that notification and of a held row's, opening the queue's window. */
+/** The action that names the one button of that notification and of one telling of a hold, opening the queue's window. */
 export const OPEN_QUEUE_ACTION = 'Open queue';
 
-/** What the box of an action tells whose run did not start with nothing told of why. */
+/** What is noted on a node whose run did not start with nothing told of why. */
 export const NOT_STARTED = 'Its run could not be started';
 
 /** Why a due action is not started for want of a recipe or a variant it can be queued in, which is looked at again by a timer. */
@@ -132,44 +139,44 @@ interface Start {
   readonly taskWork?: true;
 }
 
-/** The timer looking again at the actions held as `unfit`, standing while there is one. */
+/** The timer looking again at the nodes held as `unfit`, standing while there is one. */
 let unfitTimer: ReturnType<typeof setTimeout> | undefined;
 
-/** The id of the action each run belongs to, one the queue started or one started by hand and taken into its row. */
+/** The id of the node each run belongs to, one the queue started or one started by hand and given a node. */
 const queuedRuns = new WeakMap<SubjectRun, string>();
 
-/** The runs started by hand that are going, taken into a row or not. */
+/** The runs started by hand that are going, given a node or not. */
 const handRuns = new Set<SubjectRun>();
 
 /** The runs going, started here or by hand, whose lines enter tasks into their mission's list. */
 const enteringRuns = new Set<SubjectRun>();
 
-/** The actions clicked while the run now going on a mission or an idea goes, each its id and its click's place among all clicks, by `subjectKey`. */
+/** The nodes of the actions clicked while the run now going on a mission or an idea goes, each its id and its click's place among all clicks, by `subjectKey`. */
 const clickedBehind = new Map<string, { id: string; order: number }[]>();
 
-/** The id of the action being marked running, whose start a run started by hand can still get ahead of. */
+/** The id of the node being marked running, whose start a run started by hand can still get ahead of. */
 let claiming: string | undefined;
 
-/** The id of the action being started, from just before its start until its run is told as started. */
+/** The id of the node being started, from just before its start until its run is told as started. */
 let starting: string | undefined;
 
-/** Whether the due actions are being started, and whether something may have made another one due since. */
+/** Whether the due nodes are being started, and whether something may have made another one due since. */
 let advancing = false;
 let again = false;
 
-/** Whether the held rows were looked for since the project was opened. */
+/** Whether what is held was looked for since the project was opened. */
 let toldOnce = false;
 
-/** Has the due actions started from now on, and gives back what `runs.ts` is to tell each run's start and end. */
+/** Has the due nodes started from now on, and gives back what `runs.ts` is to tell each run's start and end. */
 export function registerQueueEngine(context: vscode.ExtensionContext): SubjectRunListener {
   const look = (): void => {
-    // Kept before the calls after it read the queue, so a run going on a mission finds its row.
+    // Kept before the calls after it read the queue, so a run going on a mission finds its nodes.
     void followPromotions(context);
     void takeHandRuns(context);
     void advance(context);
   };
   context.subscriptions.push(
-    onQueueChanged(look),
+    onCanvasChanged(look),
     onSessionRead(look),
     onStartingSelection(look),
     onClickBehindRun((click) => void queueBehindRun(context, click)),
@@ -178,7 +185,7 @@ export function registerQueueEngine(context: vscode.ExtensionContext): SubjectRu
   return {
     quiet: () => starting !== undefined,
     started: (run) => {
-      clickedBehind.delete(subjectKey(run.subject));
+      clickedBehind.delete(subjectKey(runsOn(run.subject)));
       if (entersTasks(run.action.lines ?? [])) {
         enteringRuns.add(run);
       }
@@ -195,53 +202,55 @@ export function registerQueueEngine(context: vscode.ExtensionContext): SubjectRu
 }
 
 /**
- * Has the queue go on as the project is opened: every action whose run the last close, reload, or
+ * Has the queue go on as the project is opened: every node whose run the last close, reload, or
  * restart of the editor cut off is marked stopped, and then the due ones are started. It is called
  * once, by the activation itself, after everything a run tells its start to is registered: the mark is
  * made before this returns, so no run of this session can be taken for one cut off.
  */
 export async function goOnWithQueue(context: vscode.ExtensionContext): Promise<void> {
-  const stopped = stopCutOff(storedQueue(context.workspaceState));
+  const stopped = stopCutOff(storedCanvasQueue(context.workspaceState));
   if (stopped !== undefined) {
-    await keep(context, stopped);
+    await keepCanvas(context, stopped);
   }
   await advance(context);
 }
 
-/** What a row standing for the mission or the idea `subject` holds of it: its kind and its path. */
-function rowOf(subject: RunSubject): Pick<QueueRow, 'kind' | 'path'> {
+/** The mission or the idea `subject` of a run by its kind and its path. */
+function runsOn(subject: RunSubject): Pick<NodeSubject, 'kind' | 'path'> {
   return typeof subject === 'string' ? { kind: 'mission', path: subject } : { kind: 'idea', path: subject.idea };
 }
 
-/** The mission or the idea `subject` as one key, told apart by its kind. */
-function subjectKey(subject: RunSubject): string {
-  const { kind, path } = rowOf(subject);
-  return `${kind} ${path}`;
-}
-
-/** The title of the mission or the idea at `path` as the session's live read holds it, else its path. */
-function titleOf({ kind, path }: Pick<QueueRow, 'kind' | 'path'>): string {
+/** The title of the mission or the idea at `path` as the session's live read holds it, or undefined where it holds none. */
+function readTitle({ kind, path }: Pick<NodeSubject, 'kind' | 'path'>): string | undefined {
   const read = sessionRead();
   if (read.state !== 'read') {
-    return path;
+    return undefined;
   }
   const ideas = read.ideas.state === 'read' ? read.ideas.ideas : [];
-  return (kind === 'mission' ? read.missions.find(({ mission }) => mission.path === path)?.mission.title : ideas.find((idea) => idea.path === path)?.title) ?? path;
+  return kind === 'mission' ? read.missions.find(({ mission }) => mission.path === path)?.mission.title : ideas.find((idea) => idea.path === path)?.title;
+}
+
+/** The mission or the idea a run goes on as a new node of `queue` names it: under the title read, else under the one its nodes there carry, else under its path. */
+function newSubject({ nodes }: CanvasQueue, subject: RunSubject): NodeSubject {
+  const at = runsOn(subject);
+  const noted = nodes.find((node) => subjectKey(node.subject) === subjectKey(at))?.subject.title;
+  return { ...at, title: readTitle(at) ?? noted ?? at.path };
 }
 
 /** Puts the action clicked as `click` directly behind the run going on its mission or idea, in the order of the clicks made during that run. */
 async function queueBehindRun(context: vscode.ExtensionContext, { subject, run, values, order }: ClickBehindRun): Promise<void> {
-  const key = subjectKey(subject);
+  const at = runsOn(subject);
+  const key = subjectKey(at);
   const clicked = clickedBehind.get(key) ?? [];
-  const at = rowOf(subject);
-  const added: NewAction = { id: newQueueId(), run, values, ...chosenAlternative(at, values) };
-  clickedBehind.set(key, [...clicked, { id: added.id, order }]);
+  const id = newQueueId();
+  clickedBehind.set(key, [...clicked, { id, order }]);
   const ahead = clicked.filter((each) => each.order < order).map((each) => each.id);
-  await changeQueue(context, 'The action was not queued', (queue) => addBehindRun(queue, { id: newQueueId(), ...at, title: titleOf(at) }, added, ahead));
+  const added = { id, run, values, ...chosenAlternative(at, values) };
+  await changeCanvas(context, 'The action was not queued', (queue) => ({ queue: addBehindRun(queue, { ...added, subject: newSubject(queue, subject) }, ahead) }));
 }
 
 /**
- * Marks the action `run` belongs to, where it has one, as `end` says, the review rounds directly behind
+ * Marks the node `run` belongs to, where it has one, as `end` says, the review rounds joined directly behind
  * a round that converged passed over with it, and starts what that end, or the mission or idea now
  * free, made due.
  */
@@ -250,9 +259,9 @@ async function runEnded(context: vscode.ExtensionContext, run: SubjectRun, { don
   enteringRuns.delete(run);
   const id = queuedRuns.get(run);
   if (id !== undefined) {
-    const marked = inState(storedQueue(context.workspaceState), id, done ? 'done' : 'stopped', stoppedOn);
-    // The run tells of its own stop, or is not to be told of, so the row it holds is not told of again.
-    const ended = done ? marked : withTold(marked, (row) => row.actions.some((each) => each.id === id), true);
+    const marked = inNodeState(storedCanvasQueue(context.workspaceState), id, done ? 'done' : 'stopped', { end: stoppedOn });
+    // The run tells of its own stop, or is not to be told of, so the hold it begins is not told of again.
+    const ended = done ? marked : withNodesTold(marked, (node) => node.id === id, true);
     const passed = done ? passOverRounds(ended, id, CONVERGED) : ended;
     await keepMarked(context, passed !== ended && converged(run) ? passed : ended);
   }
@@ -265,77 +274,80 @@ function converged({ subject }: SubjectRun): boolean {
   return root !== undefined && typeof subject === 'string' && leavesNoQuestion(root, subject);
 }
 
-/** Takes every run started by hand that is going into the row of its mission or idea, where it is in none yet and that row has something for it to keep back. */
+/** Gives every run started by hand that is going a node of its mission or idea, where it has none yet and something waits there for it to keep back. */
 async function takeHandRuns(context: vscode.ExtensionContext): Promise<void> {
   for (const run of [...handRuns]) {
-    const queue = storedQueue(context.workspaceState);
-    const { kind, path } = rowOf(run.subject);
-    // An action being marked running reads as started, though this run may yet go ahead of it.
-    const claimed = queue.rows.some((row) => row.kind === kind && row.path === path && row.actions.some((each) => each.id === claiming));
+    const queue = storedCanvasQueue(context.workspaceState);
+    const key = subjectKey(runsOn(run.subject));
+    // A node being marked running reads as started, though this run may yet go ahead of it.
+    const claimed = queue.nodes.some((node) => node.id === claiming && subjectKey(node.subject) === key);
     if (!handRuns.has(run) || queuedRuns.has(run) || claimed) {
       continue;
     }
-    const added = handAction(run, kind);
-    const taken = takeHandRun(queue, kind, path, added);
+    const added = handNode(queue, run);
+    const taken = takeHandRun(queue, added);
     if (taken === undefined) {
       continue;
     }
     queuedRuns.set(run, added.id);
-    if (!(await keep(context, taken))) {
+    if (!(await keepCanvas(context, taken))) {
       queuedRuns.delete(run);
     }
   }
 }
 
-/** The action `run`, started by hand on a `kind`, stands as in its row. */
-function handAction({ subject, action: { name, variant, values } }: SubjectRun, kind: QueueRow['kind']): NewAction {
-  const { [PATH_PLACEHOLDERS[kind]]: _, ...others } = values;
+/** The node `run`, started by hand, gets in `queue`. */
+function handNode(queue: CanvasQueue, { subject, action: { name, variant, values } }: SubjectRun): NewNode {
+  const at = newSubject(queue, subject);
+  const { [PATH_PLACEHOLDERS[at.kind]]: _, ...others } = values;
   return {
     id: newQueueId(),
+    subject: at,
     // The stored form asks for a variant's name, so a run started with none is given a recipe's only one's.
     run: variant === undefined && name === AUTO_ASSIGN_ACTION ? { kind: 'autoAssign' } : { kind: 'recipe', recipe: name, variant: variant ?? ONE_BLOCK_VARIANT },
     values: others,
-    ...chosenAlternative(rowOf(subject), others),
+    ...chosenAlternative(at, others),
   };
 }
 
-/** Has the row of each idea handed over as a mission the session's live read lists go on as that mission's, unless a run of the idea still goes. */
+/** Has the nodes of each idea handed over as a mission the session's live read lists go on as that mission's, unless a run of the idea still goes. */
 async function followPromotions(context: vscode.ExtensionContext): Promise<void> {
   const read = sessionRead();
   if (read.state !== 'read' || read.ideas.state !== 'read') {
     return;
   }
   const { ideas } = read.ideas;
-  const queue = storedQueue(context.workspaceState);
-  const followed = queue.rows.reduce((now, { kind, path }) => {
-    const made = kind === 'idea' && !runningIdeas().includes(path) ? ideas.find((idea) => idea.path === path)?.document.handover?.mission : undefined;
+  const queue = storedCanvasQueue(context.workspaceState);
+  const queued = new Set(queue.nodes.filter(({ subject }) => subject.kind === 'idea').map(({ subject }) => subject.path));
+  const followed = [...queued].reduce((now, path) => {
+    const made = runningIdeas().includes(path) ? undefined : ideas.find((idea) => idea.path === path)?.document.handover?.mission;
     const mission = made === undefined ? undefined : read.missions.find((each) => each.mission.path === made)?.mission;
     return (mission === undefined ? undefined : goOnAsMission(now, path, mission)) ?? now;
   }, queue);
   if (followed !== queue) {
-    await keep(context, followed);
+    await keepCanvas(context, followed);
   }
 }
 
 /**
- * Has the row of the idea at `idea`, in the project at `root`, go on as the row of the mission its
- * mark names now, or gives back the cause its action on that mission is held for where none was made.
+ * Has the nodes of the idea at `idea`, in the project at `root`, go on as those of the mission its mark
+ * names now, or gives back the cause its node for that mission is held for where none was made.
  */
 async function followPromotion(context: vscode.ExtensionContext, root: string, idea: string): Promise<string | undefined> {
   const made = await readPromotion(root, context.asAbsolutePath('bundled/missions.py'), idea);
   if (made.state === 'held') {
     return made.cause;
   }
-  const { mission: path, title = titleOf({ kind: 'mission', path }) } = made;
-  const followed = goOnAsMission(storedQueue(context.workspaceState), idea, { path, title });
-  // With no such row left a re-read had it go on meanwhile, and its action is due as it is then.
-  if (followed === undefined || (await keep(context, followed))) {
+  const { mission: path, title = readTitle({ kind: 'mission', path }) ?? path } = made;
+  const followed = goOnAsMission(storedCanvasQueue(context.workspaceState), idea, { path, title });
+  // With no such node left a re-read had them go on meanwhile, and this one is due as it is then.
+  if (followed === undefined || (await keepCanvas(context, followed))) {
     again = true;
   }
   return undefined;
 }
 
-/** Starts every due action, looking again for as long as something may have made another one due meanwhile, and then tells of the rows found held. */
+/** Starts every due node, looking again for as long as something may have made another one due meanwhile, and then tells of what was found held. */
 async function advance(context: vscode.ExtensionContext): Promise<void> {
   if (advancing) {
     again = true;
@@ -355,13 +367,13 @@ async function advance(context: vscode.ExtensionContext): Promise<void> {
   }
 }
 
-/** Looks once at every due action, starting each that can start and having the others shown as held. */
+/** Looks once at every due node, starting each that can start and having the others shown as held. */
 async function startAllDue(context: vscode.ExtensionContext): Promise<void> {
   clearTimeout(unfitTimer);
-  const queue = storedQueue(context.workspaceState);
-  if (dueActions(queue).length === 0) {
+  const queue = storedCanvasQueue(context.workspaceState);
+  if (dueNodes(queue).length === 0) {
     if (!queue.paused) {
-      showHeld(context, new Map());
+      showHeld(new Map());
     }
     return;
   }
@@ -371,13 +383,13 @@ async function startAllDue(context: vscode.ExtensionContext): Promise<void> {
     return;
   }
   const held = new Map<string, Hold>();
-  for (const { action } of dueActions(storedQueue(context.workspaceState))) {
-    const hold = await startDue(context, root, action.id);
+  for (const { id } of dueNodes(storedCanvasQueue(context.workspaceState))) {
+    const hold = await startDue(context, root, id);
     if (hold !== undefined) {
-      held.set(action.id, hold);
+      held.set(id, hold);
     }
   }
-  showHeld(context, held);
+  showHeld(held);
   if ([...held.values()].some((hold) => 'unfit' in hold)) {
     unfitTimer = setTimeout(() => void advance(context), UNFIT_POLL_MS);
     unfitTimer.unref?.();
@@ -385,20 +397,20 @@ async function startAllDue(context: vscode.ExtensionContext): Promise<void> {
 }
 
 /**
- * Tells of each held row nothing was told of yet, once that is kept with the queue, so that no reload
- * repeats it: in a notification each, or in one for all of them at the first look since the project
- * was opened.
+ * Tells of each mission or idea with a hold nothing was told of yet, once that is kept with the queue,
+ * so that no reload repeats it: in a notification each, or in one for all of them at the first look
+ * since the project was opened.
  */
 async function tellHolds(context: vscode.ExtensionContext): Promise<void> {
   const together = !toldOnce;
   toldOnce = true;
-  const now = storedQueue(context.workspaceState);
-  const { rows, queue } = holdsToTell(now);
-  if (queue === now || !(await keep(context, queue)) || rows.length === 0) {
+  const now = storedCanvasQueue(context.workspaceState);
+  const { held, queue } = canvasHoldsToTell(now);
+  if (queue === now || !(await keepCanvas(context, queue)) || held.length === 0) {
     return;
   }
-  for (const each of together ? [rows] : rows.map((row) => [row])) {
-    notifyQueue(context, heldMessage(each));
+  for (const each of together ? [held] : held.map((one) => [one])) {
+    notifyQueue(context, canvasHeldMessage(each));
   }
 }
 
@@ -411,22 +423,25 @@ function notifyQueue(context: vscode.ExtensionContext, message: string): void {
   });
 }
 
-/** Whether a run goes on the mission or the idea of `row`, or on the idea its mission was made of, whoever started it. */
-function busy({ kind, path, idea }: QueueRow): boolean {
-  return (kind === 'mission' ? runningMissions() : runningIdeas()).includes(path) || (idea !== undefined && runningIdeas().includes(idea));
+/** Whether a run goes on the mission or the idea `subject` of a node of `queue`, or on the idea that mission was made of, whoever started it. */
+function busy({ nodes }: CanvasQueue, subject: NodeSubject): boolean {
+  const { kind, path } = subject;
+  // A node the mission got by itself names no idea, but others of that mission may.
+  const ideas = nodes.filter((node) => subjectKey(node.subject) === subjectKey(subject)).map((node) => node.subject.idea);
+  return (kind === 'mission' ? runningMissions() : runningIdeas()).includes(path) || runningIdeas().some((idea) => ideas.includes(idea));
 }
 
-/** The place of the action of the id `id` in `queue`, where it is due and nothing goes on its mission or idea. */
-function freePlace(queue: Queue, id: string): QueuePlace | undefined {
-  const place = dueActions(queue).find(({ action }) => action.id === id);
-  return place === undefined || busy(place.row) ? undefined : place;
+/** The node of the id `id` in `queue`, where it is due and nothing goes on its mission or idea. */
+function startable(queue: CanvasQueue, id: string): CanvasNode | undefined {
+  const node = dueNodes(queue).find((each) => each.id === id);
+  return node === undefined || busy(queue, node.subject) ? undefined : node;
 }
 
 const NAMES = new Intl.ListFormat('en', { type: 'conjunction' });
 
 /** The missions at `paths` by their titles, as one list. */
 function missionNames(paths: readonly string[]): string {
-  return NAMES.format(paths.map((path) => titleOf({ kind: 'mission', path })));
+  return NAMES.format(paths.map((path) => readTitle({ kind: 'mission', path }) ?? path));
 }
 
 /**
@@ -473,7 +488,7 @@ async function keptBack(context: vscode.ExtensionContext, root: string, mission:
 }
 
 /**
- * Starts the action of the id `id`, in the project at `root`, where it is still due, nothing goes on
+ * Starts the node of the id `id`, in the project at `root`, where it is still due, nothing goes on
  * its mission or idea, that one still stands, with the question it records on, and a variant of its
  * recipe can be queued. Where its mission or idea ended, or that question is gone, it is passed over
  * instead, and where the mission or idea is gone otherwise, or the mission is not made yet, or the
@@ -481,24 +496,24 @@ async function keptBack(context: vscode.ExtensionContext, root: string, mission:
  * tasks being entered into an overlapping one, the cause it is held for is given back.
  */
 async function startDue(context: vscode.ExtensionContext, root: string, id: string): Promise<Hold | undefined> {
-  const found = freePlace(storedQueue(context.workspaceState), id);
+  const found = startable(storedCanvasQueue(context.workspaceState), id);
   if (found === undefined) {
     return undefined;
   }
-  const at = actionSubject(found.row, found.action.run);
+  const at = actionSubject(found.subject, found.run);
   if (at === undefined) {
-    const cause = actionKind(found.action.run) === 'mission' ? await followPromotion(context, root, found.row.path) : undefined;
+    const cause = actionKind(found.run) === 'mission' ? await followPromotion(context, root, found.subject.path) : undefined;
     return cause === undefined ? undefined : { cause };
   }
   const subject = await readSubject(root, context.asAbsolutePath('bundled/missions.py'), at);
   // The user or a run may have changed the queue while the subject was read.
-  let queue = storedQueue(context.workspaceState);
-  let place = freePlace(queue, id);
-  if (place === undefined) {
+  let queue = storedCanvasQueue(context.workspaceState);
+  let node = startable(queue, id);
+  if (node === undefined) {
     return undefined;
   }
   if (subject.state === 'ended') {
-    if (await keepMarked(context, passedOver(queue, id, subject.note))) {
+    if (await keepMarked(context, inNodeState(queue, id, 'skipped', { note: subject.note }))) {
       again = true;
     }
     return undefined;
@@ -506,9 +521,9 @@ async function startDue(context: vscode.ExtensionContext, root: string, id: stri
   if (subject.state === 'held') {
     return { cause: subject.cause };
   }
-  const question = readOpenQuestion(root, at, place.action);
+  const question = readOpenQuestion(root, at, node);
   if (question.state === 'gone') {
-    if (await keepMarked(context, passedOver(queue, id, question.note, 'notRecorded'))) {
+    if (await keepMarked(context, inNodeState(queue, id, 'notRecorded', { note: question.note }))) {
       again = true;
     }
     return undefined;
@@ -516,30 +531,30 @@ async function startDue(context: vscode.ExtensionContext, root: string, id: stri
   if (question.state === 'held') {
     return { cause: question.cause };
   }
-  let start = startOf(context, root, place);
+  let start = startOf(context, root, node);
   if (start !== undefined && 'run' in start && start.taskWork) {
     const hold = await keptBack(context, root, at.path);
     if (hold !== undefined) {
       return hold;
     }
-    // The queue may have changed during those reads too, and the action starts as it is now.
-    queue = storedQueue(context.workspaceState);
-    place = freePlace(queue, id);
-    if (place === undefined) {
+    // The queue may have changed during those reads too, and the node starts as it is now.
+    queue = storedCanvasQueue(context.workspaceState);
+    node = startable(queue, id);
+    if (node === undefined) {
       return undefined;
     }
-    start = startOf(context, root, place);
+    start = startOf(context, root, node);
   }
   if (start === undefined || 'cause' in start) {
     return start;
   }
   claiming = id;
-  const marked = await keep(context, asRunning(storedQueue(context.workspaceState), id, start.ranIn));
+  const marked = await keepCanvas(context, inNodeState(storedCanvasQueue(context.workspaceState), id, 'running', { ranIn: start.ranIn }));
   claiming = undefined;
-  if (!marked || busy(place.row)) {
+  if (!marked || busy(storedCanvasQueue(context.workspaceState), node.subject)) {
     if (marked) {
       // A run started by hand while the mark was written goes first.
-      await mark(context, id, 'waiting');
+      await keepCanvas(context, inNodeState(storedCanvasQueue(context.workspaceState), id, 'waiting'));
     }
     await takeHandRuns(context);
     return undefined;
@@ -554,20 +569,19 @@ async function startDue(context: vscode.ExtensionContext, root: string, id: stri
   const refused = starting !== undefined;
   starting = undefined;
   if (refused) {
-    // Told with its row, as any hold no run told of.
-    await keep(context, notStarted(storedQueue(context.workspaceState), id, refusal ?? NOT_STARTED));
+    // Told as any hold no run told of.
+    await keepCanvas(context, inNodeState(storedCanvasQueue(context.workspaceState), id, 'stopped', { note: refusal ?? NOT_STARTED }));
   }
   return undefined;
 }
 
 /**
- * What starts the action at `place` as its button does, or why it cannot be started now: the recipes
+ * What starts the action of a node as its button does, or why it cannot be started now: the recipes
  * cannot be read or no longer hold its recipe, or no variant of that one can be queued. Undefined for
  * an action on a mission not made yet.
  */
-function startOf(context: vscode.ExtensionContext, root: string, { row, action }: QueuePlace): Start | Hold | undefined {
-  const { run, values } = action;
-  const at = actionSubject(row, run);
+function startOf(context: vscode.ExtensionContext, root: string, { subject, run, values }: CanvasNode): Start | Hold | undefined {
+  const at = actionSubject(subject, run);
   if (at === undefined) {
     return undefined;
   }
@@ -609,33 +623,15 @@ function startOf(context: vscode.ExtensionContext, root: string, { row, action }
   return { run: () => runListed(context, root, path, entry, variant.name, values), ...ranIn, ...(doesTaskWork(recipe, variant) ? { taskWork: true } : {}) };
 }
 
-/** Marks the action of the id `id` in the queue as it is stored now, and tells whether it could be kept. */
-function mark(context: vscode.ExtensionContext, id: string, state: ActionState): Promise<boolean> {
-  return keep(context, inState(storedQueue(context.workspaceState), id, state));
-}
-
 /**
- * Keeps `queue`, in which an action was just marked ended or passed over, as `keep` does, and tells
+ * Keeps `queue`, in which a node was just marked ended or passed over, as `keepCanvas` does, and tells
  * that the whole queue is done where that mark was the last one wanting. It is asked of `queue` and
  * not of what is stored once the write is kept, so of two runs ending at once the later alone tells it.
  */
-async function keepMarked(context: vscode.ExtensionContext, queue: Queue): Promise<boolean> {
-  const kept = await keep(context, queue);
-  if (kept && isQueueDone(queue)) {
+async function keepMarked(context: vscode.ExtensionContext, queue: CanvasQueue): Promise<boolean> {
+  const kept = await keepCanvas(context, queue);
+  if (kept && isCanvasQueueDone(queue)) {
     notifyQueue(context, QUEUE_DONE_MESSAGE);
   }
   return kept;
-}
-
-/** Keeps `queue`, draws it afresh wherever it shows from what is then kept, and tells whether it could be kept, a failure told to the user. */
-async function keep(context: vscode.ExtensionContext, queue: Queue): Promise<boolean> {
-  try {
-    await keepQueue(context.workspaceState, queue);
-  } catch (error) {
-    void vscode.window.showErrorMessage(`The queue could not be kept: ${error instanceof Error ? error.message : String(error)}`);
-    postQueue(context);
-    return false;
-  }
-  queueKept(context);
-  return true;
 }

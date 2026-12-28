@@ -307,7 +307,8 @@ const selections = require('../selections') as typeof import('../selections');
 const settingsWindow = require('../settingsWindow') as typeof import('../settingsWindow');
 const pluginNotice = require('../pluginNotice') as typeof import('../pluginNotice');
 const bootstrapOffer = require('../bootstrapOffer') as typeof import('../bootstrapOffer');
-const queueWindow = require('../queueWindow') as typeof import('../queueWindow');
+const canvasKeeping = require('../canvasKeeping') as typeof import('../canvasKeeping');
+const { CANVAS_QUEUE_KEY, storedCanvasQueue } = require('../canvasQueue') as typeof import('../canvasQueue');
 Module._load = load;
 
 /** The project's `workspaceState`, by key. */
@@ -1752,19 +1753,15 @@ test("an idea's row spins while its run goes and shows the bell while its stoppe
   closeTerminal(finished);
 });
 
-test("a mission's and an idea's row shows the bell, counted in the badge with the cause in its hover text, for as long as its queue row is held, also once the stopped run's terminal is closed", async () => {
+test("a mission's and an idea's row shows the bell, counted in the badge with the cause in its hover text, for as long as the queue holds it, also once the stopped run's terminal is closed", async () => {
   const OPEN = 'ideas/b-open/';
-  const KEY = 'gurita.queue';
-  const review = { kind: 'recipe', recipe: 'Review requirements', variant: 'starting state, review, alternatives, picks' };
-  const waiting = { id: 'a1', state: 'waiting', run: review, values: {} };
-  const lay = (...rows: object[]) => {
-    stored.set(KEY, { paused: true, rows });
-    queueWindow.queueKept(context);
-  };
+  const review = { kind: 'recipe' as const, recipe: 'Review requirements', variant: 'starting state, review, alternatives, picks' };
+  const waiting = { id: 'a1', state: 'waiting' as const, run: review, values: {}, waitsFor: [], place: { x: 0, y: 0 }, released: true, subject: { kind: 'mission' as const, path: BETA, title: 'Beta mission' } };
+  const lay = (...nodes: import('../canvasQueue').CanvasNode[]) => canvasKeeping.keepCanvas(context, { paused: true, nodes });
   const bell = (row: StubTreeItem) => row.iconPath?.id === missionTree.WAITING_ICON;
   assert.ok(closeTerminal !== undefined);
   assert.strictEqual(view.badge, undefined);
-  lay({ id: 'beta', kind: 'mission', path: BETA, title: 'Beta mission', actions: [waiting] });
+  await lay(waiting);
   assert.deepStrictEqual([bell(item('Beta mission')), view.badge], [false, undefined], 'an action that waits in turn holds nothing');
 
   runs.startChain(context, root, BETA, 'By hand', ['echo review'], { path: BETA });
@@ -1780,17 +1777,16 @@ test("a mission's and an idea's row shows the bell, counted in the badge with th
   assert.deepStrictEqual([bell(item('Beta mission')), view.badge], [true, { value: 1, tooltip: '1 mission waits on you' }], 'and stands while a run by hand leaves the row held');
   closeTerminal(terminals[terminals.length - 1]);
 
-  const beta = (stored.get(KEY) as { rows: object[] }).rows[0];
-  lay(beta, { id: 'open', kind: 'idea', path: OPEN, title: 'Open idea', actions: [{ ...waiting, id: 'i1' }] });
+  await lay(...storedCanvasQueue(context.workspaceState).nodes, { ...waiting, id: 'i1', subject: { kind: 'idea', path: OPEN, title: 'Open idea' } });
   assert.strictEqual(bell(ideaItem('Open idea')), false);
-  queueWindow.showHeld(context, new Map([['i1', { cause: 'Its idea was not promoted to a mission yet' }]]));
+  canvasKeeping.showHeld(new Map([['i1', { cause: 'Its idea was not promoted to a mission yet' }]]));
   assert.ok(ideaItem('Open idea').tooltip?.includes('Held in the queue: Review requirements · Its idea was not promoted to a mission yet'));
   assert.deepStrictEqual([bell(ideaItem('Open idea')), view.badge], [true, { value: 2, tooltip: '1 mission and 1 idea wait on you' }]);
-  queueWindow.showHeld(context, new Map([['i1', { cause: 'Its scope is held by Alpha', awaited: true }]]));
+  canvasKeeping.showHeld(new Map([['i1', { cause: 'Its scope is held by Alpha', awaited: true }]]));
   assert.deepStrictEqual([bell(ideaItem('Open idea')), view.badge], [false, { value: 1, tooltip: '1 mission waits on you' }], 'one that only waits for another mission is no wait on the user');
-  queueWindow.showHeld(context, new Map());
+  canvasKeeping.showHeld(new Map());
 
-  lay();
+  await lay();
   assert.deepStrictEqual([bell(item('Beta mission')), view.badge], [false, undefined], 'the bell goes with the hold');
   assert.ok(!item('Beta mission').tooltip?.includes('Held in the queue'));
 });
@@ -1979,37 +1975,40 @@ test("an idea's row promotes the idea at once, asking nothing, on the variant ch
   await new Promise((resolve) => setTimeout(resolve, 20));
   assert.ok(redraws > drawn, "a change of the queue redraws the tree, the queue's window never opened");
   assert.strictEqual(ideaItem('Fresh idea').description, `${unqueued.description} · 1 queued`);
-  const { QUEUE_KEY, readQueue } = require('../queue') as typeof import('../queue');
   assert.deepStrictEqual(
-    readQueue(stored.get(QUEUE_KEY)).rows.map(({ kind, path: at, title, actions }) => [kind, at, title, actions.map(({ state, run: queued }) => [state, queued])]),
-    [['idea', FRESH, 'Fresh idea', [
-      ['running', { kind: 'recipe', recipe: 'promote-mission-idea-to-delivery', variant: 'quick' }],
-      ['waiting', { kind: 'recipe', recipe: 'promote-mission-idea-to-delivery', variant: 'sonnet medium' }],
-    ]]],
+    storedCanvasQueue(context.workspaceState).nodes.map(({ state, run: queued, subject, released }) => [state, queued, subject, released]),
+    // The run by hand is given its node once the click waits behind it.
+    ([['waiting', 'sonnet medium'], ['running', 'quick']] as const).map(([state, variant]) => [state, { kind: 'recipe', recipe: 'promote-mission-idea-to-delivery', variant }, { kind: 'idea', path: FRESH, title: 'Fresh idea' }, true]),
   );
   assert.deepStrictEqual([terminals.length, notices.length], [before + 1, 0]);
-  stored.delete(QUEUE_KEY);
+  stored.delete(CANVAS_QUEUE_KEY);
   closeTerminal?.(run);
 });
 
 test("a mission's and an idea's row closes on the count of its waiting actions, listed in its hover text, and a row with none waiting is drawn as with no queue", () => {
-  const { QUEUE_KEY } = require('../queue') as typeof import('../queue');
   const drawn = () => [...items(), ...ideaItems()].map(({ label, description, tooltip }) => ({ label, description, tooltip }));
-  const action = (id: string, state: string, recipe: string, values = {}) => ({ id, state, run: { kind: 'recipe', recipe, variant: 'default' }, values });
-  stored.delete(QUEUE_KEY);
+  const nodes = (subject: object, ...actions: [string, string, string, object?][]) =>
+    actions.map(([id, state, recipe, values = {}], at) => ({
+      id,
+      state,
+      run: { kind: 'recipe', recipe, variant: 'default' },
+      values,
+      subject,
+      waitsFor: at === 0 ? [] : [actions[at - 1][0]],
+      place: { x: 0, y: 0 },
+      // One only laid out waits as any other.
+      released: id !== 'a3',
+    }));
+  stored.delete(CANVAS_QUEUE_KEY);
   const before = drawn();
-  stored.set(QUEUE_KEY, {
+  // The queue of rows kept before the canvas shows nowhere.
+  stored.set('gurita.queue', { paused: true, rows: [{ id: 'b', kind: 'mission', path: BETA, title: 'Beta mission', actions: [{ id: 'o1', state: 'waiting', run: { kind: 'autoAssign' }, values: {} }] }] });
+  stored.set(CANVAS_QUEUE_KEY, {
     paused: true,
-    rows: [
-      {
-        id: 'a',
-        kind: 'mission',
-        path: ALPHA,
-        title: 'Alpha mission',
-        actions: [action('a1', 'done', 'Review requirements'), action('a2', 'waiting', 'answer-open-question', { 'Short Title': 'Scope', 'answer text': 'All' }), action('a3', 'waiting', 'Finish mission')],
-      },
-      { id: 'b', kind: 'mission', path: BETA, title: 'Beta mission', actions: [action('b1', 'done', 'Finish mission')] },
-      { id: 'i', kind: 'idea', path: 'ideas/b-open/', title: 'Open idea', actions: [action('i1', 'waiting', 'review-mission-idea')] },
+    nodes: [
+      ...nodes({ kind: 'mission', path: ALPHA, title: 'Alpha mission' }, ['a1', 'done', 'Review requirements'], ['a2', 'waiting', 'answer-open-question', { 'Short Title': 'Scope', 'answer text': 'All' }], ['a3', 'waiting', 'Finish mission']),
+      ...nodes({ kind: 'mission', path: BETA, title: 'Beta mission' }, ['b1', 'done', 'Finish mission']),
+      ...nodes({ kind: 'idea', path: 'ideas/b-open/', title: 'Open idea' }, ['i1', 'waiting', 'review-mission-idea']),
     ],
   });
   const queued: Record<string, [string, string]> = {
@@ -2023,7 +2022,8 @@ test("a mission's and an idea's row closes on the count of its waiting actions, 
       return count === undefined ? each : { ...each, description: `${each.description}${count}`, tooltip: `${each.tooltip}${list}` };
     }),
   );
-  stored.delete(QUEUE_KEY);
+  stored.delete(CANVAS_QUEUE_KEY);
+  stored.delete('gurita.queue');
 });
 
 test("a handed-over idea's row holds no control that starts a run, every other idea's row the promotion inline and in its context menu", async () => {

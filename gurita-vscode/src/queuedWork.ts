@@ -3,8 +3,8 @@
 // closes on, and the one line its page's status area carries, which names the next action, says how
 // many stand behind it, and names all it waits for. Only waiting actions are told, one that runs being
 // told by the row and the page already, so a mission or an idea with none waiting gives nothing here
-// and shows as if there were no queue. All of it is worked out from the stored queue, by the same rule
-// `queueDue.ts` starts actions by, and from the causes for which the engine holds an action whose turn
+// and shows as if there were no queue. All of it is worked out from the stored queue, by the rule of
+// `queueDue.ts`, and from the causes for which the engine holds a node of the canvas whose turn
 // came, which stand here, in memory alone, since the engine finds them again at each look.
 //
 // Whether a row is held, and for what, is told here too (`rowHold`), for the side bar's bell and the
@@ -13,7 +13,8 @@
 // itself (`Hold.awaited`) holds no row so, nor does one waiting for an action of another row that is held:
 // that other row is the one to deal with. Which held rows are still to be told of follows from what
 // each row notes (`holdsToTell`). The same for the canvas's queue stands in `canvasWork.ts`, which takes
-// the causes and the words of an action from here. This module imports nothing from `vscode`.
+// the causes and the words of an action from here and is what the side bar, the pages, and the
+// notifications tell now; the rows show in the queue's window alone. This module imports nothing from `vscode`.
 
 import { Queue, QueueRow, QueuedAction, countsAsDone, placeOf, withTold } from './queue';
 import { actionName, placeName, rowName, stoppedLine, subjectOf } from './queueBoxes';

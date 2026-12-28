@@ -108,10 +108,11 @@ export function actionKind(run: QueuedRun): RowKind {
 }
 
 /**
- * The mission or the idea an action running `run` in `row` runs on: the row's own or, in the row of a
- * mission that began as its idea's, that idea; undefined for one on a mission not made yet.
+ * The mission or the idea an action running `run` runs on, in the row or on the node of the canvas that
+ * stands for the one given: that one itself or, for a mission that began as an idea there, that idea;
+ * undefined for one on a mission not made yet.
  */
-export function actionSubject({ kind, path, idea }: QueueRow, run: QueuedRun): Pick<QueueRow, 'kind' | 'path'> | undefined {
+export function actionSubject({ kind, path, idea }: Pick<QueueRow, 'kind' | 'path' | 'idea'>, run: QueuedRun): Pick<QueueRow, 'kind' | 'path'> | undefined {
   const on = actionKind(run);
   if (on === kind) {
     return { kind, path };

@@ -827,15 +827,15 @@ test("Show thinking is posted disabled with its cause until the running step's t
 });
 
 test('a click while a run of the idea goes asks for its values and is queued directly behind that run, a promotion from its row too, opening no window', async () => {
-  const { storedQueue } = require('../queue') as typeof import('../queue');
+  const { CANVAS_QUEUE_KEY, storedCanvasQueue } = require('../canvasQueue') as typeof import('../canvasQueue');
   const { promoteIdea } = require('../ideaWindow') as typeof import('../ideaWindow');
   const { promotionOffer } = require('../pane') as typeof import('../pane');
   const panel = ofIdea('A guide');
   const terminal = await clicked(panel, { button: 'reviewIdea' });
   const before = terminals.length;
   notices.length = 0;
-  const queued = () => storedQueue(context.workspaceState).rows.map(({ kind, path: at, title, actions }) => [kind, at, title, actions.map(({ state, run, values }) => [state, run.kind === 'recipe' ? [run.recipe, run.variant] : run.kind, values])]);
-  const count = () => storedQueue(context.workspaceState).rows[0]?.actions.length ?? 0;
+  const nodes = () => storedCanvasQueue(context.workspaceState).nodes;
+  const count = () => nodes().length;
 
   typed.push('A maintainer,\nnew to it.');
   panel.receive({ type: 'runButton', idea: GUIDE, button: 'inputIdeaQuestion', variant: SHIPPED_VARIANTS.inputIdeaQuestion, on: 'Who it is for', sample: 'A maintainer' });
@@ -844,17 +844,22 @@ test('a click while a run of the idea goes asks for its values and is queued dir
   await until(() => count() === 3, 'the review is queued');
   await promoteIdea(context, GUIDE, promotionOffer(context));
   await until(() => count() === 4, 'the promotion is queued');
-  assert.deepStrictEqual(queued(), [
-    ['idea', GUIDE, 'A guide', [
+  // The run stands first, and each click behind the one before it.
+  const inLine = [...nodes()].sort((a, b) => a.place.x - b.place.x);
+  assert.deepStrictEqual(
+    inLine.map(({ state, run, values }) => [state, run.kind === 'recipe' ? [run.recipe, run.variant] : run.kind, values]),
+    [
       ['running', ['review-mission-idea', SHIPPED_VARIANTS.reviewIdea], {}],
       ['waiting', ['discuss-mission-idea-open-question-with-input', SHIPPED_VARIANTS.inputIdeaQuestion], { 'Short Title': 'Who it is for', 'idea input': 'A maintainer,\nnew to it.' }],
       ['waiting', ['review-mission-idea', SHIPPED_VARIANTS.reviewIdea], {}],
       ['waiting', ['promote-mission-idea-to-delivery', SHIPPED_VARIANTS.promoteIdea], {}],
-    ]],
-  ]);
+    ],
+  );
+  assert.deepStrictEqual(inLine.map(({ waitsFor }) => waitsFor), [[], ...inLine.slice(0, -1).map(({ id }) => [id])]);
+  assert.ok(inLine.every(({ released, subject }) => released && subject.kind === 'idea' && subject.path === GUIDE && subject.title === 'A guide'), 'each is a released node of the idea');
   assert.deepStrictEqual([terminals.length, notices.length], [before, 0], 'nothing is started and nothing told');
   // Emptied before the run ends, so the later tests find no queue going on.
-  await context.workspaceState.update('gurita.queue', undefined);
+  await context.workspaceState.update(CANVAS_QUEUE_KEY, undefined);
   await end(terminal, GUIDE, 'finished');
 });
 

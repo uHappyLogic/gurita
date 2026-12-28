@@ -71,6 +71,8 @@
 
 import * as path from 'node:path';
 import * as vscode from 'vscode';
+import { storedCanvasQueue } from './canvasQueue';
+import { canvasWork } from './canvasWork';
 import { IDEA_NAME, IdeaDecision, IdeaPart, IdeaQuestion } from './ideaDocument';
 import { IdeaStatus, ideaStatus, promotionNotice } from './ideaRows';
 import { Idea } from './ideas';
@@ -102,8 +104,6 @@ import {
   startOpeningRun,
   webviewOptions,
 } from './pane';
-import { storedQueue } from './queue';
-import { queuedWork } from './queuedWork';
 import { BUTTON_RECIPES } from './recipes';
 import { RunEndNotice, RunNote, bringRunTerminal, ideaLastRun, ideaRunNote, runningIdeas, startAction } from './runs';
 import { StartingOffer } from './startingRows';
@@ -156,7 +156,7 @@ export interface PostedIdea {
   /** The run of the idea that goes, or, with none going, how its last one ended. */
   run?: RunNote;
   lastRun?: RunEnd;
-  /** The status area's line on what waits in the queue for the idea (`queuedWork.ts`); left out while nothing does. */
+  /** The status area's line on what waits in the queue for the idea (`canvasWork.ts`); left out while nothing does. */
   queued?: string;
   /** What the status area's Show thinking button does while a run of the idea goes; left out while none does. */
   runThinking?: PostedRunThinking;
@@ -241,7 +241,7 @@ function ideaAnswer(idea: string, buttons: IdeaButtons, thinking: RunThinking | 
 /** Answers the window `win` from the session's live read, noting the idea, the buttons, and what Show thinking does as what its latest answer drew. */
 function answerWindow(context: vscode.ExtensionContext, win: IdeaWindow, buttons: IdeaButtons): void {
   const thinking = ideaRunThinking(win.idea);
-  const answer = ideaAnswer(win.idea, buttons, thinking, queuedWork(storedQueue(context.workspaceState), { kind: 'idea', path: win.idea })?.line);
+  const answer = ideaAnswer(win.idea, buttons, thinking, canvasWork(storedCanvasQueue(context.workspaceState), { kind: 'idea', path: win.idea })?.line);
   if (answer === undefined) {
     return;
   }

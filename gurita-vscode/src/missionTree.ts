@@ -12,12 +12,12 @@
 // row is drawn from the session's live read as `missionRows.ts` lays it out: its label the
 // mission's title, its description the next workflow step's name and the two counts, its tooltip
 // the five facts spelled out in full beside the mission's path and the directory it holds, both closing on
-// what waits in the queue for the mission while anything does (`queuedWork.ts`), an idea's row alike, and its icon a spinning
+// what waits in the queue for the mission while anything does (`canvasWork.ts`), an idea's row alike, and its icon a spinning
 // `ThemeIcon` while the mission's run is going, a bell while the mission waits on the user, for a task
 // its going run reopened for them (`missionsWithWaitingTask`) too, as
 // `missionWaits` in `missionRows.ts` decides from its documents, the uncommitted changes in its
 // mission files, and whether its last run stopped with its terminal still open
-// (`stoppedMissions`), and for as long as its row of the queue is held (`rowHold` in `queuedWork.ts`),
+// (`stoppedMissions`), and for as long as something holds it in the queue (`canvasHold` in `canvasWork.ts`),
 // an idea's row alike, what holds it then named in the tooltip, and the steady icon the project keeps for the mission (`icons.ts`) otherwise,
 // each of the three drawn in the colour kept for it (`colours.ts`), as a `ThemeColor`. The view's badge counts the missions
 // and the ideas that wait, and is taken away while none does. A click on a
@@ -137,14 +137,14 @@ import {
   startingOffers,
   startingOffersDrawn,
 } from './pane';
-import { EMPTY_QUEUE, Queue, storedQueue } from './queue';
-import { queuedWork, rowHold } from './queuedWork';
 import { missionsWithWaitingTask, runningIdeas, runningMissions, stoppedIdeas, stoppedMissions } from './runs';
 import { PLUGIN_NOTICE_LABEL, pluginNotice } from './pluginNotice';
 import { SETTINGS_COMMAND, onHarnessCheck, refreshSettings, sessionHarnessCheck, startHarnessCheck } from './settingsWindow';
 import { BOOTSTRAP_ROW, STARTING_ROW, StartingButton, StartingOffer, StartingRow, startingRow } from './startingRows';
 import { KeptLooks, Look, ideaLook, missionLook, storedLooks, tintedIcon } from './tints';
 import { BOOTSTRAP_REASON, bootstrapOffered } from './bootstrapOffer';
+import { CanvasQueue, EMPTY_CANVAS_QUEUE, storedCanvasQueue } from './canvasQueue';
+import { canvasHold, canvasWork } from './canvasWork';
 import { variantStoreFile } from './variantStore';
 import { FinishedMission, readFinishedMissions } from './finishedMissions';
 import { OPEN_FINISHED_COMMAND, openFinishedWindow } from './finishedWindow';
@@ -464,9 +464,9 @@ export interface MissionTree {
 /**
  * The rows of the session's live read as it stands: one per live mission, none until it reads, each
  * with whether its run is going, whether a task of that run waits for the user, whether its last run stopped with its terminal still open, and
- * whether its mission files hold an uncommitted change, and with what waits for it in `queue` and what holds its row there.
+ * whether its mission files hold an uncommitted change, and with what waits for it in `queue` and what holds it there.
  */
-export function missionRows(queue: Queue = EMPTY_QUEUE): MissionRow[] {
+export function missionRows(queue: CanvasQueue = EMPTY_CANVAS_QUEUE): MissionRow[] {
   const read = sessionRead();
   if (read.state !== 'read') {
     return [];
@@ -476,7 +476,7 @@ export function missionRows(queue: Queue = EMPTY_QUEUE): MissionRow[] {
   const stopped = new Set(stoppedMissions());
   return read.missions.map(({ mission, documents, workflow, stops }) => {
     const run = { running: running.has(mission.path), taskWaits: taskWaits.has(mission.path), stopped: stopped.has(mission.path), changed: (stops?.changes?.length ?? 0) > 0 };
-    return missionRow(mission, documents, workflow, run, queuedWork(queue, { kind: 'mission', path: mission.path }), rowHold(queue, { kind: 'mission', path: mission.path }));
+    return missionRow(mission, documents, workflow, run, canvasWork(queue, { kind: 'mission', path: mission.path }), canvasHold(queue, { kind: 'mission', path: mission.path }));
   });
 }
 
@@ -484,9 +484,9 @@ export function missionRows(queue: Queue = EMPTY_QUEUE): MissionRow[] {
  * The rows of the project's ideas as the session's live read holds them: one per idea that is not
  * hidden, as `ideaHidden` decides, none until it reads or while `ideas/` cannot be read, each with
  * whether a run of it is going and whether its last run stopped with its terminal still open, and,
- * `promotion` given, what its promotion's control runs, and with what waits for it in `queue` and what holds its row there.
+ * `promotion` given, what its promotion's control runs, and with what waits for it in `queue` and what holds it there.
  */
-export function ideaRows(promotion?: StartingOffer, queue: Queue = EMPTY_QUEUE): IdeaRow[] {
+export function ideaRows(promotion?: StartingOffer, queue: CanvasQueue = EMPTY_CANVAS_QUEUE): IdeaRow[] {
   const read = sessionRead();
   if (read.state !== 'read' || read.ideas.state !== 'read') {
     return [];
@@ -496,7 +496,7 @@ export function ideaRows(promotion?: StartingOffer, queue: Queue = EMPTY_QUEUE):
   const live = new Set(read.missions.map(({ mission }) => mission.path));
   return read.ideas.ideas.flatMap((idea) => {
     const run = { running: running.has(idea.path), stopped: stopped.has(idea.path) };
-    return ideaHidden(idea, live, run) ? [] : [ideaRow(idea, run, promotion, queuedWork(queue, { kind: 'idea', path: idea.path }), rowHold(queue, { kind: 'idea', path: idea.path }))];
+    return ideaHidden(idea, live, run) ? [] : [ideaRow(idea, run, promotion, canvasWork(queue, { kind: 'idea', path: idea.path }), canvasHold(queue, { kind: 'idea', path: idea.path }))];
   });
 }
 
@@ -510,7 +510,7 @@ export function ideasChildren(context: vscode.ExtensionContext): TreeRow[] {
     return [{ kind: 'ideasNote', label: IDEAS_FAILURE_LABEL, tooltip: read.ideas.cause }];
   }
   const promotion = promotionOffer(context);
-  const rows = ideaRows(promotion, storedQueue(context.workspaceState));
+  const rows = ideaRows(promotion, storedCanvasQueue(context.workspaceState));
   return rows.length === 0 ? [{ kind: 'ideasNote', label: NO_IDEA_LABEL }] : rows.map((row): TreeRow => ({ kind: 'idea', row, promotion }));
 }
 
@@ -742,7 +742,7 @@ export function registerMissionTree(context: vscode.ExtensionContext): MissionTr
       return [
         ...(drawnNotice === undefined ? [] : [{ kind: 'notice', tooltip: drawnNotice } as TreeRow]),
         ...startingRows(context, bootstrapStands()).map((row): TreeRow => ({ kind: 'starting', row })),
-        ...missionRows(storedQueue(context.workspaceState)).map((row): TreeRow => ({ kind: 'mission', row })),
+        ...missionRows(storedCanvasQueue(context.workspaceState)).map((row): TreeRow => ({ kind: 'mission', row })),
         ...(sessionRoot() === undefined ? [] : [{ kind: 'ideasGroup' } as TreeRow, { kind: 'finishedGroup' } as TreeRow]),
       ];
     },
@@ -751,7 +751,7 @@ export function registerMissionTree(context: vscode.ExtensionContext): MissionTr
   const redraw = (): void => {
     forgetStartingOffers();
     view.message = viewMessage();
-    const queue = storedQueue(context.workspaceState);
+    const queue = storedCanvasQueue(context.workspaceState);
     view.badge = waitingBadge(missionRows(queue), ideaRows(undefined, queue));
     changed.fire();
   };

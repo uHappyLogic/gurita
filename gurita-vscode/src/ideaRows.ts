@@ -19,7 +19,7 @@
 // the same states. Which ideas have no row is decided here as well (`ideaHidden`): one handed over as
 // a mission that is live, once no run of it goes and none that stopped holds its terminal open. While
 // actions of the idea wait in the queue, the description closes on their count and the tooltip on
-// their list, as a mission's row does (`queuedWork.ts`), and while its row of the queue is held the idea
+// their list, as a mission's row does (`canvasWork.ts`), and while something holds it in the queue the idea
 // waits on the user, also while a run of it goes, the tooltip naming what holds it. This module imports
 // nothing from `vscode`.
 

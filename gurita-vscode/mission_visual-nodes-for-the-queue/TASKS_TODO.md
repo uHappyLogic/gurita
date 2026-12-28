@@ -1,11 +1,5 @@
 # TASKS TODO
 
-## Engine on the Canvas Queue
-
-Move `queueEngine.ts`, and with it everything that shows the queue outside its window, onto the canvas's queue: it starts each due node through the functions the page buttons start with, after the same fresh looks as today, marks each run's end on its node, places runs started by hand and actions clicked during a run as nodes, an action clicked on a mission's or an idea's page counting as released, follows a promotion, skips rounds, stops what was cut off, and tells of holds and of the whole queue being done, and it reads the old value no more, so no old action can start unseen. The mission needs it because the engine alone starts what the canvas lays out; the present window is left drawing the old value, which nothing starts any more, until the canvas takes its place. It is verified by `queueEngine.test.ts` and the tests of the side bar and the pages run against the canvas's queue, no node starting before its flow is started and none while a run of its idea or mission goes.
-
----
-
 ## What the Canvas Page Is Posted
 
 Word the canvas's queue for its page, as `queueBoxes.ts` words the rows today: every node with its name, its state, the title of its idea or mission, its shortened subject, the line following its state, and its hover text; every line with the nodes it joins and how far the work has come along it; the nodes of each flow and whether it holds any not yet started; whether anything can be cleared; and the words of each refused change, the nodes of a circle named. The mission needs it because the window draws the stored queue and knows nothing of its own, so all a node or a line shows is worked out on the extension's side. It is verified by unit tests of the posted nodes, lines, and flows and of the refusal words.

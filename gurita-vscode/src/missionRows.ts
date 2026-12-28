@@ -11,8 +11,8 @@
 // its slot, never by a zero count, the facts that did read drawn as usual, and the tooltip names
 // the cause of each: the file that is missing or does not parse, with its path, or for the step a
 // failed git read. While actions of the mission wait in the queue, the description closes on their
-// count, such as `2 queued`, and the tooltip on their list (`queuedWork.ts`). While its row of the queue
-// is held the mission waits on the user too, also while a run of it goes, and the tooltip names what
+// count, such as `2 queued`, and the tooltip on their list (`canvasWork.ts`). While something
+// holds it in the queue the mission waits on the user too, also while a run of it goes, and the tooltip names what
 // holds it. This module imports nothing from `vscode`.
 
 import { DocumentNotice, MissionDocuments } from './documents';

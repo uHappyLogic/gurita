@@ -246,7 +246,7 @@
 // The live read belongs to the extension's session, not to any window: the extension reads no
 // mission and watches no file until the side-bar view is first resolved, a Gurita command first
 // runs, a window is restored after a reload, or the extension activates (`extension.ts`) in a window
-// whose project is connected to Discord or whose run queue holds an action that is due, and whichever comes first starts the session's live read, which, with the file system watchers over the mission documents and the ideas under
+// whose project is connected to Discord or whose run queue holds a node that is due, and whichever comes first starts the session's live read, which, with the file system watchers over the mission documents and the ideas under
 // the project root and the one over its git state, created with the first live read that succeeds, lasts until the extension
 // deactivates, released neither when a window is hidden nor when every window is closed. The
 // watchers' events are debounced so that a burst of writes causes one re-read, made whatever is
@@ -340,8 +340,7 @@ import {
 import { IdeasRead, missionIdea, readIdeas } from './ideas';
 import { OPTIONAL_PLACEHOLDERS } from './placeholders';
 import { askInPanel } from './inputPanel';
-import { QueuedRun, storedQueue } from './queue';
-import { queuedWork } from './queuedWork';
+import type { QueuedRun } from './queue';
 import { queueRefusal } from './queueVariants';
 import { bridgeState, onBridgeState } from './discordBridge';
 import { GatewayState } from './discordGateway';
@@ -421,6 +420,8 @@ import {
   sessionNotReported,
   transcriptNotWritten,
 } from './thinkingWindow';
+import { storedCanvasQueue } from './canvasQueue';
+import { canvasWork } from './canvasWork';
 import { keepColours } from './colours';
 import { keepIcons } from './icons';
 import { standingOf } from './keptMarks';
@@ -633,7 +634,7 @@ type WindowMessage =
       lastRuns: PostedLastRun[];
       /** What the status area's Show thinking button does while the mission's run goes; left out while none does. */
       runThinking?: PostedRunThinking;
-      /** The status area's line on what waits in the queue for the mission (`queuedWork.ts`); left out while nothing does. */
+      /** The status area's line on what waits in the queue for the mission (`canvasWork.ts`); left out while nothing does. */
       queued?: string;
       /** The state of the project's Discord bridge, which the title row's connection mark draws; left out while no bridge stands or it has told nothing yet. */
       discord?: GatewayState;
@@ -2253,7 +2254,7 @@ function publish(context: vscode.ExtensionContext, shown: Current, win: MissionW
   thinkingContext = context;
   watchThinking();
   const discord = bridgeState();
-  const queued = queuedWork(storedQueue(context.workspaceState), { kind: 'mission', path: mission.path })?.line;
+  const queued = canvasWork(storedCanvasQueue(context.workspaceState), { kind: 'mission', path: mission.path })?.line;
   return {
     type: 'page',
     mission: page,
