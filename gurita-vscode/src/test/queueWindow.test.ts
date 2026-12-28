@@ -396,6 +396,55 @@ test('a line that would close a circle is refused with its nodes named, as is an
   assert.strictEqual(panel.posted.length, posts);
 });
 
+test('the control of a flow releases the nodes that flow holds by then and no other, under a pause too, and one added later is only laid out until the flow is started again', async () => {
+  const [panel] = panels;
+  const { addBehind } = require('../canvasLines') as typeof import('../canvasLines');
+  const { changeCanvas } = require('../canvasKeeping') as typeof import('../canvasKeeping');
+  const node = (id: string, waitsFor: string[], released = false) =>
+    ({ id, subject, state: 'waiting', run: { kind: 'autoAssign' }, values: {}, waitsFor, place: { x: 0, y: 0 }, released }) as import('../canvasQueue').CanvasNode;
+  const queue = { paused: true, nodes: [node('m1', []), node('m2', ['m1']), node('m3', ['m1'], true), node('n1', [])] };
+  stored.set(model.CANVAS_QUEUE_KEY, queue);
+  const laidOut = () => last(panel).nodes.filter((each) => each.laidOut).map(({ id }) => id);
+  const kept = () => model.storedCanvasQueue(context.workspaceState);
+  errors.length = 0;
+  queueWindow.postQueue(context);
+  assert.deepStrictEqual(laidOut(), ['m1', 'm2', 'n1']);
+  panel.receive?.({ type: 'startFlow', id: 'm2' });
+  await until(() => laidOut().length === 1, 'the start is posted');
+  assert.deepStrictEqual(kept(), { ...queue, nodes: queue.nodes.map((each) => ({ ...each, released: each.id !== 'n1' })) }, 'nothing else changes, the pause included');
+  await changeCanvas(context, 'It was not added', (now) => addBehind(now, { id: 'm4', subject, run: { kind: 'autoAssign' }, values: {} }, 'm2'));
+  assert.deepStrictEqual(laidOut(), ['n1', 'm4']);
+  assert.deepStrictEqual(last(panel).flows, [{ nodes: ['m1', 'm2', 'm3', 'm4'], toStart: true }, { nodes: ['n1'], toStart: true }]);
+  panel.receive?.({ type: 'startFlow', id: 'm4' });
+  await until(() => laidOut().length === 1, 'the further start is posted');
+  assert.deepStrictEqual([laidOut(), errors], [['n1'], []]);
+});
+
+test('a flow with nothing left to start, one whose node is gone, and a start that cannot be kept are told and change nothing', async () => {
+  const [panel] = panels;
+  const before = model.storedCanvasQueue(context.workspaceState);
+  const told = async (id: string, text: string) => {
+    errors.length = 0;
+    const posts = panel.posted.length;
+    panel.receive?.({ type: 'startFlow', id });
+    await until(() => errors.length > 0 && panel.posted.length > posts, 'it is told and the page drawn from what stands');
+    assert.deepStrictEqual(errors, [`The flow was not started: ${text}`]);
+    assert.deepStrictEqual(model.storedCanvasQueue(context.workspaceState), before);
+  };
+  await told('m1', 'its flow holds no action still to be started.');
+  await told('z9', 'the action is no longer in the queue.');
+  failing = true;
+  errors.length = 0;
+  panel.receive?.({ type: 'startFlow', id: 'n1' });
+  await until(() => errors.length > 0, 'the failure is told');
+  failing = false;
+  assert.deepStrictEqual(errors, ['The flow was not started: the disk is full']);
+  assert.deepStrictEqual(model.storedCanvasQueue(context.workspaceState), before);
+  const posts = panel.posted.length;
+  panel.receive?.({ type: 'startFlow' });
+  assert.strictEqual(panel.posted.length, posts);
+});
+
 test('a closed window is posted nothing, and the command opens it afresh', () => {
   const [panel] = panels;
   panel.close?.();

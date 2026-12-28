@@ -406,6 +406,58 @@ test('a control on a node is pressed by the pointer, through a redraw too, or by
   assert.deepStrictEqual(asked(), [{ type: 'moveNode', id: 'a3', place: { x: 640, y: 10 } }]);
 });
 
+/** The nodes `a3`, `a7`, and `a8` laid out behind the running `a2`, `a7` ahead of `a8`, and `b2` by itself, `b1` having no flow to start. */
+const LAID_OUT = {
+  nodes: [...NODES.slice(0, 3), ...['a8', 'a3', 'a7'].map((id, at) => ({ ...NODES[3], id, laidOut: true, place: { x: 600 + 260 * at, y: 0 } })), { ...NODES[2], id: 'b2', state: 'waiting', laidOut: true, place: { x: 200, y: 300 } }],
+  lines: [LINES[0], LINES[1], { from: 'a2', to: 'a7', progress: 'running' }, { from: 'a7', to: 'a8', progress: 'waiting' }],
+  flows: [{ nodes: ['a1', 'a2', 'a8', 'a3', 'a7'], toStart: true }, { nodes: ['b1'], toStart: false }, { nodes: ['b2'], toStart: true }],
+};
+/** The ids of the nodes carrying a control that starts their flow. */
+const starts = (page: Page): (string | undefined)[] => parts(page, 'startFlow').map((each) => each.parentElement?.dataset.node);
+
+test('a node only laid out is told apart from a released one by its words and its look, and in nothing else', () => {
+  const page = load({ ...CANVAS, nodes: [NODES[3], { ...NODES[3], id: 'a7', laidOut: true }], lines: [] });
+  const [released, laidOut] = parts(page, 'canvas-node');
+  assert.deepStrictEqual([released, laidOut].map((each) => [each.className, text(each.children[2])]), [['canvas-node waiting', 'Waiting'], ['canvas-node waiting laid-out', 'Not started']]);
+  assert.match(laidOut.getAttribute('aria-label') ?? '', /, Not started$/);
+  assert.deepStrictEqual([laidOut.style.width, laidOut.style.height], [released.style.width, released.style.height]);
+  const own = stylesheetRules().filter(({ selectors }) => selectors.some((each) => each.includes('.laid-out'))).flatMap(({ declarations }) => [...declarations.keys()]);
+  assert.deepStrictEqual(own, ['border-style', 'font-style'], 'its colour stays that of its state');
+});
+
+test('each flow holding a node only laid out has one control that starts it, on the first of these, and no other flow has one', () => {
+  const page = load({ ...CANVAS, ...LAID_OUT });
+  assert.deepStrictEqual(starts(page), ['a3', 'b2'], 'not on one behind another only laid out, though added earlier');
+  const control = controlOf(page, 'a3', 'startFlow') as FakeElement;
+  assert.deepStrictEqual([control.tagName, control.type, text(control)], ['button', 'button', '▶ Start flow']);
+  assert.match(control.getAttribute('aria-label') ?? '', /^Start this flow: .+: Finish mission of Alpha <b>$/);
+  assert.strictEqual(text(parts(page, 'queue-pause')[0]), 'Pause queue', 'the pause stands beside it');
+  post(page, { ...LAID_OUT, paused: true });
+  assert.deepStrictEqual([starts(page), text(parts(page, 'queue-pause')[0])], [['a3', 'b2'], 'Resume queue'], 'under a pause too');
+  post(page);
+  assert.deepStrictEqual(starts(page), [], 'none where every node was started');
+});
+
+test('the control of a flow asks for its start once, by the pointer through a redraw or by a key, and the focus goes to its node once the flow is started', () => {
+  const page = load({ ...CANVAS, ...LAID_OUT });
+  const control = () => controlOf(page, 'b2', 'startFlow') as FakeElement;
+  page.posted.length = 0;
+  control().fire('pointerdown', { clientX: 50, clientY: 50 });
+  post(page, LAID_OUT);
+  frame(page).fire('pointerup', { clientX: 50, clientY: 50 });
+  frame(page).fire('click', { detail: 1 });
+  assert.deepStrictEqual(page.posted.splice(0), [{ type: 'startFlow', id: 'b2' }]);
+  control().fire('click', { detail: 0 });
+  assert.deepStrictEqual(page.posted.splice(0), [{ type: 'startFlow', id: 'b2' }]);
+  control().fire('pointerdown', { clientX: 50, clientY: 50 });
+  frame(page).fire('pointermove', { clientX: 70, clientY: 50 });
+  frame(page).fire('pointerup', { clientX: 70, clientY: 50 });
+  assert.deepStrictEqual(page.posted.splice(0), [{ type: 'moveNode', id: 'b2', place: { x: 220, y: 300 } }], 'a press that moves drags the node');
+  page.activate(control());
+  post(page, { ...LAID_OUT, nodes: LAID_OUT.nodes.map((node) => (node.id === 'b2' ? { ...node, laidOut: undefined } : node)), flows: [LAID_OUT.flows[0]] });
+  assert.deepStrictEqual([starts(page), nodeOf(page, 'b2').focused], [['a3'], true]);
+});
+
 const exitOf = (page: Page, id: string): FakeElement => nodeOf(page, id).all().find((each) => each.has('canvas-exit')) as FakeElement;
 const cuts = (page: Page): FakeElement[] => parts(page, 'cutLine');
 const drawnLine = (page: Page): string | undefined => parts(page, 'canvas-drawn-line')[0]?.getAttribute('d');

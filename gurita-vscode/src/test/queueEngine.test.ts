@@ -464,6 +464,26 @@ test('a flow only laid out starts nothing until the user starts it, each flow by
   assert.deepStrictEqual([states().b1, errors], ['waiting', []]);
 });
 
+test("the window's control starts a flow only laid out, at once or, under a pause, once the queue is resumed, and resuming alone starts none", async () => {
+  const laidOut = { released: false } as const;
+  const post = (message: object) => receivers.get('gurita.queue')?.(message);
+  await begin(row(ALPHA, act('a1', ...REVIEW, laidOut)), row(BETA, act('b1', ...REVIEW, laidOut)), row(IDEAS[0], act('i1', ...REVIEW_IDEA, laidOut)));
+  await calm();
+  assert.strictEqual(terminals.length, 0);
+  post({ type: 'startFlow', id: 'a1' });
+  await until(() => states().a1 === 'running', 'the started flow went off');
+  post({ type: 'setPaused', paused: true });
+  await until(() => queue().paused, 'the queue is paused');
+  post({ type: 'startFlow', id: 'b1' });
+  await until(() => nodeOf('b1')?.released === true, 'the flow is released');
+  await calm();
+  assert.deepStrictEqual([states(), terminals.length], [{ a1: 'running', b1: 'waiting', i1: 'waiting' }, 1], 'the pause holds it');
+  post({ type: 'setPaused', paused: false });
+  await until(() => states().b1 === 'running', 'it started once the queue was resumed');
+  await calm();
+  assert.deepStrictEqual([states().i1, terminals.length, errors], ['waiting', 2, []], 'the flow not started stays laid out');
+});
+
 test('of the nodes of one mission free at once one runs at a time, the one added first going first, past an earlier one that still waits', async () => {
   await begin(row(ALPHA, act('a1', ...FINISH, { waitsFor: 'i1' })), row(ALPHA, act('a2', ...REVIEW)), row(ALPHA, act('a3', ...FINISH)), row(IDEAS[0], act('i1', ...REVIEW_IDEA)));
   await until(() => terminals.length === 2, 'the first free node and the idea started');

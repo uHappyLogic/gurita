@@ -3909,12 +3909,15 @@ export function pageShell(webview: vscode.Webview, scripts: vscode.Uri[], title:
   .canvas-control:focus-visible { outline: 2px solid var(--vscode-focusBorder); outline-offset: 1px; }
   .canvas-control.addBehind { right: -12px; top: calc(50% + 14px); }
   .canvas-control.removeNode { right: -10px; top: -12px; }
+  .canvas-control.startFlow { left: -4px; top: -16px; width: auto; padding: 0 8px; font-size: 12px; white-space: nowrap; border-radius: 11px; }
   .canvas-control.cutLine { left: 0; top: 0; margin: -9px 0 0 -9px; width: 18px; height: 18px; font-size: 10px; line-height: 14px; }
   .canvas-exit { position: absolute; right: -10px; top: calc(50% - 8px); box-sizing: border-box; width: 16px; height: 16px; background: var(--vscode-editor-background); border: 2px solid var(--vscode-foreground); border-radius: 50%; cursor: crosshair; }
   .canvas-exit:hover { background: var(--vscode-foreground); }
   .canvas-node-title, .canvas-node-subject, .canvas-node-line { color: var(--vscode-descriptionForeground); }
   .canvas-node-name { font-weight: 600; }
   .canvas-node-clock { font-variant-numeric: tabular-nums; }
+  .canvas-node.laid-out { border-style: dotted; }
+  .canvas-node.laid-out .canvas-node-state { font-style: italic; }
   .canvas-node.running { border-color: var(--vscode-focusBorder); }
   .canvas-node.running .canvas-node-state { color: var(--vscode-focusBorder); font-weight: 600; }
   .canvas-node.waits-for-user { border-color: var(--vscode-editorWarning-foreground); }

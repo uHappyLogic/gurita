@@ -9,6 +9,11 @@
 // for what a new node needs; the canvas posted once one was added names it, and the page selects it,
 // gives it the focus, and pans it into the frame.
 //
+// A node the user has not started yet, one only laid out, says so in the place of its state and has a
+// look of its own. Each flow holding any has one control, on the first of these, that starts the flow:
+// the extension releases every node the flow then holds, and a control stands there again only once a
+// further node is laid out in it.
+//
 // Where the lines leave a node, at the middle of its right edge, stands its exit. A press on it that moves
 // draws a line from there to the pointer, and let go on another node it is posted with the ids of both,
 // for the extension to have the second wait for the first or to refuse it; let go anywhere else it is
@@ -64,6 +69,7 @@ declare function acquireVsCodeApi(): VsCodeApi;
     title: string;
     name: string;
     state: State;
+    laidOut?: true;
     waitsForUser?: true;
     subject?: string;
     line?: string;
@@ -77,11 +83,18 @@ declare function acquireVsCodeApi(): VsCodeApi;
     progress: 'waiting' | 'running' | 'stopped' | 'done' | 'passedOver' | 'gone';
   }
 
+  /** All nodes joined by lines, by their ids, and whether any of them is only laid out. */
+  interface Flow {
+    nodes: string[];
+    toStart: boolean;
+  }
+
   interface Canvas {
     paused: boolean;
     clearable: boolean;
     nodes: CanvasNode[];
     lines: Line[];
+    flows: Flow[];
   }
 
   /** What a control on a node or on a line has posted. */
@@ -95,6 +108,8 @@ declare function acquireVsCodeApi(): VsCodeApi;
   const ADD_HINT = 'Add an action for a mission or an idea, laid out until you start it';
   const ADD_BEHIND = 'Add the next action behind this one';
   const REMOVE = 'Remove this action';
+  const START = '▶ Start flow';
+  const START_HINT = 'Start this flow: every action in it not started yet starts once all it waits for is done';
   const DRAW = 'Draw a line from here to the action that is to wait for this one';
   const CUT = 'Cut this line';
   const CLEAR_DONE = 'Clear everything done';
@@ -103,6 +118,8 @@ declare function acquireVsCodeApi(): VsCodeApi;
   const STATE_WORDS: Record<State, string> = { waiting: 'Waiting', running: 'Running', done: 'Done', stopped: 'Stopped', skipped: 'Skipped', notRecorded: 'Not recorded' };
   /** The state of a running action a task of which waits for the user, told apart from that of an action still to start. */
   const WAITS_FOR_USER = 'Waiting for you';
+  /** The state of a waiting action that is only laid out, told apart from that of one the user has started. */
+  const LAID_OUT = 'Not started';
 
   const SVG = 'http://www.w3.org/2000/svg';
   /** The size every node is drawn in, in the surface's own pixels; `NODE_STEP` of `canvasChanges.ts` is to stay larger. */
@@ -218,7 +235,7 @@ declare function acquireVsCodeApi(): VsCodeApi;
   }
 
   /** A control on `node` that has `asks` posted with the node's id, by the frame's own listeners. */
-  function nodeControl(node: CanvasNode, sign: string, asks: 'addBehind' | 'removeNode', hint: string): HTMLButtonElement {
+  function nodeControl(node: CanvasNode, sign: string, asks: 'addBehind' | 'removeNode' | 'startFlow', hint: string): HTMLButtonElement {
     const drawn = element('button', sign, `canvas-control ${asks}`);
     drawn.type = 'button';
     drawn.dataset.asks = asks;
@@ -253,10 +270,26 @@ declare function acquireVsCodeApi(): VsCodeApi;
     return drawn;
   }
 
-  /** One node, its five lines standing whether or not it has something for each, with its exit and its controls after them. */
-  function drawNode(node: CanvasNode): HTMLElement {
-    const state = node.waitsForUser ? WAITS_FOR_USER : STATE_WORDS[node.state];
-    const drawn = element('div', undefined, node.waitsForUser ? `canvas-node ${node.state} waits-for-user` : `canvas-node ${node.state}`);
+  /**
+   * The ids of the nodes carrying the control that starts their flow, one for each flow holding a node
+   * only laid out: of these the first added one that no line from another of them leads to.
+   */
+  function flowStarts({ nodes: posted, lines: joined, flows }: Canvas): Set<string> {
+    const laidOut = new Set(posted.filter((node) => node.laidOut).map(({ id }) => id));
+    return new Set(
+      flows.flatMap((flow) => {
+        const open = flow.nodes.filter((id) => laidOut.has(id));
+        // A stored queue is not checked for a circle, in which no node is first.
+        const first = open.find((id) => !joined.some(({ from, to }) => to === id && laidOut.has(from))) ?? open[0];
+        return flow.toStart && first !== undefined ? [first] : [];
+      }),
+    );
+  }
+
+  /** One node, its five lines standing whether or not it has something for each, with its exit and its controls after them, the one starting its flow among them where `starts` is set. */
+  function drawNode(node: CanvasNode, starts: boolean): HTMLElement {
+    const state = node.waitsForUser ? WAITS_FOR_USER : node.laidOut ? LAID_OUT : STATE_WORDS[node.state];
+    const drawn = element('div', undefined, `canvas-node ${node.state}${node.waitsForUser ? ' waits-for-user' : ''}${node.laidOut ? ' laid-out' : ''}`);
     drawn.dataset.node = node.id;
     drawn.dataset.focus = `node-${node.id}`;
     drawn.title = node.hover;
@@ -283,6 +316,7 @@ declare function acquireVsCodeApi(): VsCodeApi;
       element('div', node.subject ?? '', 'canvas-node-subject'),
       line,
       nodeExit(),
+      ...(starts ? [nodeControl(node, START, 'startFlow', START_HINT)] : []),
       nodeControl(node, '+', 'addBehind', ADD_BEHIND),
       ...(node.state === 'waiting' ? [nodeControl(node, '✕', 'removeNode', REMOVE)] : []),
     );
@@ -482,7 +516,8 @@ declare function acquireVsCodeApi(): VsCodeApi;
     drawing = true;
     canvas = posted;
     clocks = [];
-    nodes = new Map(posted.nodes.map((node) => [node.id, { node, drawn: drawNode(node) }]));
+    const starts = flowStarts(posted);
+    nodes = new Map(posted.nodes.map((node) => [node.id, { node, drawn: drawNode(node, starts.has(node.id)) }]));
     drawHead(posted);
     layer = drawLines(posted.lines);
     if (drawnFrom() !== undefined) {

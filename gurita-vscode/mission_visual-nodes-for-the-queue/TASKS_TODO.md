@@ -1,11 +1,5 @@
 # TASKS TODO
 
-## Starting a Flow on the Canvas
-
-Give each flow on the canvas, meaning all nodes joined by lines, a control that starts it by itself and releases the nodes it holds at that moment, and show a node that is only laid out apart from a released one; a node added to a started flow stays laid out until the user starts the flow again, and the pause of the whole queue stays beside it. The mission needs it because the queue no longer starts at once whatever is added: nodes start only once the user has started them. It is verified by page tests of the control and the two looks and by the window's and the engine's tests that nothing laid out starts before its flow is started.
-
----
-
 ## Canvas Choices Beyond Arranging
 
 Offer on the canvas what the lanes' buttons did beyond arranging and the canvas does not offer yet: on a stopped node Run again, Count as done, and Remove, which alone set going what it holds; on a node not recorded Copy, Use again, and Dismiss; the clearing of what is done of one idea or mission; and the opening of a finished mission's window from its nodes. The mission needs it because the canvas is the one view of the queue left, so nothing the lanes could do may go with them. It is verified by page tests of each control in the state that offers it and by the window's tests of each change, a choice no longer possible being told and changing nothing.

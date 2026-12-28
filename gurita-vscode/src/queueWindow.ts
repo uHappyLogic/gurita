@@ -17,15 +17,17 @@
 // on the page is kept at that place. One control adds a node for a mission or an idea picked first, and
 // the one on each node's edge the next node behind it, on the same idea or mission; what either needs is
 // asked for as `queueAdding.ts` states, before anything is changed, and the page then shows the added
-// node. One on a waiting node removes it. A line drawn on the page from one node to another has the second
-// wait for the first, and one cut there ends that wait. A change is made on the queue as it is stored by
-// then, through `changeCanvas`, so the engine hears of it; one the queue refuses, as a line that would
-// close a circle, is told with its reason and leaves the queue as it was.
+// node. One on a waiting node removes it, and one on each flow holding a node only laid out starts that
+// flow, releasing the nodes it holds by then, beside the pause, which goes on holding them. A line drawn
+// on the page from one node to another has the second wait for the first, and one cut there ends that
+// wait. A change is made on the queue as it is stored by then, through `changeCanvas`, so the engine
+// hears of it; one the queue refuses, as a line that would close a circle, is told with its reason and
+// leaves the queue as it was.
 
 import * as vscode from 'vscode';
 import { CanvasChange, NewNode, addNode, clearDone, moveNode, refused, removeNode } from './canvasChanges';
 import { changeCanvas, onCanvasKept } from './canvasKeeping';
-import { addBehind, cutLine, drawLine } from './canvasLines';
+import { addBehind, cutLine, drawLine, startFlow } from './canvasLines';
 import { PostedCanvas, canvasRefusalText, postedCanvas } from './canvasPosted';
 import { CanvasQueue, NodePlace, NodeSubject, storedCanvasQueue } from './canvasQueue';
 import { RunFacts, subjectName } from './canvasWords';
@@ -52,7 +54,7 @@ export const RUN_POLL_MS = 1000;
 
 /** What the window's page posts. */
 type QueuePageMessage = {
-  type?: 'ready' | 'setPaused' | 'clearDone' | 'addNode' | 'addBehind' | 'removeNode' | 'moveNode' | 'drawLine' | 'cutLine';
+  type?: 'ready' | 'setPaused' | 'clearDone' | 'addNode' | 'addBehind' | 'removeNode' | 'startFlow' | 'moveNode' | 'drawLine' | 'cutLine';
   paused?: unknown;
   id?: unknown;
   /** The ids of the two nodes a line joins, `to` waiting for `from`. */
@@ -123,6 +125,9 @@ export function openQueue(context: vscode.ExtensionContext): void {
       } else if (message?.type === 'removeNode' && typeof message.id === 'string') {
         const { id } = message;
         void change(context, 'The action was not removed', (queue) => removeNode(queue, id));
+      } else if (message?.type === 'startFlow' && typeof message.id === 'string') {
+        const { id } = message;
+        void change(context, 'The flow was not started', (queue) => startFlow(queue, id));
       } else if (message?.type === 'drawLine' && typeof message.from === 'string' && typeof message.to === 'string') {
         const { from, to } = message;
         void change(context, 'The line was not drawn', (queue) => drawLine(queue, from, to));
