@@ -76,5 +76,9 @@ The canvas is written in the extension itself, with no library, so the rule that
 
 The lines set the order wherever they are drawn, and every drawing is accepted. Where two nodes of one idea or mission are free at the same moment, the queue runs them one after another, the one added to the canvas first going first; a node that is free is not kept back by an earlier-added one still waiting for something else. The user fixes a different order by drawing a line between the two. No node starts while a run of the same idea or mission goes, and moving a node never changes what runs.
 
+### Mission shown on nodes
+
+Each node carries the title of its idea or mission as a line of its own, cut to one line, so it names its subject in words wherever it is dragged. Pointing at or selecting a node also brings out all the other nodes of the same idea or mission and dims the rest. No standing colour or frame marks the group, and colour on a node is left to tell its state alone.
+
 ## Out of Scope
 
