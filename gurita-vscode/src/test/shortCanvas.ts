@@ -1,19 +1,23 @@
-import { ActionState, CanvasNode, CanvasQueue } from '../canvasQueue';
+import { ActionState, CanvasNode, CanvasQueue, Outcome } from '../canvasQueue';
 
 // Canvas queues written short for the tests of their rules: `canvasOf('a1:done b1 a2>a1,b1 a3?')` is
 // four nodes in the order they were added in, three of mission `a` and one of mission `b`, the third
-// waiting for the first two and the last only laid out.
+// waiting for the first two and the last only laid out. `a4*>a3 a5>a4.yes` is a condition behind the
+// third node and a node following on one of its outcomes.
 
-/** A node from its short form: its id, whose first letter names its mission, a state other than waiting behind `:`, `?` where it is not released, and the ids it waits for behind `>`. */
+/** A node from its short form: its id, whose first letter names its mission, `*` where it is a condition, a state other than waiting behind `:`, `?` where it is not released, and the ids it waits for behind `>`, a condition's with the exit its line leaves behind `.`. */
 export function node(text: string): CanvasNode {
-  const [, id, state, laidOut, waitsFor] = /^([a-z]\d+)(?::(\w+))?(\?)?(?:>([\w,]+))?$/.exec(text)!;
+  const [, id, condition, state, laidOut, waits] = /^([a-z]\d+)(\*)?(?::(\w+))?(\?)?(?:>([\w.,]+))?$/.exec(text)!;
+  const waitsFor = waits?.split(',').map((wait) => wait.split('.')) ?? [];
+  const exits = waitsFor.filter(([, exit]) => exit !== undefined) as [string, Outcome][];
   return {
     id,
     subject: { kind: 'mission', path: `mission_${id[0]}/`, title: `Mission ${id[0]}` },
     state: (state ?? 'waiting') as ActionState,
-    run: { kind: 'recipe', recipe: `Recipe ${id}`, variant: 'claude' },
+    run: condition === undefined ? { kind: 'recipe', recipe: `Recipe ${id}`, variant: 'claude' } : { kind: 'condition', asks: 'openQuestions' },
     values: {},
-    waitsFor: waitsFor?.split(',') ?? [],
+    waitsFor: waitsFor.map(([each]) => each),
+    ...(exits.length === 0 ? {} : { exits: Object.fromEntries(exits) }),
     place: { x: 0, y: 0 },
     released: laidOut === undefined,
   };

@@ -224,3 +224,13 @@ test('a held mission is named by its path where it has no title, one is told by 
   assert.strictEqual(canvasHeldMessage([beta]), 'Beta is held in the queue: Finish · Not started.', 'a sentence is not closed twice');
   assert.strictEqual(canvasHeldMessage([alpha, beta]), '2 missions or ideas are held in the queue. Alpha: Review · Gone; Beta: Finish · Not started.');
 });
+
+test('a condition is neither counted nor listed, and what follows it waits for it', () => {
+  assert.deepStrictEqual(work('a1*? a2>a1.yes'), {
+    count: '1 queued',
+    list: ['Queued actions: 1', '1. Recipe a2'],
+    line: 'Next in the queue: Recipe a2 · none behind it · waits for Open questions left? and its flow to be started',
+  });
+  assert.strictEqual(work('a1:done a2*>a1'), undefined);
+  assert.deepStrictEqual(order('a1:done a2*>a1 a3>a2.yes a4'), ['a4', 'a3'], 'the one that is due before it');
+});

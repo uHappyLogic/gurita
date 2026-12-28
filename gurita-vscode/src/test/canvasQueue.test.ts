@@ -2,7 +2,9 @@ import { test } from 'node:test';
 import * as assert from 'node:assert';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
+import { dueNodes } from '../canvasDue';
 import { ACTION_STATES, CANVAS_QUEUE_KEY, CanvasNode, CanvasQueue, EMPTY_CANVAS_QUEUE, keepCanvasQueue, readCanvasQueue, storedCanvasQueue } from '../canvasQueue';
+import { canvasOf } from './shortCanvas';
 
 // The stored form of the canvas's queue: a kept queue read back whole beside the old value, and a
 // stored value not in form read so that what is lost of it can only hold work back.
@@ -179,4 +181,59 @@ test('a field the form does not know is left out', () => {
     stored.nodes[0].place.z = 1;
   });
   assert.deepStrictEqual(read, QUEUE);
+});
+
+/** A condition behind a running node, a node on each of its ways, one of another mission among them, and one where both ways meet. */
+const BRANCH = canvasOf('a1:running a2*>a1 a3>a2.yes a4?>a2.no a5>a3,a4 b1>a2.no,z9');
+
+/** What is read of `BRANCH` once `change` was made to its stored node of the id `id`. */
+function readBranch(id: string, change: (node: any) => void): CanvasQueue {
+  const stored = JSON.parse(JSON.stringify(BRANCH));
+  change(stored.nodes.find((node: any) => node.id === id));
+  return readCanvasQueue(stored);
+}
+
+test('a kept condition is read back whole, with the exit each line from it leaves', async () => {
+  const kept = storage();
+  await keepCanvasQueue(kept, BRANCH);
+  assert.deepStrictEqual(storedCanvasQueue(kept), BRANCH);
+  assert.deepStrictEqual(BRANCH.nodes.map(({ exits }) => exits), [undefined, undefined, { a2: 'yes' }, { a2: 'no' }, undefined, { a2: 'no' }]);
+});
+
+test('a condition not in form is passed over, and what stands on its ways goes on waiting in a paused queue', () => {
+  const breaks: ((node: any) => void)[] = [
+    (node) => delete node.run.asks,
+    (node) => (node.run.asks = 'tasksLeft'),
+    (node) => (node.run.asks = ['openQuestions']),
+    (node) => (node.waitsFor = ['a1', 'z9']),
+  ];
+  for (const each of breaks) {
+    const read = readBranch('a2', each);
+    assert.deepStrictEqual(read, { paused: true, nodes: BRANCH.nodes.filter(({ id }) => id !== 'a2') }, String(each));
+    assert.deepStrictEqual(dueNodes({ ...read, paused: false }), [], 'also once the queue is resumed');
+  }
+});
+
+test('a node whose exit is not in form is passed over, and only holds work back', () => {
+  const breaks: ((node: any) => void)[] = [
+    (node) => delete node.exits,
+    (node) => (node.exits = {}),
+    (node) => (node.exits = null),
+    (node) => (node.exits = ['yes']),
+    (node) => (node.exits = 'yes'),
+    (node) => (node.exits.a2 = 'maybe'),
+    (node) => (node.exits.a2 = ['yes', 'no']),
+    (node) => (node.exits.z9 = 'yes'),
+    (node) => ((node.waitsFor = ['a2', 'a1']), (node.exits.a1 = 'yes')),
+  ];
+  for (const each of breaks) {
+    const read = readBranch('a3', each);
+    assert.deepStrictEqual(read, { paused: true, nodes: BRANCH.nodes.filter(({ id }) => id !== 'a3') }, String(each));
+    assert.deepStrictEqual(dueNodes({ ...read, paused: false }), [], 'also once the queue is resumed');
+  }
+});
+
+test('an exit of a condition the queue does not hold is kept with its wait, and pauses nothing', () => {
+  const queue = canvasOf('a3>a2.yes b1>a2.no');
+  assert.deepStrictEqual(readCanvasQueue(JSON.parse(JSON.stringify(queue))), queue);
 });

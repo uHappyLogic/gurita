@@ -4,6 +4,12 @@
 // which it is once the user has started its flow or the action itself. A line on the canvas is a wait
 // and nothing else: it may join any two nodes, those of one idea or mission included, and a node may
 // wait for several.
+//
+// A condition is a node too, one that runs nothing: it asks one thing of its idea or mission once the
+// one node it waits for, its one way in, has ended, and what follows it follows on one of its two
+// outcomes. It has an exit for each, and a node waiting for it names the exit its line leaves (`exits`),
+// one alone, while a line from an action has no exit to name.
+//
 // The nodes stand in the order they were added in, which is each one's turn: of two nodes of one
 // idea or mission free at the same moment the one standing first goes first. Where a node is placed
 // on the surface bears on no run.
@@ -13,7 +19,8 @@
 // `gurita.queue`, is neither read, converted, told of, nor removed. A stored value is read back through a
 // check of its form that can only hold work back, never let it start early: a node not in form is passed
 // over, a wait on a node the queue does not hold is kept, still waiting, a release not in form reads as
-// none, and the queue reads as paused where its pause is not in form or anything of it was passed over.
+// none, a condition with several ways in is not in form, nor is a node naming an exit where there is none
+// or naming none of a condition it waits for, and the queue reads as paused where its pause is not in form or anything of it was passed over.
 // This module imports nothing from `vscode`.
 
 import { randomUUID } from 'node:crypto';
@@ -43,8 +50,31 @@ export function isClearable(state: ActionState): boolean {
   return countsAsDone(state) && state !== 'notRecorded';
 }
 
-/** What an action runs: the recipe of that name, in the variant chosen as it was queued or started by hand, or Auto-assign, which has neither. */
-export type QueuedRun = { readonly kind: 'recipe'; readonly recipe: string; readonly variant: string } | { readonly kind: 'autoAssign' };
+/** Everything a condition can ask of its idea or mission: `openQuestions`, whether it holds an open question. */
+export const CONDITIONS = ['openQuestions'] as const;
+
+/** What one condition asks. */
+export type Condition = (typeof CONDITIONS)[number];
+
+/** The outcomes of a condition, each with the one exit that leads on from it. */
+export const OUTCOMES = ['yes', 'no'] as const;
+
+/** One outcome of a condition, and so one of its exits. */
+export type Outcome = (typeof OUTCOMES)[number];
+
+/**
+ * What an action runs: the recipe of that name, in the variant chosen as it was queued or started by
+ * hand, or Auto-assign, which has neither; or, on a condition, which runs nothing, what it asks.
+ */
+export type QueuedRun =
+  | { readonly kind: 'recipe'; readonly recipe: string; readonly variant: string }
+  | { readonly kind: 'autoAssign' }
+  | { readonly kind: 'condition'; readonly asks: Condition };
+
+/** Whether a node running `run` is a condition, which runs nothing and has two exits, and no action. */
+export function isCondition({ run }: { readonly run: QueuedRun }): boolean {
+  return run.kind === 'condition';
+}
 
 /** Where the run of an ended action stopped, as its end file says: the recipe line, the number of lines, and the skill that line runs. */
 export type QueuedEnd = Omit<RunEnd, 'outcome'>;
@@ -93,9 +123,11 @@ export interface CanvasNode extends QueuedAction {
   readonly subject: NodeSubject;
   /**
    * The ids of the nodes it waits for, each once and never its own. One may name a node the queue no
-   * longer holds, which holds this one until that wait is taken away.
+   * longer holds, which holds this one until that wait is taken away. A condition has one at most.
    */
   readonly waitsFor: readonly string[];
+  /** The exit the line from each condition among `waitsFor` leaves, by that one's id, a condition removed since included; left out where it waits for none. */
+  readonly exits?: Readonly<Record<string, Outcome>>;
   readonly place: NodePlace;
   /** Whether the user has started it, by its flow, a click on a page, or a run by hand; one not released is only laid out. */
   readonly released: boolean;
@@ -127,6 +159,12 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 
 function isFilled(value: unknown): value is string {
   return typeof value === 'string' && value.trim() !== '';
+}
+
+/** `node` waiting for `waitsFor` in place of what it waits for, with the exits it names of those alone. */
+export function withWaits({ exits, ...node }: CanvasNode, waitsFor: readonly string[]): CanvasNode {
+  const named = Object.entries(exits ?? {}).filter(([id]) => waitsFor.includes(id));
+  return { ...node, waitsFor, ...(named.length === 0 ? {} : { exits: Object.fromEntries(named) }) };
 }
 
 /** `queue` with every node `nodes` holds for noted as told of its hold, or, with `told` false, as not. */
@@ -168,6 +206,10 @@ function readRun(value: unknown): QueuedRun | undefined {
   }
   if (value.kind === 'autoAssign') {
     return { kind: 'autoAssign' };
+  }
+  if (value.kind === 'condition') {
+    const asks = CONDITIONS.find((each) => each === value.asks);
+    return asks === undefined ? undefined : { kind: 'condition', asks };
   }
   return value.kind === 'recipe' && isFilled(value.recipe) && isFilled(value.variant)
     ? { kind: 'recipe', recipe: value.recipe, variant: value.variant }
@@ -217,6 +259,16 @@ function readWaits(value: unknown, id: string): string[] | undefined {
   return Array.isArray(value) && value.every(isFilled) && new Set(value).size === value.length && !value.includes(id) ? value : undefined;
 }
 
+/** The exits a stored node waiting for `waitsFor` names, none where it holds none, or undefined when they are not in form. */
+function readExits(value: unknown, waitsFor: readonly string[]): Record<string, Outcome> | undefined {
+  if (value === undefined) {
+    return {};
+  }
+  const entries = isRecord(value) ? Object.entries(value) : [];
+  const inForm = entries.every((entry): entry is [string, Outcome] => waitsFor.includes(entry[0]) && OUTCOMES.some((each) => each === entry[1]));
+  return isRecord(value) && inForm ? Object.fromEntries(entries) : undefined;
+}
+
 /** The action a stored node holds, its known fields alone, or undefined when it is not in form. */
 function readAction(value: Record<string, unknown>): QueuedAction | undefined {
   const { id, alternative, ranIn, note } = value;
@@ -251,15 +303,20 @@ function readNode(value: unknown): CanvasNode | undefined {
   const subject = readSubject(value.subject);
   const place = readPlace(value.place);
   const waitsFor = action === undefined ? undefined : readWaits(value.waitsFor, action.id);
-  if (action === undefined || subject === undefined || place === undefined || waitsFor === undefined) {
+  const exits = waitsFor === undefined ? undefined : readExits(value.exits, waitsFor);
+  if (action === undefined || subject === undefined || place === undefined || waitsFor === undefined || exits === undefined) {
     return undefined;
   }
-  return { ...action, subject, waitsFor, place, released: value.released === true, ...(value.told === true ? { told: true } : {}) };
+  if (isCondition(action) && waitsFor.length > 1) {
+    return undefined;
+  }
+  return withWaits({ ...action, subject, waitsFor, exits, place, released: value.released === true, ...(value.told === true ? { told: true } : {}) }, waitsFor);
 }
 
 /**
  * The queue a stored value holds, as the module's header states. Of nodes sharing an id none is kept,
- * since a wait on that id would not tell which of them it is for. Only where nothing is stored is the
+ * since a wait on that id would not tell which of them it is for, and no node whose exits do not match
+ * the conditions it waits for. Only where nothing is stored is the
  * queue the empty one, not paused.
  */
 export function readCanvasQueue(value: unknown): CanvasQueue {
@@ -272,7 +329,10 @@ export function readCanvasQueue(value: unknown): CanvasQueue {
   const read = value.nodes.map(readNode).filter((node) => node !== undefined);
   const held = new Map<string, number>();
   read.forEach(({ id }) => held.set(id, (held.get(id) ?? 0) + 1));
-  const nodes = read.filter(({ id }) => held.get(id) === 1);
+  const single = read.filter(({ id }) => held.get(id) === 1);
+  // Without its exit a node would start whichever way its condition went.
+  const conditions = new Map(single.map((node) => [node.id, isCondition(node)]));
+  const nodes = single.filter(({ waitsFor, exits = {} }) => waitsFor.every((id) => !conditions.has(id) || conditions.get(id) === Object.hasOwn(exits, id)));
   return { paused: value.paused !== false || nodes.length < value.nodes.length, nodes };
 }
 

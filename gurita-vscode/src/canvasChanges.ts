@@ -20,7 +20,7 @@
 // (`nearestPlace`). This module imports nothing from `vscode`.
 
 import { subjectKey } from './canvasDue';
-import { CanvasNode, CanvasQueue, NodePlace, NodeSubject, countsAsDone, isClearable } from './canvasQueue';
+import { CanvasNode, CanvasQueue, NodePlace, NodeSubject, countsAsDone, isClearable, withWaits } from './canvasQueue';
 
 /**
  * Why a change was refused: `notHeld`, the queue holds no node of that id; `started`, the node to
@@ -28,18 +28,20 @@ import { CanvasNode, CanvasQueue, NodePlace, NodeSubject, countsAsDone, isCleara
  * `recorded`, the node to dismiss is not marked as not recorded; `nothingDone`, there is nothing to
  * clear; `noPlace`, the place is none on the surface; `noVariant`, the node runs no recipe, or the
  * variant has no name; `noValue`, the node holds no value of a name given; `joined`, the line to draw
- * stands already; `notJoined`, there is no such line to cut; `nothingToStart`, no waiting node of the
- * flow is only laid out; and `circle`, the line would close one, each node of `circle` waiting for the
+ * stands already; `bothWays`, the node to lead it to follows on the condition's other outcome;
+ * `noExit`, the line to draw names no exit of a condition, or one of an action, which has none to name;
+ * `oneWayIn`, the condition to lead it to has its one way in already; `notJoined`, there is no such line
+ * to cut; `nothingToStart`, no waiting node of the flow is only laid out; and `circle`, the line would close one, each node of `circle` waiting for the
  * next one and the last, by that line, for the first.
  */
 export type CanvasRefusal =
-  | { readonly reason: 'notHeld' | 'started' | 'notStopped' | 'recorded' | 'nothingDone' | 'noPlace' | 'noVariant' | 'noValue' | 'joined' | 'notJoined' | 'nothingToStart' }
+  | { readonly reason: 'notHeld' | 'started' | 'notStopped' | 'recorded' | 'nothingDone' | 'noPlace' | 'noVariant' | 'noValue' | 'joined' | 'bothWays' | 'noExit' | 'oneWayIn' | 'notJoined' | 'nothingToStart' }
   | { readonly reason: 'circle'; readonly circle: readonly CanvasNode[] };
 
 /** What a change gives: the queue after it, or why it was refused. */
 export type CanvasChange = { readonly queue: CanvasQueue } | { readonly refusal: CanvasRefusal };
 
-/** A node to add: its id a fresh one (`newQueueId`), on its idea or mission, with what it runs. */
+/** A node to add: its id a fresh one (`newQueueId`), on its idea or mission, with what it runs or, for a condition, what it asks and no value. */
 export type NewNode = Pick<CanvasNode, 'id' | 'subject' | 'run' | 'values' | 'alternative'>;
 
 /** How far apart, from corner to corner, two nodes stand that the extension places beside or beneath each other, a node's own size and a gap for the lines included. */
@@ -79,7 +81,7 @@ export function replaced(queue: CanvasQueue, node: CanvasNode): CanvasChange {
 function cleared(queue: CanvasQueue, out: (node: CanvasNode) => boolean): CanvasQueue {
   const gone = new Set(queue.nodes.filter(out).map(({ id }) => id));
   const kept = queue.nodes.filter(({ id }) => !gone.has(id));
-  return { ...queue, nodes: kept.map((node) => ({ ...node, waitsFor: node.waitsFor.filter((id) => !gone.has(id)) })) };
+  return { ...queue, nodes: kept.map((node) => withWaits(node, node.waitsFor.filter((id) => !gone.has(id)))) };
 }
 
 /** The place to the right of a node at `place` on which a new node covers no other: the first free spot from that height on down. */
@@ -187,7 +189,7 @@ export function changeText(queue: CanvasQueue, id: string, name: string, text: s
 export function runAgain(queue: CanvasQueue, id: string): CanvasChange {
   return onStopped(queue, id, ({ end: _, ranIn: __, note: ___, told: ____, ...node }) => {
     const done = new Set(queue.nodes.filter(({ state }) => countsAsDone(state)).map((each) => each.id));
-    return replaced(queue, { ...node, state: 'waiting', released: true, waitsFor: node.waitsFor.filter((each) => done.has(each)) });
+    return replaced(queue, withWaits({ ...node, state: 'waiting', released: true }, node.waitsFor.filter((each) => done.has(each))));
   });
 }
 

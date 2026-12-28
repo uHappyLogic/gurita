@@ -1,11 +1,5 @@
 # TASKS TODO
 
-## Condition Nodes in the Stored Queue
-
-Add the condition node to the canvas's stored queue and to its changes: a node of its own that runs nothing, stands behind the node whose outcome is asked about with one way in, and has two exits, one for each outcome, so that a line drawn from it names the exit it leaves and the two ways cannot be given the same outcome, its one condition being whether its idea or mission holds an open question. The mission needs it because a flow can branch, on that one condition only, while action nodes keep a single plain exit. It is verified by unit tests of the reader, in which a condition node or an exit not in form only holds work back, of the changes that add a condition node and draw a line from each exit, and of the circle check through a condition node.
-
----
-
 ## Deciding a Branch as a Run Ends
 
 Have the engine decide a condition node once the run before it has ended as done, by whether its mission or idea then holds an open question, the check it already makes from the question document at a review round's end: every node of the same idea or mission that can be reached only through the way not taken is marked skipped with a note naming the branch, also one that has a further wait on something outside that way, the node where both ways meet starts once the way taken has reached it, and a node of another idea or mission is never skipped but takes its wait for a skipped node as done. A run that stopped takes no way on, and the skipping of rounds stays as it is beside this, so that a branch steers its own idea or mission alone: a condition node set behind a round ends the group of rounds that rule skips, and a round on either of its ways is not skipped by it. It is verified by unit tests of the way not taken and by engine tests of a branch decided each way, of one behind a stopped run, and of one behind a round that left no open question.

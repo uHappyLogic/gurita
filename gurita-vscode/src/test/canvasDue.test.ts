@@ -111,3 +111,9 @@ test('the whole queue is done once every node counts as done and one of them was
   assert.ok(!isCanvasQueueDone(canvasOf('a1:skipped b1:notRecorded')), 'nothing ran');
   assert.ok(!isCanvasQueueDone(canvasOf('')), 'an empty queue');
 });
+
+test('a condition is never due, holds what stands on either of its ways, and takes no turn from an action', () => {
+  assert.deepStrictEqual(due(canvasOf('a1:done a2*>a1 a3>a2.yes a4>a2.no b1>a2.no a5')), ['a5']);
+  assert.deepStrictEqual(due(canvasOf('a1*')), []);
+  assert.ok(!isCanvasQueueDone(canvasOf('a1:done a2*>a1')));
+});

@@ -110,10 +110,10 @@ export function actionKind(run: QueuedRun): SubjectKind {
 /**
  * The mission or the idea an action running `run` runs on, on a node that
  * stands for the one given: that one itself or, for a mission that began as an idea there, that idea;
- * undefined for one on a mission not made yet.
+ * undefined for one on a mission not made yet. A condition asks about its node's own.
  */
 export function actionSubject({ kind, path, idea }: Pick<NodeSubject, 'kind' | 'path' | 'idea'>, run: QueuedRun): Pick<NodeSubject, 'kind' | 'path'> | undefined {
-  const on = actionKind(run);
+  const on = run.kind === 'condition' ? kind : actionKind(run);
   if (on === kind) {
     return { kind, path };
   }

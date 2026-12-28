@@ -7,6 +7,11 @@
 // (`addInPlace`). Only a waiting node can still be told what it
 // waits for, so a line to one that has started is neither drawn nor cut.
 //
+// A condition has two exits, one for each outcome, and a line drawn from it names the one it leaves
+// (`exits`), while a line from an action names none. Any number of lines leave one exit, but a node follows
+// on one outcome of a condition alone, since on both it would follow whichever way that one goes. A
+// condition itself takes one line in, from the node whose outcome it asks about.
+//
 // Every flow only leads onward: a line that would close a circle is refused with the nodes of the
 // circle, for the user to be told. The circle is looked for over all lines, whatever the states of the
 // nodes, so the lines standing on the canvas never lead back.
@@ -19,8 +24,8 @@
 
 import { CanvasChange, NewNode, addNode, onWaiting, placeAfter, refused, replaced } from './canvasChanges';
 import { subjectKey } from './canvasDue';
-import { CanvasNode, CanvasQueue } from './canvasQueue';
-import { behindThese } from './canvasUpkeep';
+import { CanvasNode, CanvasQueue, Outcome, isCondition, withWaits } from './canvasQueue';
+import { behindThese, ledThrough } from './canvasUpkeep';
 
 /**
  * The shortest way against the lines of `queue` from `from` to the node of the id `to`, both included,
@@ -48,34 +53,46 @@ function wayBack({ nodes }: CanvasQueue, from: CanvasNode, to: string): CanvasNo
   return undefined;
 }
 
-/** Draws a line from the node `from` to the node `to`, which then waits for it beside all it waits for already. */
-export function drawLine(queue: CanvasQueue, from: string, to: string): CanvasChange {
+/**
+ * Draws a line from the node `from` to the node `to`, which then waits for it beside all it waits for
+ * already; from a condition it leaves the exit of the outcome `exit`, on which `to` then follows.
+ */
+export function drawLine(queue: CanvasQueue, from: string, to: string, exit?: Outcome): CanvasChange {
   const first = queue.nodes.find(({ id }) => id === from);
   if (first === undefined || queue.nodes.every(({ id }) => id !== to)) {
     return refused('notHeld');
+  }
+  if (isCondition(first) !== (exit !== undefined)) {
+    return refused('noExit');
   }
   const circle = wayBack(queue, first, to);
   if (circle !== undefined) {
     return { refusal: { reason: 'circle', circle } };
   }
-  return onWaiting(queue, to, (node) =>
-    node.waitsFor.includes(from) ? refused('joined') : replaced(queue, { ...node, waitsFor: [...node.waitsFor, from] }),
-  );
+  return onWaiting(queue, to, (node) => {
+    if (node.waitsFor.includes(from)) {
+      return refused(node.exits?.[from] === exit ? 'joined' : 'bothWays');
+    }
+    if (isCondition(node) && node.waitsFor.length > 0) {
+      return refused('oneWayIn');
+    }
+    return replaced(queue, { ...node, waitsFor: [...node.waitsFor, from], ...(exit === undefined ? {} : { exits: { ...node.exits, [from]: exit } }) });
+  });
 }
 
 /**
- * Adds `added` as the next node behind the one of the id `behind`: waiting for it by a line, only laid
- * out, at the first free spot to its right, and on the idea or mission that one stands for by now, whatever
- * `added` names. Where the queue does not hold that one any more it is added by itself, as `addNode`
+ * Adds `added` as the next node behind the one of the id `behind`: waiting for it by a line, which leaves
+ * a condition by the exit of the outcome `exit`, only laid out, at the first free spot to its right, and
+ * on the idea or mission that one stands for by now, whatever `added` names. Where the queue does not hold that one any more it is added by itself, as `addNode`
  * does, since what was asked for it, a typed text above all, would be lost by a refusal.
  */
-export function addBehind(queue: CanvasQueue, added: NewNode, behind: string): CanvasChange {
+export function addBehind(queue: CanvasQueue, added: NewNode, behind: string, exit?: Outcome): CanvasChange {
   const ahead = queue.nodes.find(({ id }) => id === behind);
   if (ahead === undefined) {
     return addNode(queue, added);
   }
   const changed = addNode(queue, { ...added, subject: ahead.subject }, placeAfter(queue, ahead.place));
-  return 'refusal' in changed ? changed : drawLine(changed.queue, behind, added.id);
+  return 'refusal' in changed ? changed : drawLine(changed.queue, behind, added.id, exit);
 }
 
 /**
@@ -93,9 +110,8 @@ export function addInPlace(queue: CanvasQueue, added: NewNode, behind: string): 
   const waiting = queue.nodes.filter((node) => {
     return node.state === 'waiting' && subjectKey(node.subject) === subjectKey(ahead.subject) && behindThese(queue, node.waitsFor).has(ahead);
   });
-  const next = new Set(waiting.filter((node) => !waiting.some((other) => behindThese(queue, node.waitsFor).has(other))).map(({ id }) => id));
-  const through = (node: CanvasNode): CanvasNode => (next.has(node.id) ? { ...node, waitsFor: [...node.waitsFor.filter((id) => id !== behind), added.id] } : node);
-  return { queue: { ...changed.queue, nodes: changed.queue.nodes.map(through) } };
+  const next = waiting.filter((node) => !waiting.some((other) => behindThese(queue, node.waitsFor).has(other)));
+  return { queue: ledThrough(changed.queue, next, [behind], added.id) };
 }
 
 /**
@@ -109,7 +125,7 @@ export function cutLine(queue: CanvasQueue, from: string, to: string): CanvasCha
       return refused('notJoined');
     }
     const stays = told === true && queue.nodes.some(({ id }) => id === from);
-    return replaced(queue, { ...node, ...(stays ? { told } : {}), waitsFor: node.waitsFor.filter((id) => id !== from) });
+    return replaced(queue, withWaits({ ...node, ...(stays ? { told } : {}) }, node.waitsFor.filter((id) => id !== from)));
   });
 }
 

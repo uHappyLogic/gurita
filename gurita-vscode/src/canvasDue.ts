@@ -10,10 +10,13 @@
 // node of the same idea or mission that no line joins to it goes on. The same goes for a wait on a
 // node the queue does not hold. A node passed over without a run counts as done.
 //
+// A condition runs nothing, so it is never due, takes no turn from an action, and holds what stands on
+// either of its ways as long as it waits.
+//
 // Whether the whole queue is done is told here too (`isCanvasQueueDone`). This module imports nothing
 // from `vscode`.
 
-import { CanvasNode, CanvasQueue, NodeSubject, countsAsDone } from './canvasQueue';
+import { CanvasNode, CanvasQueue, NodeSubject, countsAsDone, isCondition } from './canvasQueue';
 
 /** What tells one idea or mission from every other; its title is only noted and may differ from node to node. */
 export function subjectKey({ kind, path }: Pick<NodeSubject, 'kind' | 'path'>): string {
@@ -27,9 +30,10 @@ export function dueNodes({ paused, nodes }: CanvasQueue): CanvasNode[] {
   }
   const done = new Set(nodes.filter(({ state }) => countsAsDone(state)).map(({ id }) => id));
   const taken = new Set(nodes.filter(({ state }) => state === 'running').map(({ subject }) => subjectKey(subject)));
-  return nodes.filter(({ state, released, waitsFor, subject }) => {
+  return nodes.filter((node) => {
+    const { state, released, waitsFor, subject } = node;
     const key = subjectKey(subject);
-    if (state !== 'waiting' || !released || taken.has(key) || !waitsFor.every((id) => done.has(id))) {
+    if (isCondition(node) || state !== 'waiting' || !released || taken.has(key) || !waitsFor.every((id) => done.has(id))) {
       return false;
     }
     taken.add(key);

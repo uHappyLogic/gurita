@@ -201,3 +201,64 @@ test('starting a flow with nothing only laid out, or at a node the queue does no
   assert.deepStrictEqual(refusal(canvasOf('a1:done? a2>a1 b1?'), (each) => startFlow(each, 'a2')), { reason: 'nothingToStart' });
   assert.deepStrictEqual(refusal(canvasOf('b1?'), (each) => startFlow(each, 'z9')), { reason: 'notHeld' });
 });
+
+test('a line from each exit of a condition names the one it leaves, any number leaving one, and nothing on either way is due', () => {
+  const queue = canvasOf('a1:done a2* a3 a4 b1');
+  const joined = [['a1', 'a2'], ['a2', 'a3', 'yes'], ['a2', 'a4', 'no'], ['a2', 'b1', 'no']] as const;
+  const drawn = joined.reduce((now, [from, to, exit]) => after(now, (each) => drawLine(each, from, to, exit)), queue);
+  assert.deepStrictEqual(drawn, canvasOf('a1:done a2*>a1 a3>a2.yes a4>a2.no b1>a2.no'));
+  assert.deepStrictEqual(due(drawn), []);
+  assert.deepStrictEqual(flow(drawn, 'b1'), ['a1', 'a2', 'a3', 'a4', 'b1']);
+});
+
+test('the next node is added behind an exit of a condition, and a condition behind an action, each only laid out', () => {
+  const [condition, next] = [node('a2*'), node('a3')].map(({ id, run, values, subject }) => ({ id, run, values, subject }));
+  const placeless = (queue: CanvasQueue): CanvasQueue => ({ ...queue, nodes: queue.nodes.map((each) => ({ ...each, place: { x: 0, y: 0 } })) });
+  const asked = after(canvasOf('a1'), (each) => addBehind(each, condition, 'a1'));
+  assert.deepStrictEqual(placeless(asked), canvasOf('a1 a2*?>a1'));
+  assert.deepStrictEqual(placeless(after(asked, (each) => addBehind(each, next, 'a2', 'no'))), canvasOf('a1 a2*?>a1 a3?>a2.no'));
+  assert.deepStrictEqual(refusal(asked, (each) => addBehind(each, next, 'a2')), { reason: 'noExit' });
+});
+
+test('a line from a condition with no exit named, and one from an action with one, are refused', () => {
+  const queue = canvasOf('a1 a2* a3');
+  assert.deepStrictEqual(refusal(queue, (each) => drawLine(each, 'a2', 'a3')), { reason: 'noExit' });
+  assert.deepStrictEqual(refusal(queue, (each) => drawLine(each, 'a1', 'a3', 'yes')), { reason: 'noExit' });
+});
+
+test('a node follows on one outcome of a condition alone, and on the other only once that line is cut', () => {
+  const queue = canvasOf('a1* a2>a1.yes');
+  assert.deepStrictEqual(refusal(queue, (each) => drawLine(each, 'a1', 'a2', 'yes')), { reason: 'joined' });
+  assert.deepStrictEqual(refusal(queue, (each) => drawLine(each, 'a1', 'a2', 'no')), { reason: 'bothWays' });
+  const cut = after(queue, (each) => cutLine(each, 'a1', 'a2'));
+  assert.deepStrictEqual(cut, canvasOf('a1* a2'));
+  assert.deepStrictEqual(after(cut, (each) => drawLine(each, 'a1', 'a2', 'no')), canvasOf('a1* a2>a1.no'));
+  assert.deepStrictEqual(after(canvasOf('a1* b1* a2>a1.yes'), (each) => drawLine(each, 'b1', 'a2', 'no')), canvasOf('a1* b1* a2>a1.yes,b1.no'), 'each of two conditions by its own exit');
+});
+
+test('a condition has one way in, whatever stands at its other end', () => {
+  for (const text of ['a1 a2 a3*>a1', 'a1:done a2 a3*>a1', 'a2 a3*>a1']) {
+    assert.deepStrictEqual(refusal(canvasOf(text), (each) => drawLine(each, 'a2', 'a3')), { reason: 'oneWayIn' }, text);
+  }
+});
+
+test('a circle through a condition is refused with it among the nodes, by whichever exit it would close', () => {
+  const queue = canvasOf('a1 a2*>a1 a3>a2.yes a4>a2.no b1>a4');
+  assert.deepStrictEqual(circle(queue, 'a3', 'a1'), ['a3', 'a2', 'a1']);
+  assert.deepStrictEqual(circle(queue, 'b1', 'a1'), ['b1', 'a4', 'a2', 'a1']);
+  assert.deepStrictEqual(circle(queue, 'a3', 'a2'), ['a3', 'a2'], 'before its one way in is looked at');
+  const back = refusal(canvasOf('a1* a2>a1.yes a3*>a2'), (each) => drawLine(each, 'a3', 'a1', 'no'));
+  assert.ok(back.reason === 'circle');
+  assert.deepStrictEqual(back.circle.map(({ id }) => id), ['a3', 'a2', 'a1']);
+  // Both ways may meet further on, which closes none.
+  assert.deepStrictEqual(after(queue, (each) => drawLine(each, 'a3', 'b1')), canvasOf('a1 a2*>a1 a3>a2.yes a4>a2.no b1>a4,a3'));
+});
+
+test('a node added in the place of one not recorded leads to a condition that comes next there, or to what follows it where its one way in is taken', () => {
+  const { id, run, values, subject } = node('a9');
+  const waitsOf = (text: string) => after(canvasOf(text), (each) => addInPlace(each, { id, run, values, subject }, 'a1')).nodes.map((each) => [each.id, each.waitsFor, each.exits]);
+  assert.deepStrictEqual(waitsOf('a1:notRecorded a2*>a1 a3>a2.yes'), [['a1', [], undefined], ['a2', ['a9'], undefined], ['a3', ['a2'], { a2: 'yes' }], ['a9', ['a1'], undefined]]);
+  assert.deepStrictEqual(waitsOf('a1:notRecorded b1>a1 a2*>b1 a3>a2.yes'), [
+    ['a1', [], undefined], ['b1', ['a1'], undefined], ['a2', ['b1'], undefined], ['a3', ['a2', 'a9'], { a2: 'yes' }], ['a9', ['a1'], undefined],
+  ]);
+});

@@ -1,7 +1,8 @@
 // What the canvas's queue holds back for one mission or idea, as it shows outside the queue's window:
 // the count and the list of the waiting nodes for the side-bar row, and the one line of its page's status
 // area, which names the next node and all it waits for (`canvasWork`). A node only laid out waits as any
-// other, for its flow to be started too. A mission or an idea with no node waiting gives nothing here and
+// other, for its flow to be started too, and a condition, which runs nothing, is neither counted nor
+// listed, though what follows it waits for it. A mission or an idea with no node waiting gives nothing here and
 // shows as if there were no queue.
 //
 // The nodes of one idea or mission are told in the order they are to run in, as far as it can be known:
@@ -23,7 +24,7 @@
 // imports nothing from `vscode`.
 
 import { subjectKey } from './canvasDue';
-import { CanvasNode, CanvasQueue, NodeSubject, QueuedAction, countsAsDone, withNodesTold } from './canvasQueue';
+import { CanvasNode, CanvasQueue, NodeSubject, QueuedAction, countsAsDone, isCondition, withNodesTold } from './canvasQueue';
 import { behindThese } from './canvasUpkeep';
 import { named, stoppedLine, subjectName } from './canvasWords';
 
@@ -111,11 +112,11 @@ function asIfDone(queue: CanvasQueue, over: (node: CanvasNode) => boolean): Canv
   return { ...queue, nodes: queue.nodes.map((node) => (over(node) ? { ...node, state: 'done' } : node)) };
 }
 
-/** The waiting nodes among `own`, all those of one idea or mission, in the order they are to run in. */
+/** The waiting nodes among `own` that run something, `own` being all those of one idea or mission, in the order they are to run in. */
 function inOrder(queue: CanvasQueue, own: readonly CanvasNode[]): CanvasNode[] {
   // None of them starts before the run going there ends, so what that run lets go on is free by then.
   let then = asIfDone(queue, (node) => node.state === 'running' && own.includes(node));
-  let left = own.filter(({ state }) => state === 'waiting');
+  let left = own.filter((node) => node.state === 'waiting' && !isCondition(node));
   const order: CanvasNode[] = [];
   while (left.length > 0) {
     const first = left.filter((node) => {

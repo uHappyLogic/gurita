@@ -23,8 +23,8 @@
 import type { CanvasRefusal } from './canvasChanges';
 import { subjectKey } from './canvasDue';
 import { flowOf } from './canvasLines';
-import { ActionState, CanvasNode, CanvasQueue, NodePlace, NodeSubject, SubjectKind, countsAsDone, isClearable } from './canvasQueue';
-import { RunFacts, SELECTED_VALUES, actionName, hoverOf, lineOf, named, shortened, subjectName, subjectOf, typedName, variantLines } from './canvasWords';
+import { ActionState, CanvasNode, CanvasQueue, NodePlace, NodeSubject, OUTCOMES, SubjectKind, countsAsDone, isClearable } from './canvasQueue';
+import { OUTCOME_WORDS, RunFacts, SELECTED_VALUES, actionName, hoverOf, lineOf, named, shortened, subjectName, subjectOf, typedName, variantLines } from './canvasWords';
 import { LIST, NODE_GONE, goneAhead, isLaidOut, waitsOf } from './canvasWork';
 import type { Harness } from './lineValues';
 import { recipeAction } from './queueActions';
@@ -164,7 +164,7 @@ function changeTo(asks: 'changeVariant' | 'changeSelected', choices: readonly Po
   };
 }
 
-/** The recipe, the variant, and the lines `node` runs, none for Auto-assign. */
+/** The recipe, the variant, and the lines `node` runs, none for Auto-assign and a condition. */
 function variantFields({ run, ranIn, state }: CanvasNode, { recipes, disabled }: CanvasFacts): PostedField[] {
   if (run.kind !== 'recipe') {
     return [];
@@ -204,10 +204,11 @@ function selectedFields(node: CanvasNode, facts: CanvasFacts): PostedField[] {
 
 /** Everything `node` holds, `waits` being what it still waits for in words. */
 function settingsOf(queue: CanvasQueue, node: CanvasNode, facts: CanvasFacts, waits: readonly string[]): PostedField[] {
-  const { subject, values, waitsFor, state } = node;
+  const { subject, values, waitsFor, exits = {}, state } = node;
   const title = subjectName(subject);
   const typed = typedName(node);
   const after = queue.nodes.filter((each) => waitsFor.includes(each.id) && countsAsDone(each.state));
+  const follows = queue.nodes.flatMap((each) => OUTCOMES.filter((outcome) => exits[each.id] === outcome).map((outcome) => `${OUTCOME_WORDS[outcome]} at ${nodeName(queue, each)}`));
   return [
     { label: subject.kind === 'mission' ? 'Mission' : 'Idea', text: title === subject.path ? title : `${title}\n${subject.path}` },
     ...(subject.idea === undefined ? [] : [{ label: 'Made of the idea', text: subject.idea }]),
@@ -216,6 +217,7 @@ function settingsOf(queue: CanvasQueue, node: CanvasNode, facts: CanvasFacts, wa
     ...(typed === undefined ? [] : [{ label: 'Text', text: values[typed], ...(state === 'waiting' ? { edits: true as const } : {}) }]),
     ...(waits.length === 0 ? [] : [{ label: 'Waits for', text: waits.join('\n') }]),
     ...(after.length === 0 ? [] : [{ label: 'Comes after', text: after.map((each) => nodeName(queue, each)).join('\n') }]),
+    ...(follows.length === 0 ? [] : [{ label: 'Follows on', text: follows.join('\n') }]),
   ];
 }
 
@@ -328,6 +330,12 @@ export function canvasRefusalText(queue: CanvasQueue, refusal: CanvasRefusal, go
       return 'the action holds no such value.';
     case 'joined':
       return 'the line stands already.';
+    case 'bothWays':
+      return 'the action follows on the other outcome of that condition already.';
+    case 'noExit':
+      return 'a line from a condition leaves the exit of one of its outcomes, and a line from an action has none to name.';
+    case 'oneWayIn':
+      return 'a condition has one way in, and a line leads to this one already.';
     case 'notJoined':
       return 'the line does not stand any more.';
     case 'nothingToStart':

@@ -219,3 +219,23 @@ test("a round that waits for another action of its mission too is not passed ove
   assert.deepStrictEqual(passed('a1:done a2>a1 a3>a1,a2 a4>a3', 'a1', 'a1', 'a3', 'a4'), []);
   assert.deepStrictEqual(passed('a1:done a2:done a3>a1,a2 b1 a4>a3,b1,z9', 'a1', 'a1', 'a3', 'a4'), ['a3', 'a4']);
 });
+
+test('a node set in goes ahead of a condition that comes next, which then asks once that one is done', () => {
+  assert.deepStrictEqual(byHand('a1:done a2*>a1 a3>a2.yes'), canvasOf('a1:done a2*>a9 a3>a2.yes a9:running>a1'));
+  assert.deepStrictEqual(byHand('a2*'), canvasOf('a2*>a9 a9:running'));
+  assert.deepStrictEqual(clicked('a1:running a2*>a1 a3>a2.yes a4>a2.no', 'a9'), canvasOf('a1:running a2*>a9 a3>a2.yes a4>a2.no a9>a1'));
+});
+
+test('a condition whose one way in still holds it gets no second one, what follows it on its idea or mission waiting for the node set in', () => {
+  assert.deepStrictEqual(byHand('b1 a2*>b1 a3>a2.yes a4>a3 b2>a2.no'), canvasOf('b1 a2*>b1 a3>a2.yes,a9 a4>a3 b2>a2.no a9:running'));
+  assert.deepStrictEqual(byHand('a2*>z9 a3*>a2.no a4>a3.yes'), canvasOf('a2*>z9 a3*>a2.no a4>a3.yes,a9 a9:running'), 'also on through a further condition');
+  assert.deepStrictEqual(clicked('a1:running b1:done a2*>b1 a3>a2.yes', 'a9'), canvasOf('a1:running b1:done a2*>b1 a3>a2.yes,a9 a9>a1'));
+});
+
+test('a node set in follows on no outcome, so a line from a condition over stays on its node', () => {
+  assert.deepStrictEqual(byHand('a1*:done a2>a1.yes a3>a1.no'), canvasOf('a1*:done a2>a1.yes,a9 a3>a1.no,a9 a9:running'));
+});
+
+test('a condition ends the group of rounds passed over', () => {
+  assert.deepStrictEqual(passed('a1:done a2>a1 a3*>a2 a4>a3.yes a5>a3.no', 'a1', 'a1', 'a2', 'a4', 'a5'), ['a2']);
+});

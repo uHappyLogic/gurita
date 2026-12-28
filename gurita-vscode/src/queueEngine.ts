@@ -579,7 +579,8 @@ async function startDue(context: vscode.ExtensionContext, root: string, id: stri
  */
 function startOf(context: vscode.ExtensionContext, root: string, { subject, run, values }: CanvasNode): Start | Hold | undefined {
   const at = actionSubject(subject, run);
-  if (at === undefined) {
+  // A condition runs nothing and is never due.
+  if (at === undefined || run.kind === 'condition') {
     return undefined;
   }
   const { kind, path } = at;

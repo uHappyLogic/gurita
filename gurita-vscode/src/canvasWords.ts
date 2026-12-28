@@ -10,7 +10,7 @@
 // gave an action to record is told whole too (`keptText`). This module imports nothing from `vscode`.
 
 import { AUTO_ASSIGN_ACTION } from './autoAssign';
-import type { NodeSubject, QueuedAction, QueuedEnd, QueuedRun } from './canvasQueue';
+import type { Condition, NodeSubject, Outcome, QueuedAction, QueuedEnd, QueuedRun } from './canvasQueue';
 import { Recipe, buttonAction } from './recipes';
 
 /** The run going on a node's mission or idea: when it started, in whole seconds since the Unix epoch, and, during a task run, the task in flight and whether a task waits for the user. */
@@ -30,8 +30,17 @@ export const SELECTED_VALUES: Readonly<Record<string, string>> = {
   'Decision Identifier': 'Decision',
 };
 
-/** The name the action running `run` carries in the UI: its button's for a fixed-name recipe, else its recipe's own. */
+/** What a condition asks, in the words it is named by. */
+const CONDITION_WORDS: Readonly<Record<Condition, string>> = { openQuestions: 'Open questions left?' };
+
+/** Each outcome of a condition in words. */
+export const OUTCOME_WORDS: Readonly<Record<Outcome, string>> = { yes: 'Yes', no: 'No' };
+
+/** The name the action running `run` carries in the UI: its button's for a fixed-name recipe, else its recipe's own; a condition's is what it asks. */
 export function actionName(run: QueuedRun): string {
+  if (run.kind === 'condition') {
+    return CONDITION_WORDS[run.asks];
+  }
   return run.kind === 'autoAssign' ? AUTO_ASSIGN_ACTION : buttonAction(run.recipe) ?? run.recipe;
 }
 
@@ -110,9 +119,9 @@ function stateLine(action: QueuedAction, run: RunFacts | undefined, held: string
   }
 }
 
-/** The lines the variant of `run`, or the one named `ranIn` that ran in its place, holds now, or what keeps them from being shown; none for Auto-assign, which has no variant. */
+/** The lines the variant of `run`, or the one named `ranIn` that ran in its place, holds now, or what keeps them from being shown; none for Auto-assign and a condition, which have no variant. */
 export function variantLines(run: QueuedRun, ranIn: string | undefined, recipes: readonly Recipe[] | undefined): readonly string[] {
-  if (run.kind === 'autoAssign') {
+  if (run.kind !== 'recipe') {
     return [];
   }
   if (recipes === undefined) {

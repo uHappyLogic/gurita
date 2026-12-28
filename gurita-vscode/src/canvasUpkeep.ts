@@ -7,6 +7,10 @@
 // that led to them leads through it: from the run, or from what was done before, to the new node and
 // on. A line from anything still to be done stays as well, since it goes on holding its node.
 //
+// A condition keeps its one way in: where it still waits for something the new node does not stand for,
+// the nodes that follow it wait for the new one instead. The new node itself follows on no outcome, so a
+// line from a condition decided before stays on the node it leads to.
+//
 // No node is moved, reordered, or released by this, and no circle is closed. The new node goes to the
 // free spot nearest to the run or to the next node; its turn is the last, as any added node's.
 //
@@ -17,7 +21,7 @@
 
 import { NODE_STEP, NewNode, freePlace, nearestPlace } from './canvasChanges';
 import { subjectKey } from './canvasDue';
-import { CanvasNode, CanvasQueue, NodePlace, NodeSubject, countsAsDone } from './canvasQueue';
+import { CanvasNode, CanvasQueue, NodePlace, NodeSubject, countsAsDone, isCondition, withWaits } from './canvasQueue';
 import { isReviewRound } from './queueActions';
 
 /** The nodes `ids` name and every one they stand behind, on through further lines, or, with `open`, through those alone that still hold: a node that counts as done is then neither given nor gone on from. */
@@ -52,16 +56,36 @@ function first(queue: CanvasQueue, among: readonly CanvasNode[], ahead: readonly
   });
 }
 
-/** The ids of the nodes that count as done and that `next` waited for, but for one that itself stands behind any of `next`, through which no line can lead to them. */
+/** The ids of the actions that count as done and that `next` waited for, but for one that itself stands behind any of `next`, through which no line can lead to them. */
 function doneAhead(queue: CanvasQueue, next: readonly CanvasNode[]): string[] {
   const waited = new Set(next.flatMap(({ waitsFor }) => waitsFor));
   return queue.nodes
-    .filter(({ id, state }) => waited.has(id) && countsAsDone(state))
+    .filter((node) => waited.has(node.id) && countsAsDone(node.state) && !isCondition(node))
     .filter(({ id }) => {
       const before = behindThese(queue, [id]);
       return !next.some((node) => before.has(node));
     })
     .map(({ id }) => id);
+}
+
+/**
+ * `queue` with each of the nodes `next` waiting for the one of the id `id` in place of those `over`
+ * names, but for those `left` holds for. A condition that would so get a second way in is left as it is,
+ * and the waiting nodes of its idea or mission that follow it wait for that one too in its place.
+ */
+export function ledThrough(queue: CanvasQueue, next: readonly CanvasNode[], over: readonly string[], id: string, left: (node: CanvasNode) => boolean = () => false): CanvasQueue {
+  const full = (node: CanvasNode): boolean => isCondition(node) && node.waitsFor.some((each) => !over.includes(each));
+  const led = new Set(next.filter((node) => !left(node)).map((node) => node.id));
+  // The set grows as it is gone through.
+  for (const each of led) {
+    const condition = queue.nodes.find((node) => node.id === each);
+    if (condition !== undefined && full(condition)) {
+      const own = belongsTo(condition.subject);
+      queue.nodes.filter((node) => own(node) && node.state === 'waiting' && node.waitsFor.includes(each) && !left(node)).forEach((node) => led.add(node.id));
+    }
+  }
+  const through = (node: CanvasNode): CanvasNode => withWaits(node, [...node.waitsFor.filter((each) => !over.includes(each)), id]);
+  return { ...queue, nodes: queue.nodes.map((node) => (led.has(node.id) && !full(node) ? through(node) : node)) };
 }
 
 /**
@@ -71,9 +95,8 @@ function doneAhead(queue: CanvasQueue, next: readonly CanvasNode[]): string[] {
  */
 function setInto(queue: CanvasQueue, node: CanvasNode, next: readonly CanvasNode[]): CanvasQueue {
   const before = behindThese(queue, node.waitsFor);
-  const led = new Set(next.filter((each) => !before.has(each)));
-  const through = (each: CanvasNode): CanvasNode => ({ ...each, waitsFor: [...each.waitsFor.filter((id) => !node.waitsFor.includes(id)), node.id] });
-  return { ...queue, nodes: [...queue.nodes.map((each) => (led.has(each) ? through(each) : each)), node] };
+  const led = ledThrough(queue, next, node.waitsFor, node.id, (each) => before.has(each));
+  return { ...led, nodes: [...led.nodes, node] };
 }
 
 /**

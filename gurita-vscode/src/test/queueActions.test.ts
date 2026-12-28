@@ -75,6 +75,8 @@ test("an action runs on its node's own mission or idea, one on an idea on the id
   assert.deepStrictEqual([actionSubject(idea, promote), actionSubject(idea, finish)], [{ kind: 'idea', path: 'ideas/one/' }, undefined]);
   assert.deepStrictEqual([actionSubject(mission, promote), actionSubject(mission, finish)], [undefined, { kind: 'mission', path: 'mission_one/' }]);
   assert.deepStrictEqual(actionSubject({ ...mission, idea: 'ideas/one/' }, promote), { kind: 'idea', path: 'ideas/one/' });
+  const condition = { kind: 'condition', asks: 'openQuestions' } as const;
+  assert.deepStrictEqual([actionSubject(idea, condition), actionSubject(mission, condition)], [idea, mission], 'a condition asks about its own');
 });
 
 test('an action does task work by the skills its lines run, whatever its name, and by the task run it is or ends in', () => {

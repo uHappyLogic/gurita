@@ -263,6 +263,10 @@ test('each refused change is told in words of its own', () => {
     [told(queue, startFlow(queue, 'a3')), 'its flow holds no action still to be started.'],
   ];
   words.forEach(([text, expected]) => assert.strictEqual(text, expected));
+  const branch = canvasOf('a1* a2>a1.yes a3*>a2 a4');
+  assert.strictEqual(told(branch, drawLine(branch, 'a1', 'a2', 'no')), 'the action follows on the other outcome of that condition already.');
+  assert.strictEqual(told(branch, drawLine(branch, 'a1', 'a4')), 'a line from a condition leaves the exit of one of its outcomes, and a line from an action has none to name.');
+  assert.strictEqual(told(branch, drawLine(branch, 'a4', 'a3')), 'a condition has one way in, and a line leads to this one already.');
 });
 
 test('a line that would close a circle is refused with every node of it named beside its idea or mission', () => {
@@ -284,4 +288,12 @@ test('the nodes of a circle told by the same words are told apart by the order t
   );
   const answers: CanvasQueue = { ...alike, nodes: alike.nodes.map((each) => ({ ...each, values: { 'Short Title': `Question ${each.id}` } })) };
   assert.match(told(answers, drawLine(answers, 'a2', 'a1')), /Review requirements \(Question a2\) of Mission a waits for Review requirements \(Question a1\) of Mission a,/);
+});
+
+test('a condition is posted by what it asks, with no variant, and a node following it tells on which outcome', () => {
+  const nodes = nodesOf('a1:done a2*>a1 a3>a2.yes a4>a2.no,z9.yes');
+  assert.deepStrictEqual([nodes.a2.name, nodes.a2.line, nodes.a2.hover], ['Open questions left?', undefined, 'Open questions left?\nMission a']);
+  assert.deepStrictEqual(nodes.a2.settings, [{ label: 'Mission', text: 'Mission a\nmission_a/' }, { label: 'Comes after', text: 'Recipe a1 of Mission a' }]);
+  const follows = (id: string) => nodes[id].settings.filter(({ label }) => label === 'Follows on').map(({ text }) => text);
+  assert.deepStrictEqual([follows('a1'), follows('a3'), follows('a4')], [[], ['Yes at Open questions left? of Mission a'], ['No at Open questions left? of Mission a']]);
 });

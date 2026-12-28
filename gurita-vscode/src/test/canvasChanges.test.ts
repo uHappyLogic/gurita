@@ -206,3 +206,17 @@ test('a node not recorded is dismissed alone, with the waits on it', () => {
   const queue = canvasOf('a1:notRecorded b1:notRecorded a2>a1,b1 c1:done');
   assert.deepStrictEqual(after(queue, (each) => dismissNode(each, 'a1')), canvasOf('b1:notRecorded a2>b1 c1:done'));
 });
+
+test('a condition is added as any node, waiting for nothing and only laid out, and is moved and removed as one', () => {
+  const { id, subject, run, values } = node('a2*');
+  const added = after(canvasOf('a1'), (each) => addNode(each, { id, subject, run, values }, { x: 0, y: 0 }));
+  assert.deepStrictEqual(added, canvasOf('a1 a2*?'));
+  assert.deepStrictEqual(after(added, (each) => moveNode(each, 'a2', { x: 3, y: 4 })), put(added, 'a2', { place: { x: 3, y: 4 } }));
+  assert.strictEqual(refusal(added, (each) => changeVariant(each, 'a2', 'codex')), 'noVariant');
+  assert.deepStrictEqual(after(canvasOf('a1 a2*>a1 a3>a2.yes'), (each) => removeNode(each, 'a2')), canvasOf('a1 a3>a2.yes'), 'what follows it stays held');
+});
+
+test('an exit goes with the wait it belongs to as a condition is cleared, and as a node runs again', () => {
+  assert.deepStrictEqual(after(canvasOf('a1:stopped a2*:done a3*>a1 a4>a2.yes,a3.no'), (each) => clearDone(each)), canvasOf('a1:stopped a3*>a1 a4>a3.no'));
+  assert.deepStrictEqual(after(canvasOf('a1*:done a2:stopped>a1.yes,z9.no'), (each) => runAgain(each, 'a2')), canvasOf('a1*:done a2>a1.yes'));
+});
