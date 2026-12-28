@@ -267,6 +267,8 @@ test('each refused change is told in words of its own', () => {
   assert.strictEqual(told(branch, drawLine(branch, 'a1', 'a2', 'no')), 'the action follows on the other outcome of that condition already.');
   assert.strictEqual(told(branch, drawLine(branch, 'a1', 'a4')), 'a line from a condition leaves the exit of one of its outcomes, and a line from an action has none to name.');
   assert.strictEqual(told(branch, drawLine(branch, 'a4', 'a3')), 'a condition has one way in, and a line leads to this one already.');
+  const over = canvasOf('a1*:done=yes a2');
+  assert.strictEqual(told(over, drawLine(over, 'a1', 'a2', 'no')), 'the condition did not go that way, so nothing can follow there any more.');
 });
 
 test('a line that would close a circle is refused with every node of it named beside its idea or mission', () => {
@@ -296,4 +298,9 @@ test('a condition is posted by what it asks, with no variant, and a node followi
   assert.deepStrictEqual(nodes.a2.settings, [{ label: 'Mission', text: 'Mission a\nmission_a/' }, { label: 'Comes after', text: 'Recipe a1 of Mission a' }]);
   const follows = (id: string) => nodes[id].settings.filter(({ label }) => label === 'Follows on').map(({ text }) => text);
   assert.deepStrictEqual([follows('a1'), follows('a3'), follows('a4')], [[], ['Yes at Open questions left? of Mission a'], ['No at Open questions left? of Mission a']]);
+});
+
+test('a condition decided is posted with the outcome it had', () => {
+  const nodes = nodesOf('a2*:done=no b2*:done=yes');
+  assert.deepStrictEqual([nodes.a2.line, nodes.a2.told, nodes.b2.line], ['No', 'No', 'Yes']);
 });

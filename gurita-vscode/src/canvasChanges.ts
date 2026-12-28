@@ -30,12 +30,13 @@ import { CanvasNode, CanvasQueue, NodePlace, NodeSubject, countsAsDone, isCleara
  * variant has no name; `noValue`, the node holds no value of a name given; `joined`, the line to draw
  * stands already; `bothWays`, the node to lead it to follows on the condition's other outcome;
  * `noExit`, the line to draw names no exit of a condition, or one of an action, which has none to name;
+ * `notTaken`, the condition to lead it from was decided another way than by that exit, or passed over;
  * `oneWayIn`, the condition to lead it to has its one way in already; `notJoined`, there is no such line
  * to cut; `nothingToStart`, no waiting node of the flow is only laid out; and `circle`, the line would close one, each node of `circle` waiting for the
  * next one and the last, by that line, for the first.
  */
 export type CanvasRefusal =
-  | { readonly reason: 'notHeld' | 'started' | 'notStopped' | 'recorded' | 'nothingDone' | 'noPlace' | 'noVariant' | 'noValue' | 'joined' | 'bothWays' | 'noExit' | 'oneWayIn' | 'notJoined' | 'nothingToStart' }
+  | { readonly reason: 'notHeld' | 'started' | 'notStopped' | 'recorded' | 'nothingDone' | 'noPlace' | 'noVariant' | 'noValue' | 'joined' | 'bothWays' | 'noExit' | 'notTaken' | 'oneWayIn' | 'notJoined' | 'nothingToStart' }
   | { readonly reason: 'circle'; readonly circle: readonly CanvasNode[] };
 
 /** What a change gives: the queue after it, or why it was refused. */

@@ -57,6 +57,14 @@
 // it done (`passOverRounds`), also under a pause, so none of them can start in between. A round is
 // passed over at no other moment, so one behind another action always runs.
 //
+// A condition is decided as the run before it ends as done, in that same write and after the rounds
+// were passed over, by whether its mission or idea then holds an open question (`decideConditions`), also
+// under a pause. One not decided so is decided at the next look at what is due, ahead of every start
+// (`decideDue`): one whose way in was done before, counted as done, or passed over, or whose question
+// document could not be read as the run ended. There its mission or idea is looked at first, as an
+// action's is: a condition on a finished mission is passed over, one on an idea handed over goes on as
+// one of the mission made of it, and one that cannot be answered holds both its ways with the cause.
+//
 // A mission or an idea that becomes held with no run stopping at that moment is told of in one
 // notification naming it and what holds it, its button opening the queue's window (`tellHolds`): by a
 // node whose run was cut off, whose mission or idea is gone or not made yet, whose question document
@@ -87,10 +95,10 @@
 import * as vscode from 'vscode';
 import { AUTO_ASSIGN_ACTION } from './autoAssign';
 import { NewNode } from './canvasChanges';
-import { dueNodes, isCanvasQueueDone, subjectKey } from './canvasDue';
+import { dueConditions, dueNodes, isCanvasQueueDone, subjectKey } from './canvasDue';
 import { changeCanvas, keepCanvas, onCanvasChanged, showHeld } from './canvasKeeping';
-import { CanvasNode, CanvasQueue, NodeSubject, inNodeState, newQueueId, storedCanvasQueue, withNodesTold } from './canvasQueue';
-import { addBehindRun, goOnAsMission, passOverRounds, stopCutOff, takeHandRun } from './canvasUpkeep';
+import { CanvasNode, CanvasQueue, NodeSubject, Outcome, inNodeState, newQueueId, storedCanvasQueue, withNodesTold } from './canvasQueue';
+import { addBehindRun, decideCondition, decideConditions, goOnAsMission, passOverRounds, stopCutOff, takeHandRun } from './canvasUpkeep';
 import { actionName } from './canvasWords';
 import { Hold, canvasHeldMessage, canvasHoldsToTell } from './canvasWork';
 import { startOnIdea } from './ideaWindow';
@@ -98,7 +106,7 @@ import { readOverlapping } from './live';
 import { ClickBehindRun, missionAutoAssign, onClickBehindRun, onSessionRead, onStartingSelection, queuedPromotion, readRecipeList, runListed, sessionRead, sessionRoot, untilReadSettled } from './pane';
 import { PATH_PLACEHOLDERS, actionKind, actionSubject, doesTaskWork, entersTasks, recipeAction } from './queueActions';
 import { chosenAlternative } from './queueAdding';
-import { CONVERGED, leavesNoQuestion, readOpenQuestion, readPromotion, readSubject } from './queueSubject';
+import { CONVERGED, leavesNoQuestion, readCondition, readOpenQuestion, readPromotion, readSubject } from './queueSubject';
 import { variantToStart } from './queueVariants';
 import { openQueue } from './queueWindow';
 import { BUTTON_RECIPES, ONE_BLOCK_VARIANT, variantEntry } from './recipes';
@@ -248,8 +256,8 @@ async function queueBehindRun(context: vscode.ExtensionContext, { subject, run, 
 
 /**
  * Marks the node `run` belongs to, where it has one, as `end` says, the review rounds joined directly behind
- * a round that converged passed over with it, and starts what that end, or the mission or idea now
- * free, made due.
+ * a round that converged passed over with it and the conditions that come next decided, and starts what
+ * that end, or the mission or idea now free, made due.
  */
 async function runEnded(context: vscode.ExtensionContext, run: SubjectRun, { done, ...stoppedOn }: SubjectRunEnd): Promise<void> {
   handRuns.delete(run);
@@ -260,7 +268,8 @@ async function runEnded(context: vscode.ExtensionContext, run: SubjectRun, { don
     // The run tells of its own stop, or is not to be told of, so the hold it begins is not told of again.
     const ended = done ? marked : withNodesTold(marked, (node) => node.id === id, true);
     const passed = done ? passOverRounds(ended, id, CONVERGED) : ended;
-    await keepMarked(context, passed !== ended && converged(run) ? passed : ended);
+    const left = passed !== ended && converged(run) ? passed : ended;
+    await keepMarked(context, done ? decideConditions(left, (node) => outcomeNow(left, node)) : left);
   }
   await advance(context);
 }
@@ -269,6 +278,16 @@ async function runEnded(context: vscode.ExtensionContext, run: SubjectRun, { don
 function converged({ subject }: SubjectRun): boolean {
   const root = sessionRoot();
   return root !== undefined && typeof subject === 'string' && leavesNoQuestion(root, subject);
+}
+
+/** The outcome the condition `node` of `queue` has now, or undefined where a run still goes on its mission or idea or it cannot be told. */
+function outcomeNow(queue: CanvasQueue, { subject, run }: CanvasNode): Outcome | undefined {
+  const root = sessionRoot();
+  if (root === undefined || run.kind !== 'condition' || busy(queue, subject)) {
+    return undefined;
+  }
+  const read = readCondition(root, subject, run.asks);
+  return read.state === 'decided' ? read.outcome : undefined;
 }
 
 /** Gives every run started by hand that is going a node of its mission or idea, where it has none yet and something waits there for it to keep back. */
@@ -364,11 +383,11 @@ async function advance(context: vscode.ExtensionContext): Promise<void> {
   }
 }
 
-/** Looks once at every due node, starting each that can start and having the others shown as held. */
+/** Looks once at every condition to be decided and then at every due node, deciding and starting each that can be and having the others shown as held. */
 async function startAllDue(context: vscode.ExtensionContext): Promise<void> {
   clearTimeout(unfitTimer);
   const queue = storedCanvasQueue(context.workspaceState);
-  if (dueNodes(queue).length === 0) {
+  if (dueNodes(queue).length === 0 && dueConditions(queue).length === 0) {
     if (!queue.paused) {
       showHeld(new Map());
     }
@@ -379,7 +398,7 @@ async function startAllDue(context: vscode.ExtensionContext): Promise<void> {
   if (root === undefined) {
     return;
   }
-  const held = new Map<string, Hold>();
+  const held = await decideDue(context, root);
   for (const { id } of dueNodes(storedCanvasQueue(context.workspaceState))) {
     const hold = await startDue(context, root, id);
     if (hold !== undefined) {
@@ -391,6 +410,63 @@ async function startAllDue(context: vscode.ExtensionContext): Promise<void> {
     unfitTimer = setTimeout(() => void advance(context), UNFIT_POLL_MS);
     unfitTimer.unref?.();
   }
+}
+
+/** Decides every condition that is to be decided now, and those that come next by that, in the project at `root`, and gives back why each one that cannot be is held. */
+async function decideDue(context: vscode.ExtensionContext, root: string): Promise<Map<string, Hold>> {
+  const held = new Map<string, Hold>();
+  const looked = new Set<string>();
+  for (;;) {
+    const next = dueConditions(storedCanvasQueue(context.workspaceState)).find(({ id }) => !looked.has(id));
+    if (next === undefined) {
+      return held;
+    }
+    looked.add(next.id);
+    const hold = await decideNode(context, root, next);
+    if (hold !== undefined) {
+      held.set(next.id, hold);
+    }
+  }
+}
+
+/**
+ * Decides the condition `asked`, in the project at `root`, where nothing goes on its mission or idea and
+ * that one still stands. On a finished mission it is passed over, on an idea handed over the nodes go on as
+ * those of the mission made, for a further look, and where it cannot be answered the cause it is held for
+ * is given back.
+ */
+async function decideNode(context: vscode.ExtensionContext, root: string, asked: CanvasNode): Promise<Hold | undefined> {
+  if (busy(storedCanvasQueue(context.workspaceState), asked.subject)) {
+    return undefined;
+  }
+  const subject = await readSubject(root, context.asAbsolutePath('bundled/missions.py'), asked.subject);
+  // The user or a run may have changed the queue while the subject was read.
+  const queue = storedCanvasQueue(context.workspaceState);
+  const node = dueConditions(queue).find(({ id }) => id === asked.id);
+  if (node === undefined || node.run.kind !== 'condition' || busy(queue, node.subject)) {
+    return undefined;
+  }
+  if (subjectKey(node.subject) !== subjectKey(asked.subject)) {
+    again = true;
+    return undefined;
+  }
+  if (subject.state === 'held') {
+    return { cause: subject.cause };
+  }
+  if (subject.state === 'ended') {
+    if (node.subject.kind === 'idea') {
+      const cause = await followPromotion(context, root, node.subject.path);
+      return cause === undefined ? undefined : { cause };
+    }
+    await keepMarked(context, inNodeState(queue, node.id, 'skipped', { note: subject.note }));
+    return undefined;
+  }
+  const read = readCondition(root, node.subject, node.run.asks);
+  if (read.state === 'held') {
+    return { cause: read.cause };
+  }
+  await keepMarked(context, decideCondition(queue, node.id, read.outcome));
+  return undefined;
 }
 
 /**
@@ -579,7 +655,7 @@ async function startDue(context: vscode.ExtensionContext, root: string, id: stri
  */
 function startOf(context: vscode.ExtensionContext, root: string, { subject, run, values }: CanvasNode): Start | Hold | undefined {
   const at = actionSubject(subject, run);
-  // A condition runs nothing and is never due.
+  // A condition runs nothing and is decided, never started.
   if (at === undefined || run.kind === 'condition') {
     return undefined;
   }

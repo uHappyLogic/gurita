@@ -334,6 +334,8 @@ export function canvasRefusalText(queue: CanvasQueue, refusal: CanvasRefusal, go
       return 'the action follows on the other outcome of that condition already.';
     case 'noExit':
       return 'a line from a condition leaves the exit of one of its outcomes, and a line from an action has none to name.';
+    case 'notTaken':
+      return 'the condition did not go that way, so nothing can follow there any more.';
     case 'oneWayIn':
       return 'a condition has one way in, and a line leads to this one already.';
     case 'notJoined':

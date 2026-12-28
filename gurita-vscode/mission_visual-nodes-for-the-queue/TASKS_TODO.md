@@ -1,11 +1,5 @@
 # TASKS TODO
 
-## Deciding a Branch as a Run Ends
-
-Have the engine decide a condition node once the run before it has ended as done, by whether its mission or idea then holds an open question, the check it already makes from the question document at a review round's end: every node of the same idea or mission that can be reached only through the way not taken is marked skipped with a note naming the branch, also one that has a further wait on something outside that way, the node where both ways meet starts once the way taken has reached it, and a node of another idea or mission is never skipped but takes its wait for a skipped node as done. A run that stopped takes no way on, and the skipping of rounds stays as it is beside this, so that a branch steers its own idea or mission alone: a condition node set behind a round ends the group of rounds that rule skips, and a round on either of its ways is not skipped by it. It is verified by unit tests of the way not taken and by engine tests of a branch decided each way, of one behind a stopped run, and of one behind a round that left no open question.
-
----
-
 ## Condition Nodes on the Canvas
 
 Draw the condition node on the canvas with a look that tells it from an action: it shows its condition in words, such as "Open questions left?", chosen in its settings, has two exits on its edge, each with its outcome in words beside it, such as Yes and No, from each of which the user draws a line to the node that follows on that outcome, and is added with the `+` or by drawing a line like any other node, the keyboard reaching both exits as it reaches a plain one. The mission needs it because the user sets a branch on the canvas itself and reads from it which way the work went, the nodes of the way not taken showing as skipped. It is verified by page tests that add a condition node, draw a line from each exit by pointer and by keyboard, and draw it decided each way.

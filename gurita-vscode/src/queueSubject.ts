@@ -14,7 +14,8 @@
 // cannot be read, none standing included, holds the action, since nothing then tells that the question is gone.
 //
 // Whether a review round converged is told by the same document as the round's run left it
-// (`leavesNoQuestion`), and one that cannot be read tells of no convergence.
+// (`leavesNoQuestion`), and one that cannot be read tells of no convergence. A condition is answered from
+// it too (`readCondition`), and one that cannot be read holds the condition and so both its ways.
 //
 // An action on a mission that its node's idea is still to become finds no mission to look at. For it
 // the idea's handover mark is read the same way (`readPromotion`), which names the mission once one
@@ -26,7 +27,7 @@ import { readFinishedMissions } from './finishedMissions';
 import { IDEA_NAME, readIdeaDocument } from './ideaDocument';
 import { RemovedHandoverRead, readRemovedHandover } from './ideas';
 import { DOCUMENT_NAME, isSameId, readQuestionDocument } from './questions';
-import type { NodeSubject, QueuedAction } from './canvasQueue';
+import type { Condition, NodeSubject, Outcome, QueuedAction } from './canvasQueue';
 import { recordsOnQuestion } from './queueActions';
 
 /**
@@ -50,6 +51,9 @@ export const ALTERNATIVE_GONE = 'Its question has no such alternative any more';
 
 /** The note of a review round passed over since the one before it converged. */
 export const CONVERGED = 'The round before it left no open question';
+
+/** What a condition finds: it is `decided` with its `outcome`, or `held`, `cause` saying why. */
+export type ConditionRead = { readonly state: 'decided'; readonly outcome: Outcome } | { readonly state: 'held'; readonly cause: string };
 
 /** What an idea was handed over as: the mission `made`, with its title where only the project's record still holds it, or why the action is `held`. */
 export type PromotionRead = { readonly state: 'made'; readonly mission: string; readonly title?: string } | { readonly state: 'held'; readonly cause: string };
@@ -136,14 +140,32 @@ function openQuestions(root: string, { kind, path: at }: Pick<NodeSubject, 'kind
   if (read.state === 'missing') {
     return `${IDEA_NAME} is missing`;
   }
-  const { questions } = read.document;
+  const { questions, handover } = read.document;
+  if (handover !== undefined) {
+    return IDEA_HANDED_OVER;
+  }
   return questions.state === 'read' ? questions.content.map(({ title }) => ({ title, alternatives: [] })) : questions.message;
+}
+
+/** The cause of a hold by open questions that cannot be read, `why` saying why. */
+function unreadQuestions(why: string): string {
+  return `The open questions could not be read: ${why}`;
 }
 
 /** Whether the question document of the mission at `mission`, in the project at `root`, can be read and holds no open question. */
 export function leavesNoQuestion(root: string, mission: string): boolean {
   const open = openQuestions(root, { kind: 'mission', path: mission });
   return typeof open !== 'string' && open.length === 0;
+}
+
+/** What the condition `asks` finds now on the mission or the idea `subject`, in the project at `root`. */
+export function readCondition(root: string, subject: Pick<NodeSubject, 'kind' | 'path'>, asks: Condition): ConditionRead {
+  switch (asks) {
+    case 'openQuestions': {
+      const open = openQuestions(root, subject);
+      return typeof open === 'string' ? { state: 'held', cause: unreadQuestions(open) } : { state: 'decided', outcome: open.length > 0 ? 'yes' : 'no' };
+    }
+  }
 }
 
 /**
@@ -158,7 +180,7 @@ export function readOpenQuestion(root: string, subject: Pick<NodeSubject, 'kind'
   }
   const open = openQuestions(root, subject);
   if (typeof open === 'string') {
-    return { state: 'held', cause: `The open questions could not be read: ${open}` };
+    return { state: 'held', cause: unreadQuestions(open) };
   }
   const question = open.find((each) => isSameId(each.title, title));
   if (question === undefined) {

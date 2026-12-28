@@ -5,7 +5,8 @@
 // words; the line following its state; and its hover text, in which all of it stands uncut with the
 // variant's lines as the recipes hold them now and the whole typed text. The line is the variant's name
 // while the action waits, or the cause that keeps it from starting where it is held for one, the task in
-// flight while it runs, and how it ended, that it was cut off, or why it was passed over, afterwards; one
+// flight while it runs, and how it ended, that it was cut off, why it was passed over, or which outcome a
+// condition had, afterwards; one
 // started in another variant than the one chosen for it names both there from its start on. What the user
 // gave an action to record is told whole too (`keptText`). This module imports nothing from `vscode`.
 
@@ -35,6 +36,11 @@ const CONDITION_WORDS: Readonly<Record<Condition, string>> = { openQuestions: 'O
 
 /** Each outcome of a condition in words. */
 export const OUTCOME_WORDS: Readonly<Record<Outcome, string>> = { yes: 'Yes', no: 'No' };
+
+/** The note of a node passed over since the condition running `run` had the outcome `outcome`, on another way than the node's. */
+export function notTakenNote(run: QueuedRun, outcome: Outcome): string {
+  return `Not on the way taken: ${actionName(run)} ${OUTCOME_WORDS[outcome]}`;
+}
 
 /** The name the action running `run` carries in the UI: its button's for a fixed-name recipe, else its recipe's own; a condition's is what it asks. */
 export function actionName(run: QueuedRun): string {
@@ -110,7 +116,7 @@ function stateLine(action: QueuedAction, run: RunFacts | undefined, held: string
     case 'running':
       return run?.task;
     case 'done':
-      return 'Finished';
+      return action.outcome === undefined ? 'Finished' : OUTCOME_WORDS[action.outcome];
     case 'stopped':
       return action.note ?? stoppedLine(action.end);
     case 'skipped':

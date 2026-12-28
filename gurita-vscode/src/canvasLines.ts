@@ -10,7 +10,9 @@
 // A condition has two exits, one for each outcome, and a line drawn from it names the one it leaves
 // (`exits`), while a line from an action names none. Any number of lines leave one exit, but a node follows
 // on one outcome of a condition alone, since on both it would follow whichever way that one goes. A
-// condition itself takes one line in, from the node whose outcome it asks about.
+// condition itself takes one line in, from the node whose outcome it asks about. Once it is decided, or
+// passed over, a line leaves it by the exit taken alone, since what stands on the other way is passed over
+// as it is decided and never after.
 //
 // Every flow only leads onward: a line that would close a circle is refused with the nodes of the
 // circle, for the user to be told. The circle is looked for over all lines, whatever the states of the
@@ -24,7 +26,7 @@
 
 import { CanvasChange, NewNode, addNode, onWaiting, placeAfter, refused, replaced } from './canvasChanges';
 import { subjectKey } from './canvasDue';
-import { CanvasNode, CanvasQueue, Outcome, isCondition, withWaits } from './canvasQueue';
+import { CanvasNode, CanvasQueue, Outcome, countsAsDone, isCondition, withWaits } from './canvasQueue';
 import { behindThese, ledThrough } from './canvasUpkeep';
 
 /**
@@ -73,6 +75,9 @@ export function drawLine(queue: CanvasQueue, from: string, to: string, exit?: Ou
     if (node.waitsFor.includes(from)) {
       return refused(node.exits?.[from] === exit ? 'joined' : 'bothWays');
     }
+    if (countsAsDone(first.state) && first.outcome !== exit) {
+      return refused('notTaken');
+    }
     if (isCondition(node) && node.waitsFor.length > 0) {
       return refused('oneWayIn');
     }
@@ -83,8 +88,9 @@ export function drawLine(queue: CanvasQueue, from: string, to: string, exit?: Ou
 /**
  * Adds `added` as the next node behind the one of the id `behind`: waiting for it by a line, which leaves
  * a condition by the exit of the outcome `exit`, only laid out, at the first free spot to its right, and
- * on the idea or mission that one stands for by now, whatever `added` names. Where the queue does not hold that one any more it is added by itself, as `addNode`
- * does, since what was asked for it, a typed text above all, would be lost by a refusal.
+ * on the idea or mission that one stands for by now, whatever `added` names. Where the queue does not hold
+ * that one any more, or the condition it is went another way meanwhile, it is added with no line, since what
+ * was asked for it, a typed text above all, would be lost by a refusal.
  */
 export function addBehind(queue: CanvasQueue, added: NewNode, behind: string, exit?: Outcome): CanvasChange {
   const ahead = queue.nodes.find(({ id }) => id === behind);
@@ -92,7 +98,11 @@ export function addBehind(queue: CanvasQueue, added: NewNode, behind: string, ex
     return addNode(queue, added);
   }
   const changed = addNode(queue, { ...added, subject: ahead.subject }, placeAfter(queue, ahead.place));
-  return 'refusal' in changed ? changed : drawLine(changed.queue, behind, added.id, exit);
+  if ('refusal' in changed) {
+    return changed;
+  }
+  const joined = drawLine(changed.queue, behind, added.id, exit);
+  return 'refusal' in joined && joined.refusal.reason === 'notTaken' ? changed : joined;
 }
 
 /**

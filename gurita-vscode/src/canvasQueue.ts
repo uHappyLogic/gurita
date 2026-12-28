@@ -8,7 +8,8 @@
 // A condition is a node too, one that runs nothing: it asks one thing of its idea or mission once the
 // one node it waits for, its one way in, has ended, and what follows it follows on one of its two
 // outcomes. It has an exit for each, and a node waiting for it names the exit its line leaves (`exits`),
-// one alone, while a line from an action has no exit to name.
+// one alone, while a line from an action has no exit to name. Once it is decided it is done and keeps the
+// outcome it had (`outcome`); one passed over was never asked and has none.
 //
 // The nodes stand in the order they were added in, which is each one's turn: of two nodes of one
 // idea or mission free at the same moment the one standing first goes first. Where a node is placed
@@ -20,7 +21,8 @@
 // check of its form that can only hold work back, never let it start early: a node not in form is passed
 // over, a wait on a node the queue does not hold is kept, still waiting, a release not in form reads as
 // none, a condition with several ways in is not in form, nor is a node naming an exit where there is none
-// or naming none of a condition it waits for, and the queue reads as paused where its pause is not in form or anything of it was passed over.
+// or naming none of a condition it waits for, nor one with an outcome that is no condition decided, and
+// the queue reads as paused where its pause is not in form or anything of it was passed over.
 // This module imports nothing from `vscode`.
 
 import { randomUUID } from 'node:crypto';
@@ -101,6 +103,8 @@ export interface QueuedAction {
   readonly ranIn?: string;
   /** Why the queue passed it over without a run, kept as it is skipped, or why it counts as stopped though no end of its run was told; its node tells it. */
   readonly note?: string;
+  /** On a condition that was decided, the outcome it had, and so the exit the work went on by. */
+  readonly outcome?: Outcome;
 }
 
 /** The idea or mission a node belongs to, by path, with the title noted for it. */
@@ -173,11 +177,12 @@ export function withNodesTold(queue: CanvasQueue, nodes: (node: CanvasNode) => b
   return { ...queue, nodes: queue.nodes.map((node) => (nodes(node) ? noted(node) : node)) };
 }
 
-/** What is noted of a node as its state is marked: how its run ended, the variant it was started in where that is not its kept one, and why it was passed over or stopped with no end told. */
+/** What is noted of a node as its state is marked: how its run ended, the variant it was started in where that is not its kept one, why it was passed over or stopped with no end told, and the outcome a condition had. */
 export interface NodeMark {
   readonly end?: QueuedEnd;
   readonly ranIn?: string;
   readonly note?: string;
+  readonly outcome?: Outcome;
 }
 
 /**
@@ -185,7 +190,7 @@ export interface NodeMark {
  * nothing left out; every other node stays as it stands. What an earlier state noted goes, that its hold
  * was told of included, but for the variant its run was started in, which only waiting again drops.
  */
-export function inNodeState(queue: CanvasQueue, id: string, state: ActionState, { end, ranIn, note }: NodeMark = {}): CanvasQueue {
+export function inNodeState(queue: CanvasQueue, id: string, state: ActionState, { end, ranIn, note, outcome }: NodeMark = {}): CanvasQueue {
   const marked = ({ end: _, note: __, told: ___, ranIn: before, ...node }: CanvasNode): CanvasNode => {
     const started = ranIn ?? (state === 'waiting' ? undefined : before);
     return {
@@ -194,6 +199,7 @@ export function inNodeState(queue: CanvasQueue, id: string, state: ActionState, 
       ...(started === undefined ? {} : { ranIn: started }),
       ...(end === undefined || Object.keys(end).length === 0 ? {} : { end }),
       ...(note === undefined ? {} : { note }),
+      ...(outcome === undefined ? {} : { outcome }),
     };
   };
   return { ...queue, nodes: queue.nodes.map((node) => (node.id === id ? marked(node) : node)) };
@@ -282,6 +288,10 @@ function readAction(value: Record<string, unknown>): QueuedAction | undefined {
   if ([alternative, ranIn, note].some((each) => each !== undefined && !isFilled(each))) {
     return undefined;
   }
+  const outcome = OUTCOMES.find((each) => each === value.outcome);
+  if (value.outcome !== undefined && (outcome === undefined || run.kind !== 'condition' || state !== 'done')) {
+    return undefined;
+  }
   return {
     id,
     state,
@@ -291,6 +301,7 @@ function readAction(value: Record<string, unknown>): QueuedAction | undefined {
     ...(end === undefined ? {} : { end }),
     ...(isFilled(ranIn) ? { ranIn } : {}),
     ...(isFilled(note) ? { note } : {}),
+    ...(outcome === undefined ? {} : { outcome }),
   };
 }
 

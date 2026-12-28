@@ -262,3 +262,15 @@ test('a node added in the place of one not recorded leads to a condition that co
     ['a1', [], undefined], ['b1', ['a1'], undefined], ['a2', ['b1'], undefined], ['a3', ['a2', 'a9'], { a2: 'yes' }], ['a9', ['a1'], undefined],
   ]);
 });
+
+test('from a condition decided or passed over a line leaves by the exit taken alone, and a node added behind another one is added with no line', () => {
+  const queue = canvasOf('a1*:done=yes a2 b1*:skipped');
+  assert.deepStrictEqual(after(queue, (each) => drawLine(each, 'a1', 'a2', 'yes')), canvasOf('a1*:done=yes a2>a1.yes b1*:skipped'));
+  assert.deepStrictEqual(refusal(queue, (each) => drawLine(each, 'a1', 'a2', 'no')), { reason: 'notTaken' });
+  for (const exit of ['yes', 'no'] as const) {
+    assert.deepStrictEqual(refusal(queue, (each) => drawLine(each, 'b1', 'a2', exit)), { reason: 'notTaken' }, 'one never asked has no way taken');
+  }
+  const { id, run, values, subject } = node('a9');
+  const waitsOf = (exit: 'yes' | 'no') => after(queue, (each) => addBehind(each, { id, run, values, subject }, 'a1', exit)).nodes.at(-1)?.waitsFor;
+  assert.deepStrictEqual([waitsOf('yes'), waitsOf('no')], [['a1'], []]);
+});

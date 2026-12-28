@@ -16,12 +16,16 @@
 //
 // Beside these the nodes of an idea go on as those of the mission made of it (`goOnAsMission`), every
 // node still running as the project is opened is stopped (`stopCutOff`), and the review rounds joined
-// directly behind one that left no open question are passed over (`passOverRounds`). When each is
+// directly behind one that left no open question are passed over (`passOverRounds`). A condition is decided
+// (`decideCondition`): it is done with its outcome, and what its idea or mission holds on the way not taken
+// alone is passed over, while a node both ways lead to, and any of another idea or mission, goes on once
+// what it waits for counts as done. When each is
 // called for is the engine's to tell. This module imports nothing from `vscode`.
 
 import { NODE_STEP, NewNode, freePlace, nearestPlace } from './canvasChanges';
-import { subjectKey } from './canvasDue';
-import { CanvasNode, CanvasQueue, NodePlace, NodeSubject, countsAsDone, isCondition, withWaits } from './canvasQueue';
+import { dueConditions, subjectKey } from './canvasDue';
+import { CanvasNode, CanvasQueue, NodePlace, NodeSubject, Outcome, countsAsDone, inNodeState, isCondition, withWaits } from './canvasQueue';
+import { notTakenNote } from './canvasWords';
 import { isReviewRound } from './queueActions';
 
 /** The nodes `ids` name and every one they stand behind, on through further lines, or, with `open`, through those alone that still hold: a node that counts as done is then neither given nor gone on from. */
@@ -200,4 +204,50 @@ export function passOverRounds(queue: CanvasQueue, id: string, note: string): Ca
   }
   passed.delete(round);
   return passed.size === 0 ? queue : { ...queue, nodes: queue.nodes.map((node) => (passed.has(node) ? { ...node, state: 'skipped', note } : node)) };
+}
+
+/** The nodes of `queue` that a line leaving the condition of the id `id` by an exit `leaves` holds for leads to, and all that stand behind them, on through further lines, whichever idea or mission they are of. */
+function onWay({ nodes }: CanvasQueue, id: string, leaves: (exit: Outcome) => boolean): Set<CanvasNode> {
+  const found = new Set(nodes.filter(({ exits = {} }) => Object.hasOwn(exits, id) && leaves(exits[id])));
+  // The set grows as it is gone through.
+  for (const each of found) {
+    nodes.filter(({ waitsFor }) => waitsFor.includes(each.id)).forEach((node) => found.add(node));
+  }
+  return found;
+}
+
+/**
+ * `queue` with the condition of the id `id` decided as `outcome`: done, and every waiting node of its
+ * idea or mission that is reached from it by another exit alone passed over with a note naming it, one
+ * only laid out, a further condition, and one that waits for something outside that way too included. One
+ * that the exit taken leads to as well is left, its wait on what was passed over being over by that.
+ */
+export function decideCondition(queue: CanvasQueue, id: string, outcome: Outcome): CanvasQueue {
+  const condition = queue.nodes.find((node) => node.id === id);
+  if (condition === undefined) {
+    return queue;
+  }
+  const own = belongsTo(condition.subject);
+  const taken = onWay(queue, id, (exit) => exit === outcome);
+  const passed = [...onWay(queue, id, (exit) => exit !== outcome)].filter((node) => own(node) && node.state === 'waiting' && !taken.has(node));
+  const note = notTakenNote(condition.run, outcome);
+  return passed.reduce((now, node) => inNodeState(now, node.id, 'skipped', { note }), inNodeState(queue, id, 'done', { outcome }));
+}
+
+/**
+ * `queue` with every condition decided that is to be decided now, a pause aside, as `outcomeOf` tells
+ * it, and then those that come next by that. One it tells no outcome of stays waiting.
+ */
+export function decideConditions(queue: CanvasQueue, outcomeOf: (condition: CanvasNode) => Outcome | undefined): CanvasQueue {
+  const asked = new Set<string>();
+  let now = queue;
+  for (;;) {
+    const next = dueConditions({ ...now, paused: false }).find(({ id }) => !asked.has(id));
+    if (next === undefined) {
+      return now;
+    }
+    asked.add(next.id);
+    const outcome = outcomeOf(next);
+    now = outcome === undefined ? now : decideCondition(now, next.id, outcome);
+  }
 }

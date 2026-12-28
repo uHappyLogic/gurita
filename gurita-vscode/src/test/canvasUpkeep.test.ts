@@ -5,12 +5,14 @@ import * as path from 'node:path';
 import { NODE_STEP, NewNode, countAsDone, runAgain } from '../canvasChanges';
 import { dueNodes } from '../canvasDue';
 import { CanvasNode, CanvasQueue, NodePlace, readCanvasQueue } from '../canvasQueue';
-import { CUT_OFF, addBehindRun, goOnAsMission, passOverRounds, stopCutOff, takeHandRun } from '../canvasUpkeep';
+import { CUT_OFF, addBehindRun, decideCondition, decideConditions, goOnAsMission, passOverRounds, stopCutOff, takeHandRun } from '../canvasUpkeep';
 import { ROUND_RECIPE } from '../queueActions';
+import type { Outcome } from '../canvasQueue';
 import { canvasOf, node } from './shortCanvas';
 
 // What the canvas's queue changes by itself: the nodes it sets into the way of an idea or a mission,
-// an idea's nodes going on as its mission's, what a reload cut off, and the review rounds passed over.
+// an idea's nodes going on as its mission's, what a reload cut off, the review rounds passed over, and
+// the conditions decided.
 
 const { x: X, y: Y } = NODE_STEP;
 
@@ -238,4 +240,77 @@ test('a node set in follows on no outcome, so a line from a condition over stays
 
 test('a condition ends the group of rounds passed over', () => {
   assert.deepStrictEqual(passed('a1:done a2>a1 a3*>a2 a4>a3.yes a5>a3.no', 'a1', 'a1', 'a2', 'a4', 'a5'), ['a2']);
+});
+
+/** The queue the short form `text` stands for, once its condition `id` was decided as `outcome`, and the ids of the nodes that passed over, checking that each is noted with the branch and that nothing else but the condition is changed. */
+function decided(text: string, id: string, outcome: Outcome): { queue: CanvasQueue; passed: string[] } {
+  const before = canvasOf(text);
+  const queue = made(before, (each) => decideCondition(each, id, outcome));
+  const passed = queue.nodes.filter((each, index) => each.id !== id && each !== before.nodes[index]).map((each) => each.id);
+  const note = `Not on the way taken: Open questions left? ${outcome === 'yes' ? 'Yes' : 'No'}`;
+  const expected = before.nodes.map((each) => (each.id === id ? { ...each, state: 'done', outcome } : passed.includes(each.id) ? { ...each, state: 'skipped', note } : each));
+  assert.deepStrictEqual(queue, { ...before, nodes: expected });
+  return { queue, passed };
+}
+const passedBy = (text: string, id: string, outcome: Outcome): string[] => decided(text, id, outcome).passed;
+
+test('a branch decided has every node on the way not taken alone passed over, and the way taken go on, whichever it is', () => {
+  const text = 'a1:done a2*>a1 a3>a2.yes a4>a3 a5>a2.no a6?>a5';
+  const yes = decided(text, 'a2', 'yes');
+  assert.deepStrictEqual([yes.passed, due(yes.queue)], [['a5', 'a6'], ['a3']], 'one only laid out too');
+  const no = decided(text, 'a2', 'no');
+  assert.deepStrictEqual([no.passed, due(no.queue)], [['a3', 'a4'], ['a5']]);
+  assert.deepStrictEqual(passedBy('a2* a3>a2.yes a4>a2.yes', 'a2', 'no'), ['a3', 'a4'], 'every node on one exit');
+  assert.deepStrictEqual(passedBy('a2* a3>a2.yes', 'a2', 'yes'), [], 'nothing stands on the other way');
+});
+
+test('a node of the way not taken is passed over also where it waits for something outside that way', () => {
+  for (const further of ['a7', 'b1', 'z9']) {
+    assert.deepStrictEqual(passedBy(`a7 b1 a2* a3>a2.no,${further} a4>a3`, 'a2', 'yes'), ['a3', 'a4'], further);
+  }
+});
+
+test('the node where both ways meet starts once the way taken has reached it, also where one exit leads straight to it', () => {
+  const text = 'a2* a3>a2.yes a4>a2.no a5>a3,a4 a6>a5';
+  for (const [outcome, taken, left] of [['yes', 'a3', 'a4'], ['no', 'a4', 'a3']] as const) {
+    const { queue, passed } = decided(text, 'a2', outcome);
+    assert.deepStrictEqual([passed, due(queue), due(ended(queue, taken))], [[left], [taken], ['a5']], outcome);
+  }
+  const straight = 'a2* a3>a2.yes a5>a3,a2.no';
+  const yes = decided(straight, 'a2', 'yes');
+  assert.deepStrictEqual([yes.passed, due(yes.queue), due(ended(yes.queue, 'a3'))], [[], ['a3'], ['a5']]);
+  const no = decided(straight, 'a2', 'no');
+  assert.deepStrictEqual([no.passed, due(no.queue)], [['a3'], ['a5']]);
+});
+
+test('a node of another mission is never passed over by a branch, and takes its wait for a passed over one as done', () => {
+  const { queue, passed } = decided('a2* a3>a2.yes b1>a3 b2>a2.yes a4>b1 a5>a2.no c1>b1', 'a2', 'no');
+  assert.deepStrictEqual(passed, ['a3', 'a4'], 'what the way not taken leads to alone is, also through another mission');
+  assert.deepStrictEqual(due(queue), ['b1', 'a5']);
+  assert.deepStrictEqual(due(ended(queue, 'b1')), ['b2', 'a5', 'c1']);
+});
+
+test('a condition on the way not taken is passed over with both its ways, and one on the way taken decides its own later', () => {
+  const text = 'a1* a2*>a1.yes a3>a2.yes a4>a2.no a5>a1.no a6>a4,a5';
+  assert.deepStrictEqual(passedBy(text, 'a1', 'no'), ['a2', 'a3', 'a4']);
+  const first = decided(text, 'a1', 'yes');
+  assert.deepStrictEqual([first.passed, due(first.queue)], [['a5'], []], 'the next condition holds both its ways');
+  const second = made(first.queue, (each) => decideCondition(each, 'a2', 'yes'));
+  assert.deepStrictEqual(second.nodes.map(({ state }) => state), ['done', 'done', 'waiting', 'skipped', 'skipped', 'skipped']);
+  assert.strictEqual(second.nodes[4].note, 'Not on the way taken: Open questions left? Yes');
+});
+
+test('the conditions that come next are decided one behind the other, also under a pause, and one that cannot be told stays waiting', () => {
+  const queue = { ...canvasOf('a1:done a2*>a1 a3*>a2.no a4>a3.yes a5>a3.no b1* b2>b1.yes c1:stopped c2*>c1 d1:running d2* e1*?'), paused: true };
+  const asked: string[] = [];
+  const now = made(queue, (each) =>
+    decideConditions(each, ({ id }) => {
+      asked.push(id);
+      return id === 'b1' ? undefined : 'no';
+    }),
+  );
+  assert.deepStrictEqual(asked, ['a2', 'a3', 'b1'], 'none behind a stopped node, beside a run of its mission, or only laid out');
+  const states = Object.fromEntries(now.nodes.map(({ id, state }) => [id, state]));
+  assert.deepStrictEqual(states, { a1: 'done', a2: 'done', a3: 'done', a4: 'skipped', a5: 'waiting', b1: 'waiting', b2: 'waiting', c1: 'stopped', c2: 'waiting', d1: 'running', d2: 'waiting', e1: 'waiting' });
+  assert.strictEqual(decideConditions(now, () => undefined), now, 'the queue itself where nothing is decided');
 });

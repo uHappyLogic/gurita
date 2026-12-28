@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import * as assert from 'node:assert';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
-import { dueNodes, isCanvasQueueDone } from '../canvasDue';
+import { dueConditions, dueNodes, isCanvasQueueDone } from '../canvasDue';
 import { CanvasNode, CanvasQueue } from '../canvasQueue';
 import { canvasOf } from './shortCanvas';
 
@@ -116,4 +116,18 @@ test('a condition is never due, holds what stands on either of its ways, and tak
   assert.deepStrictEqual(due(canvasOf('a1:done a2*>a1 a3>a2.yes a4>a2.no b1>a2.no a5')), ['a5']);
   assert.deepStrictEqual(due(canvasOf('a1*')), []);
   assert.ok(!isCanvasQueueDone(canvasOf('a1:done a2*>a1')));
+});
+
+test('a condition is to be decided once it is released and its one way in, where it has one, counts as done, beside no run of its mission', () => {
+  const conditions = (text: string, paused = false): string[] => dueConditions({ ...canvasOf(text), paused }).map(({ id }) => id);
+  assert.deepStrictEqual(conditions('a1:done a2*>a1 b1:skipped b2*>b1 c1:notRecorded c2*>c1 d1* a3'), ['a2', 'b2', 'c2', 'd1']);
+  for (const held of ['a1 a2*>a1', 'a1:running a2*>a1', 'a1:stopped a2*>a1', 'a1:done a2*?>a1', 'a2*>z9', 'a1:done a2*>a1 a3:running', 'a2*:done=yes', 'a2*:skipped']) {
+    assert.deepStrictEqual(conditions(held), [], held);
+  }
+  assert.deepStrictEqual(conditions('a1:done a2*>a1', true), []);
+});
+
+test('a queue in which nothing but conditions was decided is not told as done', () => {
+  assert.ok(!isCanvasQueueDone(canvasOf('a1:skipped a2*:done=no>a1')));
+  assert.ok(isCanvasQueueDone(canvasOf('a1:done a2*:done=no>a1 a3:skipped>a2.yes')));
 });

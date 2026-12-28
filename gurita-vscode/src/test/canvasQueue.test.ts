@@ -237,3 +237,16 @@ test('an exit of a condition the queue does not hold is kept with its wait, and 
   const queue = canvasOf('a3>a2.yes b1>a2.no');
   assert.deepStrictEqual(readCanvasQueue(JSON.parse(JSON.stringify(queue))), queue);
 });
+
+test('the outcome of a condition decided is kept, and one on any other node or not in form has that node passed over', () => {
+  const queue = canvasOf('a1:done a2*:done=no>a1 a3:skipped>a2.yes a4>a2.no');
+  const read = (id: string, change: (node: any) => void): CanvasQueue => {
+    const stored = JSON.parse(JSON.stringify(queue));
+    change(stored.nodes.find((node: any) => node.id === id));
+    return readCanvasQueue(stored);
+  };
+  assert.deepStrictEqual(read('a2', () => {}), queue);
+  for (const [id, change] of [['a1', (node: any) => (node.outcome = 'yes')], ['a2', (node: any) => (node.outcome = 'maybe')], ['a2', (node: any) => (node.state = 'waiting')]] as const) {
+    assert.deepStrictEqual(read(id, change), { paused: true, nodes: queue.nodes.filter((node) => node.id !== id) }, String(change));
+  }
+});
