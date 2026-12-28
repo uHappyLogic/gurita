@@ -48,6 +48,36 @@
   </open-question>
   <open-question id="Name of the mark">
     <question>The open questions whose answer will be hard to reverse are to be marked, and the concept behind the mark is the one-way door decision, as used at Amazon, with the two-way door as its opposite. What is a marked question called where a user meets the mark, in what the skills print, on the user pages, and in the extension: a one-way door, or a plainer name such as hard to reverse?</question>
+    <alternative id="One-way door everywhere">
+      A marked question is called a one-way door, and an unmarked one a two-way door, in every place a user meets the mark: what the skills print, the user pages, and the extension. The user pages say once what the term means; elsewhere it stands without an explanation.
+      <advantage>One short noun, already used by the mission&apos;s goal and the idea, names the marked question itself, has a ready opposite for the questions answered by their recommendation, and fits a badge, a count, and a sentence alike.</advantage>
+      <drawback>It is a metaphor from one company&apos;s management vocabulary, so a newcomer who has not read the user pages, one of the two users the mark is for, meets a badge or line that does not say what it means.</drawback>
+    </alternative>
+    <alternative id="Hard to reverse everywhere">
+      A marked question is called hard to reverse, and an unmarked one easy to reverse, in every place a user meets the mark. The term one-way door is used on none of them and stays in the idea and the mission&apos;s record.
+      <advantage>The words say why the question is marked to anyone who reads them, with nothing to learn first, and read the same in any kind of project.</advantage>
+      <drawback>It is a description and not a noun, so counts and instructions need longer wording such as &quot;questions that are hard to reverse&quot;. It also strictly describes the answer and not the question, and fits less plainly an answer marked because it takes much time or because many decisions build on it.</drawback>
+    </alternative>
+    <alternative id="One-way door with a plain gloss">
+      A marked question is called a one-way door in every place, and wherever the mark itself is shown the plain meaning stands beside the term in fixed words, such as &quot;One-way door: hard to reverse&quot;. Running text, counts, and the opposite, two-way door, use the term alone.
+      <advantage>It keeps one short noun with an opposite for every place, while a user who has never heard the term understands the mark where they meet it, without opening the user pages.</advantage>
+      <drawback>Every showing of the mark grows longer, and since the mark&apos;s own reason sentence stands there too, the user reads a term, its meaning, and a reason that largely says the same again.</drawback>
+    </alternative>
+    <alternative id="Plain label, term on the pages">
+      What the skills print and the extension shows call a marked question hard to reverse. The user pages use the same words and also introduce the one-way door, with the two-way door as its opposite, as the concept the mark comes from.
+      <advantage>The label explains itself at the moment of use, while the user pages can still draw on a known concept to explain why such a question deserves slow thought and the others do not.</advantage>
+      <drawback>One thing carries two names, joined only by a sentence on the user pages, so a reader has to connect them and later wording can drift between the two.</drawback>
+    </alternative>
+    <alternative id="Named by what it asks of the user">
+      A marked question is called by what the user is to do with it, such as &quot;yours to decide&quot;, in every place. That its answer is hard to reverse is told by the mark&apos;s reason and on the user pages, not by the name.
+      <advantage>It tells the user at once what the mark is for: this is a question to attend to in person, while the others can be left to their recommendation.</advantage>
+      <drawback>It claims more than the mark judges. Reversibility alone decides the mark, so a matter of taste the user would want a say in stays unmarked and would read as not theirs to decide, although every question remains open to them.</drawback>
+    </alternative>
+    <alternative id="No name, the reason alone">
+      The mark gets no name of its own. Where a marked question is shown, its one sentence naming what cannot be undone stands there as the mark, and any text that must refer to such questions calls them simply the marked questions.
+      <advantage>There is no term to learn or to keep the same across places, and the user reads the concrete consequence in place of a category.</advantage>
+      <drawback>A count, a heading, or an instruction then has only &quot;marked&quot; to go by, which does not say marked as what, so the user pages have to explain it. It also works only where the reason is shown with the mark.</drawback>
+    </alternative>
   </open-question>
   <open-question id="Mark and document order">
     <question>The recommendation pass sorts the question document: the questions carrying a pick come first, each after the questions its pick depends on, which is the order the answer sweep records them in and the order the extension shows its cards in. The questions marked one-way doors are to be seen first, yet a one-way door can depend on a question that is not one. Does the mark change the order the document is kept in, or does that order stay as it is, so that only what shows the questions puts the marked ones first?</question>
