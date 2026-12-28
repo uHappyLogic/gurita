@@ -96,5 +96,9 @@ As a branch is decided, every node of the same idea or mission that can be reach
 
 Every flow only leads onward. No line may lead back and no node repeats itself: a line that would close a circle is refused as it is drawn, with the nodes of the circle named, and a node that is done never runs again. This is a standing rule of the canvas, not a postponement. A part that may be needed several times is laid out as that many nodes, for example three nodes of Approve picks and review again one behind the other, and a further round is a further node the user adds.
 
+### Round skipping beside branches
+
+The queue goes on skipping by itself as today: when a round of Approve picks and review again ends as done and leaves no open question, the rounds joined directly behind it are skipped, up to the first other node. A branch the user set behind a round ends that group just as a different action does, so from there on the branch alone decides, and a round on either of its ways is not skipped by this rule. The rule is not a setting and cannot be turned off.
+
 ## Out of Scope
 

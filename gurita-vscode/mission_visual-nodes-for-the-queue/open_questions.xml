@@ -1,35 +1,4 @@
 <open-questions>
-  <open-question id="Round skipping beside branches">
-    <question>Today the queue follows one condition by itself: when a round of Approve picks and review again ends as done and leaves no open question, the rounds waiting directly behind it are skipped. Once the user can draw a branch on what a review leaves, does the queue go on skipping those rounds by itself, or does it skip nothing but what a branch the user set passes by?</question>
-    <applied-principle>Standing rule holds whole</applied-principle>
-    <applied-principle>Build on what stands</applied-principle>
-    <recommendation option="Keep skipping by itself">The decision that the rounds directly behind a converged round are skipped stands, built and tested, so review rounds lined up in a plain line stop at convergence with no branch drawn and no full review is spent on a mission with no question left.</recommendation>
-    <alternative id="Keep skipping by itself">
-      The queue goes on skipping as today: when a round of Approve picks and review again ends as done and leaves no open question, the rounds joined directly behind it are skipped, up to the first other node. A branch the user set behind a round ends that group just as a different action does, so from there on the branch alone decides and a round on either of its ways is not skipped by this rule. The rule is not a setting and cannot be turned off.
-      <advantage>Several review rounds can be lined up in a plain line with no branch drawn, and no full review is spent on a mission that has none of its questions left. The rule exists and is tested (`passOverRounds` in `queueChanges.ts`), so little changes.</advantage>
-      <drawback>The queue follows two kinds of condition, one drawn and one hidden: a plain line between two rounds does not mean what it means between any other two nodes, and nothing on the canvas says so before the skip happens. A user who wants a second look at requirements without open questions cannot have it in directly joined rounds.</drawback>
-    </alternative>
-    <alternative id="Skip unless turned off on the node">
-      The queue skips the rounds directly behind a converged round as today, with a branch ending the group, but the rule is a setting of each round node, shown on it and on from the start. A round where the user turns it off runs whatever the round before it left.
-      <advantage>Lined-up rounds stop at convergence with nothing to set, while the rule can be read on the node it applies to and overruled there for a round that is to run in any case.</advantage>
-      <drawback>One kind of node gets a setting no other has, which must be kept with the action and in a saved flow, and the same wish can then be expressed in two ways, by the setting and by a branch. It needs a place for node settings, which the question on where they open decides.</drawback>
-    </alternative>
-    <alternative id="Skip only where turned on on the node">
-      The queue skips no round by itself. Each round node has a setting, off from the start, that has it skipped when the round directly before it ended as done and left no open question. The user turns it on where it is wanted, or draws a branch instead.
-      <advantage>Nothing is passed over that the user did not ask for, and yet a row of rounds that stops at convergence needs one setting per round rather than a branch with two ways behind each.</advantage>
-      <drawback>A user who lines up rounds and does not know the setting pays for full reviews that today are skipped, and the canvas still holds two ways to say the same condition. It needs a place for node settings, which the question on where they open decides.</drawback>
-    </alternative>
-    <alternative id="Branch put in by the queue">
-      The queue has no skipping rule of its own any more. Instead, when the user adds a round directly behind another round, the canvas puts in the branch that says the same: on to the next round where questions are left, and past it where none are. It is an ordinary branch, which the user sees and can change or remove, and a round without it always runs.
-      <advantage>The queue follows only what is drawn, so every skip can be foreseen on the canvas, and the user still gets today&apos;s saving without having to draw it.</advantage>
-      <drawback>The canvas draws things the user did not, and three or four rounds become a chain of branches that is harder to read than a plain line. It must also be settled what happens to such a branch when its round is moved or removed, and it depends on how a branch is set and on whether what follows the rounds goes on when a way is not taken.</drawback>
-    </alternative>
-    <alternative id="Only branches pass a round by">
-      The queue skips no round by itself and offers no setting or ready-made branch for it. Rounds joined by a plain line all run, whatever the ones before them left, and a round is passed by only where the user set a branch that leads past it.
-      <advantage>One rule holds for the whole canvas, that a line means the next node runs and only a drawn branch chooses, so nothing happens that the user cannot see, and the special case for rounds goes out of the queue&apos;s code.</advantage>
-      <drawback>Without a branch behind each round, lined-up rounds go on running full reviews after the mission has converged, which cost time and tokens and may raise new questions. Stopping at convergence becomes the user&apos;s drawing work, one branch per round unless a line may lead back, and what follows the rounds must go on when a way is not taken, both of which sibling questions decide.</drawback>
-    </alternative>
-  </open-question>
   <open-question id="When nodes start">
     <question>Today the queue runs by default: an action added with nothing to wait for starts at once, and beside the pause of the whole queue there is no state in which actions are laid out but not yet running. On a canvas that would start a node before the user has drawn the line it is to wait for. Do nodes go on starting as soon as nothing holds them, also while a flow is still being drawn or changed, or only once the user starts them, and is that start then given for the whole canvas or for each flow by itself?</question>
     <applied-principle>Hold it by construction</applied-principle>
