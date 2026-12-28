@@ -136,6 +136,56 @@
   </open-question>
   <open-question id="Mission shown on nodes">
     <question>Today every action stands in the lane of its idea or mission, which names it once at the lane&apos;s head. On a canvas where nodes are dragged anywhere, how does the user see which idea or mission a node acts on, and which nodes belong to the same one?</question>
+    <alternative id="Title on every node">
+      Each node carries the title of its idea or mission as a line of its own, cut to one line with the whole title and path in the hover text. Nodes belong together where they carry the same title. Nothing else marks the group: no colour, no frame, no head.
+      <advantage>Every node answers by itself what it acts on, wherever it is dragged and however few of its fellows are in view, and the title is already kept with each row.</advantage>
+      <drawback>Which nodes belong together is found only by reading and comparing titles, which fails once the canvas is zoomed out or two titles are cut to the same opening words. It also adds a fifth line to a box whose four lines and one size are a rule in force.</drawback>
+    </alternative>
+    <alternative id="Title with highlight on selection">
+      Each node carries the title of its idea or mission as a line of its own, cut to one line. Pointing at or selecting a node also brings out all the other nodes of the same idea or mission and dims the rest. No standing colour or frame marks the group.
+      <advantage>It names the mission on every node at all times and shows the whole group unmistakably when asked, however scattered it lies, without a colour that competes with the state colours.</advantage>
+      <drawback>The groups cannot be told apart at a glance, only one at a time by an act of the user, and members outside the view stay unseen. The highlight is one more thing the page must hold through its redraws.</drawback>
+    </alternative>
+    <alternative id="Colour on every node">
+      Each node carries a strip or patch in the colour the extension already keeps for its idea or mission, the one its side-bar row, window tab, and terminals are drawn in. The title stands only in the hover text. Nodes of one colour belong together.
+      <advantage>Belonging is seen at a glance over the whole canvas, also zoomed out, by a mark the user already meets in the side bar and that a promoted mission takes over from its idea.</advantage>
+      <drawback>There are only six colours, so from the seventh idea or mission on two share one and look like one group. The six include red, green, yellow, and blue, which can be mistaken for the state colours nodes are to change through. The colour names nothing without a look at the side bar, and it is forgotten once a mission is finished, while its done nodes still stand.</drawback>
+    </alternative>
+    <alternative id="Colour and icon on every node">
+      Each node carries the icon the extension already keeps for its idea or mission, drawn in that one&apos;s colour, exactly as on its side-bar row, window tab, and terminals. The title stands only in the hover text. Nodes with the same icon belong together.
+      <advantage>It takes little room on the node and tells up to 44 ideas and missions apart without text, using the very sign that names each of them everywhere else in the extension.</advantage>
+      <drawback>The icon has to be learned or looked up in the side bar before it names a mission. No page of the extension draws these icons today, so their font or their shapes would have to be packaged with it, and both marks are forgotten once a mission is finished, while its done nodes still stand.</drawback>
+    </alternative>
+    <alternative id="Title and colour on every node">
+      Each node carries the title of its idea or mission as a line of its own, together with a strip or patch in the colour the extension already keeps for it. The colour shows which nodes belong together, and the title names the idea or mission and settles it where two share a colour.
+      <advantage>Both halves of the question are answered on every node without any act of the user: the group at a glance, the name by reading, wherever the node is dragged.</advantage>
+      <drawback>Each node grows fuller, with a repeated title and a second colour beside the one telling its state, which must be kept clearly apart since the six colours include red, green, yellow, and blue. The colour is forgotten once a mission is finished, unless the queue comes to keep it for the done nodes.</drawback>
+    </alternative>
+    <alternative id="Named frame round the nodes">
+      The nodes of one idea or mission stand inside a frame drawn round them, which names it once at its head with its path. The frame stretches as its nodes are dragged and is moved with all of them by its head. The nodes themselves carry no title and no colour of the mission.
+      <advantage>It shows each idea or mission as one piece that can be seen, named, and moved as a whole, keeps the nodes as short as today, and gives the controls that belong to the whole piece, such as opening or clearing it, a place at the frame&apos;s head.</advantage>
+      <drawback>Nodes dragged far apart or among those of another mission make frames that overlap, and a node lying in two frames no longer tells which it belongs to. With the head scrolled out of view, a node says nothing of its mission. The frames must be computed and drawn anew at every drag.</drawback>
+    </alternative>
+    <alternative id="Named frame and title on every node">
+      The nodes of one idea or mission stand inside a frame drawn round them, named at its head, which stretches as they are dragged and moves them all by its head. Each node also carries the title of its idea or mission as a line of its own.
+      <advantage>The group is seen and handled as one piece, and a node still names its mission where frames overlap or the frame&apos;s head is out of view.</advantage>
+      <drawback>It is the fullest picture and the most to build: the same title stands on the frame and on each of its nodes, although the frame alone suffices while nodes lie tidily together, and overlapping frames still clutter the canvas.</drawback>
+    </alternative>
+    <alternative id="Head node and lines">
+      Each idea or mission has a head node of its own on the canvas, which names it with its path and runs nothing. Its actions follow from that node along the lines, and the action nodes carry neither title nor colour of the mission. Which nodes belong together is read by following the lines back to the head.
+      <advantage>It is close to n8n, where a flow begins at a trigger node, names each mission once, keeps the action nodes plain, and gives a mission with nothing queued yet a place on the canvas.</advantage>
+      <drawback>What a node acts on is seen only by tracing lines, which is slow in a long or crossing flow and misleading where a line comes from a node of another mission, unless those lines are drawn differently. It works only if the nodes of one idea or mission are always joined by lines, which the order within one mission decides.</drawback>
+    </alternative>
+    <alternative id="Head node and colour">
+      Each idea or mission has a head node of its own on the canvas, which names it with its path, runs nothing, and shows the colour the extension already keeps for it. Its action nodes carry a strip or patch in the same colour and no title, which stands in their hover text.
+      <advantage>The canvas carries its own key to the colours: the group is seen at a glance without tracing lines, and its name stands once, on the node of the same colour.</advantage>
+      <drawback>With more than six ideas and missions two heads share a colour, and the user is back to following lines. A node whose head is out of view shows a colour and no name, the colour can be mistaken for a state colour, and a node that is no action is a new kind of thing for the queue to keep and place.</drawback>
+    </alternative>
+    <alternative id="Shown only on demand">
+      The nodes carry nothing standing that tells their idea or mission. Pointing at or selecting a node names it, in the hover text or beside the node, and brings out all the other nodes of the same idea or mission while the rest are dimmed.
+      <advantage>The nodes stay plain, with room for the action and its state, colour is left to the state alone, and the four lines of a box stay as they are.</advantage>
+      <drawback>A canvas at rest does not say what any node acts on, and since the normal flow gives every mission the same four actions, it shows several identical nodes such as Review requirements that must be pointed at one by one to be told apart.</drawback>
+    </alternative>
   </open-question>
   <open-question id="Branch conditions">
     <question>A flow is to be able to branch, the one example given being one way where a review leaves open questions and another where it leaves none. On what can a flow branch: on that condition alone, or also on other things the extension can read of a run or a mission, such as whether a run ended as done or stopped, or whether tasks remain?</question>
