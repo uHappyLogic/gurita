@@ -354,17 +354,22 @@ export function serializeVariantStore(store: VariantStore): string {
 }
 
 /**
- * Writes the whole store to `file`, creating its directory when missing: the text goes to a
- * temporary file beside it, renamed into place, so a reader never sees a half-written store.
+ * Writes `text` to `file` as all it holds, creating its directory when missing: the text goes to a
+ * temporary file beside it, renamed into place, so a reader never sees a half-written file.
  */
-export function writeVariantStore(file: string, store: VariantStore): void {
+export function writeWhole(file: string, text: string): void {
   const dir = path.dirname(file);
   fs.mkdirSync(dir, { recursive: true });
   const temporary = path.join(dir, `.${path.basename(file)}.${process.pid}.tmp`);
   try {
-    fs.writeFileSync(temporary, serializeVariantStore(store));
+    fs.writeFileSync(temporary, text);
     fs.renameSync(temporary, file);
   } finally {
     fs.rmSync(temporary, { force: true });
   }
+}
+
+/** Writes the whole store to `file`, creating its directory when missing. */
+export function writeVariantStore(file: string, store: VariantStore): void {
+  writeWhole(file, serializeVariantStore(store));
 }

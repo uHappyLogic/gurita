@@ -1,11 +1,5 @@
 # TASKS TODO
 
-## Saved Flows File in the Home Directory
-
-Keep the saved flows in a new file of the extension's own in `~/.gurita/`, such as `flows.json`, beside `variants.json`: written by the extension alone, read back through a check of its form, holding no flow at first, since the extension ships no flow and offers no example, and holding for each named flow its nodes, each an action with the name of its variant or a condition, and the lines between them, with no idea, mission, typed value, or picked value in it. The mission needs it so that a flow saved once can be used in every project of the user on this machine, and by nobody else, with nothing of it written into a project's tree. It is verified by unit tests that write and read the file in a temporary home, a missing file and one not in form reading as no flow.
-
----
-
 ## Saving a Flow From Marked Nodes
 
 Let the user mark nodes that stand on the canvas for one idea or mission, all of them or only some, whatever state they are in, and save them under a name: the saved flow takes their actions with the names of their variants, a condition node among them too, and only the lines between them, a line to a node of another idea or mission being left out, as is a node that needs a typed or picked value, such as Answer or Give input, and a flow saved again under the same name takes the place of the one kept. The mission needs it because a flow is saved only from nodes that already stand on the canvas, there being no other place to draw one. It is verified by page tests of the marking and by the window's tests of what is written for marked nodes of one mission, a line to another mission and a node holding typed text among them.

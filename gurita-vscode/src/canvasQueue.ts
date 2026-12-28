@@ -206,7 +206,7 @@ export function inNodeState(queue: CanvasQueue, id: string, state: ActionState, 
 }
 
 /** What a stored action runs, or undefined when it is not in form. */
-function readRun(value: unknown): QueuedRun | undefined {
+export function readRun(value: unknown): QueuedRun | undefined {
   if (!isRecord(value)) {
     return undefined;
   }
@@ -256,7 +256,7 @@ function readSubject(value: unknown): NodeSubject | undefined {
 }
 
 /** A stored node's place, or undefined when it is not in form. */
-function readPlace(value: unknown): NodePlace | undefined {
+export function readPlace(value: unknown): NodePlace | undefined {
   return isRecord(value) && Number.isFinite(value.x) && Number.isFinite(value.y) ? { x: value.x as number, y: value.y as number } : undefined;
 }
 
