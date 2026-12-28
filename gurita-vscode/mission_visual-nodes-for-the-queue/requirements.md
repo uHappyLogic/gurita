@@ -116,5 +116,9 @@ A saved flow is kept in a new file of the extension's own in `~/.gurita/`, such 
 
 A saved flow keeps each node's action and the name of its variant, and holds only actions that need no typed or picked value. Nodes such as Answer or Give input cannot be saved in a flow and are added by hand on the idea or mission they are for. So a flow is put on any idea or mission with nothing asked for its nodes and can carry no text to the wrong place.
 
+### Placing a saved flow
+
+The saved flows stand in a palette at the canvas's edge, and the user drags one onto the canvas. Dropped on a node, or among the nodes, of an idea or a mission, it goes to that one. Dropped on empty canvas, it opens a QuickPick of the live missions and the ideas not handed over, the list the queue already asks with, and the flow lands where it was dropped once one is picked.
+
 ## Out of Scope
 
