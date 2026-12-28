@@ -3598,7 +3598,7 @@ function nonce(): string {
  * identifier, wrapping where it is long, with its button at the right, and its text beneath, a card
  * brought into view stopping clear of the sticky status area. The queue's window fills the whole page with
  * its canvas beneath one row of controls, the canvas cutting off what stands outside it and never
- * scrolling, since its page script alone moves the surface in it; a node's font and its five lines are
+ * scrolling, since its page script alone moves the surface in it; a node's font, its five lines, and its controls are
  * set in px, as its size is by that script, so that all of it grows with the zoom alone, and a node's
  * and a line's colour follows from its state, what is dimmed only fading.
  */
@@ -3902,6 +3902,11 @@ export function pageShell(webview: vscode.Webview, scripts: vscode.Uri[], title:
   .canvas-line.gone { stroke: var(--vscode-editorWarning-foreground); stroke-dasharray: 6 4; }
   .canvas-node { position: absolute; left: 0; top: 0; box-sizing: border-box; padding: 5px 10px; font-size: 13px; line-height: 20px; background: var(--vscode-editor-background); border: 1px solid var(--vscode-descriptionForeground); border-left-width: 4px; border-radius: 4px; }
   .canvas-node > div { height: 20px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .canvas-control { position: absolute; box-sizing: border-box; width: 22px; height: 22px; padding: 0; font-size: 14px; line-height: 18px; text-align: center; color: var(--vscode-button-secondaryForeground); background: var(--vscode-button-secondaryBackground); border: 1px solid var(--vscode-contrastBorder, var(--vscode-foreground)); border-radius: 50%; cursor: pointer; }
+  .canvas-control:hover { background: var(--vscode-button-secondaryHoverBackground); }
+  .canvas-control:focus-visible { outline: 2px solid var(--vscode-focusBorder); outline-offset: 1px; }
+  .canvas-control.addBehind { right: -12px; top: calc(50% - 11px); }
+  .canvas-control.removeNode { right: -10px; top: -12px; }
   .canvas-node-title, .canvas-node-subject, .canvas-node-line { color: var(--vscode-descriptionForeground); }
   .canvas-node-name { font-weight: 600; }
   .canvas-node-clock { font-variant-numeric: tabular-nums; }

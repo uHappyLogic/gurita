@@ -1,11 +1,5 @@
 # TASKS TODO
 
-## Adding and Removing Nodes on the Canvas
-
-Offer on the canvas a control that adds a node for a live mission or an idea not handed over, picked from the list the queue already asks with, its action and all that needs asked for as today, and a `+` on each node's edge that adds the next node behind it, joined to it by a line and standing on the same idea or mission; a waiting node is removed on the canvas too. The mission needs it because nodes are added and edited on the canvas itself: every node so added waits and is only laid out, every action of its idea or mission is offered whatever step that one stands at, and only a variant the queue takes is accepted. It is verified by page tests of the controls and by the window's tests of what each adds to and takes out of the stored queue.
-
----
-
 ## Drawing and Cutting Lines by Pointer
 
 Let the user set a wait by drawing a line with the pointer from a node's single plain exit to another node, any two nodes being joined so and a node waiting for as many others as lines lead to it, and cut a line again on the canvas; a line that would close a circle is refused as it is drawn, with the nodes of the circle named, and the canvas stays as it was. The mission needs it because connecting nodes by drawing lines is how the user sets what runs after what, also from the end of one mission's flow to the start of the next, which takes the place of a series. It is verified by page tests that draw, refuse, and cut a line and by the window's tests of the waits kept.

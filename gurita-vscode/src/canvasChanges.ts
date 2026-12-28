@@ -82,6 +82,14 @@ function cleared(queue: CanvasQueue, out: (node: CanvasNode) => boolean): Canvas
   return { ...queue, nodes: kept.map((node) => ({ ...node, waitsFor: node.waitsFor.filter((id) => !gone.has(id)) })) };
 }
 
+/** The place to the right of a node at `place` on which a new node covers no other: the first free spot from that height on down. */
+export function placeAfter({ nodes }: Pick<CanvasQueue, 'nodes'>, { x: left, y: top }: NodePlace): NodePlace {
+  const x = left + NODE_STEP.x;
+  // From the top down, so that a spot moved beneath one node is never again covered by one looked at before.
+  const inTheWay = nodes.map(({ place }) => place).filter((place) => Math.abs(place.x - x) < NODE_STEP.x).sort((a, b) => a.y - b.y);
+  return { x, y: inTheWay.reduce((y, place) => (Math.abs(place.y - y) < NODE_STEP.y ? place.y + NODE_STEP.y : y), top) };
+}
+
 /**
  * A place on which a new node of `subject` covers no other: beside the last added node of that idea or
  * mission, to its right, or, where it has none, at the left edge of what the canvas holds; there the
@@ -95,10 +103,7 @@ export function freePlace({ nodes }: CanvasQueue, subject: Pick<NodeSubject, 'ki
   if (last === undefined) {
     return { x: Math.min(...nodes.map(({ place }) => place.x)), y: Math.max(...nodes.map(({ place }) => place.y)) + NODE_STEP.y };
   }
-  const x = last.place.x + NODE_STEP.x;
-  // From the top down, so that a spot moved beneath one node is never again covered by one looked at before.
-  const inTheWay = nodes.map(({ place }) => place).filter((place) => Math.abs(place.x - x) < NODE_STEP.x).sort((a, b) => a.y - b.y);
-  return { x, y: inTheWay.reduce((y, place) => (Math.abs(place.y - y) < NODE_STEP.y ? place.y + NODE_STEP.y : y), last.place.y) };
+  return placeAfter({ nodes }, last.place);
 }
 
 /** Whether a node standing at `one` and one at `other` would cover each other; a drag leaves broken numbers, whose rounding is not to count. */

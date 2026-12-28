@@ -8,7 +8,8 @@ import type { CanvasNode, CanvasQueue, NodeSubject } from '../canvasQueue';
 import { canvasOf } from './shortCanvas';
 // What the user is asked as an action is added to the queue's canvas and as a node there is changed,
 // against a stub of the `vscode` module standing in for the editor and a git fixture holding missions and
-// ideas: the lists picked from, what is asked for, and what is given back.
+// ideas: the lists picked from, what is asked for, and what is given back; and what the controls of the
+// queue's window add to the stored queue and take out of it.
 const Module = require('node:module') as {
   _load: (request: string, parent: unknown, isMain: boolean) => unknown;
 };
@@ -33,6 +34,11 @@ const inputs: string[] = [];
 /** What each input panel opened on, as its page is answered. */
 const opened: { start?: string; optional?: boolean }[] = [];
 let typed: string[] = [];
+/** Called as each input panel opens, ahead of its answer. */
+let whileTyping: (() => void) | undefined;
+/** The queue's window: what its page was posted, and what hands on a message of that page. */
+const queuePosts: import('../queueWindow').QueueMessage[] = [];
+let fromPage: (message: unknown) => void = () => assert.fail('the window is open');
 const errors: string[] = [];
 const notices: string[] = [];
 
@@ -69,6 +75,7 @@ const stub = {
         inputs.push(title);
         setTimeout(() => {
           receive?.({ type: 'ready' });
+          whileTyping?.();
           const value = typed.shift();
           if (value === undefined) {
             closed?.();
@@ -86,11 +93,16 @@ const stub = {
           asWebviewUri: (uri: { fsPath: string }) => ({ toString: () => uri.fsPath }),
           onDidReceiveMessage: (listener: (message: unknown) => void) => {
             receive = listener;
+            if (viewType === 'gurita.queue') {
+              fromPage = listener;
+            }
             return disposable;
           },
           postMessage: (message: { type: string; start?: string; optional?: boolean }) => {
             if (message.type === 'input') {
               opened.push(message);
+            } else if (viewType === 'gurita.queue') {
+              queuePosts.push(message as unknown as import('../queueWindow').QueueMessage);
             }
             return Promise.resolve(true);
           },
@@ -126,6 +138,8 @@ Module._load = (request, parent, isMain) => (request === 'vscode' ? stub : load(
 const pane = require('../pane') as typeof import('../pane');
 const { NO_SUBJECT_MESSAGE, ON_MADE_MISSION, askAction, askSubject } = require('../queueAdding') as typeof import('../queueAdding');
 const { NOTHING_TO_WAIT_FOR, REMOVED_NODE, WAITED_FOR, againRefusal, askOtherText, askOtherVariant, askWait } = require('../queueArranging') as typeof import('../queueArranging');
+const { ADDED_ALONE, openQueue, registerQueueWindow } = require('../queueWindow') as typeof import('../queueWindow');
+const { CANVAS_QUEUE_KEY, storedCanvasQueue } = require('../canvasQueue') as typeof import('../canvasQueue');
 const { SELECTIONS_KEY } = require('../selections') as typeof import('../selections');
 Module._load = load;
 
@@ -135,6 +149,8 @@ const PACKAGED: Record<string, string> = {
   'bundled/shipped_recipes.md': path.join(PACKAGE, 'shipped_recipes.md'),
 };
 const stored = new Map<string, unknown>();
+/** Whether each write of `workspaceState` fails. */
+let failing = false;
 const context = {
   subscriptions: [],
   extensionUri: { fsPath: '/extension' },
@@ -143,6 +159,9 @@ const context = {
     keys: () => [...stored.keys()],
     get: (key: string) => stored.get(key),
     update: (key: string, value: unknown) => {
+      if (failing) {
+        return Promise.reject(new Error('the disk is full'));
+      }
       stored.set(key, value);
       return Promise.resolve();
     },
@@ -356,6 +375,117 @@ test('a stopped node in a variant the queue does not take is not to be run again
   assert.strictEqual(againRefusal(context, { run, ranIn: 'other' }), undefined);
   assert.strictEqual(againRefusal(context, { run: recipe('Finish mission', 'opus high') }), undefined);
   assert.strictEqual(againRefusal(context, { run: recipe('Finish mission', 'gone') }), undefined, 'one the recipes hold no more is met as it starts');
+});
+
+registerQueueWindow(context);
+openQueue(context);
+
+const queueNow = (): CanvasQueue => storedCanvasQueue(context.workspaceState);
+const keep = (queue: CanvasQueue): void => void stored.set(CANVAS_QUEUE_KEY, queue);
+
+/** What the page's `message` leaves in the stored queue once all it asks for was answered with `answers` and `texts`. */
+async function sent(message: object, answers: (string | undefined)[] = [], texts: string[] = []): Promise<CanvasQueue> {
+  queuePosts.length = 0;
+  await asked(
+    async () => {
+      fromPage(message);
+      // Nothing tells of a change that is not made, so each is given the time every one here takes.
+      for (let turn = 0; turn < 40; turn++) {
+        await new Promise((resolve) => setTimeout(resolve, 1));
+      }
+    },
+    answers,
+    texts,
+  );
+  return queueNow();
+}
+
+test('the control adds a node for the mission or idea picked, waiting, only laid out, joined to none, and shown by the page', async () => {
+  keep({ paused: false, nodes: [] });
+  const { nodes } = await sent({ type: 'addNode' }, ['Alpha', 'Answer', 'Which name'], [' On disk,\n "always" ']);
+  assert.strictEqual(nodes.length, 1);
+  const [{ id, ...first }] = nodes;
+  assert.deepStrictEqual(first, {
+    subject: ON_ALPHA,
+    state: 'waiting',
+    run: first.run,
+    values: { 'Short Title': 'Which name', 'answer text': ' On disk,\n "always" ' },
+    waitsFor: [],
+    place: { x: 0, y: 0 },
+    released: false,
+  });
+  assert.deepStrictEqual([queuePosts.at(-1)?.show, queuePosts.at(-1)?.queue.nodes.map((node) => [node.id, node.laidOut])], [id, [[id, true]]]);
+  const two = (await sent({ type: 'addNode' }, ['Beta', 'Finish mission', 'opus high'])).nodes;
+  assert.deepStrictEqual(two[0], nodes[0], 'the one standing is left as it is');
+  assert.deepStrictEqual([two[1].subject, two[1].run, two[1].waitsFor, two[1].released], [ON_BETA, recipe('Finish mission', 'opus high'), [], false]);
+  assert.ok(two[1].place.y > two[0].place.y, 'it covers none');
+  assert.deepStrictEqual([errors, notices], [[], []]);
+});
+
+test('a pick dismissed, a panel closed, a variant the queue does not take, and a write that fails add nothing', async () => {
+  const before = queueNow();
+  for (const answers of [[undefined], ['Alpha', undefined], ['Alpha', 'Answer', undefined], ['Alpha', 'Answer', 'Which name'], ['Alpha', 'Finish mission', undefined]]) {
+    assert.deepStrictEqual(await sent({ type: 'addNode' }, answers), before);
+    assert.deepStrictEqual([errors, queuePosts], [[], []]);
+  }
+  assert.deepStrictEqual(await sent({ type: 'addNode' }, ['Alpha', 'Finish mission', 'by hand']), before);
+  assert.match(errors.join(), /^Finish mission cannot be queued in its variant by hand: it holds an interactive line/);
+  failing = true;
+  assert.deepStrictEqual(await sent({ type: 'addNode' }, ['Alpha', 'Auto-assign']), before);
+  failing = false;
+  assert.deepStrictEqual([errors, queuePosts], [['The action was not added: the disk is full'], []]);
+});
+
+test("the `+` of a node, whatever its state, adds the next one behind it on its idea or mission, joined to it by a line, only laid out in a started flow too", async () => {
+  const start = laid('a1:done a2:running>a1 a3>a2', Object.fromEntries(['a1', 'a2', 'a3'].map((id, at) => [id, { subject: ON_ALPHA, place: { x: at * 260, y: 0 } }])));
+  for (const behind of ['a1', 'a2', 'a3']) {
+    keep(start);
+    const { nodes } = await sent({ type: 'addBehind', id: behind }, ['Finish mission', 'on codex']);
+    assert.strictEqual(shown[0].title, 'Queue on Alpha', 'neither a mission nor an idea is asked for');
+    assert.ok(['Review requirements', 'Derive tasks', 'Auto-assign'].every((name) => shown[0].items.some((each) => each.label === name)), 'every action is offered');
+    assert.deepStrictEqual(nodes.slice(0, 3), start.nodes);
+    const { id, place, ...added } = nodes[3];
+    assert.deepStrictEqual(added, { subject: ON_ALPHA, state: 'waiting', run: recipe('Finish mission', 'on codex'), values: {}, waitsFor: [behind], released: false });
+    const ahead = nodeOf(start, behind).place;
+    assert.ok(place.x > ahead.x && start.nodes.every((each) => Math.abs(each.place.x - place.x) >= 260 || Math.abs(each.place.y - place.y) >= 140), `${place.x}, ${place.y} is a free spot after it`);
+    assert.strictEqual(queuePosts.at(-1)?.show, id);
+    assert.deepStrictEqual(queuePosts.at(-1)?.queue.lines.at(-1), { from: behind, to: id, progress: { a1: 'done', a2: 'running', a3: 'waiting' }[behind] });
+  }
+  keep(start);
+  assert.deepStrictEqual(await sent({ type: 'addBehind', id: 'a3' }, ['Finish mission', undefined]), start);
+  assert.deepStrictEqual(await sent({ type: 'addBehind', id: 'a3' }, ['New task']), start);
+  assert.match(errors.join(), /^New task cannot be queued in its variant/);
+});
+
+test('what changed while a next node was typed is met by it: the idea of the node ahead made a mission, and that node removed', async () => {
+  const start = laid('b1', { b1: { subject: ON_BETA } });
+  keep(start);
+  const made: NodeSubject = { ...ON_ALPHA, idea: BETA };
+  whileTyping = () => keep(laid('b1', { b1: { subject: made } }));
+  const { nodes } = await sent({ type: 'addBehind', id: 'b1' }, ['Give input', 'Who reads it'], ['Newcomers']);
+  assert.deepStrictEqual([nodes[1].subject, nodes[1].waitsFor], [made, ['b1']]);
+  keep(start);
+  whileTyping = () => keep(laid(''));
+  const alone = (await sent({ type: 'addBehind', id: 'b1' }, ['Give input', 'Who reads it'], ['Newcomers'])).nodes;
+  assert.deepStrictEqual(alone.map((each) => [each.subject, each.waitsFor, each.values['idea input']]), [[ON_BETA, [], 'Newcomers']], 'the typed text is not lost');
+  assert.deepStrictEqual([errors, notices], [[], [ADDED_ALONE]]);
+  whileTyping = undefined;
+  const before = queueNow();
+  assert.deepStrictEqual(await sent({ type: 'addBehind', id: 'b1' }), before);
+  assert.deepStrictEqual([shown, errors], [[], ['The action was not added: the action is no longer in the queue.']], 'one gone before the click is asked nothing for');
+});
+
+test('a waiting node is removed from the stored queue, a wait on it staying, and one that started or is gone is refused', async () => {
+  const start = laid('a1:running a2>a1 a3?>a2');
+  keep(start);
+  const left = await sent({ type: 'removeNode', id: 'a2' });
+  assert.deepStrictEqual(left, { ...start, nodes: [start.nodes[0], start.nodes[2]] });
+  assert.deepStrictEqual(queuePosts.at(-1)?.queue.lines, [{ from: 'a2', to: 'a3', progress: 'gone' }]);
+  assert.deepStrictEqual(await sent({ type: 'removeNode', id: 'a1' }), left);
+  assert.deepStrictEqual(errors, ['The action was not removed: the action is not waiting any more.']);
+  assert.deepStrictEqual(await sent({ type: 'removeNode', id: 'a2' }), left);
+  assert.deepStrictEqual(errors, ['The action was not removed: the action is no longer in the queue.']);
+  assert.deepStrictEqual([await sent({ type: 'removeNode' }), await sent({ type: 'addBehind', id: 7 }), shown, errors], [left, left, [], []], 'a message not in form is passed over');
 });
 
 test('with no mission or idea standing there is nothing to pick, which is told', async () => {

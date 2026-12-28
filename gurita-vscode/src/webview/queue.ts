@@ -1,7 +1,13 @@
 // The queue's window's page script. On every load it posts a ready message and draws the canvas the
 // extension answers with, and each one posted after it. At the top stand the control that pauses the
-// whole queue or resumes it and the one that clears everything done, beside the line saying whether the
-// queue is paused; the canvas takes all the room beneath them.
+// whole queue or resumes it, the one that adds an action for a mission or an idea, and the one that
+// clears everything done, beside the line saying whether the queue is paused; the canvas takes all the
+// room beneath them.
+//
+// On the right edge of every node stands a `+` that adds the next node behind it, and on the corner of
+// a waiting one a `✕` that removes it. The page posts either with the node's id, and the extension asks
+// for what a new node needs; the canvas posted once one was added names it, and the page selects it,
+// gives it the focus, and pans it into the frame.
 //
 // The canvas is one surface under a frame that cuts it off. Each node is an element placed on the
 // surface by a transform of its own, and the lines are paths in one SVG layer lying on the same surface,
@@ -25,7 +31,7 @@
 //
 // A redraw changes what the frame holds and never the frame, so a drag under way goes on through it, and
 // keeps the pan, the zoom, the selected node, and the focus, which goes to the control clearing what is
-// done where the focused node is gone. All listening is done on the frame, so a node drawn anew needs no
+// done where the focused node is gone; a control gone from a node that stands gives it to that node. All listening is done on the frame, so a node drawn anew needs no
 // listener of its own. Every value is drawn as text, never as markup, since it comes from the workspace,
 // and every style is set through the DOM's own properties, since the page's content policy lets no style
 // attribute through.
@@ -76,6 +82,10 @@ declare function acquireVsCodeApi(): VsCodeApi;
   const EMPTY_LINE = 'Nothing is queued.';
   const PAUSE = 'Pause queue';
   const RESUME = 'Resume queue';
+  const ADD = 'Add an action';
+  const ADD_HINT = 'Add an action for a mission or an idea, laid out until you start it';
+  const ADD_BEHIND = 'Add the next action behind this one';
+  const REMOVE = 'Remove this action';
   const CLEAR_DONE = 'Clear everything done';
   const RUNS_LINE = 'The queue is running: each action of a started flow starts once all it waits for is done.';
   const PAUSED_LINE = 'The queue is paused: runs already going go on to their end, and nothing new starts.';
@@ -108,9 +118,10 @@ declare function acquireVsCodeApi(): VsCodeApi;
   let framed = false;
   /**
    * The press panning the canvas or dragging a node: its pointer, where that one was last, whether it
-   * moved anything yet, and, on a node, that one's id with the point of it, from its corner, it was taken at.
+   * moved anything yet, and, on a node, that one's id with the point of it, from its corner, it was taken
+   * at, and what the node's control pressed asks for.
    */
-  let press: { pointer: number; x: number; y: number; moved: boolean; node?: { id: string; at: Place } } | undefined;
+  let press: { pointer: number; x: number; y: number; moved: boolean; node?: { id: string; at: Place; asks?: string } } | undefined;
   /** The canvas as drawn last, with what was drawn for each of its nodes and lines. */
   let canvas: Canvas | undefined;
   let nodes = new Map<string, { node: CanvasNode; drawn: HTMLElement }>();
@@ -172,8 +183,11 @@ declare function acquireVsCodeApi(): VsCodeApi;
   function drawHead({ paused, clearable }: Canvas): void {
     const line = element('span', paused ? PAUSED_LINE : RUNS_LINE, paused ? 'queue-status paused' : 'queue-status');
     line.setAttribute('role', 'status');
+    const add = control(ADD, 'queue-add', 'add', { type: 'addNode' });
+    add.title = ADD_HINT;
     head.replaceChildren(
       control(paused ? RESUME : PAUSE, 'queue-pause', 'pause', { type: 'setPaused', paused: !paused }),
+      add,
       control(CLEAR_DONE, 'queue-clear-done', 'clear-done', clearable ? { type: 'clearDone' } : undefined),
       line,
     );
@@ -184,7 +198,18 @@ declare function acquireVsCodeApi(): VsCodeApi;
     return `translate(${x}px, ${y}px)`;
   }
 
-  /** One node, its five lines standing whether or not it has something for each. */
+  /** A control on `node` that has `asks` posted with the node's id, by the frame's own listeners. */
+  function nodeControl(node: CanvasNode, sign: string, asks: 'addBehind' | 'removeNode', hint: string): HTMLButtonElement {
+    const drawn = element('button', sign, `canvas-control ${asks}`);
+    drawn.type = 'button';
+    drawn.dataset.asks = asks;
+    drawn.dataset.focus = `${asks}-${node.id}`;
+    drawn.title = hint;
+    drawn.setAttribute('aria-label', `${hint}: ${node.name} of ${node.title}`);
+    return drawn;
+  }
+
+  /** One node, its five lines standing whether or not it has something for each, with its controls after them. */
   function drawNode(node: CanvasNode): HTMLElement {
     const state = node.waitsForUser ? WAITS_FOR_USER : STATE_WORDS[node.state];
     const drawn = element('div', undefined, node.waitsForUser ? `canvas-node ${node.state} waits-for-user` : `canvas-node ${node.state}`);
@@ -213,6 +238,8 @@ declare function acquireVsCodeApi(): VsCodeApi;
       element('div', state, 'canvas-node-state'),
       element('div', node.subject ?? '', 'canvas-node-subject'),
       line,
+      nodeControl(node, '+', 'addBehind', ADD_BEHIND),
+      ...(node.state === 'waiting' ? [nodeControl(node, '✕', 'removeNode', REMOVE)] : []),
     );
     return drawn;
   }
@@ -305,14 +332,19 @@ declare function acquireVsCodeApi(): VsCodeApi;
     }
   }
 
-  /** The id of the node `target` is or stands in, or undefined for the empty canvas. */
-  function nodeAt(target: EventTarget | null): string | undefined {
+  /** The value of the data attribute `name` on `target` or the nearest element it stands in that has one. */
+  function dataAt(target: EventTarget | null, name: 'node' | 'asks'): string | undefined {
     for (let at = target instanceof HTMLElement ? target : null; at !== null; at = at.parentElement) {
-      if (at.dataset.node !== undefined) {
-        return at.dataset.node;
+      if (at.dataset[name] !== undefined) {
+        return at.dataset[name];
       }
     }
     return undefined;
+  }
+
+  /** The id of the node `target` is or stands in, or undefined for the empty canvas. */
+  function nodeAt(target: EventTarget | null): string | undefined {
+    return dataAt(target, 'node');
   }
 
   function select(id: string | undefined): void {
@@ -337,8 +369,10 @@ declare function acquireVsCodeApi(): VsCodeApi;
     }
   }
 
-  function draw(posted: Canvas): void {
+  /** Draws `posted`, bringing its node of the id `show` out where one was just added. */
+  function draw(posted: Canvas, show?: string): void {
     const active = document.activeElement instanceof HTMLElement ? document.activeElement.dataset.focus : undefined;
+    const activeNode = nodeAt(document.activeElement);
     drawing = true;
     canvas = posted;
     clocks = [];
@@ -352,12 +386,19 @@ declare function acquireVsCodeApi(): VsCodeApi;
     }
     framed = posted.nodes.length > 0;
     showView();
+    const added = show === undefined ? undefined : nodes.get(show);
+    if (added !== undefined) {
+      selected = show;
+      bringIntoView(added.node.id);
+    }
     followPointer();
     showBroughtOut();
     keepTicking();
-    if (active !== undefined) {
+    if (added !== undefined) {
+      added.drawn.focus({ preventScroll: true });
+    } else if (active !== undefined) {
       const named = (focus: string): HTMLElement | null => root.querySelector<HTMLElement>(`[data-focus="${focus.replace(/["\\]/g, '\\$&')}"]`);
-      (named(active) ?? named('clear-done'))?.focus({ preventScroll: true });
+      (named(active) ?? named(`node-${activeNode}`) ?? named('clear-done'))?.focus({ preventScroll: true });
     }
     drawing = false;
   }
@@ -372,7 +413,7 @@ declare function acquireVsCodeApi(): VsCodeApi;
     const place = nodes.get(id ?? '')?.node.place;
     if (id !== undefined && place !== undefined) {
       const { x, y } = onSurface(event.clientX, event.clientY);
-      press.node = { id, at: { x: x - place.x, y: y - place.y } };
+      press.node = { id, at: { x: x - place.x, y: y - place.y }, asks: dataAt(event.target, 'asks') };
       // The focus tells nothing of a press on a node that has it already.
       select(id);
     }
@@ -411,6 +452,10 @@ declare function acquireVsCodeApi(): VsCodeApi;
       }
       return;
     }
+    if (!moved && dropped && node.asks !== undefined) {
+      vscode.postMessage({ type: node.asks, id: node.id });
+      return;
+    }
     const place = nodes.get(node.id)?.node.place;
     if (!moved || place === undefined) {
       return;
@@ -423,6 +468,13 @@ declare function acquireVsCodeApi(): VsCodeApi;
   };
   frame.addEventListener('pointerup', release);
   frame.addEventListener('pointercancel', release);
+  // A press tells its control as it is let go, above; only a click no pointer made, a key's, is told here.
+  frame.addEventListener('click', (event) => {
+    const [id, asks] = [nodeAt(event.target), dataAt(event.target, 'asks')];
+    if (event.detail === 0 && id !== undefined && asks !== undefined) {
+      vscode.postMessage({ type: asks, id });
+    }
+  });
 
   frame.addEventListener(
     'wheel',
@@ -460,7 +512,7 @@ declare function acquireVsCodeApi(): VsCodeApi;
     }
     select(id);
     // One pressed stands under the pointer already, and is not to move away from it.
-    if (nodes.get(id)?.drawn.matches(':focus-visible')) {
+    if (event.target instanceof HTMLElement && event.target.matches(':focus-visible')) {
       bringIntoView(id);
     }
   });
@@ -480,7 +532,7 @@ declare function acquireVsCodeApi(): VsCodeApi;
         page.append(head, frame);
         root.replaceChildren(page);
       }
-      draw(message.queue as Canvas);
+      draw(message.queue as Canvas, typeof message.show === 'string' ? message.show : undefined);
     }
   });
 

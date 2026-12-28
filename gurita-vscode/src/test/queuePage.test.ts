@@ -6,7 +6,8 @@ import { NODE_STEP } from '../canvasChanges';
 import { FakeElement, FakeText, Page, loadScript, stylesheetRules } from './fakePage';
 
 // The queue's window's page script, run against the small stand-in for the DOM in `fakePage.ts`: the
-// canvas it draws, how it is panned and zoomed, how its nodes are dragged, and what is brought out on it.
+// canvas it draws, how it is panned and zoomed, how its nodes are dragged, added, and removed, and what
+// is brought out on it.
 
 const NOW = 1_000_000;
 
@@ -90,7 +91,7 @@ test('each node is an element placed by a transform on the one surface the lines
   assert.deepStrictEqual(surface.children.map((each) => (each as FakeElement).className), ['canvas-lines', 'canvas-node done', 'canvas-node running', 'canvas-node stopped', 'canvas-node waiting']);
   const nodes = parts(page, 'canvas-node');
   assert.deepStrictEqual(nodes.map((each) => each.style.transform), ['translate(0px, 0px)', 'translate(300px, 40px)', 'translate(-100.5px, 300px)', 'translate(600px, 0px)']);
-  assert.deepStrictEqual(nodes.map((each) => each.children.map(text)), [
+  assert.deepStrictEqual(nodes.map((each) => each.children.slice(0, 5).map(text)), [
     ['Alpha <b>', 'Review requirements', 'Done', '', 'Finished'],
     ['Alpha <b>', 'Complete tasks', 'Running', '', '1m 15s · Build It'],
     ['Beta', 'Give input', 'Stopped', 'Which cache', 'On line 1 of 2'],
@@ -354,6 +355,83 @@ test('one control pauses the whole queue and resumes it, and one clears everythi
   clear.click();
   assert.deepStrictEqual(page.posted.slice(1), [{ type: 'setPaused', paused: true }, { type: 'setPaused', paused: false }, { type: 'clearDone' }]);
   assert.ok([pause(), clear].every((each) => each.tagName === 'button' && each.type === 'button'));
+});
+
+/** The control of the node of the id `id` that asks for `asks`, undefined where it has none. */
+const controlOf = (page: Page, id: string, asks: string): FakeElement | undefined => nodeOf(page, id).all().find((each) => each.dataset.asks === asks);
+
+test('one control adds an action for a mission or an idea, every node has a `+` for the next one, and a waiting node alone a control that removes it', () => {
+  const page = load({ ...CANVAS, nodes: [...NODES, { ...NODES[0], id: 'a4', state: 'skipped' }, { ...NODES[0], id: 'a5', state: 'notRecorded' }] });
+  const [add] = parts(page, 'queue-add');
+  assert.strictEqual(text(add), 'Add an action');
+  add.click();
+  assert.deepStrictEqual(page.posted.slice(1), [{ type: 'addNode' }]);
+  const ids = ['a1', 'a2', 'b1', 'a3', 'a4', 'a5'];
+  assert.deepStrictEqual(ids.filter((id) => controlOf(page, id, 'addBehind') !== undefined), ids);
+  assert.deepStrictEqual(ids.filter((id) => controlOf(page, id, 'removeNode') !== undefined), ['a3']);
+  const [next, remove] = ['addBehind', 'removeNode'].map((asks) => controlOf(page, 'a3', asks) as FakeElement);
+  assert.deepStrictEqual([next, remove].map((each) => [each.tagName, each.type, text(each), each.getAttribute('aria-label')]), [
+    ['button', 'button', '+', 'Add the next action behind this one: Finish mission of Alpha <b>'],
+    ['button', 'button', '✕', 'Remove this action: Finish mission of Alpha <b>'],
+  ]);
+  post(page, { nodes: [], lines: [] });
+  assert.strictEqual(parts(page, 'queue-add').length, 1, 'an empty canvas can be added to');
+});
+
+test('a control on a node is pressed by the pointer, through a redraw too, or by a key, and asks once; a press on it that moves drags the node', () => {
+  const page = load();
+  const asked = () => page.posted.splice(1);
+  const at = (id: string, asks: string) => controlOf(page, id, asks) as FakeElement;
+  for (const [id, asks] of [['a1', 'addBehind'], ['a3', 'removeNode']]) {
+    at(id, asks).fire('pointerdown', { clientX: 50, clientY: 50 });
+    assert.deepStrictEqual(asked(), [], 'not before it is let go');
+    post(page);
+    frame(page).fire('pointerup', { clientX: 50, clientY: 50 });
+    // The browser's own click after a press, on whichever of the two it gives it to.
+    frame(page).fire('click', { detail: 1 });
+    at(id, asks).fire('click', { detail: 1 });
+    assert.deepStrictEqual(asked(), [{ type: asks, id }]);
+    at(id, asks).fire('click', { detail: 0 });
+    assert.deepStrictEqual(asked(), [{ type: asks, id }], 'by a key');
+  }
+  nodeOf(page, 'a1').fire('click', { detail: 0 });
+  at('a1', 'addBehind').fire('pointerdown');
+  frame(page).fire('pointercancel');
+  at('a1', 'addBehind').fire('pointerdown', { button: 2 });
+  frame(page).fire('pointerup', { button: 2 });
+  assert.deepStrictEqual(asked(), [], 'neither a press broken off nor another button asks for anything');
+  at('a3', 'removeNode').fire('pointerdown', { clientX: 50, clientY: 50 });
+  frame(page).fire('pointermove', { clientX: 90, clientY: 60 });
+  frame(page).fire('pointerup', { clientX: 90, clientY: 60 });
+  assert.deepStrictEqual(asked(), [{ type: 'moveNode', id: 'a3', place: { x: 640, y: 10 } }]);
+});
+
+test('a node just added is selected, given the focus, and brought into the frame, once', () => {
+  const page = load();
+  const [, y] = view(page);
+  const added = { ...NODES[3], id: 'a6', place: { x: 1500, y: 0 } };
+  const queue = { ...CANVAS, nodes: [...NODES, added] };
+  page.activate(controlOf(page, 'a3', 'addBehind') as FakeElement);
+  page.send({ type: 'queue', queue, show: 'a6' });
+  const [left, top] = view(page);
+  assert.deepStrictEqual([left + 1500 + parseFloat(nodeOf(page, 'a6').style.width), top], [800 - 24, y]);
+  assert.deepStrictEqual([parts(page, 'selected').map((each) => each.dataset.node), nodeOf(page, 'a6').focused], [['a6'], true]);
+  assert.deepStrictEqual(page.root.all().filter((each) => each.focused).length, 1);
+  frame(page).fire('wheel', { deltaX: -500 });
+  page.send({ type: 'queue', queue });
+  assert.strictEqual(view(page)[0], left + 500, 'a later redraw leaves the view alone');
+  page.send({ type: 'queue', queue, show: 'z9' });
+  assert.strictEqual(view(page)[0], left + 500, 'one that does not stand is not looked for');
+});
+
+test('the focus stays on a control of a node through a redraw, and goes to its node once that one has no such control any more', () => {
+  const page = load();
+  page.activate(controlOf(page, 'a3', 'removeNode') as FakeElement);
+  post(page);
+  assert.ok(controlOf(page, 'a3', 'removeNode')?.focused);
+  page.activate(controlOf(page, 'a3', 'removeNode') as FakeElement);
+  post(page, { nodes: NODES.map((node) => (node.id === 'a3' ? { ...node, state: 'running' } : node)) });
+  assert.ok(nodeOf(page, 'a3').focused);
 });
 
 test('the clocks tick while a node runs and stop with the last one', () => {

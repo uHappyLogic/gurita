@@ -2,7 +2,8 @@
 // queue to the next that keeps nothing itself. A line drawn from one node to another has the second
 // wait for the first (`drawLine`). It may join any two nodes, those of one idea or mission included,
 // and as many may lead to one node as the user draws. A line is cut again (`cutLine`), also one from a
-// node removed since, which holds its node until then. Only a waiting node can still be told what it
+// node removed since, which holds its node until then. The next node behind another is added with the
+// line that joins the two (`addBehind`). Only a waiting node can still be told what it
 // waits for, so a line to one that has started is neither drawn nor cut.
 //
 // Every flow only leads onward: a line that would close a circle is refused with the nodes of the
@@ -15,7 +16,7 @@
 // flow is started again, and a released one stays so in whatever flow it comes to stand. This module
 // imports nothing from `vscode`.
 
-import { CanvasChange, onWaiting, refused, replaced } from './canvasChanges';
+import { CanvasChange, NewNode, addNode, onWaiting, placeAfter, refused, replaced } from './canvasChanges';
 import { CanvasNode, CanvasQueue } from './canvasQueue';
 
 /**
@@ -57,6 +58,21 @@ export function drawLine(queue: CanvasQueue, from: string, to: string): CanvasCh
   return onWaiting(queue, to, (node) =>
     node.waitsFor.includes(from) ? refused('joined') : replaced(queue, { ...node, waitsFor: [...node.waitsFor, from] }),
   );
+}
+
+/**
+ * Adds `added` as the next node behind the one of the id `behind`: waiting for it by a line, only laid
+ * out, at the first free spot to its right, and on the idea or mission that one stands for by now, whatever
+ * `added` names. Where the queue does not hold that one any more it is added by itself, as `addNode`
+ * does, since what was asked for it, a typed text above all, would be lost by a refusal.
+ */
+export function addBehind(queue: CanvasQueue, added: NewNode, behind: string): CanvasChange {
+  const ahead = queue.nodes.find(({ id }) => id === behind);
+  if (ahead === undefined) {
+    return addNode(queue, added);
+  }
+  const changed = addNode(queue, { ...added, subject: ahead.subject }, placeAfter(queue, ahead.place));
+  return 'refusal' in changed ? changed : drawLine(changed.queue, behind, added.id);
 }
 
 /**

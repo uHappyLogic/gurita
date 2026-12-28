@@ -167,7 +167,11 @@ const SELECTED_WORDS: Readonly<Record<string, string>> = {
 };
 
 /** Asks for each of the placeholders `names` in turn, out of what stands on `subject`, telling where nothing does. */
-async function askSelected(subject: NodeSubject, title: string, names: readonly string[]): Promise<Record<string, string> | undefined> {
+async function askSelected(context: vscode.ExtensionContext, subject: NodeSubject, title: string, names: readonly string[]): Promise<Record<string, string> | undefined> {
+  if (names.length > 0) {
+    // Right after an opening nothing is read yet.
+    await settledRead(context);
+  }
   const values: Record<string, string> = {};
   for (const name of names) {
     const word = SELECTED_WORDS[name];
@@ -267,7 +271,7 @@ export async function askAction(context: vscode.ExtensionContext, subject: NodeS
     return refuse(`${name} cannot be queued on ${subject.title} yet: its mission is not made, so it has no ${SELECTED_WORDS[action.selected[0]]} to pick.`);
   }
   const title = `${name} on ${subject.title}`;
-  const selected = await askSelected(subject, title, action.selected);
+  const selected = await askSelected(context, subject, title, action.selected);
   if (selected === undefined) {
     return undefined;
   }

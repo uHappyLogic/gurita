@@ -14,18 +14,23 @@
 // node runs, its run is also looked at every `RUN_POLL_MS`, since nothing tells of a new task in flight.
 //
 // The window's controls pause the whole queue or resume it, and clear everything done, and a node dropped
-// on the page is kept at that place. A change is made on the queue as it is stored by then, through
+// on the page is kept at that place. One control adds a node for a mission or an idea picked first, and
+// the one on each node's edge the next node behind it, on the same idea or mission; what either needs is
+// asked for as `queueAdding.ts` states, before anything is changed, and the page then shows the added
+// node. One on a waiting node removes it. A change is made on the queue as it is stored by then, through
 // `changeCanvas`, so the engine hears of it; one the queue refuses is told with its reason and leaves the
 // queue as it was.
 
 import * as vscode from 'vscode';
-import { CanvasChange, clearDone, moveNode } from './canvasChanges';
+import { CanvasChange, NewNode, addNode, clearDone, moveNode, refused, removeNode } from './canvasChanges';
 import { changeCanvas, onCanvasKept } from './canvasKeeping';
+import { addBehind } from './canvasLines';
 import { PostedCanvas, canvasRefusalText, postedCanvas } from './canvasPosted';
 import { CanvasQueue, NodePlace, NodeSubject, storedCanvasQueue } from './canvasQueue';
-import type { RunFacts } from './canvasWords';
+import { RunFacts, subjectName } from './canvasWords';
 import { heldCause } from './canvasWork';
 import { onRunningPosted, onSessionRead, onStartingSelection, pageShell, recipeFiles, startLiveRead, webviewOptions } from './pane';
+import { askAction, askSubject } from './queueAdding';
 import { Recipe, readRecipes } from './recipes';
 import { ideaRunNote, missionTaskInFlight, runNotes } from './runs';
 
@@ -45,12 +50,19 @@ export const QUEUE_ICON = 'list-ordered';
 export const RUN_POLL_MS = 1000;
 
 /** What the window's page posts. */
-type QueuePageMessage = { type?: 'ready' | 'setPaused' | 'clearDone' | 'moveNode'; paused?: unknown; id?: unknown; place?: { x?: unknown; y?: unknown } | null };
+type QueuePageMessage = {
+  type?: 'ready' | 'setPaused' | 'clearDone' | 'addNode' | 'addBehind' | 'removeNode' | 'moveNode';
+  paused?: unknown;
+  id?: unknown;
+  place?: { x?: unknown; y?: unknown } | null;
+};
 
 /** What the extension posts to the window's page. */
 export interface QueueMessage {
   type: 'queue';
   queue: PostedCanvas;
+  /** The id of a node just added at the page's asking, for the page to bring into view and select. */
+  show?: string;
 }
 
 /** The open window's panel, undefined while it is closed. */
@@ -100,6 +112,13 @@ export function openQueue(context: vscode.ExtensionContext): void {
         void setPaused(context, message.paused);
       } else if (message?.type === 'clearDone') {
         void change(context, 'What is done was not cleared', clearDone);
+      } else if (message?.type === 'addNode') {
+        void addNew(context);
+      } else if (message?.type === 'addBehind' && typeof message.id === 'string') {
+        void addNext(context, message.id);
+      } else if (message?.type === 'removeNode' && typeof message.id === 'string') {
+        const { id } = message;
+        void change(context, 'The action was not removed', (queue) => removeNode(queue, id));
       } else if (message?.type === 'moveNode' && typeof message.id === 'string') {
         const { x, y } = message.place ?? {};
         if (typeof x === 'number' && typeof y === 'number') {
@@ -143,6 +162,53 @@ function setPaused(context: vscode.ExtensionContext, paused: boolean): Promise<v
   return change(context, `The queue was not ${paused ? 'paused' : 'resumed'}`, (queue) => ({ queue: { ...queue, paused } }));
 }
 
+/** What is told once an action was added by itself, the one it was asked for behind being gone by then. */
+export const ADDED_ALONE = 'The action it was to follow is no longer in the queue, so the new one was added with no line leading to it.';
+
+/** The failure an addition is told behind. */
+const NOT_ADDED = 'The action was not added';
+
+/** Has the page show the node of the id `id` once the queue holds it, and tells whether it does. */
+function showAdded(context: vscode.ExtensionContext, id: string): boolean {
+  const kept = storedCanvasQueue(context.workspaceState).nodes.some((node) => node.id === id);
+  if (kept) {
+    postQueue(context, id);
+  }
+  return kept;
+}
+
+/** Asks for a mission or an idea and for the action to run on it, and adds that one's node, joined to none; a pick dismissed adds nothing. */
+async function addNew(context: vscode.ExtensionContext): Promise<void> {
+  const subject = await askSubject(context);
+  const action = subject === undefined ? undefined : await askAction(context, subject);
+  if (subject !== undefined && action !== undefined) {
+    await change(context, NOT_ADDED, (queue) => addNode(queue, { ...action, subject }));
+    showAdded(context, action.id);
+  }
+}
+
+/** Asks for an action on the idea or mission of the node of the id `behind`, and adds its node as the next one behind that one, or by itself, which is told, where that one is gone by then. */
+async function addNext(context: vscode.ExtensionContext, behind: string): Promise<void> {
+  const ahead = storedCanvasQueue(context.workspaceState).nodes.find(({ id }) => id === behind);
+  if (ahead === undefined) {
+    return change(context, NOT_ADDED, () => refused('notHeld'));
+  }
+  const { subject } = ahead;
+  const action = await askAction(context, { ...subject, title: subjectName(subject) });
+  if (action === undefined) {
+    return;
+  }
+  const added: NewNode = { ...action, subject };
+  let joined = true;
+  await change(context, NOT_ADDED, (queue) => {
+    joined = queue.nodes.some(({ id }) => id === behind);
+    return addBehind(queue, added, behind);
+  });
+  if (showAdded(context, added.id) && !joined) {
+    void vscode.window.showInformationMessage(ADDED_ALONE);
+  }
+}
+
 /** Keeps the node of the id `id` at `place`, where it was dropped. The page shows it there already, so where it could not be kept the page is posted what stands. */
 async function placeNode(context: vscode.ExtensionContext, id: string, place: NodePlace): Promise<void> {
   await change(context, 'The action was not moved', (queue) => moveNode(queue, id, place));
@@ -152,13 +218,13 @@ async function placeNode(context: vscode.ExtensionContext, id: string, place: No
   }
 }
 
-/** Posts the queue as it is stored now to its window, while that is open. */
-export function postQueue(context: vscode.ExtensionContext): void {
+/** Posts the queue as it is stored now to its window, while that is open, with `show` the node its page is to bring into view. */
+export function postQueue(context: vscode.ExtensionContext, show?: string): void {
   if (queuePanel === undefined) {
     return;
   }
   const queue = storedCanvasQueue(context.workspaceState);
-  const message: QueueMessage = { type: 'queue', queue: postedCanvas(queue, { recipes: readRecipesNow(context), run: runOf, held: heldCause }) };
+  const message: QueueMessage = { type: 'queue', queue: postedCanvas(queue, { recipes: readRecipesNow(context), run: runOf, held: heldCause }), ...(show === undefined ? {} : { show }) };
   postedRuns = runsOf(queue);
   // A window closed meanwhile has no page left to answer.
   void Promise.resolve(queuePanel.webview.postMessage(message)).catch(() => undefined);

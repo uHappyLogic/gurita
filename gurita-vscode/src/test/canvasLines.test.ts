@@ -2,9 +2,9 @@ import { test } from 'node:test';
 import * as assert from 'node:assert';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
-import { CanvasChange, CanvasRefusal, addNode } from '../canvasChanges';
+import { CanvasChange, CanvasRefusal, NODE_STEP, addNode } from '../canvasChanges';
 import { dueNodes } from '../canvasDue';
-import { cutLine, drawLine, flowOf, startFlow } from '../canvasLines';
+import { addBehind, cutLine, drawLine, flowOf, startFlow } from '../canvasLines';
 import { ACTION_STATES, CanvasQueue, readCanvasQueue } from '../canvasQueue';
 import { canvasOf, node } from './shortCanvas';
 
@@ -66,6 +66,25 @@ test('as many lines lead to one node as are drawn, from nodes in any state, and 
   const joined = ids.reduce((queue, id) => after(queue, (each) => drawLine(each, id, 'a1')), canvasOf(`${others} a1`));
   assert.deepStrictEqual(joined, canvasOf(`${others} a1>${ids.join(',')}`));
   assert.deepStrictEqual(due(joined), []);
+});
+
+test('the next node is added behind one in any state with the line that joins them, only laid out, beside it and covering none', () => {
+  const { id, run, values, subject } = node('b9');
+  for (const state of ACTION_STATES) {
+    const queue = canvasOf(`a1:${state} b1`);
+    const once = after(queue, (each) => addBehind(each, { id, run, values, subject }, 'a1'));
+    assert.deepStrictEqual(once.nodes.slice(0, 2), queue.nodes);
+    assert.deepStrictEqual(once.nodes[2], { ...node('b9?>a1'), subject: queue.nodes[0].subject, place: { x: NODE_STEP.x, y: 0 } }, 'on the mission of the one ahead');
+    const twice = after(once, (each) => addBehind(each, { id: 'b8', run, values, subject }, 'a1'));
+    assert.deepStrictEqual([twice.nodes[3].waitsFor, twice.nodes[3].place], [['a1'], { x: NODE_STEP.x, y: NODE_STEP.y }]);
+    assert.ok(!due(twice).includes('b9') && !due(twice).includes('b8'));
+  }
+});
+
+test('a node to be added behind one that is gone is added by itself, on its own mission', () => {
+  const { id, run, values, subject } = node('b9');
+  const queue = canvasOf('a1');
+  assert.deepStrictEqual(after(queue, (each) => addBehind(each, { id, run, values, subject }, 'z9')), after(queue, (each) => addNode(each, { id, run, values, subject })));
 });
 
 test('a line is cut alone, the others to its node staying', () => {
