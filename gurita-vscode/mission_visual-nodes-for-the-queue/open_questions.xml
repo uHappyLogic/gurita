@@ -1,29 +1,4 @@
 <open-questions>
-  <open-question id="Subjects of a saved flow">
-    <question>On the canvas a node of one idea or mission can wait for nodes of others. Does a saved flow always hold the actions of a single idea or mission, which it is given when it is used, or can it hold the nodes of several, each given an idea or mission of its own then?</question>
-    <applied-principle>Goal&apos;s wording is the bar</applied-principle>
-    <recommendation option="One subject, own lines only">The goal names a flow dropped on any idea and used again on any mission, which is one idea or mission asked for at each use and nothing more to learn, and a line between two missions is drawn on the canvas like any other.</recommendation>
-    <alternative id="One subject, own lines only">
-      A saved flow holds the nodes of one idea or mission and only the lines between them. It is given that one idea or mission when it is used, and an idea&apos;s flow goes on over the mission its promotion makes, as a row does today. A line to a node of another idea or mission is no part of the flow: it is left out when the flow is saved, and the user draws it by hand on the canvas once the flow has been put there.
-      <advantage>It is the smallest form that carries the flow the canvas is for first, Promote to mission to Finish mission on any idea. Using a flow asks for one thing only, which idea or mission, and that suits a user who finds the present window confusing.</advantage>
-      <drawback>An arrangement across missions, such as one mission starting after another&apos;s Finish mission, is never saved and has to be drawn again each time. Until that line is drawn nothing holds the flow&apos;s first node, so whether it can start too early depends on when nodes start.</drawback>
-    </alternative>
-    <alternative id="One subject with open waits">
-      A saved flow holds the nodes of one idea or mission, which it is given when it is used, and can also keep that a node of it waits for something outside the flow. Such a wait is saved open, naming no idea, mission, or node. When the flow is used, the user picks the node on the canvas that each open wait is for, or says that it waits for nothing.
-      <advantage>Flows of single missions can be joined into longer work of any length, each held back from the moment it is put on the canvas, while a flow still belongs to one idea or mission only.</advantage>
-      <drawback>It adds a notion the user must learn, a line that comes from nowhere yet, and a second thing to answer at each use. The nodes to wait for must already stand on the canvas, and an arrangement of several missions is still put together flow by flow.</drawback>
-    </alternative>
-    <alternative id="Several subjects, all given at use">
-      A saved flow can hold the nodes of one or of several ideas and missions, with the lines between them. It keeps each of them as a named part, such as &quot;first mission&quot; and &quot;second mission&quot;, in place of the real one. When the flow is used, every part is given a different idea or mission of its own, and the flow is put on the canvas only once all parts are filled. A flow with one part asks for one idea or mission.
-      <advantage>Whatever can be drawn on the canvas can be saved and used again whole, waits between missions included, so no line has to be drawn again and all of them stand from the moment the nodes are added.</advantage>
-      <drawback>The saved form, the choosing at use, and the display must all tell parts from one another, and a wrong assignment runs actions on the wrong mission. The number of missions is fixed in the flow, so the same work on two and on three missions needs two saved flows. How it is put on the canvas depends on how saved flows are placed, since one drop names only one idea or mission.</drawback>
-    </alternative>
-    <alternative id="Several subjects, parts can stay empty">
-      A saved flow can hold the nodes of one or of several ideas and missions as named parts, with the lines between them. When it is used, the user gives a different idea or mission to at least one part and may leave the others empty. The nodes of an empty part are not added, and a node that waited for one of them waits instead for whatever that part itself waited for outside itself, or for nothing where there was no such wait.
-      <advantage>One saved flow serves work of differing size: a flow drawn for three missions in a row can be used on two of them, or on one, without being drawn or saved again.</advantage>
-      <drawback>It is the most to build and to explain. The extension has to work out new waits around each part left out, and a flow then runs in an order the user never drew; where a branch or several waits cross the empty part, what the user meant may not be recoverable, and a node could start earlier than intended.</drawback>
-    </alternative>
-  </open-question>
   <open-question id="Normal flow ready-made">
     <question>The flow the canvas is for first is the normal one: Promote to mission, Review requirements, Derive and complete tasks, Finish mission. Is it there as a saved flow from the start, with nothing to draw, or does the user draw and save it once before using it?</question>
     <applied-principle>Goal&apos;s wording is the bar</applied-principle>

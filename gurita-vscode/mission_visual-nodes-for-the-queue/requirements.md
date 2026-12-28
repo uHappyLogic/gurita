@@ -140,5 +140,9 @@ Add a series goes, with its button, its pick lists, and its fixed flow. Saved fl
 
 A flow is saved only from nodes that already stand on the queue's canvas for some idea or mission. The user marks them, all that stand there for it or only some, whatever state they are in, and saves them under a name; the saved flow takes the actions and lines without the idea or mission. There is no other place to draw one, and every node on the canvas belongs to an idea or mission. A saved flow is changed by altering such nodes and saving them again under the same name.
 
+### Subjects of a saved flow
+
+A saved flow holds the nodes of one idea or mission and only the lines between them. It is given that one idea or mission when it is used, and an idea's flow goes on over the mission its promotion makes, as a row does today. A line to a node of another idea or mission is no part of the flow: it is left out when the flow is saved, and the user draws it by hand on the canvas once the flow has been put there.
+
 ## Out of Scope
 
