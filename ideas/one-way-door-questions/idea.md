@@ -34,3 +34,7 @@ The idea holds what the mark is for, what must stay, and the ways already chosen
 - **Answering by mark** How the skills that answer questions take the mark into account, and how the path that leaves the one-way doors to the user is run
 - **Keeping the mark** How the mark and its reason are written into a mission's question document, what writes and clears them, and what an earlier copy of the plugin or the extension makes of a document holding them
 - **Judging the mark** Where the definition of a one-way door stands for the pass that makes the mark, and whether a question is judged by its recommended answer or by every answer it could get
+
+## Open questions
+
+Handed over as `core/skills/mission_one-way-door-questions/`. Every open question under this line stood open then and is left unanswered; an answer may since stand in `core/skills/mission_one-way-door-questions/requirements.md`, and none is promised.
