@@ -120,5 +120,9 @@ A saved flow keeps each node's action and the name of its variant, and holds onl
 
 The saved flows stand in a palette at the canvas's edge, and the user drags one onto the canvas. Dropped on a node, or among the nodes, of an idea or a mission, it goes to that one. Dropped on empty canvas, it opens a QuickPick of the live missions and the ideas not handed over, the list the queue already asks with, and the flow lands where it was dropped once one is picked.
 
+### Tie to the saved flow
+
+Putting a saved flow on an idea or a mission makes nodes like any others, and nothing is kept of where they came from. A later change of the saved flow counts only for the times it is put somewhere from then on. A node already placed is changed on the canvas by itself, so what stands on the canvas is exactly what will run and only the user's own hand changes it.
+
 ## Out of Scope
 

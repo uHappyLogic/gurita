@@ -1,45 +1,4 @@
 <open-questions>
-  <open-question id="Tie to the saved flow">
-    <question>Once a saved flow has been put on an idea or a mission, are the nodes it gave ordinary nodes with no tie to the flow they came from, or do they stay tied to it, so that a later change of the saved flow reaches those of them that have not run yet?</question>
-    <applied-principle>Build on what stands</applied-principle>
-    <applied-principle>No record without a reader</applied-principle>
-    <recommendation option="Ordinary nodes, no tie">What stands on the canvas is exactly what will run and only the user&apos;s own hand changes it, as with every queued action today, with no origin kept, no half-run flow to match to a new form, and no waiting work changed unseen.</recommendation>
-    <alternative id="Ordinary nodes, no tie">
-      Putting a saved flow on an idea or a mission makes nodes like any others, and nothing is kept of where they came from. A later change of the saved flow counts only for the times it is put somewhere from then on. A node already placed is changed on the canvas by itself.
-      <advantage>What stands on the canvas is exactly what will run, and only the user&apos;s own hand changes it. It is how Add a series gives its actions today, as actions of their own like any other, so the queue needs no new field, no matching of nodes to a flow, and no new way to change waiting work.</advantage>
-      <drawback>A mistake found in a saved flow after it was put on several ideas or missions must be put right on each of them by hand, or their waiting nodes removed and the flow put on again. The canvas cannot tell which nodes came from that flow. Only an edit of a recipe&apos;s own lines still reaches waiting nodes, since a queued action reads its kept variant&apos;s lines as it starts.</drawback>
-    </alternative>
-    <alternative id="Origin shown, no update">
-      The nodes a saved flow gave are ordinary nodes, each edited, moved, and removed freely, but each keeps the name of the flow it came from and which nodes were placed together with it, and the canvas can show that. A later change of the saved flow reaches none of them.
-      <advantage>The user can see which ideas and missions still hold an earlier placing of a flow just changed, and find its nodes together to edit or replace them, while waiting work is still changed by nobody but the user.</advantage>
-      <drawback>The correction itself is still made by hand on every idea or mission. The name shown grows misleading once the nodes or the saved flow have been changed, renamed, or deleted, and it is one more thing to read on a canvas meant to be simple for its user.</drawback>
-    </alternative>
-    <alternative id="Tied, update when asked">
-      The nodes stay tied to their saved flow, and nothing reaches them by itself. Once the saved flow was changed, the extension offers the change for each place where nodes of it still wait, and the user takes it or leaves it for each. Taken, it sets those nodes, their settings, and the lines between them as the flow now has them, adding and removing nodes too, and overwrites what was changed on them by hand. Nodes that run or have ended stay as they are.
-      <advantage>One correction reaches every idea and mission waiting on the flow without being repeated by hand, and still no waiting work changes without the user having said so for that very idea or mission.</advantage>
-      <drawback>The user meets one more notion and one more question, and may leave placings in different versions of the same flow. The extension must keep which node answers to which node of the flow, and settle a flow half run: a new node that belongs ahead of one already run, a removed node that others wait for (such a wait holds its action today until the user changes it), and the check for a circle of waits. How far this goes depends on what a saved flow keeps of each node.</drawback>
-    </alternative>
-    <alternative id="Tied, updated by itself">
-      The nodes stay tied, and a change of the saved flow reaches at once every node of it that has not run yet, wherever the flow was put: its settings, the lines, and nodes added or removed. The nodes can still be edited one by one on the canvas, and a node changed there by hand leaves the tie and keeps what the user gave it.
-      <advantage>The saved flow is the one place to correct: every idea and mission still waiting follows it with nothing further to do, and an exception made for one mission is not lost.</advantage>
-      <drawback>Work lined up on missions the user is not looking at changes unseen, and since the queue runs by default an added node with nothing to wait for could start a run at once. Which nodes still follow the flow must be shown, or the user is surprised both ways. It carries all the matching of a half-run flow to its new form, with nobody asked where the two do not fit. Where saved flows are kept decides whether a change can also arrive from another window or another person.</drawback>
-    </alternative>
-    <alternative id="Tied and locked until untied">
-      A placed flow stays one linked copy of the saved flow. Its nodes cannot be edited singly on the canvas, only in the saved flow, whose changes reach at once every node that has not run yet, nodes and lines added or removed included. A control on the placed flow unties it, after which its nodes are ordinary ones and follow nothing.
-      <advantage>There is never a doubt whether a placed flow matches the saved one: linked, it is the same, and untied, it is the user&apos;s own. No hand edit can be overwritten or can quietly leave the tie.</advantage>
-      <drawback>A click on a node, which is to open its settings, leads for these nodes to a refusal or to the saved flow, so a small exception for one mission first needs the untying, a hindrance for a user confused by today&apos;s controls. An edit meant for one mission changes all of them if made in the saved flow, unseen where the user is not looking. The matching of a half-run flow to its new form is needed here too.</drawback>
-    </alternative>
-    <alternative id="Tied for settings only">
-      The nodes stay tied in what each of them runs with, not in how they are laid out. A change to a node&apos;s variant or text in the saved flow reaches by itself the nodes made from it that have not run yet, except where the user changed that setting by hand. Nodes and lines added to or removed from the saved flow count only for later placings.
-      <advantage>The change that is safe to carry over arrives everywhere by itself, while no node or wait ever appears or vanishes on a canvas already laid out. So no circle of waits, no missing node, and no question of a half-run flow can come of it.</advantage>
-      <drawback>The user must learn that one kind of change to a saved flow reaches the placed nodes and the other does not, and a step forgotten in the flow is still added by hand on each mission. It is worth something only if a saved flow keeps variants and typed text at all, which is decided apart from this.</drawback>
-    </alternative>
-    <alternative id="Tied until its first start">
-      A placed flow follows the saved one, nodes, settings, and lines alike, and by itself, only for as long as none of its nodes has started and none was changed by hand. From the first start or the first such change on, all its nodes are ordinary ones that no later change reaches.
-      <advantage>Flows lined up for later, such as those of missions waiting for an earlier one to finish, take a correction whole and by themselves, while a flow under way is never altered in the middle, so no half-run flow has to be matched to a new form.</advantage>
-      <drawback>A flow with nothing to wait for may start at once, so its tie can end the moment it is placed, depending on when nodes start. Work under way that would still gain from the correction for its later nodes does not get it, and waiting work still changes without the user being asked.</drawback>
-    </alternative>
-  </open-question>
   <open-question id="Queue kept before the canvas">
     <question>The present queue, rows of actions with no place on a canvas, is kept in the project&apos;s workspaceState and has been published in no release. When the extension with the canvas first opens a project holding such a queue, are its rows carried over and laid out on the canvas by the extension, or is that queue left out?</question>
     <applied-principle>Superseded form goes whole</applied-principle>
