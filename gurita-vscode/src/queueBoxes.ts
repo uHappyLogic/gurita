@@ -12,7 +12,8 @@
 // also says which changes it offers, and no other box does: the three choices on a stopped action, and
 // those on one not recorded, follow from its state alone. A lane says whether its row is completed, whether the row can be
 // cleared, and whether its mission is finished, whose window it then opens. How an action is named to the user
-// beside its row, and why a change was refused, are worded here too. This module imports
+// beside its row, and why a change was refused, are worded here too. The line and the hover text of an
+// action are shared with the canvas's nodes, which `canvasPosted.ts` words. This module imports
 // nothing from `vscode`: the window hands it the recipes and what it knows of each row's run.
 
 import { AUTO_ASSIGN_ACTION } from './autoAssign';
@@ -97,6 +98,9 @@ export interface PostedQueue {
   readonly clearable: boolean;
   readonly lanes: readonly QueueLane[];
 }
+
+/** An action as its words are worked out from it, one of a row and a node of the canvas alike. */
+type WordedAction = Omit<QueuedAction, 'waitsFor'>;
 
 /** The most characters of a subject a box is posted with, the stylesheet cutting it further where the box is narrower. */
 export const SUBJECT_LENGTH = 60;
@@ -212,15 +216,15 @@ export function stoppedLine(end: QueuedEnd | undefined): string {
   return `On line ${end.line} of ${end.total}${end.skill === undefined ? '' : `: ${end.skill}`}`;
 }
 
-/** The line following the state of `action`, `run` the run known to go on its row and `held` the cause it is held for. */
-function lineOf(action: QueuedAction, run: RowRunFacts | undefined, held: string | undefined): string | undefined {
+/** The line following the state of `action`, `run` the run known to go on its idea or mission and `held` the cause it is held for. */
+export function lineOf(action: WordedAction, run: RowRunFacts | undefined, held: string | undefined): string | undefined {
   const { run: what, ranIn } = action;
   const parts = [stateLine(action, run, held), what.kind === 'recipe' && ranIn !== undefined ? `in ${ranIn} instead of ${what.variant}` : undefined].filter((each) => each !== undefined);
   return parts.length === 0 ? undefined : parts.join(' · ');
 }
 
 /** The part of that line that follows from the state alone, without the variant that ran in place of the chosen one. */
-function stateLine(action: QueuedAction, run: RowRunFacts | undefined, held: string | undefined): string | undefined {
+function stateLine(action: WordedAction, run: RowRunFacts | undefined, held: string | undefined): string | undefined {
   switch (action.state) {
     case 'waiting':
       return held ?? (action.run.kind === 'recipe' ? action.run.variant : undefined);
@@ -267,10 +271,17 @@ function variantLines(run: QueuedRun, ranIn: string | undefined, recipes: readon
   return variant === undefined ? [head, 'The recipes hold no such variant now.'] : [head, ...variant.lines];
 }
 
-/** The whole hover text of the box of `action`, `told` how it ended or why it is held: its parts, each uncut, one beneath the other with a blank line between. */
-function hoverOf(action: QueuedAction, told: string | undefined, wait: WaitMark | undefined, recipes: readonly Recipe[] | undefined): string {
+/** What stands in an action's hover text beside what the action itself holds: the title of its idea or mission, how it ended or why it is held, and what it waits for, each left out where it is not to be told. */
+export interface HoverFacts {
+  readonly title?: string;
+  readonly told?: string;
+  readonly wait?: string;
+}
+
+/** The whole hover text of `action`: its parts, each uncut, one beneath the other with a blank line between. */
+export function hoverOf(action: WordedAction, { title, told, wait }: HoverFacts, recipes: readonly Recipe[] | undefined): string {
   const selected = Object.entries(SELECTED_VALUES).flatMap(([name, word]) => (action.values[name] === undefined ? [] : [`${word}: ${action.values[name]}`]));
-  const parts = [[actionName(action.run), ...selected, ...(told === undefined ? [] : [told])], variantLines(action.run, action.ranIn, recipes), ...typedValues(action).map(([, value]) => [value]), action.alternative === undefined ? [] : [action.alternative], wait === undefined ? [] : [wait.text]];
+  const parts = [[actionName(action.run), ...(title === undefined ? [] : [title]), ...selected, ...(told === undefined ? [] : [told])], variantLines(action.run, action.ranIn, recipes), ...typedValues(action).map(([, value]) => [value]), action.alternative === undefined ? [] : [action.alternative], wait === undefined ? [] : [wait]];
   return parts
     .filter((part) => part.length > 0)
     .map((part) => part.join('\n'))
@@ -308,7 +319,7 @@ function boxOf(queue: Queue, place: QueuePlace, facts: QueueFacts): QueueBox {
     ...(subject === undefined ? {} : { subject }),
     ...(line === undefined ? {} : { line }),
     ...(run === undefined ? {} : { started: run.started }),
-    hover: hoverOf(action, action.state === 'waiting' ? held : line, wait, facts.recipes),
+    hover: hoverOf(action, { told: action.state === 'waiting' ? held : line, wait: wait?.text }, facts.recipes),
     ...(wait === undefined ? {} : { wait }),
     ...(changes === undefined ? {} : { changes }),
   };

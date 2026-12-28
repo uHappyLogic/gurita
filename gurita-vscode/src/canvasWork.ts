@@ -35,7 +35,7 @@ function nodesOf({ nodes }: CanvasQueue, subject: Pick<NodeSubject, 'kind' | 'pa
 }
 
 /** The ids `node` waits for that `queue` holds no node of. */
-function goneAhead(queue: CanvasQueue, { waitsFor }: CanvasNode): string[] {
+export function goneAhead(queue: CanvasQueue, { waitsFor }: CanvasNode): string[] {
   return waitsFor.filter((id) => queue.nodes.every((each) => each.id !== id));
 }
 
@@ -50,7 +50,7 @@ function isFree(queue: CanvasQueue, node: CanvasNode): boolean {
 }
 
 /** Whether `node` is waiting and was not started by the user yet. */
-function isLaidOut({ state, released }: CanvasNode): boolean {
+export function isLaidOut({ state, released }: CanvasNode): boolean {
   return state === 'waiting' && !released;
 }
 
@@ -88,10 +88,11 @@ function inOrder(queue: CanvasQueue, own: readonly CanvasNode[]): CanvasNode[] {
   return order;
 }
 
-const LIST = new Intl.ListFormat('en', { type: 'conjunction' });
+/** Several things in one sentence, the last joined by `and`. */
+export const LIST = new Intl.ListFormat('en', { type: 'conjunction' });
 
 /** Everything `next`, a waiting node, waits for: the run going on its idea or mission, the nodes that lead to it, the start of its flow, and the pause. */
-function waitsOf(queue: CanvasQueue, next: CanvasNode): string[] {
+export function waitsOf(queue: CanvasQueue, next: CanvasNode): string[] {
   const own = nodesOf(queue, next.subject);
   const ahead = new Set([...own.filter(({ state }) => state === 'running'), ...openAhead(queue, next)]);
   // A node laid out anywhere ahead is of the same flow, and that flow's start lets it go on.
