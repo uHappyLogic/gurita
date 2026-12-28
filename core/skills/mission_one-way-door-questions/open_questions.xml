@@ -250,6 +250,51 @@
   </open-question>
   <open-question id="Middle path in the chains">
     <question>The headless chains kept in snippets/GURITA_USAGE.md, docs/ways-of-using.md, and the extension&apos;s shipped recipes run the answer sweep in three places: Approve picks and review again, Derive tasks, and Derive and complete tasks each open by recording every standing pick, whatever the question. Once a path exists that records only the picks of the questions not marked one-way doors, how do the chains offer it: do the present chains change so that they leave the marked questions to the user, or do they stay as they are with a new chain beside them?</question>
+    <alternative id="No chain carries it">
+      The three present chains stay as they are and no chain is added in any of the three files. The new path is run by hand, as an invocation of its own, by a user who wants it.
+      <advantage>Nothing in the recipes, the queue, or the user pages of chains changes. A user can already reach the same end with the present chains: answer the marked questions first, then let a chain&apos;s sweep record the rest.</advantage>
+      <drawback>A user of the extension gets no button for the path, and every present button still records the marked questions&apos; picks unread when clicked before they are answered.</drawback>
+    </alternative>
+    <alternative id="One-step chain beside">
+      The three present chains stay as they are. One new chain of a single line stands beside them in all three files: it records the picks of the unmarked questions and ends there, with no review and no derivation after it.
+      <advantage>It leaves exactly the one-way doors open and stops at the moment the user has to act. After answering them the user goes on with the present chains, so one short chain serves before a review round and before a derivation alike.</advantage>
+      <drawback>It adds a step the user has to know to click first: a present chain clicked in its place still records the marked picks. Answers that clear other picks also call for a further recommendation pass, which this chain does not run.</drawback>
+    </alternative>
+    <alternative id="New review round beside">
+      The three present chains stay as they are. One new chain stands beside Approve picks and review again: it records the picks of the unmarked questions, then runs the review, the alternatives pass, and the recommendation pass, leaving the marked questions open. The derive chains get no counterpart.
+      <advantage>The path gets a chain where it can always run to its end, since a review round works with questions left open while derive-tasks stops on any. The user returns to one set holding the kept one-way doors and whatever the review raised.</advantage>
+      <drawback>The review runs before the user has decided the weightiest questions, so another round may be needed after them. The queue knows a review round by the one recipe name Approve picks and review again, so a round under a new name is not treated as one without a change there.</drawback>
+    </alternative>
+    <alternative id="New round and derive chains beside">
+      The three present chains stay as they are, and each gets a counterpart beside it under a name of its own: a review round, a derive chain, and a derive-and-complete chain that record only the picks of the unmarked questions. A derive counterpart stops at derive-tasks while a one-way door is still open.
+      <advantage>Both ways are offered by name at every step, so a user who wants the one-way doors kept has a safe chain throughout, and nobody&apos;s present chain behaves differently.</advantage>
+      <drawback>It doubles the chains that record picks: a page at the derive tasks step goes from three recipes to six with close names. The step that follows Derive and complete tasks, Auto-assign and the task run, belongs to its shipped variant alone and has to be built for the counterpart.</drawback>
+    </alternative>
+    <alternative id="New variants of the present chains">
+      No chain is added and none changes its name. Each of the three present chains gets a second variant, under a `####` sub-heading, that records only the picks of the unmarked questions, beside the variant it has today, which stays the default.
+      <advantage>The number of recipes stays the same, and the extension remembers the chosen variant per project, so a user sets the path once and every later click follows it. The queue counts any variant of Approve picks and review again as a review round, so its skipping of rounds goes on working.</advantage>
+      <drawback>The path is hidden behind a variant choice that a newcomer, one of the two users the idea names, is unlikely to find. The recipe&apos;s one name and description must cover both behaviours, and the Auto-assign and task run that follow Derive and complete tasks have to be extended to a second shipped variant.</drawback>
+    </alternative>
+    <alternative id="Change the review round alone">
+      Approve picks and review again changes to record only the picks of the unmarked questions, its name and description following where they no longer fit. Derive tasks and Derive and complete tasks stay as they are and record every standing pick. No chain is added.
+      <advantage>Rounds keep the one-way doors in front of the user for as long as the review goes on, while starting the derivation stays the one plain act that approves everything still open, so no derive chain ever stops on a left question.</advantage>
+      <drawback>The marked picks are still recorded unread by whoever clicks a derive chain, and the normal flow, Review requirements and then Derive and complete tasks, holds no round at all, so there the path never takes effect. A user who wants every pick recorded and another review has no chain for it.</drawback>
+    </alternative>
+    <alternative id="Change the derive chains alone">
+      Derive tasks and Derive and complete tasks change to record only the picks of the unmarked questions, so they stop at derive-tasks while a one-way door is open. Approve picks and review again stays as it is and records every standing pick. No chain is added.
+      <advantage>It guards the step where unread answers turn into work, and it covers the normal flow of Review requirements and then Derive and complete tasks, while the one chain whose name says that it approves the picks goes on doing so.</advantage>
+      <drawback>One review round run before the derivation records the marked picks unread and leaves the guard nothing to hold. A derive chain that today runs to its end stops whenever a one-way door is open, an unattended or queued one included.</drawback>
+    </alternative>
+    <alternative id="Change all chains">
+      All three present chains change to record only the picks of the unmarked questions and leave the marked ones to the user, and no chain recording every pick is kept. Recording the marked picks too is done by hand, with the sweep that records every pick or question by question.
+      <advantage>No chain records a one-way door&apos;s pick unread, so a user, a newcomer above all, is protected without choosing anything, and the number of chains stays the same.</advantage>
+      <drawback>It takes the present path of approving everything out of the chains, although the idea puts the new path beside the two present ones. Derive and complete tasks, and the user page&apos;s chains that run from review to finished tasks with no stop, no longer get through a mission with a one-way door unless the user answers it first.</drawback>
+    </alternative>
+    <alternative id="Change all, full approval beside">
+      All three present chains change to record only the picks of the unmarked questions, and the chains that record every standing pick are kept beside them under new names that say so.
+      <advantage>The plain choice protects the one-way doors, and approving everything unread stays possible as a deliberate choice, so all three ways of answering stand in the chains.</advantage>
+      <drawback>It is the largest change: every present name changes its meaning for users who know it, the number of pick-recording chains doubles, and the variants, series, and review rounds the extension ties to recipe names have to be sorted anew between the two sets. Derivations queued or run unattended under the present names begin to stop on open one-way doors.</drawback>
+    </alternative>
   </open-question>
   <open-question id="Name of the mark">
     <question>The open questions whose answer will be hard to reverse are to be marked, and the concept behind the mark is the one-way door decision, as used at Amazon, with the two-way door as its opposite. What is a marked question called where a user meets the mark, in what the skills print, on the user pages, and in the extension: a one-way door, or a plainer name such as hard to reverse?</question>
