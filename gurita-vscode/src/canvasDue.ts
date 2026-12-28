@@ -17,7 +17,7 @@ import { CanvasNode, CanvasQueue, NodeSubject } from './canvasQueue';
 import { countsAsDone } from './queue';
 
 /** What tells one idea or mission from every other; its title is only noted and may differ from node to node. */
-function subjectKey({ kind, path }: NodeSubject): string {
+export function subjectKey({ kind, path }: Pick<NodeSubject, 'kind' | 'path'>): string {
   return `${kind}:${path}`;
 }
 

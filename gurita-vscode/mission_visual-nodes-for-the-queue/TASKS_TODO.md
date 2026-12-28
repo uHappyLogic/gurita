@@ -1,11 +1,5 @@
 # TASKS TODO
 
-## User Changes to Single Nodes
-
-Add the changes the user makes to one node of the canvas's queue, each giving the next queue or a refusal with its reason: a node is added, waiting and only laid out, with a free place from the extension where none is given; its place is moved, which changes nothing that runs; a waiting node is removed or has its variant, its selected values, or its typed text changed; a stopped one is run again, counted as done, or removed; and what is done is cleared, and a node not recorded dismissed, with the waits on them. The mission needs them as the one way every control of the canvas alters a node, a done node never running again and what is done staying until the user clears it. It is verified by unit tests of each change and each refusal.
-
----
-
 ## Lines, Circles, and Starting a Flow
 
 Add the changes that join the nodes of the canvas's queue: a line drawn from one node to another has the second wait for the first, between any two nodes, those of one idea or mission included, and as many to one node as the user draws; a line is cut again; a line that would close a circle is refused with the nodes of the circle named; and starting a flow, meaning all nodes joined by lines, releases the nodes it holds at that moment, the release kept on each node whatever lines are drawn, joined, or cut afterwards, so a node added to the flow later is only laid out until the flow is started again. The mission needs them because the lines set the order, every flow only leads onward, and nodes start only once the user has started them. It is verified by unit tests of each change and refusal, a circle through nodes of two missions and a node added to a started flow among them.
