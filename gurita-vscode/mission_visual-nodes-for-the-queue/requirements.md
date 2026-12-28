@@ -68,5 +68,9 @@ The canvas takes the place of the lanes. It becomes the whole content of the one
 
 Whatever changes what runs and when can be done by keyboard alone, through commands on a focused node: a list of the other nodes from which a wait is picked or taken away, with a circle refused as today, and a command that fixes the order. Where a node stands, which changes nothing that runs, is changed by dragging only, and a node added by keyboard gets its place from the extension. Of the rule in force only the ban on dragging is lifted; the keyboard keeps reaching every arrangement that bears on a run.
 
+### Drawing means and library
+
+The canvas is written in the extension itself, with no library, so the rule that the VSIX carries no library stands. Each node is an HTML element placed by a transform on one surface that is panned and zoomed as a whole, and the lines are paths in one SVG layer lying on the same surface. Dragging, panning, zooming, and drawing a line are pointer and wheel handlers in the queue's page script, compiled by `tsc` as today and within the page's content policy. The nodes stay ordinary page elements, so focus, the theme's colours, the page tests, and the capture script go on working as on every other page.
+
 ## Out of Scope
 
