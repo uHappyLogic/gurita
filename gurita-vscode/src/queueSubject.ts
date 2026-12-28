@@ -41,6 +41,7 @@ export const IDEA_HANDED_OVER = 'Its idea was already handed over';
 export const MISSION_REMOVED = 'Its mission was removed without being finished';
 export const IDEA_REMOVED = 'Its idea was removed without being handed over';
 export const NOT_PROMOTED = 'Its idea was not promoted to a mission yet';
+export const NO_IDEA_NAMED = 'It runs on an idea, and its mission was made of none that the queue knows';
 export const NO_MISSION_NAMED = 'Its idea was handed over, but the mark names no mission';
 
 /** What an action finds of the question it records on: it `stands`, it is `gone`, `note` saying what is, or the action is `held`, `cause` saying why. */

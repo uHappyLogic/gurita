@@ -4,7 +4,8 @@
 // and as many may lead to one node as the user draws. A line is cut again (`cutLine`), also one from a
 // node removed since, which holds its node until then. The next node behind another is added with the
 // line that joins the two (`addBehind`), or in the place of one not recorded, whose text it is given
-// (`addInPlace`). Only a waiting node can still be told what it
+// (`addInPlace`). A saved flow is put on an idea or a mission whole (`addFlow`): new nodes with the lines
+// between them alone, joined to nothing that stands there. Only a waiting node can still be told what it
 // waits for, so a line to one that has started is neither drawn nor cut.
 //
 // A condition has two exits, one for each outcome, and a line drawn from it names the one it leaves
@@ -24,10 +25,11 @@
 // flow is started again, and a released one stays so in whatever flow it comes to stand. This module
 // imports nothing from `vscode`.
 
-import { CanvasChange, NewNode, addNode, onWaiting, placeAfter, refused, replaced } from './canvasChanges';
+import { CanvasChange, NewNode, addNode, groupPlaces, onWaiting, placeAfter, refused, replaced } from './canvasChanges';
 import { subjectKey } from './canvasDue';
-import { CanvasNode, CanvasQueue, Outcome, countsAsDone, isCondition, withWaits } from './canvasQueue';
+import { CanvasNode, CanvasQueue, NodePlace, NodeSubject, Outcome, countsAsDone, isCondition, withWaits } from './canvasQueue';
 import { behindThese, ledThrough } from './canvasUpkeep';
+import type { SavedFlow } from './savedFlows';
 
 /**
  * The shortest way against the lines of `queue` from `from` to the node of the id `to`, both included,
@@ -130,6 +132,24 @@ export function addInPlace(queue: CanvasQueue, added: NewNode, behind: string): 
   });
   const next = waiting.filter((node) => !waiting.some((other) => behindThese(queue, node.waitsFor).has(other)));
   return { queue: ledThrough(changed.queue, next, [behind], added.id) };
+}
+
+/**
+ * Adds every node of the saved flow `flow` for `subject`, in the flow's order and with its lines, each only
+ * laid out, `ids` holding a fresh id for each. The nodes stand to each other as they were saved, the first
+ * one at `first` where that is given, as near to it as they cover no other. None is joined to a node standing
+ * already, and none tells where it came from. An action on an idea runs, on a mission, on the idea that the
+ * nodes standing there name as the one it was made of.
+ */
+export function addFlow(queue: CanvasQueue, { nodes, lines }: Omit<SavedFlow, 'name'>, ids: readonly string[], subject: NodeSubject, first?: NodePlace): CanvasChange {
+  const idea = subject.idea ?? queue.nodes.find((node) => subjectKey(node.subject) === subjectKey(subject) && node.subject.idea !== undefined)?.subject.idea;
+  const on: NodeSubject = { ...subject, ...(idea === undefined ? {} : { idea }) };
+  const places = groupPlaces(queue, nodes.map(({ place }) => place), on, first);
+  const added = nodes.reduce<CanvasChange>(
+    (changed, { run }, at) => ('refusal' in changed ? changed : addNode(changed.queue, { id: ids[at], subject: on, run, values: {} }, places[at])),
+    { queue },
+  );
+  return lines.reduce((changed, { from, to, exit }) => ('refusal' in changed ? changed : drawLine(changed.queue, ids[from], ids[to], exit)), added);
 }
 
 /**

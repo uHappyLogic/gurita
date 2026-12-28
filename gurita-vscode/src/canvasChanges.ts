@@ -18,7 +18,8 @@
 // was. No change here adds a wait, so none can close a circle: the lines between the nodes are drawn
 // and cut, and a flow is started, in `canvasLines.ts`, whose refusals are named here too. What the
 // queue changes by itself stands in `canvasUpkeep.ts`, which finds its nodes' places here
-// (`nearestPlace`). This module imports nothing from `vscode`.
+// (`nearestPlace`), and so do the nodes of a saved flow, which keep how they stood to each other
+// (`groupPlaces`). This module imports nothing from `vscode`.
 
 import { subjectKey } from './canvasDue';
 import { CONDITIONS, CanvasNode, CanvasQueue, NodePlace, NodeSubject, countsAsDone, isClearable, withWaits } from './canvasQueue';
@@ -116,23 +117,47 @@ function covers(one: NodePlace, other: NodePlace): boolean {
   return NODE_STEP.x - Math.abs(one.x - other.x) > 0.001 && NODE_STEP.y - Math.abs(one.y - other.y) > 0.001;
 }
 
-/** The place nearest to `wanted` on which a new node covers no other, of two as near the lower one. */
-export function nearestPlace({ nodes }: CanvasQueue, wanted: NodePlace): NodePlace {
-  const places = nodes.map(({ place }) => place);
+/** The place nearest to `wanted` on which a node covers none standing at `places`, of two as near the lower one. */
+function nearestClear(places: readonly NodePlace[], wanted: NodePlace): NodePlace {
   // The nearest free spot is the wanted one or lies, in one direction or both, just clear of a node.
-  const xs = [wanted.x, ...places.flatMap(({ x }) => [x + NODE_STEP.x, x - NODE_STEP.x])];
-  const ys = [wanted.y, ...places.flatMap(({ y }) => [y + NODE_STEP.y, y - NODE_STEP.y])].sort((a, b) => b - a);
+  const xs = new Set([wanted.x, ...places.flatMap(({ x }) => [x + NODE_STEP.x, x - NODE_STEP.x])]);
+  const ys = [...new Set([wanted.y, ...places.flatMap(({ y }) => [y + NODE_STEP.y, y - NODE_STEP.y])])].sort((a, b) => b - a);
   const distance = ({ x, y }: NodePlace): number => Math.round(Math.hypot(x - wanted.x, y - wanted.y));
   // Beneath everything there is always one.
-  let nearest: NodePlace = { x: wanted.x, y: Math.max(wanted.y, ...places.map(({ y }) => y + NODE_STEP.y)) };
+  let nearest: NodePlace = { x: wanted.x, y: places.reduce((y, place) => Math.max(y, place.y + NODE_STEP.y), wanted.y) };
+  let least = distance(nearest);
   for (const y of ys) {
+    if (distance({ x: wanted.x, y }) >= least) {
+      continue;
+    }
     for (const x of xs) {
-      if (distance({ x, y }) < distance(nearest) && !places.some((place) => covers(place, { x, y }))) {
+      if (distance({ x, y }) < least && !places.some((place) => covers(place, { x, y }))) {
         nearest = { x, y };
+        least = distance(nearest);
       }
     }
   }
   return nearest;
+}
+
+/** The place nearest to `wanted` on which a new node covers no other, of two as near the lower one. */
+export function nearestPlace({ nodes }: CanvasQueue, wanted: NodePlace): NodePlace {
+  return nearestClear(nodes.map(({ place }) => place), wanted);
+}
+
+/**
+ * The places of new nodes of `subject` that are to stand to each other as those of `stood` do and to cover
+ * no other: the nearest ones to where the first of them would stand at `first`, or, where that is not
+ * given, to where a single new node would be placed (`freePlace`).
+ */
+export function groupPlaces(queue: CanvasQueue, stood: readonly NodePlace[], subject: Pick<NodeSubject, 'kind' | 'path'>, first?: NodePlace): NodePlace[] {
+  const corner = { x: Math.min(...stood.map(({ x }) => x)), y: Math.min(...stood.map(({ y }) => y)) };
+  const shape = stood.map(({ x, y }) => ({ x: x - corner.x, y: y - corner.y }));
+  const wanted = first === undefined ? freePlace(queue, subject) : { x: first.x - shape[0].x, y: first.y - shape[0].y };
+  // A node of the group covers one standing just where the group's corner would cover that one moved back by the node's own offset.
+  const inTheWay = queue.nodes.flatMap(({ place }) => shape.map(({ x, y }) => ({ x: place.x - x, y: place.y - y })));
+  const at = nearestClear(inTheWay, wanted);
+  return shape.map(({ x, y }) => ({ x: at.x + x, y: at.y + y }));
 }
 
 /** Adds `added`, waiting for nothing and only laid out, at `place`, or at a free one where none is given; its turn is the last. */

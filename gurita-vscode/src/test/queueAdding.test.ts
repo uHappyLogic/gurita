@@ -847,7 +847,9 @@ async function savedAs(marked: unknown[], answers: (string | undefined)[], name?
   boxes.length = 0;
   names = name === undefined ? [] : [name];
   assert.deepStrictEqual(await sent({ type: 'saveFlow', nodes: marked }, answers), before);
-  assert.deepStrictEqual([names, queuePosts], [[], []]);
+  assert.deepStrictEqual(names, []);
+  const saved = notices.some((notice) => notice.includes(' was saved with '));
+  assert.deepStrictEqual(queuePosts.map((post) => post.saved.flows.map(({ name: each }) => each)), saved ? [(flowsNow() as { name: string }[]).map(({ name: each }) => each)] : [], 'a flow saved stands in the palette at once');
 }
 
 test('the marked nodes of one mission are saved under a name typed, a line to another mission and a node holding typed text left out, which is told', async () => {
@@ -911,6 +913,83 @@ test('a name dismissed saves nothing, and marked nodes that make no flow and a f
   await savedAs(['a1'], []);
   assert.match(errors.join(), /^The flow was not saved: EISDIR/);
   assert.deepStrictEqual([boxes, fs.readdirSync(path.dirname(FLOWS))], [[], ['flows.json']]);
+  fs.rmdirSync(FLOWS);
+});
+
+/** What the page's `message` for the saved flow `name` adds to the stored queue, all that stood there staying as it was. */
+async function placed(name: string, message: object, answers: (string | undefined)[] = []): Promise<CanvasNode[]> {
+  const before = queueNow().nodes;
+  const { nodes } = await sent({ type: 'placeFlow', name, ...message }, answers);
+  assert.deepStrictEqual(nodes.slice(0, before.length), before);
+  return nodes.slice(before.length);
+}
+/** The nodes `nodes` with their ids written as their places among them, and with no place. */
+const inPlaces = (nodes: readonly CanvasNode[]): unknown[] =>
+  nodes.map(({ id: _, place: __, waitsFor, exits, ...node }) => {
+    const at = (id: string) => nodes.findIndex((each) => each.id === id);
+    return { ...node, waitsFor: waitsFor.map(at), exits: Object.entries(exits ?? {}).map(([id, exit]) => [at(id), exit]) };
+  });
+const NORMAL = [recipe('Promote to mission', 'opus high'), recipe('Review requirements', 'claude'), recipe('Gone recipe', 'claude'), { kind: 'condition' as const, asks: 'openQuestions' as const }, recipe('Finish mission', 'on codex')];
+/** The nodes of the flow Normal as they are to stand on `subject`. */
+const normalOn = (subject: NodeSubject): unknown[] =>
+  NORMAL.map((run, at) => ({ subject, state: 'waiting', run, values: {}, waitsFor: at === 0 ? [] : [at - 1], exits: at === 4 ? [[3, 'no']] : [], released: false }));
+const STEP = 260;
+
+test('a flow dropped on a node, or among the nodes, of an idea or a mission is added to that one exactly as saved, nothing asked, each node only laid out', async () => {
+  fs.writeFileSync(FLOWS, JSON.stringify({ flows: [{ name: 'Normal', nodes: NORMAL.map((run, at) => ({ run, place: { x: 100 + at * STEP, y: 40 } })), lines: [0, 1, 2, 3].map((from) => ({ from, to: from + 1, ...(from === 3 ? { exit: 'no' } : {}) })) }] }));
+  keep(laid('a1:done a2:running>a1 b1:done', { a1: { subject: ON_ALPHA, place: { x: 0, y: 0 } }, a2: { subject: ON_ALPHA, place: { x: STEP, y: 0 } }, b1: { subject: ON_BETA, place: { x: 0, y: 5000 } } }));
+  const onIdea = await placed('Normal', { on: 'b1', place: { x: 0, y: 5200 } });
+  assert.deepStrictEqual(inPlaces(onIdea), normalOn(ON_BETA));
+  assert.deepStrictEqual(onIdea.map(({ place }) => place), NORMAL.map((_, at) => ({ x: at * STEP, y: 5200 })), 'where it was dropped');
+  assert.deepStrictEqual([shown, errors, notices, queuePosts.at(-1)?.show], [[], [], [], onIdea[0].id]);
+  // On a mission reviewed and under way, on top of a node of it.
+  const onMission = await placed('Normal', { on: 'a2', place: { x: STEP, y: 0 } });
+  assert.deepStrictEqual(inPlaces(onMission), normalOn(ON_ALPHA));
+  const { nodes } = queueNow();
+  assert.ok(nodes.every(({ id, place }) => nodes.every((other) => other.id === id || Math.abs(other.place.x - place.x) >= STEP || Math.abs(other.place.y - place.y) >= 140)), 'it covers no node');
+  assert.ok(nodes.length === 13 && new Set(nodes.map(({ id }) => id)).size === 13);
+});
+
+test('a flow dropped on empty canvas asks for the mission or idea and lands where it was dropped, and by keyboard it is asked for the same and placed by the extension', async () => {
+  keep({ paused: false, nodes: [] });
+  const dropped = await placed('Normal', { place: { x: -700.5, y: 31 } }, ['Beta']);
+  assert.deepStrictEqual(shown.map(({ items }) => items.map((each) => each.label)), [['Alpha', 'Beta']], 'the live missions and the ideas not handed over');
+  assert.deepStrictEqual([inPlaces(dropped), dropped[0].place, queuePosts.at(-1)?.show], [normalOn(ON_BETA), { x: -700.5, y: 31 }, dropped[0].id]);
+  const byKey = await placed('Normal', {}, ['Alpha']);
+  assert.deepStrictEqual(inPlaces(byKey), normalOn(ON_ALPHA));
+  assert.deepStrictEqual(byKey.map(({ place }) => place), NORMAL.map((_, at) => ({ x: -700.5 + at * STEP, y: 31 + 140 })), 'beneath everything');
+  const gone = await placed('Normal', { on: 'z9', place: { x: 0, y: 9000 } }, ['Alpha']);
+  assert.deepStrictEqual([gone.length, shown.length], [5, 1], 'dropped on a node gone meanwhile it asks too');
+  assert.deepStrictEqual(errors, []);
+});
+
+test('nothing is kept of where the nodes came from: a later change of the saved flow leaves them as they are and counts from the next time on', async () => {
+  const before = queueNow();
+  assert.doesNotMatch(JSON.stringify(before), /Normal/);
+  fs.writeFileSync(FLOWS, JSON.stringify({ flows: [{ name: 'Normal', nodes: [{ run: { kind: 'autoAssign' }, place: { x: 0, y: 0 } }], lines: [] }] }));
+  fromPage({ type: 'ready' });
+  assert.deepStrictEqual(queueNow(), before);
+  assert.deepStrictEqual(queuePosts.at(-1)?.saved.flows.map(({ hover }) => hover), ['1 action: Auto-assign']);
+  assert.deepStrictEqual((await placed('Normal', {}, ['Alpha'])).map(({ run }) => run), [{ kind: 'autoAssign' }]);
+});
+
+test('a pick dismissed adds nothing, and a flow gone meanwhile, a file that cannot be read, and a write that fails are told and leave the queue as it was', async () => {
+  const none = async (name: string, answers: (string | undefined)[], told: RegExp | undefined) => {
+    assert.deepStrictEqual(await placed(name, { place: { x: 0, y: 0 } }, answers), []);
+    assert.match(errors.join(), told ?? /^$/);
+  };
+  await none('Normal', [undefined], undefined);
+  await none('Other', [], /^The flow was not put on the canvas: no flow is saved as Other any more\.$/);
+  assert.strictEqual(queuePosts.length, 1, 'the palette is drawn from what stands');
+  failing = true;
+  await none('Normal', ['Alpha'], /^The flow was not put on the canvas: the disk is full$/);
+  failing = false;
+  fs.rmSync(FLOWS);
+  fs.mkdirSync(FLOWS);
+  await none('Normal', [], /^The flow was not put on the canvas: EISDIR/);
+  const saved = queuePosts.at(-1)?.saved;
+  assert.deepStrictEqual(saved?.flows, []);
+  assert.match(saved?.failed ?? '', /^EISDIR/);
   fs.rmdirSync(FLOWS);
 });
 

@@ -4,8 +4,10 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { CanvasChange, CanvasRefusal, NODE_STEP, addNode } from '../canvasChanges';
 import { dueNodes } from '../canvasDue';
-import { addBehind, addInPlace, cutLine, drawLine, flowOf, startFlow } from '../canvasLines';
+import { addBehind, addFlow, addInPlace, cutLine, drawLine, flowOf, startFlow } from '../canvasLines';
 import { ACTION_STATES, CanvasQueue, readCanvasQueue } from '../canvasQueue';
+import { goOnAsMission } from '../canvasUpkeep';
+import { flowOfNodes } from '../savedFlows';
 import { canvasOf, node } from './shortCanvas';
 
 // The lines between the nodes of the canvas and the start of a flow: what each change gives and what
@@ -273,4 +275,32 @@ test('from a condition decided or passed over a line leaves by the exit taken al
   const { id, run, values, subject } = node('a9');
   const waitsOf = (exit: 'yes' | 'no') => after(queue, (each) => addBehind(each, { id, run, values, subject }, 'a1', exit)).nodes.at(-1)?.waitsFor;
   assert.deepStrictEqual([waitsOf('yes'), waitsOf('no')], [['a1'], []]);
+});
+
+test('a saved flow is added whole, each node waiting and only laid out, with its lines and exits, joined to nothing standing there and leaving it as it is', () => {
+  const saved = canvasOf('s1:done s2*:done=yes>s1 s3:stopped>s2.yes s4>s2.no s5:running>s3,s4');
+  const flow = flowOfNodes(saved.nodes.map((each, at) => ({ ...each, place: { x: at * NODE_STEP.x, y: 0 } })));
+  const on = { kind: 'mission', path: 'mission_a/', title: 'Mission a' } as const;
+  const ids = ['n1', 'n2', 'n3', 'n4', 'n5'];
+  // One of each state, whatever step the mission stands at, with the same actions among them.
+  const standing = canvasOf('a1:done a2:running>a1 a3:stopped a4?>a3 b1');
+  const added = after(standing, (each) => addFlow(each, flow, ids, on, { x: 0, y: 1000 }));
+  assert.deepStrictEqual(added.nodes.slice(0, 5), standing.nodes);
+  assert.deepStrictEqual(added.nodes.slice(5), canvasOf('n1? n2*?>n1 n3?>n2.yes n4?>n2.no n5?>n3,n4').nodes.map((each, at) => ({ ...each, subject: on, run: saved.nodes[at].run, place: { x: at * NODE_STEP.x, y: 1000 } })));
+  assert.deepStrictEqual([flowOf(added, 'n3').map(({ id }) => id), due(added)], [ids, due(standing)], 'nothing starts by it');
+  const twice = after(added, (each) => addFlow(each, flow, ids.map((id) => `${id}0`), on, { x: 0, y: 1000 }));
+  assert.strictEqual(twice.nodes.length, 15);
+  assert.strictEqual(new Set(twice.nodes.slice(5).map(({ place }) => `${place.x} ${place.y}`)).size, 10, 'one put on another covers none of it');
+  assert.deepStrictEqual(refusal(standing, (each) => addFlow(each, flow, ids, on, { x: Infinity, y: 0 })), { reason: 'noPlace' });
+});
+
+test("a flow put on an idea goes on over the mission made of it, and one put on that mission knows the idea by the nodes standing there", () => {
+  const flow = flowOfNodes(canvasOf('s1 s2>s1').nodes);
+  const idea = { kind: 'idea', path: 'ideas/a/', title: 'A' } as const;
+  const mission = { kind: 'mission', path: 'mission_a/', title: 'Mission a' } as const;
+  const added = after(canvasOf(''), (each) => addFlow(each, flow, ['n1', 'n2'], idea));
+  const made = goOnAsMission(added, idea.path, mission) as CanvasQueue;
+  assert.deepStrictEqual(made.nodes.map(({ id, waitsFor, subject }) => [id, waitsFor, subject]), [['n1', [], { ...mission, idea: idea.path }], ['n2', ['n1'], { ...mission, idea: idea.path }]]);
+  assert.deepStrictEqual(after(made, (each) => addFlow(each, flow, ['n3', 'n4'], mission)).nodes[2].subject, { ...mission, idea: idea.path });
+  assert.deepStrictEqual(after(canvasOf('a1'), (each) => addFlow(each, flow, ['n3', 'n4'], mission)).nodes[1].subject, mission);
 });

@@ -21,6 +21,9 @@
 // alternatives, or decisions standing open now, and its typed text says that it can be edited. A waiting
 // condition carries every thing it can ask, also where that is one alone.
 //
+// The saved flows are worded here for the page's palette too (`postedSavedFlows`), each with its actions and
+// how these stand to each other, for the page to show where a flow dragged onto the canvas would land.
+//
 // Why a change of the canvas was refused is worded here too (`canvasRefusalText`). This module imports
 // nothing from `vscode`: the window hands it the recipes and what it knows of each run.
 
@@ -34,6 +37,7 @@ import type { Harness } from './lineValues';
 import { recipeAction } from './queueActions';
 import { offeredVariants } from './queueVariants';
 import type { Recipe } from './recipes';
+import type { SavedFlow } from './savedFlows';
 
 /** What the canvas is worded from beside its queue. */
 export interface CanvasFacts {
@@ -150,6 +154,13 @@ export interface PostedCanvas {
   readonly nodes: readonly PostedNode[];
   readonly lines: readonly PostedLine[];
   readonly flows: readonly PostedFlow[];
+}
+
+/** One saved flow as the page's palette shows it: its name, its actions in words, and each of its nodes by name with its place counted from the first one's. */
+export interface PostedSavedFlow {
+  readonly name: string;
+  readonly hover: string;
+  readonly nodes: readonly { readonly name: string; readonly place: NodePlace }[];
 }
 
 /** How far the work has come along a line that leads from a node in each state. */
@@ -317,6 +328,19 @@ export function postedCanvas(queue: CanvasQueue, facts: CanvasFacts): PostedCanv
     lines: postedLines(queue),
     flows: postedFlows(queue),
   };
+}
+
+/** `flows` as the page's palette shows them, in their order. */
+export function postedSavedFlows(flows: readonly SavedFlow[]): PostedSavedFlow[] {
+  return flows.map(({ name, nodes }) => {
+    const [{ place: first }] = nodes;
+    const names = nodes.map(({ run }) => actionName(run));
+    return {
+      name,
+      hover: `${names.length} ${names.length === 1 ? 'action' : 'actions'}: ${LIST.format(names)}`,
+      nodes: nodes.map(({ place }, at) => ({ name: names[at], place: { x: place.x - first.x, y: place.y - first.y } })),
+    };
+  });
 }
 
 /** `node` as the user is told of it: its name with its subject and its idea or mission, and, where `queue` holds others there told by the same words, which of them it is in the order they were added in. */

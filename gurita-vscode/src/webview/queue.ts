@@ -44,6 +44,14 @@
 // saved; the extension asks for the name. The marks are the page's own and stay through a redraw, and only
 // the ids of the marked nodes are posted.
 //
+// The saved flows stand in a palette at the canvas's left edge, beside the frame. One is dragged from there onto
+// the canvas: while it is over it, an outline of each of its nodes stands where that one would land, the first
+// under the pointer, the extension moving them aside together where one would cover a node, and the nodes of the idea or mission it would go to are brought out, the one whose node is
+// nearest, where the pointer lies among that one's nodes. Let go there it is posted by its name with the
+// place of its first node and with a node it was dropped on or among, or none, for the extension to ask which
+// idea or mission it is for; let go off the canvas it is nothing. A press that moves nothing, and Enter on it,
+// post its name alone, and the extension asks and finds the place.
+//
 // A click on a node, a press that moves nothing, opens the settings area at the canvas's side, and so does
 // Enter on a node, which has the focus go on into it. It shows the node's state and every field posted of
 // what the node holds, and stays open from node to node until its `✕` or Escape closes it or its node is gone. It stands beside the
@@ -166,6 +174,19 @@ declare function acquireVsCodeApi(): VsCodeApi;
     flows: Flow[];
   }
 
+  /** One saved flow, each of its nodes with its place counted from the first one's. */
+  interface SavedFlow {
+    name: string;
+    hover: string;
+    nodes: { name: string; place: Place }[];
+  }
+
+  /** The saved flows, or why they could not be read. */
+  interface Saved {
+    flows: SavedFlow[];
+    failed?: string;
+  }
+
   /** What a control on a node or on a line has posted. */
   type Asked = { type: string; id: string; exit?: string } | { type: string; from: string; to: string };
 
@@ -195,6 +216,10 @@ declare function acquireVsCodeApi(): VsCodeApi;
   const NOTHING_MARKED_HINT = `Mark the actions to save first: with the box on the left edge of each, or with ${MARK_KEY} on the one in focus`;
   const MARK_ALL = 'Mark all';
   const UNMARK_ALL = 'Unmark all';
+  const PALETTE = 'Saved flows';
+  const PALETTE_HINT = 'Drag a flow onto a mission or an idea, or beside them to pick one. Pressed, it is put there without dragging.';
+  const PALETTE_EMPTY = 'No flow is saved yet. Mark actions on the canvas and save them as a flow to use them again here.';
+  const PALETTE_FAILED = 'The saved flows could not be read:';
   const RUNS_LINE = 'The queue is running: each action of a started flow starts once all it waits for is done.';
   const PAUSED_LINE = 'The queue is paused: runs already going go on to their end, and nothing new starts.';
   const STATE_WORDS: Record<State, string> = { waiting: 'Waiting', running: 'Running', done: 'Done', stopped: 'Stopped', skipped: 'Skipped', notRecorded: 'Not recorded' };
@@ -269,12 +294,21 @@ declare function acquireVsCodeApi(): VsCodeApi;
   const head = element('div', undefined, 'queue-head');
   const frame = element('div', undefined, 'canvas');
   const surface = element('div', undefined, 'canvas-surface');
-  /** What stands beneath the head: the frame and, while it is open, the settings area at its side. */
+  /** What stands beneath the head: the palette, the frame, and, while it is open, the settings area at its side. */
   const body = element('div', undefined, 'queue-body');
   const area = element('aside', undefined, 'canvas-settings');
   // The focus goes to the area itself as it is opened by a key, and to a control of it from there.
   area.setAttribute('tabindex', '-1');
   area.dataset.focus = 'settings';
+
+  /** What stands at the canvas's edge: the saved flows, each to be dragged onto the canvas, and these as drawn last, as text to compare too. */
+  const palette = element('aside', undefined, 'canvas-palette');
+  palette.setAttribute('aria-label', PALETTE);
+  let saved: Saved = { flows: [] };
+  let savedAs = '';
+  /** The outlines of the nodes of a saved flow being dragged, which stand on the surface only while it is over the canvas. */
+  const outlines = element('div', undefined, 'canvas-outlines');
+  outlines.setAttribute('aria-hidden', 'true');
 
   /** Where the surface's origin stands in the frame, and how large the surface is drawn. */
   let pan: Place = { x: 0, y: 0 };
@@ -282,12 +316,12 @@ declare function acquireVsCodeApi(): VsCodeApi;
   /** Whether the nodes standing were brought into the frame once. */
   let framed = false;
   /**
-   * The press panning the canvas, dragging a node, or drawing a line: its pointer, where that one was
+   * The press panning the canvas, dragging a node or a saved flow, or drawing a line: its pointer, where that one was
    * last, whether it moved anything yet, what the control pressed asks for, and, on a node, that one's id
    * with the point of it, from its corner, it was taken at, and whether it was taken at an exit, from
-   * which a line is drawn, on a condition with the outcome that exit stands for.
+   * which a line is drawn, on a condition with the outcome that exit stands for; on a saved flow, that one.
    */
-  let press: { pointer: number; x: number; y: number; moved: boolean; asks?: Asked; node?: { id: string; at: Place; draws: boolean; exit?: Outcome } } | undefined;
+  let press: { pointer: number; x: number; y: number; moved: boolean; asks?: Asked; flow?: SavedFlow; node?: { id: string; at: Place; draws: boolean; exit?: Outcome } } | undefined;
   /** The canvas as drawn last, with what was drawn for each of its nodes and lines. */
   let canvas: Canvas | undefined;
   let nodes = new Map<string, { node: CanvasNode; drawn: HTMLElement }>();
@@ -616,6 +650,37 @@ declare function acquireVsCodeApi(): VsCodeApi;
     return root.querySelector<HTMLElement>(`[data-focus="${quoted(focus)}"]`);
   }
 
+  /** Has the palette hold `posted`, drawn anew only where that changed, so that no other redraw takes a flow from under a key held on it. */
+  function drawPalette(posted: Saved): void {
+    const as = JSON.stringify(posted);
+    if (as === savedAs) {
+      return;
+    }
+    [saved, savedAs] = [posted, as];
+    const { flows, failed } = posted;
+    const note = failed === undefined ? (flows.length === 0 ? PALETTE_EMPTY : PALETTE_HINT) : `${PALETTE_FAILED} ${failed}`;
+    palette.replaceChildren(
+      element('h2', PALETTE),
+      element('p', note, 'canvas-palette-note'),
+      ...flows.map(({ name, hover }, at) => {
+        const drawn = element('button', name, 'canvas-flow');
+        drawn.type = 'button';
+        // By its place, a name being whatever text the file holds.
+        drawn.dataset.flow = String(at);
+        drawn.dataset.focus = `flow-${at}`;
+        drawn.title = `${name}\n${hover}`;
+        drawn.setAttribute('aria-label', `Put the flow ${name} on a mission or an idea. ${hover}`);
+        return drawn;
+      }),
+    );
+  }
+
+  /** The saved flow `target` is or stands in, undefined where it is none. */
+  function flowAt(target: EventTarget | null): SavedFlow | undefined {
+    const at = dataAt(target, 'flow');
+    return at === undefined ? undefined : saved.flows[Number(at)];
+  }
+
   /** The select that has one of `choices` picked for the field `label` of `node`, standing on what the node holds until a canvas posted tells otherwise. */
   function fieldChoice(node: CanvasNode, label: string, asks: string, choices: readonly Choice[]): HTMLSelectElement {
     const drawn = element('select', undefined, 'canvas-settings-choice');
@@ -829,8 +894,66 @@ declare function acquireVsCodeApi(): VsCodeApi;
     return top?.id === from.id ? undefined : top;
   }
 
-  /** Has the node being dragged stand under the pointer by the point it was taken at, or the line being drawn reach to the pointer, where there is either. */
+  /** Where the first node of a saved flow being dragged would stand, its middle under the pointer, undefined while none is dragged or the pointer is off the canvas. */
+  function flowPlace(): Place | undefined {
+    if (press?.flow === undefined || !press.moved) {
+      return undefined;
+    }
+    const { left, top, width, height } = frame.getBoundingClientRect();
+    if (press.x < left || press.x > left + width || press.y < top || press.y > top + height) {
+      return undefined;
+    }
+    const { x, y } = onSurface(press.x, press.y);
+    return { x: x - NODE.width / 2, y: y - NODE.height / 2 };
+  }
+
+  /**
+   * A node of the idea or mission a saved flow being dragged would go to: the one nearest to the pointer, where
+   * that lies on it or among all the nodes of its idea or mission; undefined beside these, where the extension asks.
+   */
+  function flowTarget(): CanvasNode | undefined {
+    if (press === undefined || flowPlace() === undefined) {
+      return undefined;
+    }
+    const at = onSurface(press.x, press.y);
+    const beyond = (value: number, start: number, end: number): number => Math.max(start - value, 0, value - end);
+    let nearest: { node: CanvasNode; off: number } | undefined;
+    for (const { node } of nodes.values()) {
+      const off = Math.hypot(beyond(at.x, node.place.x, node.place.x + NODE.width), beyond(at.y, node.place.y, node.place.y + NODE.height));
+      // Of two under the pointer the later one lies on top.
+      if (nearest === undefined || off <= nearest.off) {
+        nearest = { node, off };
+      }
+    }
+    if (nearest === undefined) {
+      return undefined;
+    }
+    const own = ownNodes(nearest.node).map(({ place }) => place);
+    const [xs, ys] = [own.map(({ x }) => x), own.map(({ y }) => y)];
+    const among = beyond(at.x, Math.min(...xs), Math.max(...xs) + NODE.width) === 0 && beyond(at.y, Math.min(...ys), Math.max(...ys) + NODE.height) === 0;
+    return among ? nearest.node : undefined;
+  }
+
+  /** Has the outlines of the saved flow being dragged stand where it would land, or nowhere while the pointer is off the canvas. */
+  function showOutlines(): void {
+    const first = flowPlace();
+    if (first === undefined) {
+      outlines.remove();
+      return;
+    }
+    outlines.style.transform = placedAt(first);
+    if (outlines.parentElement === null) {
+      surface.append(outlines);
+    }
+  }
+
+  /** Has the node being dragged stand under the pointer by the point it was taken at, the line being drawn reach to the pointer, or the outlines of the saved flow being dragged stand there, where there is any of them. */
   function followPointer(): void {
+    if (press?.flow !== undefined) {
+      showOutlines();
+      showBroughtOut();
+      return;
+    }
     if (press?.node === undefined || !press.moved) {
       return;
     }
@@ -848,10 +971,13 @@ declare function acquireVsCodeApi(): VsCodeApi;
    * Marks the selected node, the one the settings area shows, the waiting one a line being drawn would lead to, and the line whose control
    * is pointed at, and dims all but the nodes of the idea or mission of the one pointed at, or else
    * selected, with the lines between them; while a line is drawn nothing is dimmed, since it may lead to
-   * any node.
+   * any node. While a saved flow is dragged the nodes of the idea or mission it would go to are marked and all
+   * others dimmed, and nothing is where it would be asked for.
    */
   function showBroughtOut(): void {
-    const of = drawnFrom() === undefined ? nodes.get(pointed ?? '') ?? nodes.get(selected ?? '') : undefined;
+    const dragsFlow = press?.flow !== undefined && press.moved;
+    const goesTo = nodes.get(flowTarget()?.id ?? '');
+    const of = dragsFlow ? goesTo : drawnFrom() === undefined ? nodes.get(pointed ?? '') ?? nodes.get(selected ?? '') : undefined;
     const target = drawnTo();
     const belongs = (id: string): boolean => {
       const node = nodes.get(id)?.node;
@@ -861,7 +987,7 @@ declare function acquireVsCodeApi(): VsCodeApi;
       drawn.classList.toggle('dimmed', !belongs(id));
       drawn.classList.toggle('selected', id === selected);
       drawn.classList.toggle('shown', id === shown);
-      drawn.classList.toggle('target', id === target?.id && target.state === 'waiting');
+      drawn.classList.toggle('target', goesTo === undefined ? id === target?.id && target.state === 'waiting' : belongs(id));
     }
     for (const { line, drawn, cut } of lines) {
       const dim = !belongs(line.to) || (line.progress !== 'gone' && !belongs(line.from));
@@ -872,7 +998,7 @@ declare function acquireVsCodeApi(): VsCodeApi;
   }
 
   /** The value of the data attribute `name` on `target` or the nearest element it stands in that has one. */
-  function dataAt(target: EventTarget | null, name: 'node' | 'asks' | 'exit' | 'outcome' | 'from' | 'to' | 'focus'): string | undefined {
+  function dataAt(target: EventTarget | null, name: 'node' | 'asks' | 'exit' | 'outcome' | 'from' | 'to' | 'focus' | 'flow'): string | undefined {
     for (let at = target instanceof HTMLElement ? target : null; at !== null; at = at.parentElement) {
       if (at.dataset[name] !== undefined) {
         return at.dataset[name];
@@ -932,7 +1058,7 @@ declare function acquireVsCodeApi(): VsCodeApi;
     if (drawnFrom() !== undefined) {
       layer.append(drawnLine);
     }
-    surface.replaceChildren(layer, ...lines.flatMap(({ cut }) => (cut === undefined ? [] : [cut])), ...[...nodes.values()].map(({ drawn }) => drawn));
+    surface.replaceChildren(layer, ...lines.flatMap(({ cut }) => (cut === undefined ? [] : [cut])), ...[...nodes.values()].map(({ drawn }) => drawn), ...(outlines.parentElement === null ? [] : [outlines]));
     frame.replaceChildren(surface, ...(posted.nodes.length === 0 ? [element('p', EMPTY_LINE, 'queue-empty')] : []));
     // Ahead of what looks at the frame's size, which it bears on.
     drawSettings();
@@ -972,9 +1098,13 @@ declare function acquireVsCodeApi(): VsCodeApi;
     }
   }
 
+  /** Whether the press `event` begins one of the page's own; a second finger set down beside the one dragging changes nothing. */
+  function isTaken(event: PointerEvent): boolean {
+    return event.button === 0 && (press === undefined || press.pointer === event.pointerId);
+  }
+
   frame.addEventListener('pointerdown', (event) => {
-    // A second finger set down beside the one dragging changes nothing.
-    if (event.button !== 0 || (press !== undefined && press.pointer !== event.pointerId)) {
+    if (!isTaken(event)) {
       return;
     }
     press = { pointer: event.pointerId, x: event.clientX, y: event.clientY, moved: false, asks: askedAt(event.target) };
@@ -989,6 +1119,22 @@ declare function acquireVsCodeApi(): VsCodeApi;
     }
     frame.setPointerCapture(event.pointerId);
   });
+  palette.addEventListener('pointerdown', (event) => {
+    const flow = flowAt(event.target);
+    if (flow === undefined || !isTaken(event)) {
+      return;
+    }
+    press = { pointer: event.pointerId, x: event.clientX, y: event.clientY, moved: false, flow };
+    // From here on the press is the frame's, as any other is, which the palette's redraw does not touch.
+    frame.setPointerCapture(event.pointerId);
+  });
+  // A press tells its flow as it is let go, below; only a click no pointer made, a key's, is told here.
+  palette.addEventListener('click', (event) => {
+    const flow = flowAt(event.target);
+    if (event.detail === 0 && flow !== undefined) {
+      vscode.postMessage({ type: 'placeFlow', name: flow.name });
+    }
+  });
   frame.addEventListener('pointermove', (event) => {
     if (press === undefined || event.pointerId !== press.pointer) {
       return;
@@ -999,7 +1145,21 @@ declare function acquireVsCodeApi(): VsCodeApi;
     }
     const starts = !press.moved;
     press = { ...press, x: event.clientX, y: event.clientY, moved: true };
-    if (press.node?.draws) {
+    if (press.flow !== undefined) {
+      if (starts) {
+        frame.classList.toggle('dragging', true);
+        outlines.replaceChildren(
+          ...press.flow.nodes.map(({ name, place }) => {
+            const outline = element('div', name, 'canvas-outline');
+            outline.style.width = `${NODE.width}px`;
+            outline.style.height = `${NODE.height}px`;
+            outline.style.transform = placedAt(place);
+            return outline;
+          }),
+        );
+      }
+      followPointer();
+    } else if (press.node?.draws) {
       if (starts) {
         frame.classList.toggle('drawing', true);
         layer?.append(drawnLine);
@@ -1018,12 +1178,21 @@ declare function acquireVsCodeApi(): VsCodeApi;
     if (press === undefined || event.pointerId !== press.pointer) {
       return;
     }
-    const { moved, node, asks } = press;
+    const { moved, node, asks, flow } = press;
     const line = { from: drawnFrom()?.id, to: drawnTo()?.id };
+    const [first, on] = [flowPlace(), flowTarget()?.id];
     press = undefined;
     frame.classList.toggle('panning', false);
     frame.classList.toggle('dragging', false);
     const dropped = event.type === 'pointerup';
+    if (flow !== undefined) {
+      outlines.remove();
+      showBroughtOut();
+      if (dropped && (!moved || first !== undefined)) {
+        vscode.postMessage({ type: 'placeFlow', name: flow.name, ...(first === undefined ? {} : { place: first }), ...(on === undefined ? {} : { on }) });
+      }
+      return;
+    }
     if (!moved && dropped && asks !== undefined) {
       answer(asks);
       return;
@@ -1144,10 +1313,11 @@ declare function acquireVsCodeApi(): VsCodeApi;
     if (message?.type === 'queue' && typeof message.queue === 'object' && message.queue !== null) {
       if (canvas === undefined) {
         const page = element('div', undefined, 'queue');
-        body.append(frame);
+        body.append(palette, frame);
         page.append(head, body);
         root.replaceChildren(page);
       }
+      drawPalette((message.saved ?? { flows: [] }) as Saved);
       draw(message.queue as Canvas, typeof message.show === 'string' ? message.show : undefined);
     }
   });

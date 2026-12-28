@@ -3602,7 +3602,8 @@ function nonce(): string {
  * set in px, as its size is by that script, so that all of it grows with the zoom alone, and a node's
  * and a line's colour follows from its state, what is dimmed only fading, and a condition is told from an
  * action by its round shape and its two exits, whose places its script sets. A clicked node's settings stand
- * beside the canvas in an area scrolling by itself, which takes its room from the canvas.
+ * beside the canvas in an area scrolling by itself, which takes its room from the canvas, and so do the saved
+ * flows at its other side, the outlines of one dragged from there lying over the nodes.
  */
 export function pageShell(webview: vscode.Webview, scripts: vscode.Uri[], title: string, carried: { mission?: string; idea?: string } = {}): string {
   const token = nonce();
@@ -3952,6 +3953,14 @@ export function pageShell(webview: vscode.Webview, scripts: vscode.Uri[], title:
   .canvas-node:focus-visible { outline: 2px solid var(--vscode-focusBorder); outline-offset: 3px; }
   .canvas-node.dimmed, .canvas-line.dimmed, .canvas-control.dimmed { opacity: 0.3; }
   .canvas-line.dimmed.to-cut, .canvas-control.cutLine:hover { opacity: 1; }
+  .canvas-palette { flex: none; box-sizing: border-box; width: 14em; max-width: 30%; overflow-y: auto; padding: 0.8em 1em; border-right: 1px solid var(--vscode-panel-border); }
+  .canvas-palette h2 { margin: 0; font-size: 1.1em; }
+  .canvas-palette-note { margin: 0.4em 0 0; font-size: 0.9em; overflow-wrap: anywhere; color: var(--vscode-descriptionForeground); }
+  .canvas-flow { display: block; box-sizing: border-box; width: 100%; margin-top: 0.6em; padding: 0.4em 0.7em; font: inherit; text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--vscode-button-secondaryForeground); background: var(--vscode-button-secondaryBackground); border: 1px solid var(--vscode-descriptionForeground); border-radius: 3px; cursor: grab; touch-action: none; user-select: none; }
+  .canvas-flow:hover { background: var(--vscode-button-secondaryHoverBackground); }
+  .canvas-flow:focus-visible { outline: 2px solid var(--vscode-focusBorder); outline-offset: 1px; }
+  .canvas-outlines { position: absolute; left: 0; top: 0; width: 0; height: 0; z-index: 2; pointer-events: none; }
+  .canvas-outline { position: absolute; left: 0; top: 0; box-sizing: border-box; padding: 5px 10px; font-size: 13px; line-height: 20px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--vscode-foreground); background: var(--vscode-editor-background); border: 1px dashed var(--vscode-foreground); border-radius: 4px; opacity: 0.8; }
   .canvas-settings { flex: none; box-sizing: border-box; width: 24em; max-width: 50%; overflow-y: auto; padding: 0.8em 1em; border-left: 1px solid var(--vscode-panel-border); }
   .canvas-settings:focus-visible { outline: 1px solid var(--vscode-focusBorder); outline-offset: -1px; }
   .canvas-settings-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 0.8em; }

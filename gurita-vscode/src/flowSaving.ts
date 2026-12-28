@@ -52,30 +52,37 @@ async function askName(kept: readonly SavedFlow[]): Promise<string | undefined> 
   return name === '' ? undefined : name;
 }
 
-/** Saves the nodes of `queue` whose ids `marked` holds as a flow under the name the user gives, and tells what was saved or why nothing was. */
-export async function saveMarked(queue: CanvasQueue, marked: readonly unknown[]): Promise<void> {
+/** Tells `why` nothing was saved. */
+function notSaved(why: string): false {
+  refuse(`${NOT_SAVED}: ${why}`);
+  return false;
+}
+
+/** Saves the nodes of `queue` whose ids `marked` holds as a flow under the name the user gives, tells what was saved or why nothing was, and gives back whether a flow was saved. */
+export async function saveMarked(queue: CanvasQueue, marked: readonly unknown[]): Promise<boolean> {
   const nodes = queue.nodes.filter(({ id }) => marked.includes(id));
   if (nodes.length === 0) {
-    return refuse(`${NOT_SAVED}: none of the marked actions is in the queue any more.`);
+    return notSaved('none of the marked actions is in the queue any more.');
   }
   if (new Set(nodes.map(({ subject }) => subjectKey(subject))).size > 1) {
-    return refuse(`${NOT_SAVED}: the marked actions belong to more than one mission or idea.`);
+    return notSaved('the marked actions belong to more than one mission or idea.');
   }
   const flow = flowOfNodes(nodes);
   if (flow.nodes.length === 0) {
-    return refuse(`${NOT_SAVED}: every marked action needs a typed or picked value, which no flow holds.`);
+    return notSaved('every marked action needs a typed or picked value, which no flow holds.');
   }
   const file = savedFlowsFile(os.homedir());
   try {
     const name = await askName(readSavedFlows(file));
     if (name === undefined) {
-      return;
+      return false;
     }
     saveFlow(file, { name, ...flow });
     const left = nodes.filter((node) => !isSavable(node)).map(named);
     const saved = `The flow ${name} was saved with ${flow.nodes.length} ${flow.nodes.length === 1 ? 'action' : 'actions'}.`;
     void vscode.window.showInformationMessage(left.length === 0 ? saved : `${saved} Left out, needing a typed or picked value: ${LIST.format(left)}.`);
+    return true;
   } catch (error) {
-    refuse(`${NOT_SAVED}: ${error instanceof Error ? error.message : String(error)}`);
+    return notSaved(error instanceof Error ? error.message : String(error));
   }
 }

@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import * as assert from 'node:assert';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
-import { CanvasChange, NODE_STEP, NewNode, addNode, changeSelected, changeText, changeVariant, clearDone, countAsDone, dismissNode, freePlace, moveNode, nearestPlace, removeNode, runAgain } from '../canvasChanges';
+import { CanvasChange, NODE_STEP, NewNode, addNode, changeSelected, changeText, changeVariant, clearDone, countAsDone, dismissNode, freePlace, groupPlaces, moveNode, nearestPlace, removeNode, runAgain } from '../canvasChanges';
 import { dueNodes } from '../canvasDue';
 import { ACTION_STATES, CanvasNode, CanvasQueue, NodePlace, readCanvasQueue } from '../canvasQueue';
 import { canvasOf, node } from './shortCanvas';
@@ -92,6 +92,26 @@ test('the place nearest to a wanted one is that one where it is free, else the n
   // The spots below and above are taken, and so are the ones beside those.
   const column = { ...canvasOf('a1 a2 a3'), nodes: canvasOf('a1 a2 a3').nodes.map((each, at) => ({ ...each, place: { x: 0, y: (at - 1) * y } })) };
   assert.deepStrictEqual(nearestPlace(column, { x: 0, y: 0 }), { x, y: 0 });
+});
+
+test('a group of new nodes stands as its nodes stood to each other, its first one where it is wanted or the nearest place at which none covers another', () => {
+  const { x, y } = NODE_STEP;
+  const on = { kind: 'mission', path: 'mission_a/' } as const;
+  // Not the first node but others stand furthest left and up.
+  const stood = [{ x: 900, y: 500 }, { x: 900 + x, y: 430 }, { x: 850, y: 500 + y }];
+  const from = (first: { x: number; y: number }) => stood.map((each) => ({ x: first.x + each.x - 900, y: first.y + each.y - 500 }));
+  assert.deepStrictEqual(groupPlaces(canvasOf(''), stood, on, { x: -40, y: 7 }), from({ x: -40, y: 7 }));
+  const one = canvasOf('a1');
+  assert.deepStrictEqual(groupPlaces(one, stood, on, { x: 0, y: y + 70 }), from({ x: 0, y: y + 70 }), 'clear of all it stays where it is wanted');
+  const free = (places: readonly { x: number; y: number }[]) => places.every((each) => Math.abs(each.x) >= x || Math.abs(each.y) >= y);
+  for (const wanted of [{ x: 0, y: 0 }, { x: -x, y: 20 }, { x: 40, y: -y - 10 }]) {
+    const places = groupPlaces(one, stood, on, wanted);
+    assert.deepStrictEqual(places, from(places[0]));
+    assert.ok(free(places) && !free(from(wanted)), JSON.stringify(places));
+  }
+  const placed = groupPlaces(one, stood, on);
+  assert.ok(free(placed) && Math.min(...placed.map((each) => each.x)) >= x, 'with no place wanted it goes behind the last node of its own');
+  assert.ok(Math.min(...groupPlaces(one, stood, { kind: 'idea', path: 'ideas/z/' }).map((each) => each.y)) >= y, 'or beneath everything');
 });
 
 test('a node in any state is moved, which changes nothing but its place', () => {

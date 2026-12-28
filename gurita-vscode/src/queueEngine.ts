@@ -106,7 +106,7 @@ import { readOverlapping } from './live';
 import { ClickBehindRun, missionAutoAssign, onClickBehindRun, onSessionRead, onStartingSelection, queuedPromotion, readRecipeList, runListed, sessionRead, sessionRoot, untilReadSettled } from './pane';
 import { PATH_PLACEHOLDERS, actionKind, actionSubject, doesTaskWork, entersTasks, recipeAction } from './queueActions';
 import { chosenAlternative } from './queueAdding';
-import { CONVERGED, leavesNoQuestion, readCondition, readOpenQuestion, readPromotion, readSubject } from './queueSubject';
+import { CONVERGED, NO_IDEA_NAMED, leavesNoQuestion, readCondition, readOpenQuestion, readPromotion, readSubject } from './queueSubject';
 import { variantToStart } from './queueVariants';
 import { openQueue } from './queueWindow';
 import { BUTTON_RECIPES, ONE_BLOCK_VARIANT, variantEntry } from './recipes';
@@ -565,6 +565,7 @@ async function keptBack(context: vscode.ExtensionContext, root: string, mission:
  * its mission or idea, that one still stands, with the question it records on, and a variant of its
  * recipe can be queued. Where its mission or idea ended, or that question is gone, it is passed over
  * instead, and where the mission or idea is gone otherwise, or the mission is not made yet, or the
+ * action runs on an idea its mission was not made of here, or the
  * questions cannot be read, or no variant can be queued, or its task work finds the scope held or
  * tasks being entered into an overlapping one, the cause it is held for is given back.
  */
@@ -575,7 +576,8 @@ async function startDue(context: vscode.ExtensionContext, root: string, id: stri
   }
   const at = actionSubject(found.subject, found.run);
   if (at === undefined) {
-    const cause = actionKind(found.run) === 'mission' ? await followPromotion(context, root, found.subject.path) : undefined;
+    // A saved flow can put an action on an idea onto a mission that began as none here.
+    const cause = actionKind(found.run) === 'mission' ? await followPromotion(context, root, found.subject.path) : NO_IDEA_NAMED;
     return cause === undefined ? undefined : { cause };
   }
   const subject = await readSubject(root, context.asAbsolutePath('bundled/missions.py'), at);

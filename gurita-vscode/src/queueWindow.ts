@@ -33,16 +33,20 @@
 // wait. By keyboard the same lines are drawn and cut from a waiting node, the other node picked from a list
 // as `queueArranging.ts` states: what the node waits for, or which of its own idea or mission it runs before
 // or after. The nodes marked on the page are saved as a flow under a name asked for, as `flowSaving.ts`
-// states, which changes nothing in the queue. A change is made on the queue as it is stored by then, through `changeCanvas`, so the engine
+// states, which changes nothing in the queue. With the queue the page is posted the saved flows, read afresh
+// each time, for the palette at the canvas's edge. One dragged from there onto the nodes of an idea or a mission
+// is added for that one, and one dropped beside them, or picked in the palette with no place, for the mission or
+// the idea then asked for; all its nodes are only laid out, and the page shows the first. A change is made on the queue as it is stored by then, through `changeCanvas`, so the engine
 // hears of it; one the queue refuses, as a line that would close a circle, is told with its reason and
 // leaves the queue as it was.
 
+import * as os from 'node:os';
 import * as vscode from 'vscode';
 import { CanvasChange, NewNode, addNode, changeCondition, changeSelected, changeText, changeVariant, clearDone, countAsDone, dismissNode, moveNode, refused, removeNode, runAgain } from './canvasChanges';
 import { changeCanvas, onCanvasKept } from './canvasKeeping';
-import { addBehind, addInPlace, cutLine, drawLine, startFlow } from './canvasLines';
-import { PostedCanvas, canvasRefusalText, holdsValues, postedCanvas } from './canvasPosted';
-import { CanvasNode, CanvasQueue, NodePlace, NodeSubject, OUTCOMES, Outcome, storedCanvasQueue } from './canvasQueue';
+import { addBehind, addFlow, addInPlace, cutLine, drawLine, startFlow } from './canvasLines';
+import { PostedCanvas, PostedSavedFlow, canvasRefusalText, holdsValues, postedCanvas, postedSavedFlows } from './canvasPosted';
+import { CanvasNode, CanvasQueue, NodePlace, NodeSubject, OUTCOMES, Outcome, newQueueId, storedCanvasQueue } from './canvasQueue';
 import { RunFacts, keptText, subjectName } from './canvasWords';
 import { heldCause } from './canvasWork';
 import { saveMarked } from './flowSaving';
@@ -52,6 +56,7 @@ import { onRunningPosted, onSessionRead, onStartingSelection, pageShell, readRec
 import { askAction, askSubject, standingValues } from './queueAdding';
 import { againRefusal, askOrder, askOtherText, askWait, variantRefusal } from './queueArranging';
 import { ideaRunNote, missionTaskInFlight, runNotes } from './runs';
+import { SavedFlow, readSavedFlows, savedFlowsFile } from './savedFlows';
 
 /** The view type of the queue's window. */
 export const QUEUE_VIEW_TYPE = 'gurita.queue';
@@ -80,7 +85,11 @@ type QueuePageMessage = {
   to?: unknown;
   /** The outcome of the condition whose exit a line leaves, or whose `+` was pressed; left out for an action. */
   exit?: unknown;
+  /** Where a node was dropped, or the first node of a saved flow is to stand. */
   place?: { x?: unknown; y?: unknown } | null;
+  /** The name of the saved flow to put on the canvas, and the id of a node of the idea or mission it was dropped on. */
+  name?: unknown;
+  on?: unknown;
   /** What was picked in a node's settings: a variant's name, what a condition asks, or selected values by placeholder. */
   value?: unknown;
 };
@@ -89,6 +98,8 @@ type QueuePageMessage = {
 export interface QueueMessage {
   type: 'queue';
   queue: PostedCanvas;
+  /** The saved flows, for the page's palette, or, with none, why they could not be read. */
+  saved: { readonly flows: readonly PostedSavedFlow[]; readonly failed?: string };
   /** The id of a node just added at the page's asking, for the page to bring into view and select. */
   show?: string;
 }
@@ -150,7 +161,9 @@ export function openQueue(context: vscode.ExtensionContext): void {
       } else if (message?.type === 'addNode') {
         void addNew(context);
       } else if (message?.type === 'saveFlow' && Array.isArray(message.nodes)) {
-        void saveMarked(storedCanvasQueue(context.workspaceState), message.nodes);
+        void saveNodes(context, message.nodes);
+      } else if (message?.type === 'placeFlow' && typeof message.name === 'string') {
+        void placeFlow(context, message.name, typeof message.on === 'string' ? message.on : undefined, placeOf(message));
       } else if (typeof message?.type === 'string' && Object.hasOwn(NODE_ASKS, message.type) && typeof message.id === 'string') {
         void NODE_ASKS[message.type](context, message.id, outcomeOf(message.exit));
       } else if (message?.type === 'changeVariant' && typeof message.id === 'string' && typeof message.value === 'string') {
@@ -167,9 +180,9 @@ export function openQueue(context: vscode.ExtensionContext): void {
         const { from, to } = message;
         void change(context, NOT_CUT, (queue) => cutLine(queue, from, to));
       } else if (message?.type === 'moveNode' && typeof message.id === 'string') {
-        const { x, y } = message.place ?? {};
-        if (typeof x === 'number' && typeof y === 'number') {
-          void placeNode(context, message.id, { x, y });
+        const place = placeOf(message);
+        if (place !== undefined) {
+          void placeNode(context, message.id, place);
         }
       }
     },
@@ -191,6 +204,12 @@ export function openQueue(context: vscode.ExtensionContext): void {
 /** The outcome the page named as `exit`, undefined where it named none, which the queue refuses for a condition. */
 function outcomeOf(exit: unknown): Outcome | undefined {
   return OUTCOMES.find((each) => each === exit);
+}
+
+/** The place the page posted, undefined where it posted none. */
+function placeOf({ place }: QueuePageMessage): NodePlace | undefined {
+  const { x, y } = place ?? {};
+  return typeof x === 'number' && typeof y === 'number' ? { x, y } : undefined;
 }
 
 /** What is told of an action to change that the queue no longer holds. */
@@ -284,6 +303,49 @@ async function addNext(context: vscode.ExtensionContext, behind: string, add: (q
   });
   if (showAdded(context, added.id) && alone !== undefined) {
     void vscode.window.showInformationMessage(alone);
+  }
+}
+
+/** Saves the nodes `marked` names as a flow, and has the palette hold it. */
+async function saveNodes(context: vscode.ExtensionContext, marked: readonly unknown[]): Promise<void> {
+  if (await saveMarked(storedCanvasQueue(context.workspaceState), marked)) {
+    postQueue(context);
+  }
+}
+
+/** The failure a saved flow put on the canvas is told behind. */
+const NOT_PLACED = 'The flow was not put on the canvas';
+
+/**
+ * Adds every node of the saved flow named `name`, as it is saved by now, its first one at `first` where the
+ * page tells where it was dropped, for the idea or mission of the node of the id `on`, or, with none there,
+ * for one asked for. A pick dismissed adds nothing.
+ */
+async function placeFlow(context: vscode.ExtensionContext, name: string, on: string | undefined, first: NodePlace | undefined): Promise<void> {
+  let flow: SavedFlow | undefined;
+  try {
+    flow = readSavedFlows(savedFlowsFile(os.homedir())).find((each) => each.name === name);
+  } catch (error) {
+    return tellRefused(context, NOT_PLACED, error instanceof Error ? error.message : String(error));
+  }
+  if (flow === undefined) {
+    return tellRefused(context, NOT_PLACED, `no flow is saved as ${name} any more.`);
+  }
+  const { nodes, lines } = flow;
+  const subject = (on === undefined ? undefined : storedNode(context, on)?.subject) ?? (await askSubject(context, `put the flow ${name} on`));
+  if (subject !== undefined) {
+    const ids = nodes.map(newQueueId);
+    await change(context, NOT_PLACED, (queue) => addFlow(queue, { nodes, lines }, ids, subject, first));
+    showAdded(context, ids[0]);
+  }
+}
+
+/** The saved flows as the page's palette shows them, read afresh, since every window of the editor writes them. */
+function savedNow(): QueueMessage['saved'] {
+  try {
+    return { flows: postedSavedFlows(readSavedFlows(savedFlowsFile(os.homedir()))) };
+  } catch (error) {
+    return { flows: [], failed: error instanceof Error ? error.message : String(error) };
   }
 }
 
@@ -433,7 +495,7 @@ export function postQueue(context: vscode.ExtensionContext, show?: string): void
   const queue = storedCanvasQueue(context.workspaceState);
   const read = readRecipeList(context);
   const recipes = read.state === 'read' ? read : { recipes: undefined, disabled: [] };
-  const message: QueueMessage = { type: 'queue', queue: postedCanvas(queue, { ...recipes, run: runOf, held: heldCause, finished: isFinished, standing: standingValues }), ...(show === undefined ? {} : { show }) };
+  const message: QueueMessage = { type: 'queue', queue: postedCanvas(queue, { ...recipes, run: runOf, held: heldCause, finished: isFinished, standing: standingValues }), saved: savedNow(), ...(show === undefined ? {} : { show }) };
   postedRuns = runsOf(queue);
   // A window closed meanwhile has no page left to answer.
   void Promise.resolve(queuePanel.webview.postMessage(message)).catch(() => undefined);

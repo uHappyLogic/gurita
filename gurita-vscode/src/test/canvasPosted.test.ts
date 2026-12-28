@@ -4,7 +4,7 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { CanvasChange, addNode, changeCondition, changeSelected, changeText, changeVariant, clearDone, countAsDone, dismissNode, moveNode, removeNode } from '../canvasChanges';
 import { cutLine, drawLine, startFlow } from '../canvasLines';
-import { CONDITION_NOTE, CanvasFacts, NOT_OFFERED, NOT_OPEN, PostedNode, StandingValues, canvasRefusalText, postedCanvas } from '../canvasPosted';
+import { CONDITION_NOTE, CanvasFacts, NOT_OFFERED, NOT_OPEN, PostedNode, StandingValues, canvasRefusalText, postedCanvas, postedSavedFlows } from '../canvasPosted';
 import { ACTION_STATES, CanvasNode, CanvasQueue } from '../canvasQueue';
 import { SUBJECT_LENGTH } from '../canvasWords';
 import { parseShippedRecipes } from '../recipes';
@@ -323,4 +323,13 @@ test('a condition alone is posted with its two exits, one closed once no line ca
   assert.deepStrictEqual(posted(behind(':done=yes')), [['yes:Yes', 'no:No:closed'], ['a1>a2:done', 'a2>a3.yes:done', 'a2>a4.no:passedOver']]);
   assert.deepStrictEqual(posted(behind(':done=no')), [['yes:Yes:closed', 'no:No'], ['a1>a2:done', 'a2>a3.yes:passedOver', 'a2>a4.no:done']]);
   assert.deepStrictEqual(posted(behind(':skipped')), [['yes:Yes:closed', 'no:No:closed'], ['a1>a2:done', 'a2>a3.yes:passedOver', 'a2>a4.no:passedOver']]);
+});
+
+test('a saved flow is posted with its name, its actions in words, and how its nodes stand to the first one', () => {
+  const asks = { kind: 'condition', asks: 'openQuestions' } as const;
+  const flow = { name: 'Normal', nodes: [{ run: REVIEW, place: { x: 100, y: 50 } }, { run: asks, place: { x: 360, y: 20 } }], lines: [{ from: 0, to: 1 }] };
+  assert.deepStrictEqual(postedSavedFlows([flow, { name: 'One', nodes: [{ run: REVIEW, place: { x: 7, y: 7 } }], lines: [] }]), [
+    { name: 'Normal', hover: '2 actions: Review requirements and Open questions left?', nodes: [{ name: 'Review requirements', place: { x: 0, y: 0 } }, { name: 'Open questions left?', place: { x: 260, y: -30 } }] },
+    { name: 'One', hover: '1 action: Review requirements', nodes: [{ name: 'Review requirements', place: { x: 0, y: 0 } }] },
+  ]);
 });

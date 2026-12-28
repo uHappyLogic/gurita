@@ -112,8 +112,8 @@ function described({ kind, path }: Pick<NodeSubject, 'kind' | 'path'>): string {
   return `${kind === 'mission' ? 'Mission' : 'Idea'} · ${path}`;
 }
 
-/** Asks which live mission, or which idea not handed over, an action is to be added for. */
-export async function askSubject(context: vscode.ExtensionContext): Promise<NodeSubject | undefined> {
+/** Asks which live mission, or which idea not handed over, an action is to be added for, or whatever else `purpose` says is to be done with it. */
+export async function askSubject(context: vscode.ExtensionContext, purpose = 'add an action for'): Promise<NodeSubject | undefined> {
   const read = await toldRead(context);
   if (read === undefined) {
     return undefined;
@@ -128,7 +128,7 @@ export async function askSubject(context: vscode.ExtensionContext): Promise<Node
   }
   return pick(
     PICK_SUBJECT_TITLE,
-    'The mission or the idea to add an action for',
+    `The mission or the idea to ${purpose}`,
     subjects.map((value) => ({ label: value.title, description: described(value), value })),
   );
 }

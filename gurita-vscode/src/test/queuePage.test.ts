@@ -7,7 +7,8 @@ import { FakeElement, FakeText, Page, loadScript, stylesheetRules } from './fake
 
 // The queue's window's page script, run against the small stand-in for the DOM in `fakePage.ts`: the
 // canvas it draws, how it is panned and zoomed, how its nodes are dragged, added, and removed, how
-// its lines are drawn and cut, what is brought out on it, and the settings area at its side.
+// its lines are drawn and cut, what is brought out on it, the settings area at its side, and the saved
+// flows dragged onto it from its palette.
 
 const NOW = 1_000_000;
 
@@ -921,7 +922,7 @@ test('a click on a node opens the settings area beside the canvas, showing its s
   assert.strictEqual(area(page), undefined);
   click(page, 'a3');
   const [body] = parts(page, 'queue-body');
-  assert.deepStrictEqual(body.children, [frame(page), area(page)], 'at the side of the frame, not over it');
+  assert.ok(body.children.length === 3 && [parts(page, 'canvas-palette')[0], frame(page), area(page)].every((each, at) => each === body.children[at]), 'at the side of the frame, not over it');
   assert.deepStrictEqual([text(parts(page, 'canvas-settings-head')[0].children[0]), area(page)?.getAttribute('aria-label')], ['Finish mission', 'Settings of Finish mission of Alpha <b>']);
   assert.deepStrictEqual(fields(page), [
     ['State', 'Waiting · Its scope is held'],
@@ -1025,7 +1026,7 @@ test('the settings area is opened by Enter on a node, the focus going into it, a
 test('a node the opened area would push out of the frame is panned into it, and a page loaded anew stands open on the node it showed, in view', () => {
   // The area takes 300 of the 800 pixels.
   let page: Page;
-  const measure = (element: FakeElement) => (element.has('canvas') ? { width: element.parentElement?.childElementCount === 2 ? 500 : 800, height: 600 } : 0);
+  const measure = (element: FakeElement) => (element.has('canvas') ? { width: element.parentElement?.childElementCount === 3 ? 500 : 800, height: 600 } : 0);
   page = loadScript('queue.js', measure);
   post(page, { nodes: WITH_FIELDS });
   const [x, y] = view(page);
@@ -1118,6 +1119,141 @@ test('by the key M a focused node is marked and unmarked in any state, the focus
   frame(page).fire('pointermove', { clientX: 340, clientY: 60 });
   frame(page).fire('pointerup');
   assert.deepStrictEqual([marked(page), moves(page).length], [['a1', 'a3'], 1]);
+});
+
+const SAVED = {
+  flows: [
+    { name: 'Normal "one"', hover: '2 actions: Review requirements and Finish mission', nodes: [{ name: 'Review requirements', place: { x: 0, y: 0 } }, { name: 'Finish mission', place: { x: 260, y: -30 } }] },
+    { name: 'Other', hover: '1 action: Auto-assign', nodes: [{ name: 'Auto-assign', place: { x: 0, y: 0 } }] },
+  ],
+};
+/** The page showing `queue` beside the saved flows, nothing posted by it yet. */
+function withFlows(queue: unknown = CANVAS): Page {
+  const page = load(queue);
+  page.send({ type: 'queue', queue, saved: SAVED });
+  page.posted.length = 0;
+  return page;
+}
+const flowsOf = (page: Page): FakeElement[] => parts(page, 'canvas-flow');
+/** The outlines standing on the surface, each its words and where it stands there, rounded. */
+const outlined = (page: Page): unknown[] =>
+  (parts(page, 'canvas-surface')[0].children as FakeElement[]).filter((each) => each.has('canvas-outlines')).flatMap((group) => {
+    const at = (each: FakeElement) => [...each.style.transform.matchAll(/-?[\d.]+(?=px)/g)].map(Number);
+    return (group.children as FakeElement[]).map((each) => [text(each), ...at(each).map((value, way) => Math.round(value + at(group)[way]))]);
+  });
+/** The point of the window over the point `x`, `y` of the surface. */
+function over(page: Page, x: number, y: number): { clientX: number; clientY: number } {
+  const [left, top, zoom] = view(page);
+  return { clientX: left + x * zoom, clientY: top + y * zoom };
+}
+
+test('the saved flows stand in a palette beside the canvas, one with none and one whose file cannot be read saying so, and no other redraw touches it', () => {
+  const page = load({ ...CANVAS, nodes: [], lines: [] });
+  const [palette] = parts(page, 'canvas-palette');
+  assert.deepStrictEqual((palette.parentElement as FakeElement).children.map((each) => (each as FakeElement).className), ['canvas-palette', 'canvas']);
+  assert.deepStrictEqual([flowsOf(page), text(parts(page, 'canvas-palette-note')[0])], [[], 'No flow is saved yet. Mark actions on the canvas and save them as a flow to use them again here.']);
+  page.send({ type: 'queue', queue: CANVAS, saved: SAVED });
+  assert.deepStrictEqual(flowsOf(page).map((each) => [each.tagName, each.type, text(each), each.title]), SAVED.flows.map(({ name, hover }) => ['button', 'button', name, `${name}\n${hover}`]));
+  const before = flowsOf(page);
+  page.send({ type: 'queue', queue: { ...CANVAS, paused: true }, saved: SAVED });
+  assert.ok(flowsOf(page).every((each, at) => each === before[at]));
+  page.send({ type: 'queue', queue: CANVAS, saved: { flows: [], failed: 'EACCES' } });
+  assert.deepStrictEqual([flowsOf(page), text(parts(page, 'canvas-palette-note')[0])], [[], 'The saved flows could not be read: EACCES']);
+});
+
+test('a flow is dragged from the palette onto the canvas at every zoom, outlined where it would land, through a redraw too, and is posted with that place as it is let go', () => {
+  for (const notches of [0, 6, -3]) {
+    const page = withFlows();
+    for (let step = 0; step < Math.abs(notches); step++) {
+      frame(page).fire('wheel', { deltaY: Math.sign(notches) * 50, ctrlKey: true, clientX: 300, clientY: 200 });
+    }
+    const before = view(page);
+    flowsOf(page)[0].fire('pointerdown', { clientX: -90, clientY: 80 });
+    assert.deepStrictEqual(frame(page).captured, [1], 'the drag is the frame\'s from then on');
+    frame(page).fire('pointermove', { clientX: -60, clientY: 80 });
+    assert.deepStrictEqual([outlined(page), page.posted], [[], []], 'nothing stands while it is off the canvas');
+    // Beside every node, beneath those of the mission.
+    const at = over(page, 405, 256);
+    frame(page).fire('pointermove', at);
+    const stands = [['Review requirements', 300, 200], ['Finish mission', 560, 170]];
+    assert.deepStrictEqual([outlined(page), dimmed(page), parts(page, 'target')], [stands, [], []]);
+    page.send({ type: 'queue', queue: CANVAS, saved: { flows: [] } });
+    assert.deepStrictEqual(outlined(page), stands);
+    frame(page).fire('pointerup', at);
+    const [posted, ...others] = page.posted as { place: { x: number; y: number } }[];
+    assert.deepStrictEqual([others, { ...posted, place: [posted.place.x, posted.place.y].map(Math.round) }], [[], { type: 'placeFlow', name: 'Normal "one"', place: [300, 200] }]);
+    assert.deepStrictEqual([outlined(page), view(page), moves(page)], [[], before, []], 'the page adds nothing itself');
+  }
+});
+
+test('a flow let go on a node, or among the nodes, of a mission or an idea goes to that one, which is brought out meanwhile, and one let go beside them to none', () => {
+  const page = withFlows();
+  const mission = { nodes: ['a1', 'a2', 'a3'], dims: ['b1', 'b1>a3', 'z9>b1'] };
+  const idea = { nodes: ['b1'], dims: ['a1', 'a2', 'a3', 'a1>a2', 'a2>a3', 'b1>a3'] };
+  for (const [x, y, on, { nodes, dims }] of [
+    [10, 10, 'a1', mission],
+    [400, 100, 'a2', mission],
+    // In the gap between two of its nodes, and beneath one of them, still among them all.
+    [250, 60, 'a1', mission],
+    [100, 140, 'a1', mission],
+    [0, 350, 'b1', idea],
+    // Nearest to the idea's one node, which has no others it could stand among.
+    [-100, 280, undefined, { nodes: [], dims: [] }],
+    [900, 50, undefined, { nodes: [], dims: [] }],
+    [400, 400, undefined, { nodes: [], dims: [] }],
+  ] as const) {
+    // Panned so that the point lies in the middle of the frame.
+    frame(page).fire('wheel', { deltaX: view(page)[0] - 400 + x, deltaY: view(page)[1] - 300 + y });
+    flowsOf(page)[1].fire('pointerdown', { clientX: -90, clientY: 80 });
+    const at = over(page, x, y);
+    frame(page).fire('pointermove', at);
+    assert.deepStrictEqual([parts(page, 'target').map((each) => each.dataset.node).sort(), dimmed(page)], [[...nodes].sort(), dims], `${x} ${y}`);
+    frame(page).fire('pointerup', at);
+    const [posted] = page.posted.splice(0) as { name: string; on?: string }[];
+    assert.deepStrictEqual([posted.name, posted.on], ['Other', on], `${x} ${y}`);
+    assert.deepStrictEqual(parts(page, 'target'), []);
+  }
+  frame(page).fire('pointerover', {});
+  assert.deepStrictEqual(parts(page, 'canvas-settings'), [], 'no node is taken for clicked');
+});
+
+test('a flow let go off the canvas, one broken off, and another button on it ask for nothing', () => {
+  const page = withFlows();
+  const [flow] = flowsOf(page);
+  for (const end of [
+    () => {
+      frame(page).fire('pointermove', { clientX: 300, clientY: 700 });
+      frame(page).fire('pointerup', { clientX: 300, clientY: 700 });
+    },
+    () => frame(page).fire('pointercancel'),
+  ]) {
+    flow.fire('pointerdown', { clientX: -90, clientY: 80 });
+    frame(page).fire('pointermove', { clientX: 300, clientY: 500 });
+    assert.strictEqual(outlined(page).length, 2);
+    end();
+    assert.deepStrictEqual([outlined(page), page.posted, frame(page).has('dragging')], [[], [], false]);
+  }
+  flow.fire('pointerdown', { button: 2 });
+  frame(page).fire('pointerup', { button: 2 });
+  parts(page, 'canvas-palette')[0].fire('pointerdown');
+  frame(page).fire('pointerup');
+  assert.deepStrictEqual(page.posted, []);
+});
+
+test('by a key, and by a press that moves nothing, a flow is asked for with no place, once', () => {
+  const page = withFlows();
+  const [, flow] = flowsOf(page);
+  assert.strictEqual(flow.getAttribute('tabindex'), undefined, 'a button is a stop of the Tab key');
+  assert.strictEqual(flow.getAttribute('aria-label'), 'Put the flow Other on a mission or an idea. 1 action: Auto-assign');
+  flow.fire('click', { detail: 0 });
+  assert.deepStrictEqual(page.posted.splice(0), [{ type: 'placeFlow', name: 'Other' }]);
+  flow.fire('pointerdown', { clientX: -90, clientY: 80 });
+  frame(page).fire('pointerup', { clientX: -90, clientY: 80 });
+  flow.fire('click', { detail: 1 });
+  assert.deepStrictEqual(page.posted, [{ type: 'placeFlow', name: 'Other' }]);
+  page.activate(flow);
+  page.send({ type: 'queue', queue: CANVAS, saved: SAVED });
+  assert.ok(flow.focused, 'the focus stays on it through a redraw');
 });
 
 test('the clocks tick while a node runs and stop with the last one', () => {

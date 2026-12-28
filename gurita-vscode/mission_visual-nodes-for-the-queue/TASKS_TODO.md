@@ -1,11 +1,5 @@
 # TASKS TODO
 
-## Palette and Placing of Saved Flows
-
-Show the saved flows in a palette at the canvas's edge, from which the user drags one onto the canvas: dropped on a node, or among the nodes, of an idea or a mission it goes to that one, dropped on empty canvas it opens a QuickPick of the live missions and the ideas not handed over, the list the queue already asks with, and lands where it was dropped once one is picked, and from the keyboard it is put through the same QuickPick, its nodes placed by the extension. Every node of the flow is then added, waiting and only laid out, exactly as the flow was saved, whatever step the idea or mission stands at and whatever the canvas already holds for it, with nothing asked for its nodes and nothing kept of where they came from, so that a later change of the saved flow leaves them as they are, an idea's flow goes on over the mission its promotion makes, and a node whose recipe the project lacks is held as the queue already holds one. The mission needs it so that the normal flow, Promote to mission, Review requirements, Derive and complete tasks, Finish mission, saved once, is dropped on any idea, and it is verified by page tests of the drag and the drop and by the window's tests of the nodes and lines added on a mission, on an idea, and on one that already holds nodes.
-
----
-
 ## Canvas Section in the Usage Reference
 
 Give `gurita-vscode/USAGE.md` a section on the canvas with parts beneath it, as the mission windows and the Settings window have: how nodes are added, joined, branched, saved as a flow, and started, and beside that every control, every state of a node and a line, what holds a node back and how it is freed, what is kept over a reload, and which actions cannot be queued, the rules on the queue now spread over other sections being corrected and referring to it. The mission needs it because the reference has no section on the queue's window and still tells of rows wherever it mentions the queue. It is verified by reading each statement of the section against the extension as it stands and by finding no row, lane, or series of the queue left anywhere in the file.

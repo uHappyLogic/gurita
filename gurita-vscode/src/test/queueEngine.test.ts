@@ -1429,7 +1429,7 @@ test('on a mission that stands an action starts whatever step the mission has re
 });
 
 const PROMOTE = ['promote-mission-idea-to-delivery', 'sonnet medium'] as const;
-const { NOT_PROMOTED } = require('../queueSubject') as typeof import('../queueSubject');
+const { NOT_PROMOTED, NO_IDEA_NAMED } = require('../queueSubject') as typeof import('../queueSubject');
 const PLAIN_IDEA = '# An idea\n\n## Goal\n\nA goal.\n\n## Open questions\n';
 
 /** Makes the mission at `mission`, titled `title`, of the idea at `idea` in one commit, as the promotion does. */
@@ -1495,6 +1495,35 @@ test('with no promotion ahead of it an action on the mission holds the row with 
   await until(() => cause('r') === NOT_PROMOTED, 'the row is held');
   choose('r', 'remove');
   await until(() => states().i === 'running', 'removing the action lets the row go on');
+});
+
+test('a saved flow put on an idea starts nothing until it is started, goes on over the mission its promotion makes, and has an action whose recipe is gone held like any other', async () => {
+  const [idea, mission] = ['ideas/laid/', 'mission_laid/'];
+  await define(idea, PLAIN_IDEA);
+  await begin();
+  const runs = [PROMOTE, REVIEW, ['Gone recipe', 'mine']].map(([name, variant]) => ({ kind: 'recipe' as const, recipe: name, variant }));
+  const flow = { nodes: runs.map((run, at) => ({ run, place: { x: at * changes.NODE_STEP.x, y: 0 } })), lines: [{ from: 0, to: 1 }, { from: 1, to: 2 }] };
+  change((now) => lines.addFlow(now, flow, ['p', 'r', 'g'], { kind: 'idea', path: idea, title: 'Laid' }));
+  await calm();
+  assert.deepStrictEqual([states(), terminals.length], [{ p: 'waiting', r: 'waiting', g: 'waiting' }, 0]);
+  change((now) => lines.startFlow(now, 'p'));
+  await until(() => states().p === 'running', 'the promotion started');
+  promote(idea, mission, 'Laid');
+  endRun(idea);
+  await until(() => states().r === 'running', 'the next one started on the mission made');
+  assert.ok(queue().nodes.every(({ subject }) => subject.path === mission));
+  endRun(mission);
+  await until(() => cause('g') !== undefined, 'the last one is held');
+  assert.strictEqual(cause('g'), 'The recipes hold no variant of Gone recipe any more');
+});
+
+test('an action on an idea that a saved flow put on a mission made of none is held with the cause until it is removed', async () => {
+  await begin(row(ALPHA, act('p', ...PROMOTE), act('r', ...REVIEW)));
+  await until(() => cause('p') === NO_IDEA_NAMED, 'the cause is shown');
+  assert.deepStrictEqual([states(), terminals.length], [{ p: 'waiting', r: 'waiting' }, 0]);
+  change((now) => lines.cutLine(now, 'p', 'r'));
+  choose('p', 'remove');
+  await until(() => states().r === 'running', 'what stood behind it goes on');
 });
 
 test('an idea promoted by hand has its held row go on as the mission, whose window opens by itself, and a promotion left behind is passed over', async () => {
