@@ -1,34 +1,4 @@
 <open-questions>
-  <open-question id="Quicker checks in CI">
-    <question>`.github/workflows/drift-gate.yml` is one job run on every push and pull request, its steps one after another: the drift check, the pinned pytest run, the floor run, `npm ci`, `npm test`, and `npm run package`. A rule in force says a pull request must pass exactly what a maintainer runs. Does CI take up the quicker forms of the checks, the parallel pytest runs among them, or does it go on running them as it does today?</question>
-    <applied-principle>Standing rule holds whole</applied-principle>
-    <recommendation option="Same commands as a maintainer, one job">Both rules in force stay whole, CI as one job and a pull request passing exactly what a maintainer runs, and the two pytest steps, the largest part of the last successful CI run, become shorter with the maintainer&apos;s own commands and no exception to word.</recommendation>
-    <alternative id="Same commands as a maintainer, one job">
-      Each step of `drift-gate.yml` runs exactly the command a maintainer runs for that check, in its quicker form wherever the maintainer&apos;s is quicker, a parallel pytest run included. The workflow stays one job with its steps one after another, and the rule that a pull request passes exactly what a maintainer runs stands unchanged.
-      <advantage>CI and the maintainer never differ in how a check is run, so no rule needs an exception, and the two pytest steps, the largest part of the last successful CI run (160 s and 182 s of 7 min 41 s on 2026-12-22), become shorter wherever the maintainer&apos;s own runs do.</advantage>
-      <drawback>A test that fails only beside others now turns CI red for reasons unrelated to the change, and nothing runs the suite one test after another any more. A standard GitHub runner has about 4 cores against the maintainer&apos;s 14, so the gain is smaller than the local one. How much is gained, and how safely, depends on whether the floor run is parallel, on the number of workers, and on what becomes of the end-session race.</drawback>
-    </alternative>
-    <alternative id="Pytest one after another in CI, one job">
-      CI goes on as today: one job, its steps one after another, and both pytest runs executing one test after another whatever form a maintainer uses locally. The rule on passing what a maintainer runs is reworded to mean the same tests under the same interpreters, not the same way of running them. A quicker `npm test` still reaches CI, since that change lies in the test files or the source and not in the workflow.
-      <advantage>CI stays the steadiest judge of a change: no failure there comes from tests disturbing each other, and it shows that the suite still passes one test after another, while no task of a mission waits for CI anyway.</advantage>
-      <drawback>CI keeps spending about 6 minutes on the two pytest runs at every push and pull request, and it no longer runs what a maintainer runs, so a disturbance between tests shows only locally. If parallel running becomes the default in `pyproject.toml`, the workflow must switch it off explicitly to stay as it is.</drawback>
-    </alternative>
-    <alternative id="One pytest run parallel, the other serial, one job">
-      CI stays one job with its steps one after another, runs the pinned pytest run in parallel, and always runs the floor run one test after another, whatever form the maintainer&apos;s floor run has. The other steps are the maintainer&apos;s own commands.
-      <advantage>Every push shows the suite passing both ways, beside other tests and one after another, so a test that depends on its neighbours or on their order is seen, and the pinned step still becomes shorter.</advantage>
-      <drawback>The longer of the two pytest steps, 182 s on 2026-12-22, keeps its full length, so only part of the time is won, and a red step can come from either the interpreter or the way of running, which makes it harder to read. Unless the maintainer&apos;s floor run is serial too, the rule that CI runs exactly what a maintainer runs needs an exception.</drawback>
-    </alternative>
-    <alternative id="Same commands as a maintainer, several jobs">
-      Each check runs with the maintainer&apos;s own command, in its quicker form where there is one, and `drift-gate.yml` is divided into jobs that run side by side on runners of their own: the drift check with the pinned pytest run, the floor run, and the extension&apos;s `npm ci`, `npm test`, and `npm run package`. All jobs run on every push and pull request, with no path filter, and the one-job rule in `notes/host-build.md` and `notes/ci-workflows.md` is changed.
-      <advantage>It gives the shortest wait for a CI result, since the run lasts only as long as its longest job, and a failure in one check no longer hides the results of those after it.</advantage>
-      <drawback>It brings back what the project ruled out, CI as more than one job, for a wait no task of a mission has. The setup steps and their pinned action SHAs are repeated in each job, and one status no longer covers everything, as `CONTRIBUTING.md` promises. CI also becomes open to failures from tests that disturb each other, and its length rests on how far `npm test` is brought down.</drawback>
-    </alternative>
-    <alternative id="Pytest one after another in CI, several jobs">
-      Both pytest runs go on one test after another in CI, and the time is won by the layout alone: `drift-gate.yml` is divided into jobs that run side by side, the drift check with the pinned run, the floor run, and the extension&apos;s steps, all on every push and pull request with no path filter. Both the one-job rule and the wording that CI runs exactly what a maintainer runs are changed.
-      <advantage>CI becomes quicker, by the step times of 2026-12-22 from nearly 8 minutes to somewhat over 3, without taking on any risk of tests disturbing each other inside a run.</advantage>
-      <drawback>It changes two rules in force at once: CI is no longer one job with one status, and it no longer runs the suite the way a maintainer does. The setup steps and pinned SHAs are repeated per job, each pytest job still lasts about 3 minutes, and serial running must be asked for explicitly if parallel becomes the default in `pyproject.toml`.</drawback>
-    </alternative>
-  </open-question>
   <open-question id="Checks at a release">
     <question>`/release-vscode-extension` runs `npm test` and the runner tests before it pushes the tag, the workflow `publish-vscode-extension.yml` runs `npm test` again on that tag, and `/release-plugin` runs the drift check and, on each host whose trigger set changed, the host suite. Do the release skills and the publish workflow keep every check they run today, or is a check that already passed for the same commit taken out of one of them?</question>
     <applied-principle>Standing surfaces stay unchanged</applied-principle>

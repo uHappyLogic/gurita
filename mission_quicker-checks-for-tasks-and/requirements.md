@@ -114,5 +114,9 @@ Within a mission no task owes a host-suite run before its commit. The whole suit
 
 The rule stays as it stands for every change made outside a mission, by hand or in a contributor's pull request: both pytest runs pass whole before a change to a tool under `core/tools/` is committed, and the pinned run passes after a change to the build. The narrow check belongs to a mission's tasks alone. Step 6 of `CONTRIBUTING.md`, both runs passing before a pull request that touched a tool is opened, stays too.
 
+### Quicker checks in CI
+
+Each step of `.github/workflows/drift-gate.yml` runs exactly the command a maintainer runs for that check, in its quicker form wherever the maintainer's is quicker, a parallel pytest run included. The workflow stays one job with its steps one after another, and the rule that a pull request passes exactly what a maintainer runs stands unchanged.
+
 ## Out of Scope
 
