@@ -96,5 +96,9 @@ A marked question is called a one-way door, and an unmarked one a two-way door, 
 
 In Gurita for VS Code the description of a mission's side-bar row carries the number of marked questions beside the count of open ones, in the same compact form and only while at least one is marked, and the hover text spells it out. Both Discord texts go on giving the one count.
 
+### The mark and principle training
+
+The principle training passes over the mark in this mission: an accepted recommendation is weighed by its place alone, early in the first quarter of its mission's answers and later otherwise, and the mark has no effect on any weight, so the digest agent, its fixed call, and the table of weights stay as they are. The answers query goes on printing the mark with the rest of the block, so a later mission can still take it into account once finished missions carry marks.
+
 ## Out of Scope
 
