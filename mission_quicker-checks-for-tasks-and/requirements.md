@@ -106,5 +106,9 @@ A task that changes a tool runs the tests its change could break twice before it
 
 The rule against running a green test again binds the mission's tasks together. Within a task, a pass holds until an edit that could break the test. A later task takes the tests as green where the earlier tasks left them, since each was committed only after its bar was verified: it makes no run before its first edit and runs an earlier task's green test only once its own change could break it, and it needs no record of the earlier runs. The battery at the end of the mission is not bound by the rule.
 
+### Host suite timing
+
+Within a mission no task owes a host-suite run before its commit. The whole suite runs once, after the last task that changes any trigger set, on every host whose set the mission's tasks changed taken together, and must pass there before the mission is finished, as `mission_rename-cairn-to-gurita/` did. The rule in `notes/host-build.md` and `CONTRIBUTING.md` is reworded to say so for a mission's tasks.
+
 ## Out of Scope
 
