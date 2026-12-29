@@ -58,5 +58,9 @@ In this repository the battery at the end of a mission is chosen from CI's check
 
 The pytest suite is run in parallel by `pytest-xdist`. It is added beside `pytest` in the `dev` group of `pyproject.toml` and pinned in `uv.lock`, together with `execnet`, the one further package it brings, so `uv run` installs it for everyone and pytest itself hands the tests out to worker processes (`-n`). The suite stays one pytest run with one summary, and no script or shell command of the repository's own divides it.
 
+### Means of a quicker npm test
+
+`npm test` in `gurita-vscode/` is made quicker by two means together. The long test files are divided by subject into files that run side by side over a shared helper module, and the test run puts the real Python interpreter first on the tests' `PATH`, which makes each start of `python3` cheaper. The timers keep their real values: nothing changes in the extension's source, every test still runs the real tool at the intervals users get, and no setting for the intervals and no fake of the tool or of `git` is kept.
+
 ## Out of Scope
 
