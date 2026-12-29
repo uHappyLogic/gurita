@@ -1,11 +1,5 @@
 # TASKS TODO
 
-## Discussion Shows The Standing Mark
-
-Have `/discuss-open-question` show the mark of the block under discussion: when the located block carries one, it shows it with its reason, labelled as the recommendation pass's and called a one-way door, forming no judgment of its own on whether the question is one, and for a block without a mark, or one the pass has not reached, it says nothing on the matter. Verified by runs on a scratch mission (a marked block shown with its reason under that label, an unmarked and a bare block discussed with no word on it), and the drift gate and both pytest runs passing.
-
----
-
 ## User Pages Tell Of One-Way Doors
 
 Bring `docs/` in line with the mark: `docs/workflow.md` says once what a one-way door and a two-way door are, that the recommendation pass marks the one-way doors and puts them, with what they depend on, at the front of the question document, that the order of answering stays hand answers first, then a re-run of the recommendation pass, then the answer sweep, the mark adding only which questions to answer by hand, and how a user who disagrees with a mark acts on the question itself; `docs/skill-reference.md` follows for the recommendation pass, `/discuss-open-question`, and the sweep's order, the term standing there with no second explanation, and a design claim the change made untrue is corrected. Verified by every statement on the pages matching the live `SKILL.md` files, the term explained exactly once across the pages, the pages holding user content only, and every link into their headings still resolving.
