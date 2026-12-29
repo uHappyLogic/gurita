@@ -128,5 +128,9 @@ In the Open questions pane of a mission's page, each marked question's card carr
 
 The mark is a child element of the question's block, a sibling of the recommendation and at most one per block, whose text is the one sentence naming what cannot be undone; its presence is the mark. The open-question tool and the extension each learn this one element and stay as strict as today toward any other element or attribute. An earlier copy of the plugin or of the extension need not read a document holding the element: it may refuse the document, with the `Error:` line or the notice it gives today.
 
+### The step with one-way doors open
+
+In Gurita for VS Code the step choice and the recipe list never read the mark. Once every open question carries a pick, the diagram fills Derive tasks, the page lists Approve picks and review again, Derive tasks, and Derive and complete tasks, and Derive tasks is the primary button, whether or not a question is marked. This is meant for good, not as a postponement: the mark is information for the reader of the questions and steers nothing on the page's Actions list.
+
 ## Out of Scope
 
