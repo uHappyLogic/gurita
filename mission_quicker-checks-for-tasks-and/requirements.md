@@ -130,5 +130,9 @@ The guideline that a task checks only what its change could break stands in `cor
 
 The plugin works out no check of the whole on its own and skips none silently. Where neither a mission's requirements nor the project's context file say how the mission's whole is checked, the review of the requirements raises it as an open question, and the answer, which may be that the mission needs no such check, is recorded as a decision. The mission then ends on exactly the check its requirements or its context file describe.
 
+### Failed closing check
+
+The step that ran the closing check corrects every finding itself, whatever its size, and checks again, with no limit on the rounds, until nothing is found. It stops and reports, the mission left open, only when it cannot correct a finding at all. A finding does not become a new task on the mission's list.
+
 ## Out of Scope
 
