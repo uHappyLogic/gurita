@@ -1,35 +1,4 @@
 <open-questions>
-  <open-question id="Changes outside a mission">
-    <question>`CLAUDE.md`, `notes/test-suite.md`, and `CONTRIBUTING.md` have both pytest runs pass whole before a change to a tool is committed, whoever makes it. Once a task checks only what its change could break and the whole is checked at the end of its mission, what holds for a change made outside any mission, by hand or in a contributor&apos;s pull request: the whole suite before the commit as today, or the same narrow check as a task&apos;s, with CI&apos;s run of the whole on the push standing in for the check at the end?</question>
-    <applied-principle>Standing rule holds whole</applied-principle>
-    <applied-principle>Goal&apos;s wording is the bar</applied-principle>
-    <recommendation option="Whole suite before the commit">The goal changes what a mission&apos;s task checks and names no change made outside one, so the rule stands as written there; such a change has no later step sure to check the whole soon, `main` standing hundreds of commits ahead of `origin/main`, and nearly every tool change in the log was a task&apos;s, so it costs little, and less once both runs are parallel.</recommendation>
-    <alternative id="Whole suite before the commit">
-      The rule stays as it stands for every change made outside a mission: both pytest runs pass whole before a change to a tool under `core/tools/` is committed, and the pinned run after a change to the build. The narrow check belongs to a mission&apos;s tasks alone. Step 6 of `CONTRIBUTING.md`, both runs passing before a pull request that touched a tool is opened, stays too.
-      <advantage>Such a change has no later step that is sure to check the whole soon: the maintainer&apos;s `main` stands 290 commits ahead of `origin/main`, so CI may see a commit only long after it was made. Checking the whole at the commit finds a break while its cause is at hand, and it costs little in total, since nearly every change to a tool in the log was made by a mission&apos;s task.</advantage>
-      <drawback>The smallest correction to a tool made by hand waits for both whole runs, about six minutes one after another today, and the repository then has two rules for the same edit, a narrow one inside a mission and a wide one outside it, which the documents must keep apart.</drawback>
-    </alternative>
-    <alternative id="Narrow at the commit and whole before the push">
-      A change made outside a mission is checked before its commit as a task&apos;s is, by what it could break. The whole is run once on the author&apos;s own machine before the commits leave it: by the maintainer before pushing `main`, by a contributor before opening the pull request, where step 6 of `CONTRIBUTING.md` already asks for it. CI then runs the whole again on the push.
-      <advantage>It gives work outside a mission the same shape as a mission, narrow checks along the way and one check of the whole at the end, so several small changes share one whole run and a break is found before anybody else can receive it.</advantage>
-      <drawback>Nothing carries the step out: no git hook is allowed for the drift check and `/release-plugin`, which pushes `main`, runs no pytest, so it rests on the author remembering it. With pushes as rare as they are now, a break may also lie under many later commits before the whole is run.</drawback>
-    </alternative>
-    <alternative id="Narrow at the commit and CI for the whole">
-      A change made outside a mission is checked before its commit as a task&apos;s is, by what it could break, and no whole run is owed on the author&apos;s machine at any point. The `drift-gate` job, which runs the whole on every push and pull request, stands in for the check at the end. A contributor&apos;s pull request, which `CONTRIBUTING.md` has always be a mission run in a fork, follows the rule for missions, and step 6 asks for no whole pytest run beyond it.
-      <advantage>One rule holds for every commit, whoever makes it, and the author never waits for a whole run, while the whole is still checked by a step that already exists and cannot be forgotten. On a pull request it reports before the merge.</advantage>
-      <drawback>On `main` CI reports only after the push, and pushes are rare: `main` stands 290 commits ahead of `origin/main`. Until then a break the narrow check missed is in use, since the maintainer&apos;s install can read the checkout itself, and `/release-plugin` pushes and publishes without looking at the CI result, so it could reach a release.</drawback>
-    </alternative>
-    <alternative id="No check owed outside a mission">
-      The rule on running the tests before a commit is limited to missions. For a change made outside one, no document asks for any pytest run on the author&apos;s machine, narrow or whole: the author runs what they see fit, and the `drift-gate` job on the push or pull request is the only check that is required.
-      <advantage>It is the least to state and to wait for, and it fits how rare such changes are: the documents say what a task and a mission owe, and a person making a small correction by hand uses their own judgment.</advantage>
-      <drawback>A change to a tool can be committed with no test run at all, and on `main` nothing reports it until the next push, which can be hundreds of commits later. The tools are what every skill&apos;s fixed calls run, so a break stops the maintainer&apos;s own missions first.</drawback>
-    </alternative>
-    <alternative id="No tool change outside a mission">
-      A change to a tool is made only as a task of a mission, by the maintainer too, as `CONTRIBUTING.md` already requires of contributors, whose small fixes are filed as issues for the maintainer to make. No separate rule for changes outside a mission is then kept: the task&apos;s narrow check and the check at the mission&apos;s end cover them all.
-      <advantage>It removes the case instead of ruling on it, leaving one way of checking for every tool change, and it matches the practice: apart from one tree-wide rewording, every commit in the log that touches `core/tools/` completed a task.</advantage>
-      <drawback>A one-line correction needs an open mission to join or a whole new one, from idea to finish, which costs far more than the whole suite it avoids. It also rules out quick repairs by hand when a broken tool stops the mission workflow itself.</drawback>
-    </alternative>
-  </open-question>
   <open-question id="Quicker checks in CI">
     <question>`.github/workflows/drift-gate.yml` is one job run on every push and pull request, its steps one after another: the drift check, the pinned pytest run, the floor run, `npm ci`, `npm test`, and `npm run package`. A rule in force says a pull request must pass exactly what a maintainer runs. Does CI take up the quicker forms of the checks, the parallel pytest runs among them, or does it go on running them as it does today?</question>
     <applied-principle>Standing rule holds whole</applied-principle>

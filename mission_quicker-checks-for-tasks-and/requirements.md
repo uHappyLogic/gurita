@@ -110,5 +110,9 @@ The rule against running a green test again binds the mission's tasks together. 
 
 Within a mission no task owes a host-suite run before its commit. The whole suite runs once, after the last task that changes any trigger set, on every host whose set the mission's tasks changed taken together, and must pass there before the mission is finished, as `mission_rename-cairn-to-gurita/` did. The rule in `notes/host-build.md` and `CONTRIBUTING.md` is reworded to say so for a mission's tasks.
 
+### Changes outside a mission
+
+The rule stays as it stands for every change made outside a mission, by hand or in a contributor's pull request: both pytest runs pass whole before a change to a tool under `core/tools/` is committed, and the pinned run passes after a change to the build. The narrow check belongs to a mission's tasks alone. Step 6 of `CONTRIBUTING.md`, both runs passing before a pull request that touched a tool is opened, stays too.
+
 ## Out of Scope
 
