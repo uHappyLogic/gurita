@@ -647,7 +647,10 @@ const settle = () => new Promise((resolve) => setTimeout(resolve, 30));
 
 test("each button runs its recipe by its fixed name with the idea's path filled in, only the input typed, an uncommitted idea.md refusing nothing", async () => {
   const panel = ofIdea('A guide');
-  write({ [`${GUIDE}idea.md`]: `${GUIDE_TEXT}\nAn edit not committed.\n` });
+  // The edit stands in prose no part is read from: a re-read a run's end sets off may post it before the later clicks.
+  const edited = GUIDE_TEXT.replace('Prose the page never shows.', 'Prose the page never shows, edited and not committed.');
+  assert.notStrictEqual(edited, GUIDE_TEXT);
+  write({ [`${GUIDE}idea.md`]: edited });
   panel.receive({ type: 'ready' });
   notices.length = 0;
   const cases: { message: Record<string, unknown>; recipe: string; prompt: string; typed?: [string, string]; env: Record<string, string> }[] = [

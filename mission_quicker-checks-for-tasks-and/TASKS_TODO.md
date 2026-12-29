@@ -1,11 +1,5 @@
 # TASKS TODO
 
-## Put Real Python First On Extension Test Path
-
-The extension's test run puts the real Python interpreter first on the tests' `PATH`, for `npm test` and `npm run test:some` alike, so that each start of `python3` by a test is cheaper, with nothing changed in the extension's source and every test still running the real missions tool and `git`. The mission needs it as one of the two means that bring `npm test` under 60 s. It is verified by `npm test` passing whole and by the time `queueEngine.test.ts` takes alone, 272 s at the mission's start, coming out lower.
-
----
-
 ## Divide The Queue Engine Tests By Subject
 
 `gurita-vscode/src/test/queueEngine.test.ts`, 101 tests taking 272 s, is divided by subject into test files that run side by side over a shared helper module, so that each of them comes under 60 s on the maintainer's machine; the timers keep their real values, nothing changes in the extension's source, every test is kept and still runs the real tool at the intervals users get, and no setting for the intervals and no fake of the tool or of `git` is added. It is verified by each new file passing through `npm run test:some` in under 60 s, the 101 tests all still run among them, and by every statement that names the old file, in `gurita-vscode/src/README.md` among others, being corrected.

@@ -328,8 +328,8 @@
   },
   "scripts": {
     "compile": "tsc -p tsconfig.json && tsc -p tsconfig.webview.json",
-    "test": "npm run compile && node --test \"out/test/**/*.test.js\"",
-    "test:some": "npm run compile && node --test",
+    "test": "npm run compile && node --require ./scripts/real_python.js --test \"out/test/**/*.test.js\"",
+    "test:some": "npm run compile && node --require ./scripts/real_python.js --test",
     "vscode:prepublish": "npm run compile && node scripts/bundle.js",
     "package": "node -e \"require('fs').mkdirSync('dist',{recursive:true})\" && vsce package --out dist/gurita-vscode.vsix --baseImagesUrl https://github.com/uHappyLogic/gurita/raw/HEAD/gurita-vscode"
   },
