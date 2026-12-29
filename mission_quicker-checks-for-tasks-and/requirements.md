@@ -122,5 +122,9 @@ Each step of `.github/workflows/drift-gate.yml` runs exactly the command a maint
 
 The release skills and the publish workflow keep every check they run today, and nothing is taken out of any of them. `/release-vscode-extension` runs `npm test` and the runner tests before it writes anything, `publish-vscode-extension.yml` runs `npm test` on the tagged commit, and `/release-plugin` runs the drift check and the host suite on each host whose trigger set changed since the last release.
 
+### Where the task-scoping guideline stands
+
+The guideline that a task checks only what its change could break stands in `core/shared/complete-procedure.md` alone, over the bar in step 2 and the project's way of verifying in steps 3 and 4. `core/shared/task-format.md` carries only a limit that serves it: a brief says what would show the task done and asks for no check of the whole, unless checking the whole is what the task is for. Briefs are not asked to name the narrow check.
+
 ## Out of Scope
 
