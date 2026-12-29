@@ -6,6 +6,48 @@ Lose less time on checks while a mission's tasks are executed, as described in `
 
 ## Relevant starting state
 
+Every timing below was taken on 2026-12-29 at `ce3670b0`, on the maintainer's machine of 14 cores. The pytest timings were taken with several runs going beside each other, so they are close to, but not exactly, what each run takes alone.
+
+### Pytest suite and its two runs
+
+`uv run pytest` (the pinned run, Python 3.13) and `uv run --no-project --python 3.9 --with pytest pytest` (the floor run) each collect `tests/` (77 modules) and `gurita-vscode/runner_tests/` (21 modules) through `testpaths` in `pyproject.toml`, about 2,890 tests, one after another. `pyproject.toml` sets no parallel option, and `pytest` is the one package of its `dev` group; `uv.lock` pins it for the pinned run, while the floor run takes its pytest from its command line alone. One after another, `tests/` took 190 s pinned and 176 s under 3.9. With `pytest-xdist` added on the command line and 8 workers, the whole suite took 52 s pinned, every test passing, and 122 s under 3.9, two tests failing on the race described below and each waiting out its 30 s limit. The time is spread over many short tests that start `git` and the tools as processes; the longest passing ones, about 4.5 s each, wait out the commit tool's lock retry window (15 pauses of 0.25 s).
+
+### Tests that depend on timing or shared state
+
+Each test builds its repositories, home, and environment under its own `tmp_path` through `tests/conftest.py`, and the tests read the tracked `hosts/`, `core/`, `assets/`, and `scripts/` trees without writing to them. `gurita-vscode/runner_tests/test_runner_end_session.py` failed in three of the four runs that held it while others ran beside it, on different tests each time and also where its own run was serial, and passed alone, 19 tests in 31 s. Its `dismiss` sends the key as soon as `Press any key to close this terminal.` is printed, while `wait_for_key` in `gurita-vscode/runner.py` prints that line before `tty.setcbreak`, whose default discards input already typed, so a key sent between the two is lost and the test fails after `DEADLINE`, 30 s. The lock tests (`test_commit_retry.py`, `test_commit_removal.py`, `test_completion_call_lock_retry.py`) assert upper bounds on elapsed time, the tightest being the retry window plus 3 s, and passed in every run.
+
+### Extension's `npm test`
+
+`npm test` in `gurita-vscode/` compiles with `tsc` (0.6 s) and runs `node --test` over the 96 compiled test files, 1,776 tests, in 4 min 34 s, all passing. Node already runs the files side by side, each in a process of its own, and the tests within one file one after another, so the run lasts as long as its longest file: `queueEngine.test.ts` with 101 tests takes 272 s, ahead of `pane.test.ts` (116 s), `runs.test.ts` (70 s), and `missionTree.test.ts` (38 s). `queueEngine.test.ts` used about a fifth of one core while it ran alone: its tests share one activated extension, one `git` fixture, and one `HOME`, and wait on real timers and processes, polling every 20 ms for the extension's re-reads, which run the missions tool under `python3`. The timers in play are constants of the source, such as `DEBOUNCE_MS` 300, `FINISHED_POLL_MS` 200, and `UNFIT_POLL_MS` 2000; only six Discord test files use mock timers. No script runs a part of the suite, though `node --test` takes single files.
+
+### Other checks a task can wait for
+
+`uv run scripts/build_hosts.py --check` takes 0.3 s. A change to a host's trigger set (its definition under `scripts/hosts/`, `core/agents/*.md`, `scripts/build_hosts.py`, or `host_tests/`) owes a passing host-suite run on each host it touches before the commit (`notes/host-build.md`); that suite drives real model sessions, stands outside `testpaths` and CI, and was not timed here. `npm run package` and `scripts/capture_demo.js`, which re-records the listing's GIF and stills when the UI they show changes, are the extension's further slow steps, also not timed.
+
+### Rules that say when the checks run
+
+`CLAUDE.md` and `tests/README.md` tell the reader to run both pytest runs before committing a tool change, and `notes/test-suite.md` and `CONTRIBUTING.md` make that a rule: both pass before a change to a tool under `core/tools/` is committed. `gurita-vscode/BUILDING.md` and `gurita-vscode/src/README.md` give `npm test` whole, and BUILDING.md also `uv run pytest gurita-vscode/runner_tests`; `tests/README.md` gives the one-module form `uv run pytest tests/test_<name>.py`. `CONTRIBUTING.md` also asks for the pinned run after a change to the build. No document says in general which tests a given change can break, asks for a check at the end of a mission, or says anything about running a green test again. By the root node's rules, new knowledge goes into a leaf of the tree, and other documents take only corrections of what a change made untrue, except where the request itself orders the text.
+
+### CI and release checks
+
+`.github/workflows/drift-gate.yml` is one job run on every push and pull request, its steps one after another: `--check`, the pinned run, the floor run, `npm ci`, `npm test`, and `npm run package`. `notes/host-build.md` and `notes/ci-workflows.md` rule that it stays one job with no matrix and no path filter, and that a pull request must pass exactly what a maintainer runs. `publish-vscode-extension.yml` runs `npm test` again on the release tag, `/release-vscode-extension` runs `npm test` and the runner tests before it, and `/release-plugin` runs `--check` and, on each host whose trigger set changed, the host suite, those hosts side by side.
+
+### How the skills word a task's check
+
+`core/shared/task-format.md` has each brief say in prose how the task would be verified, and `core/skills/derive-tasks/SKILL.md` splits a mission into briefs, maps every requirement to one, and orders them by dependency. `core/shared/complete-procedure.md`, followed by the `complete-task` skill and agent alike, derives the acceptance bar in step 2, "nothing wider" than the description asks, applies the project's way of verifying after creating or modifying any file (step 3), and applies any done-verification convention of the context file before removing the task (step 4). `submit-task` and `discuss-new-task` write or shape briefs in the same format. None of them says how wide a task's check should be, whether a check that passed is run again, or that a mission ends on a check of the whole, and `derive-tasks` tells the author to add no brief the requirements do not state.
+
+### End of a task run and of a mission
+
+`core/skills/complete-all-tasks/SKILL.md` dispatches one fresh agent per task, commits each, and ends on `All tasks completed.` once the list is empty, with no check of its own; an agent sees nothing of the checks an earlier task ran beyond the tree and the log. `core/skills/finish-mission/SKILL.md` checks only that no open question and no task stands, and runs a project check only on the knowledge documents it edited itself. A check of the whole has so far been a task: `mission_rename-cairn-to-gurita/` decided on one host-suite run on all three hosts, ordered after every task that changes a trigger set and before the release.
+
+### What a change to the skills owes
+
+The skills, shared procedures, and agents are written once under `core/` and rendered into three trees under `hosts/`, rebuilt and committed with the change. `notes/task-completion.md` owns the rules on briefs, the bar, and the completion agent, with their retired forms, among them a `Success` section and a bar written into a task file. `docs/workflow.md`, `docs/skill-reference.md`, and claims 7 and 8 of `docs/design-claims.md` describe derivation and completion to users. Wording in `core/` is host-neutral and assumes no kind of work: how work is verified comes from the project's context file.
+
+### Finished and live work in the scope
+
+No other mission is live, so nothing in flight touches this ground. The three latest finished missions, `gurita-vscode/mission_visual-nodes-for-the-queue/`, `core/skills/mission_one-way-door-questions/`, and `gurita-vscode/mission_vs-code-run-queue/` (2026-12-28 and 2026-12-29), built the run queue and its canvas, whose engine the slowest extension test file covers. `mission_project-defined-knowledge-placement/` (2026-11-26) made the completion procedure and `derive-tasks` follow what the context file directs, so a rule on checks placed in this repository's tree reaches every task that works in the folder it binds. The mission's idea, `ideas/quicker-mission-checks/idea.md`, is handed over and stays unedited; it lists six decisions left to this mission and gives two missions outside engineering that ended on one check of the whole.
+
 ## Decisions
 
 ## Out of Scope
