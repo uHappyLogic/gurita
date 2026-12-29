@@ -1,54 +1,7 @@
 <open-questions>
-  <open-question id="Guideline taken into the plugin">
-    <question>Three rules are meant for this repository: a task checks only what its change could break, the whole is checked at the end of the mission, and a check that passed is not run again to see whether it still passes. The plugin&apos;s skills take up only what holds for any kind of work, missions that are no engineering included. Which of the three go into the plugin&apos;s skills as a guideline for every project, and which stay with this repository alone?</question>
-    <applied-principle>Goal&apos;s wording is the bar</applied-principle>
-    <recommendation option="Narrow task check and closing check">These are the two rules the goal itself names for the plugin, and the two missions outside engineering cited in the idea already ended this way, while the rule against repeats is worded for tests and carries over least surely to work checked by reading, so it stays with this repository, where the completion procedure already follows what the project&apos;s documents direct.</recommendation>
-    <one-way-door>Where the scoping stands, which step runs the closing check, which missions end on one, and what follows a failure are each decided for these two rules, and once released their wording steers the missions of every project that has the plugin installed.</one-way-door>
-    <alternative id="Narrow task check and closing check">
-      The plugin&apos;s skills take up two rules: a task checks only what its change could break, and the mission ends on a check of the whole. The rule against repeating a passed check stays with this repository alone.
-      <advantage>These are the two the mission&apos;s goal names as examples of a guideline fit for any work, and the two missions outside engineering cited in the idea already ended this way, one checking a rearranged workspace once for lost paths and links, the other reviewing a whole comparison once. What is taken up is what has been seen to fit.</advantage>
-      <drawback>Other projects keep the repeated checks: `complete-procedure.md` goes on asking for verification after each file change and again before the task is removed, with nothing saying that a check still valid from the first need not be run for the second.</drawback>
-    </alternative>
-    <alternative id="All three rules">
-      The plugin&apos;s skills take up all three as guidelines for every project: a task checks only what its change could break, the mission ends on a check of the whole, and a check that passed is not repeated while nothing it covers has changed. This repository keeps only what is about its own tests and commands.
-      <advantage>Every project gets the full saving, and the three hold each other up: narrow task checks are safe because the whole is checked once at the end, and neither is paid for twice. It also reaches the repetition the plugin itself causes, since `complete-procedure.md` verifies after every file change in step 3 and again against the bar in step 4.</advantage>
-      <drawback>The third rule fits work outside engineering least well: a second reading of a text or a comparison can find what the first missed, so a passed review proves less than a green test, and the wording has to keep an agent from skipping a check that is still owed. It is also the largest change to the skills, and the one with the most wording to keep true for any kind of work.</drawback>
-    </alternative>
-    <alternative id="Closing check and no repeats">
-      The plugin&apos;s skills take up the check of the whole at the end of the mission and the rule that a passed check is not repeated while nothing it covers has changed. The rule on how wide a task&apos;s check is stays with this repository alone.
-      <advantage>It adds only what the plugin lacks entirely: `complete-procedure.md` already derives a bar of what the brief asks for &quot;and nothing wider&quot;, so a narrow bar is arguably there, while nothing speaks of a closing check or of repeats.</advantage>
-      <drawback>The existing &quot;nothing wider&quot; limits the scope of the bar, not how much is run to verify it, so a project whose context file names one broad check still has every task run it whole, and the closing check then comes on top of that cost instead of in its place.</drawback>
-    </alternative>
-    <alternative id="Narrow task check and no repeats">
-      The plugin&apos;s skills take up the two rules about a task&apos;s own checks: it checks only what its change could break, and it does not repeat a passed check while nothing it covers has changed. The check of the whole at the end stays with this repository alone.
-      <advantage>Both rules only take checking away, so every project&apos;s missions get faster and none gains a step, and whether a mission has a whole worth checking is left to each project&apos;s context file and requirements, where verification is defined today.</advantage>
-      <drawback>Tasks everywhere check less with nothing in the plugin to catch what a narrow check misses, such as two tasks that each pass and together break something. A project that states no closing check of its own would finish missions on weaker proof than today.</drawback>
-    </alternative>
-    <alternative id="Closing check only">
-      The plugin&apos;s skills take up only the check of the whole at the end of the mission. How wide a task&apos;s check is, and whether a passed one is repeated, stay with this repository alone.
-      <advantage>It fills the plain gap in the plugin, where `complete-all-tasks` ends on an empty list and `finish-mission` looks only for open questions and tasks, and it lowers no project&apos;s level of checking.</advantage>
-      <drawback>For other projects it only adds checking and saves nothing by itself: their tasks go on verifying as widely and as often as before, which is the opposite of the time the mission sets out to save.</drawback>
-    </alternative>
-    <alternative id="Narrow task check only">
-      The plugin&apos;s skills take up only the rule that a task checks what its change could break and no more. The closing check and the rule against repeats stay with this repository alone.
-      <advantage>It is a small addition in line with what the plugin already says of the bar, &quot;nothing wider&quot; than the brief asks, and it aims at the largest cost seen here, a whole suite run for a change that touches a part.</advantage>
-      <drawback>It takes away the breadth of each task&apos;s check without the closing check that makes this safe, so breakage across tasks goes unseen in any project that states no such check itself, and the repeats caused by steps 3 and 4 of `complete-procedure.md` remain.</drawback>
-    </alternative>
-    <alternative id="No repeats only">
-      The plugin&apos;s skills take up only the rule that a passed check is not repeated while nothing it covers has changed. How wide a task&apos;s check is and the check of the whole at the end stay with this repository alone.
-      <advantage>It corrects the one waste the plugin&apos;s own procedure causes, verifying after every file change and again before the task is removed, without changing what gets checked or adding a step, and it leaves the breadth of checks to each project&apos;s context file.</advantage>
-      <drawback>It takes up the rule that carries over least surely to work checked by reading and judgment, and leaves out the two the mission&apos;s goal names as its examples, so the larger cost, broad checks in every task, stays in every other project.</drawback>
-    </alternative>
-    <alternative id="None of the three">
-      All three rules stay with this repository, written into its own knowledge tree, and the plugin&apos;s skills are left as they are. Every other project goes on saying in its context file how its work is verified.
-      <advantage>It keeps the plugin&apos;s present line that how work is verified is the project&apos;s to say, and it costs no change to the skills, host trees, or user pages. The rules still work here, because the completion procedure already follows what this repository&apos;s documents direct.</advantage>
-      <drawback>It gives up the part of the mission&apos;s goal that has a fitting guideline go into the plugin&apos;s skills, so the goal would have to be changed, and every other project must find and write down the same rules for itself.</drawback>
-    </alternative>
-  </open-question>
   <open-question id="Step of the closing check">
     <question>In the plugin no step checks a mission&apos;s work as a whole today: `complete-all-tasks` ends once the task list is empty, with no check of its own, `finish-mission` checks only that no open question and no task stands, and where a mission did end on a check of the whole, that check was one of its tasks. Once the plugin has a mission end on a check of the whole, which step carries it out: a last task that `derive-tasks` writes into the list, `complete-all-tasks` once the list is empty, or `finish-mission` before it removes the mission?</question>
     <applied-principle>Build on what stands</applied-principle>
-    <depends-on question="Guideline taken into the plugin" option="Narrow task check and closing check"/>
     <recommendation option="Last task from derive-tasks">It uses what the plugin already has and what the missions that ended on a check of the whole already did: a fresh agent derives the bar, makes the check, and leaves the bar as verified in a `Task-completion:` commit, with no second kind of dispatch in `complete-all-tasks` and no way of correcting work to build into `finish-mission`, and `derive-tasks` is the skill the goal names.</recommendation>
     <one-way-door>What follows a failed check and which missions end on one are each decided for a check that is a task of the list, and once released `derive-tasks` writes that brief into the task lists of every project&apos;s missions.</one-way-door>
     <alternative id="Last task from derive-tasks">
@@ -539,7 +492,6 @@
     <question>In the plugin a task is a brief that says in prose how it would be verified, written by `derive-tasks`, `submit-task`, and `discuss-new-task` over `core/shared/task-format.md`, and `core/shared/complete-procedure.md` derives the acceptance bar from the brief, nothing wider than it asks, and verifies against it. None of them says how wide a task&apos;s check should be. Where does the guideline that a task checks only what it could break stand: with the writing of the brief, so that each brief names a narrow check, with the completion procedure, where the bar is derived and verified, or in both?</question>
     <applied-principle>Home beside what it serves</applied-principle>
     <applied-principle>One home, pointed at</applied-principle>
-    <depends-on question="Guideline taken into the plugin" option="Narrow task check and closing check"/>
     <recommendation option="Completion decides, brief stays open">The extent of a check is decided once, on the real change, by the procedure that chooses and runs the checks and that covers every task whoever wrote its brief, and the one way a brief could defeat it, a wide verification clause the completer may not drop, is closed where briefs are written, so the guideline itself is stated in one file and briefs stay as short as today.</recommendation>
     <alternative id="Completion decides, brief stays open">
       The guideline itself stands in `core/shared/complete-procedure.md`, over the bar in step 2 and the project&apos;s way of verifying in steps 3 and 4. `core/shared/task-format.md` carries only a limit that serves it: a brief says what would show the task done and asks for no check of the whole, unless checking the whole is what the task is for. Briefs are not asked to name the narrow check.
@@ -567,7 +519,6 @@
     <applied-principle>Settle judgment before the run</applied-principle>
     <applied-principle>Standing rule holds whole</applied-principle>
     <depends-on question="Step of the closing check" option="Last task from derive-tasks"/>
-    <depends-on question="Guideline taken into the plugin" option="Narrow task check and closing check"/>
     <recommendation option="Settled with the author before derivation">What the whole is gets decided by the person who knows, before work starts, and is never invented by an agent at the mission&apos;s end; a project whose context file describes the check is asked nothing, and since the check then stands in the requirements, `derive-tasks` keeps its rule of adding no brief they do not state.</recommendation>
     <alternative id="Settled with the author before derivation">
       The plugin works out no check on its own and skips none silently. Where neither the requirements nor the context file say how the mission&apos;s whole is checked, the review of the requirements raises it as an open question, and the answer, which may be that the mission needs no such check, is recorded as a decision. The mission then ends on exactly the check its requirements or its context file describe.

@@ -62,5 +62,9 @@ The pytest suite is run in parallel by `pytest-xdist`. It is added beside `pytes
 
 `npm test` in `gurita-vscode/` is made quicker by two means together. The long test files are divided by subject into files that run side by side over a shared helper module, and the test run puts the real Python interpreter first on the tests' `PATH`, which makes each start of `python3` cheaper. The timers keep their real values: nothing changes in the extension's source, every test still runs the real tool at the intervals users get, and no setting for the intervals and no fake of the tool or of `git` is kept.
 
+### Guidelines taken into the plugin
+
+The plugin's skills take up two of the three rules as guidelines for every project: a task checks only what its change could break, and the mission ends on a check of the whole. The rule that a check which passed is not run again to see whether it still passes stays with this repository alone and goes into no skill of the plugin.
+
 ## Out of Scope
 
