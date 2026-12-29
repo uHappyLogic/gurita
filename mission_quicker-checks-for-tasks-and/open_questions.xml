@@ -1,34 +1,4 @@
 <open-questions>
-  <open-question id="Interpreters in a task check">
-    <question>A rule of this repository has both pytest runs, the pinned one and the floor run under Python 3.9, pass before a change to a tool under `core/tools/` is committed. When a task that changes a tool runs only the tests its change could break, does it run them under both interpreters, or under the pinned one alone, with the floor run left to the check at the end of the mission?</question>
-    <applied-principle>Standing rule holds whole</applied-principle>
-    <recommendation option="Both interpreters">The rule that both runs pass before a tool change is committed stays whole, cut only in width as the goal asks, so a break under 3.9 is found by the task that made it and never stands beneath later tasks, at the cost of a second run of a narrow selection, about 9 s for one module.</recommendation>
-    <alternative id="Both interpreters">
-      A task that changes a tool runs the tests its change could break twice before its commit, once under the pinned Python 3.13 and once under Python 3.9, and both pass. The rule that both runs pass before the commit stays, its width cut from the whole suite to those tests.
-      <advantage>Every committed tool change is known to work at the version the plugin promises its users, so a break under 3.9 is found by the task that made it, while its author still has the change in view, and never stands beneath later tasks.</advantage>
-      <drawback>It doubles the pytest time of every tool task, though the second run has rarely anything of its own to find: the six tools use a small, old part of the standard library, and a search of the log turned up no failure that came from 3.9 itself. The cost follows the selection: run one after another, one module such as `test_missions_live.py` takes about 9 s more, while all the missions tool&apos;s modules take about 95 s more.</drawback>
-    </alternative>
-    <alternative id="Pinned alone">
-      A task that changes a tool runs the tests its change could break under the pinned Python 3.13 only. Python 3.9 is no part of any task&apos;s check and is left to the check at the end of the mission. The rule that both runs pass before a tool change is committed is reworded to say so.
-      <advantage>It halves the pytest time of every tool task and gives a task one plain command, while the tests themselves, which cover the tool&apos;s behaviour, still all run before the commit.</advantage>
-      <drawback>A construct 3.9 lacks can be committed and built upon by later tasks, and is found only at the end of the mission or by CI on a push, where it must be traced back to its task. It holds only if the check at the end of the mission includes the floor run whenever a tool changed.</drawback>
-    </alternative>
-    <alternative id="Floor alone">
-      A task that changes a tool runs the tests its change could break under Python 3.9 only, and the pinned run is what is left to the check at the end of the mission. The one module that skips itself below Python 3.11, `test_build_rendering.py`, is still run pinned where the change could break it.
-      <advantage>For the time of one run it checks the tool&apos;s behaviour and the 3.9 promise together: what a new syntax or a newer library call breaks shows under 3.9 and never under 3.13, and the narrow runs took about as long on either (9 s against 11 s for one module, 95 s against 127 s for the missions tool&apos;s).</advantage>
-      <drawback>Something removed or changed in a later Python passes the task and is found only at the end of the mission, and the everyday command becomes the longer one, whose pytest is not locked by `uv.lock`. It holds only if the check at the end of the mission includes the pinned run whenever a tool changed.</drawback>
-    </alternative>
-    <alternative id="Floor when version-sensitive">
-      A task that changes a tool always runs the tests its change could break under the pinned Python 3.13, and runs them under Python 3.9 as well only when the change brings in something whose presence there is in doubt: a syntax form, a type annotation form, or a standard library name or argument the tool did not use before. Otherwise the floor run is left to the check at the end of the mission.
-      <advantage>It applies the mission&apos;s own measure, a task checks what its change could break, to the interpreter too: a reworded message or a changed branch pays for one run, and a new library call is still proven under 3.9 before its commit.</advantage>
-      <drawback>It rests on whoever carries out the task noticing that a construct is newer than 3.9, and the one that slips through is exactly the one taken for ordinary. The rule becomes a condition to be judged at each tool change instead of a fixed command, and what is missed waits for the end of the mission, so the check there must include the floor run.</drawback>
-    </alternative>
-    <alternative id="Pinned tests, floor load">
-      A task that changes a tool runs the tests its change could break under the pinned Python 3.13, and under Python 3.9 only starts the changed tool once, with `--help`, running no test there. The tests under 3.9 are left to the check at the end of the mission.
-      <advantage>For about a tenth of a second and with nothing to judge, it catches what stops a tool from starting at all under 3.9: newer syntax such as `match`, an annotation such as `str | None`, which the tools would evaluate as they load, or an import 3.9 lacks.</advantage>
-      <drawback>A newer method or argument called inside a function passes the load and fails only when a test reaches it, so part of the 3.9 breaks still waits for the end of the mission, whose check must include the floor run. It also adds a second kind of check, with a command of its own, to the documents that state the rule.</drawback>
-    </alternative>
-  </open-question>
   <open-question id="Running a green test again">
     <question>In this repository a test that came out green is not to be run again to see whether it stays green. Today a task applies the project&apos;s way of verifying after it creates or modifies any file and verifies again against its acceptance bar before it is removed from the list, and the agent of a later task sees nothing of the checks an earlier task ran beyond the tree and the log. What does the rule forbid: only running a test again within one task while nothing it could be broken by has changed since it passed, or also a later task of the same mission running tests an earlier task ran green?</question>
     <applied-principle>Goal&apos;s wording is the bar</applied-principle>

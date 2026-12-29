@@ -98,5 +98,9 @@ The whole `npm test` run, and so every one of its test files, comes under 60 s o
 
 In this repository a task tells which checks its change calls for from a short written rule and, beyond it, from judgment. The rule gives the general way: run the tests named for the subject changed, then those of whatever uses it. It lists only the links that the names do not show, such as the extension tests that run `core/tools/missions.py`, the tests that read `tests/fixtures/` or the rendered `hosts/claude/`, and the shared `tests/conftest.py`, a change to which calls for the whole suite. Beyond that the one carrying out the task judges, and takes the wider check when in doubt. No full map from folders or kinds of file to checks is written, and no script works the checks out from the change.
 
+### Interpreters in a task's check
+
+A task that changes a tool runs the tests its change could break twice before its commit, once under the pinned Python 3.13 and once under Python 3.9, and both pass. The rule that both runs pass before a tool change is committed stays, its width cut from the whole suite to those tests.
+
 ## Out of Scope
 
