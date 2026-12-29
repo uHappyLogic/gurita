@@ -120,5 +120,9 @@ This mission changes nothing in the queue of Gurita for VS Code. The queue goes 
 
 Outside the extension, the mark and its reason stand in the question's block of `open_questions.xml` and nowhere else. No skill's print changes, and no report, list filter, or other new thing is added for them: the recommendation pass goes on printing its one fixed line and naming no question, and the review pass goes on listing the open questions by Short Title alone. A user without the extension opens the question document, or asks `discuss-in-mission-context`, which reads the whole document today, which questions are marked and why.
 
+### Marked cards in the pane
+
+In the Open questions pane of a mission's page, each marked question's card carries a badge naming the mark and, with it, the reason sentence. The sequence stays in the question document's order, the counter stays as it is, and First, Previous, and Next go through every card. The pane offers no way of going through the marked cards alone: it neither puts them first by an order of its own nor has a switch that shows only them.
+
 ## Out of Scope
 
