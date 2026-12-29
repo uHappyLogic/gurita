@@ -270,14 +270,14 @@ minting a second one. The badge row waits for the first workflow run because bef
 repository commands, these steps belong to the maintainer: the skill prints them and exits
 with nothing changed.
 
-**g. The host suite passes on every host whose integration changed since the last
+**g. The host suite passes on every host but Codex whose integration changed since the last
 release.** The suite under `host_tests/` drives one host's installed CLI, the host chosen per
 run by its required `--host` option, against the plugin copy that host has installed; it sits
 outside `testpaths`, so neither `uv run pytest` nor CI reaches it. Each host has one trigger
 set: that host's definition directory, plus the host-neutral paths every host's integration
 shares — the agent files, the build, and the suite itself. A host is owed a run only when its
 own set changed, so list, for each host on its own, the paths of its set that
-`<LAST_TAG>..HEAD` changed, running the three commands one at a time so each output is read
+`<LAST_TAG>..HEAD` changed, running the two commands one at a time so each output is read
 against its own host:
 
 - Claude Code, `--host claude`:
@@ -294,17 +294,12 @@ against its own host:
     scripts/hosts/antigravity/ 'core/agents/*.md' scripts/build_hosts.py host_tests/
   ```
 
-- Codex, `--host codex`:
-
-  ```bash
-  git diff --name-only <LAST_TAG>..HEAD -- \
-    scripts/hosts/codex/ 'core/agents/*.md' scripts/build_hosts.py host_tests/
-  ```
+Codex is never selected: `notes/host-build.md` states that no run is owed on it, and why.
 
 A host whose command prints nothing is not run: nothing its integration is built from changed
 since the last release. Every host whose command printed anything is selected, since the
 release would ship that host's integration differing from the one last released, so a change
-to a host-neutral path selects all three hosts and a change under one host's definition
+to a host-neutral path selects both hosts and a change under one host's definition
 directory selects that host alone. When no command prints anything, the suite does not run
 and the check costs nothing. Otherwise run the suite once against each selected host, all
 the selected hosts at the same time, with `<host>` the `--host` value its command is listed
@@ -340,19 +335,8 @@ copied hold only built files. Run the refresh for each selected host, and only t
   git archive --format=tar HEAD:hosts/antigravity | tar -x -C ~/.gemini/config/plugins/gurita
   ```
 
-- Codex: point the `gurita` marketplace at the checkout's `hosts/codex/`, then reinstall.
-  `marketplace add` refuses a marketplace already added from another source (such as the
-  published `gurita-codex` Git repository), so remove it first. If no marketplace was
-  registered, `remove` fails, which is harmless:
-
-  ```bash
-  codex plugin marketplace remove gurita || true
-  codex plugin marketplace add "$(pwd)/hosts/codex"
-  codex plugin add gurita@gurita
-  ```
-
 Run each host's commands one at a time and read their output. A non-zero exit from any
-command other than Codex's `remove` stops the release: report the host, the command, and its
+command stops the release: report the host, the command, and its
 output. The suite's own comparison then confirms each refresh before any test runs.
 
 Then make one directory for the run's logs, and call the path it prints `<LOG_DIR>`:
@@ -370,7 +354,6 @@ wait for its completion notice rather than polling the logs:
 ```bash
 ( uv run pytest -n 0 host_tests --host claude > <LOG_DIR>/claude.log 2>&1; echo $? > <LOG_DIR>/claude.exit ) &
 ( uv run pytest -n 0 host_tests --host antigravity > <LOG_DIR>/antigravity.log 2>&1; echo $? > <LOG_DIR>/antigravity.exit ) &
-( uv run pytest -n 0 host_tests --host codex > <LOG_DIR>/codex.log 2>&1; echo $? > <LOG_DIR>/codex.exit ) &
 wait
 ```
 
@@ -378,7 +361,7 @@ The command's own exit status says nothing about the runs; read each selected ho
 `<LOG_DIR>/<host>.exit` and the tail of its log once it has ended:
 
 ```bash
-for h in claude antigravity codex; do [ -f <LOG_DIR>/${h}.exit ] && echo "${h}: exit $(cat <LOG_DIR>/${h}.exit)" && tail -5 <LOG_DIR>/${h}.log; done
+for h in claude antigravity; do [ -f <LOG_DIR>/${h}.exit ] && echo "${h}: exit $(cat <LOG_DIR>/${h}.exit)" && tail -5 <LOG_DIR>/${h}.log; done
 ```
 
 A selected host with no `.exit` file never finished its run, which fails the check the same
@@ -390,7 +373,7 @@ that failed and its pytest output — the
 failing tests, or the one `host suite prerequisite missing:` line the suite prints before any
 test when that host's CLI is not on `PATH`, the CLI reports no installed copy, or the copy is
 missing or differs from that host's plugin directory in the committed built tree (a fresh
-build, by step e) — `hosts/claude/`, `hosts/antigravity/`, or `hosts/codex/plugins/gurita/`.
+build, by step e) — `hosts/claude/` or `hosts/antigravity/`.
 A copy that still differs after the refresh above means the refresh did not take, so report
 the refresh commands' output beside the stop line. The remedy is the maintainer's, outside
 this skill: fix the integration, or fix whatever kept the refresh from landing. Then re-run

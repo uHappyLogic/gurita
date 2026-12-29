@@ -10,7 +10,7 @@ prerequisite of the named host is missing: its CLI on PATH, the installed copy t
 reports (Antigravity's at its fixed global path), and that copy equal, file for file, to the
 host's plugin directory in the built tree. No other host's prerequisites are checked. The
 suite drives the copy already installed in the user's real HOME and writes nothing to any
-installation (bringing a copy up to date is the user's own act, by the host's documented
+installation (bringing a copy up to date is a step taken before the run, by the host's documented
 install, which the stop line names), starts every headless process with
 PYTHONDONTWRITEBYTECODE set, so no session it starts writes bytecode into an installed copy
 either, runs every headless process at the account's default model and effort, and bounds
