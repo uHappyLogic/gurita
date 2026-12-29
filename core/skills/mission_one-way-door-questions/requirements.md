@@ -116,5 +116,9 @@ Only a one-way door leaves a trace in its block: a block judged a two-way door c
 
 This mission changes nothing in the queue of Gurita for VS Code. The queue goes on telling only whether an open question is left, starts each action in its turn whatever the marks say, and passes over rounds only once no question is open. Whether a queued chain records a marked question's pick follows from the lines of its recipe alone. A later mission may take the queue up once the canvas of `gurita-vscode/mission_visual-nodes-for-the-queue/` is finished.
 
+### The mark without the extension
+
+Outside the extension, the mark and its reason stand in the question's block of `open_questions.xml` and nowhere else. No skill's print changes, and no report, list filter, or other new thing is added for them: the recommendation pass goes on printing its one fixed line and naming no question, and the review pass goes on listing the open questions by Short Title alone. A user without the extension opens the question document, or asks `discuss-in-mission-context`, which reads the whole document today, which questions are marked and why.
+
 ## Out of Scope
 
