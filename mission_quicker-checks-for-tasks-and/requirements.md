@@ -118,5 +118,9 @@ The rule stays as it stands for every change made outside a mission, by hand or 
 
 Each step of `.github/workflows/drift-gate.yml` runs exactly the command a maintainer runs for that check, in its quicker form wherever the maintainer's is quicker, a parallel pytest run included. The workflow stays one job with its steps one after another, and the rule that a pull request passes exactly what a maintainer runs stands unchanged.
 
+### Checks at a release
+
+The release skills and the publish workflow keep every check they run today, and nothing is taken out of any of them. `/release-vscode-extension` runs `npm test` and the runner tests before it writes anything, `publish-vscode-extension.yml` runs `npm test` on the tagged commit, and `/release-plugin` runs the drift check and the host suite on each host whose trigger set changed since the last release.
+
 ## Out of Scope
 
