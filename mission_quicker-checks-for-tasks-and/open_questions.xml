@@ -1,31 +1,4 @@
 <open-questions>
-  <open-question id="Means of parallel pytest">
-    <question>The pytest suite, `tests/` and `gurita-vscode/runner_tests/`, about 2,890 tests, runs one test after another today, and `pytest` is the one package of the `dev` group in `pyproject.toml`. Tried with `pytest-xdist` given on the command line and 8 workers, the whole suite took 52 s under the pinned Python, where `tests/` alone took 190 s one test after another. By what means is the suite run in parallel: `pytest-xdist` taken into the `dev` group and `uv.lock`, or another means?</question>
-    <applied-principle>Build on what stands</applied-principle>
-    <applied-principle>Hold it by construction</applied-principle>
-    <recommendation option="pytest-xdist in the dev group">It is the means already tried on this suite, 52 s for the whole under the pinned Python with every test passing, and it stays one pytest run with one summary at a locked version, where a script or a shell command of the repository&apos;s own is bound to its longest module, 54 s in a trial, and an unlocked package can change the run with no commit here.</recommendation>
-    <one-way-door>The default setting, the worker count with its cap, and the floor run&apos;s command are each decided in terms of `pytest-xdist`&apos;s own options, so a change of means afterwards reopens all three.</one-way-door>
-    <alternative id="pytest-xdist in the dev group">
-      `pytest-xdist` is added beside `pytest` in the `dev` group of `pyproject.toml` and pinned in `uv.lock`, together with `execnet`, the one further package it brings. `uv run` then installs it for everyone, and pytest itself hands the tests out to worker processes (`-n`).
-      <advantage>It is the means already tried on this suite: 52 s for the whole under the pinned Python, every test passing. Tests are handed out one by one, so no long module holds up the run, and the result is still one pytest run with one summary and one exit status, at the same locked version on the maintainer&apos;s machine, a contributor&apos;s, and in CI.</advantage>
-      <drawback>The development tooling gains two locked packages to keep current. The lock reaches the pinned run alone: the floor run takes nothing from it, so whether that run also names the package on its command line depends on &quot;Floor run in parallel&quot;, and a parallel setting in the shared `pyproject.toml` would make a floor run without the package stop on an unknown option. The newest release, 3.9.0, needs Python 3.10, so under 3.9 an older one would be used than the lock may hold.</drawback>
-    </alternative>
-    <alternative id="pytest-xdist on the command line only">
-      `pytest-xdist` is named in the command of a parallel run, `uv run --with pytest-xdist pytest -n …`, the way the floor run already takes its pytest. `pyproject.toml` and `uv.lock` stay as they are, and a run without the addition goes one test after another.
-      <advantage>It gives the same speed and the same single summary as tried, with no change to the project&apos;s dependencies, and the same form of words serves the pinned and the floor run, uv choosing for each a release its Python can use.</advantage>
-      <drawback>The version is not locked, so a new release can change or break the run with no commit here, unless every command names a version. Each place that gives the command carries the longer form, and whoever types the short one gets the slow run. It fits only if &quot;Parallel by default&quot; does not set the parallel run in `pyproject.toml`, since a bare `uv run pytest` would then stop on an unknown option.</drawback>
-    </alternative>
-    <alternative id="Runner script of the repository">
-      A script under `scripts/`, on the standard library alone, divides the test modules among several ordinary pytest processes that run side by side, gathers their output, and ends on one summary and one exit status. No package is added.
-      <advantage>No dependency is added, the same script can start the processes under either interpreter, and the project decides itself how modules are divided, a module that must run alone included.</advantage>
-      <drawback>It is code to write, test, and maintain for what an established plugin already does. It divides by module, so the run lasts at least as long as its longest module: in one trial with a process per module, 8 at a time, the longest one passing took 54 s, about what the whole suite took with `pytest-xdist`. It also cannot make a bare `uv run pytest` parallel, so its use depends on &quot;Parallel by default&quot;.</drawback>
-    </alternative>
-    <alternative id="Several pytest processes from a shell command">
-      A documented shell command starts several ordinary pytest processes side by side, for example by passing the test modules to `xargs -P`, each process taking one or a few modules. Neither a package nor a script is added.
-      <advantage>It is the smallest change: one line in the documents, with nothing to install, lock, or maintain, and `xargs` still ends on a failing status when any of the processes failed.</advantage>
-      <drawback>There is no common summary: the output of about a hundred modules comes mixed together, and a failure has to be searched for in it, which costs an agent or a person part of the time gained. It is bounded by the longest module as well (54 s for the longest one passing in a trial with 8 processes), the long command must be repeated exactly wherever it is given, and a bare `uv run pytest` stays serial, so its use depends on &quot;Parallel by default&quot;.</drawback>
-    </alternative>
-  </open-question>
   <open-question id="Means of quicker npm test">
     <question>`npm test` in `gurita-vscode/` takes 4 min 34 s. Node already runs the 96 test files side by side and the tests within one file one after another, so the run lasts as long as its longest file, `queueEngine.test.ts` with 101 tests at 272 s. That file&apos;s tests share one activated extension, one git fixture, and one HOME, and wait on real timers and processes, using about a fifth of one core. By what means is the run made quicker: by dividing the long files into several that run side by side, by shortening or mocking the timers the tests wait on, or by both?</question>
     <applied-principle>Build on what stands</applied-principle>
@@ -164,7 +137,6 @@
     <question>The parallel pytest runs were timed with 8 workers on the maintainer&apos;s machine of 14 cores, while a CI runner and a contributor&apos;s machine may have fewer cores. How many workers does a parallel pytest run use: a fixed number written into the command or the configuration, or as many as the machine it runs on has cores?</question>
     <applied-principle>Limit sized by recorded cases</applied-principle>
     <applied-principle>Hold whichever way it behaves</applied-principle>
-    <depends-on question="Means of parallel pytest" option="pytest-xdist in the dev group"/>
     <recommendation option="One per core, at most 8">Eight workers gave the full measured gain on the 14-core machine, 36 s against 35 s with 10 or 14, and leave six cores free, while the count by cores keeps a CI runner or a laptop from getting more workers than it has cores, a setting nobody timed and the one where the tests bound to elapsed time are likeliest to fail.</recommendation>
     <alternative id="One per core, at most 8">
       A parallel pytest run starts as many workers as the machine has cores but never more than 8 (`-n auto --maxprocesses 8` in `pytest-xdist`): 8 on the maintainer&apos;s machine, the core count on a machine with fewer.
@@ -200,7 +172,6 @@
   <open-question id="Floor run in parallel">
     <question>The floor run, `uv run --no-project --python 3.9 --with pytest pytest`, takes its pytest from its command line alone and nothing from `uv.lock`. Tried in parallel with 8 workers it took 122 s for the whole suite, two tests failing on a race and each waiting out a limit of 30 s, where `tests/` alone took 176 s one test after another. Is the floor run run in parallel too, or does it stay one test after another?</question>
     <applied-principle>Goal&apos;s wording is the bar</applied-principle>
-    <depends-on question="Means of parallel pytest" option="pytest-xdist in the dev group"/>
     <recommendation option="Parallel floor run">The floor run is the longest pytest wait, over 176 s one test after another, and the goal has every check that can be made quicker made quicker, which the trial with 8 workers showed it can be under Python 3.9; starting it beside the pinned run as well would add a contest for the same cores whose gain nobody measured and the heaviest load on the tests that depend on timing.</recommendation>
     <alternative id="Parallel floor run">
       The floor run spreads its tests over several workers, as its own run started apart from the pinned one. Its command line names what it needs for that beside pytest, as `--with pytest-xdist` would, and it still takes nothing from `uv.lock`.
@@ -754,7 +725,6 @@
     <question>Once the pytest suite can run in parallel, is that how every pytest run in this repository goes, set once in `pyproject.toml` so that a bare `uv run pytest` and a run of one module are parallel too, or is it an option given on the command line of those runs that are to be parallel?</question>
     <applied-principle>Hold it by construction</applied-principle>
     <applied-principle>Build on what stands</applied-principle>
-    <depends-on question="Means of parallel pytest" option="pytest-xdist in the dev group"/>
     <depends-on question="Floor run in parallel" option="Parallel floor run"/>
     <depends-on question="Further slow checks" option="Leave all three"/>
     <recommendation option="Default with stated exceptions">The run that costs the most time, and every narrow run of several modules a task makes, is parallel with nothing to remember and the pinned run&apos;s documented command unchanged, while the host suite keeps its model sessions one after another by a switch on its own commands, and neither a hook nor a script is kept for a gain of about a second on small modules.</recommendation>

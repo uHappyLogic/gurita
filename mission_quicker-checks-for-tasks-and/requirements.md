@@ -54,5 +54,9 @@ No other mission is live, so nothing in flight touches this ground. The three la
 
 In this repository the battery at the end of a mission is chosen from CI's checks: the drift check `uv run scripts/build_hosts.py --check`, the pinned pytest run, the floor run under Python 3.9, `npm test`, and `npm run package`. Each of them is in the battery only if the mission's changes taken together could break something in it, and one that is in is run whole, never narrowed to some of its tests. A mission that changed the extension's TypeScript alone therefore runs no pytest, one that changed tools or skills runs pytest and, where the extension reads what changed, `npm test` as well, and one that changed only documents no check reads runs none of them. What a check reads decides, not the folder the change lies in, since the suites cross folders in both directions.
 
+### Means of running pytest in parallel
+
+The pytest suite is run in parallel by `pytest-xdist`. It is added beside `pytest` in the `dev` group of `pyproject.toml` and pinned in `uv.lock`, together with `execnet`, the one further package it brings, so `uv run` installs it for everyone and pytest itself hands the tests out to worker processes (`-n`). The suite stays one pytest run with one summary, and no script or shell command of the repository's own divides it.
+
 ## Out of Scope
 
