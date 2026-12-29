@@ -60,5 +60,17 @@ No finished mission in the record marked or ranked open questions. Three bear on
 
 ## Decisions
 
+### Answering with one-way doors marked
+
+No new path for recording picks is built: no skill and no flag that records the unmarked picks and leaves the marked questions open is added, now or later. The user answers the marked questions by hand, runs the recommendation pass again for the picks those answers cleared, and then runs the answer sweep, which records every pick still standing, marked or not, as it does today. This is the order `docs/workflow.md` already gives; the mark adds to it only which questions to answer by hand, and no answering skill changes.
+
+### Picks that assume a one-way door
+
+No rule is made for a pick that assumes the answer to an open one-way door. The one-way doors are answered before the sweep runs, and a hand answer clears the picks it undermines as it does today, so the sweep keeps its present order and holds no pick back.
+
+### The chains that record picks
+
+Approve picks and review again, Derive tasks, and Derive and complete tasks keep opening with the answer sweep and recording every standing pick, and no chain that leaves the marked questions open is added to `snippets/GURITA_USAGE.md`, `docs/ways-of-using.md`, or the extension's shipped recipes.
+
 ## Out of Scope
 
