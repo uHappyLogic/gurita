@@ -102,6 +102,13 @@ Apply these rules:
 - **One area per brief** — group by the natural boundary or area of the work, as defined by the project's organization in `AGENTS.md`. Do not mix distinct areas unless they are inseparable.
 - **No "nice to have" briefs** — only what the spec states. Do not pad the task list.
 
+**The closing check.** A mission ends on a check of its whole, all its work taken together, and that check is a brief like any other: one brief, however many checks it is made of, written last in the list. Take it from what is written, and from nothing else:
+
+- **`requirements.md` says how the mission's whole is checked** — write the brief as exactly that check, neither widened nor narrowed. It governs over anything `AGENTS.md` says of such a check.
+- **Only `AGENTS.md`, or a document it directs you to, says how a mission's whole is checked** — write the brief as exactly the check described there.
+- **A decision records that the mission needs no such check** — write no such brief, whatever `AGENTS.md` says. The decision is covered by its absence.
+- **None of them says anything of it** — write no such brief and work out no check of your own, but never pass over it silently: flag it as a gap in step 8's plan and in step 11's report. A passage that says only how a single change or task is checked, or only names the checks the project has, says nothing of the mission's whole.
+
 **Conflicting decisions.** Where two `## Decisions` entries cannot both hold as written, the later-recorded entry governs the brief; an entry that only refines, narrows, or extends another is no conflict. Take every pair listed under `## Noted contradictions`, when that section stands, as conflicting as noted, without re-judging it, and resolve any other pair you find conflicting yourself, here or while building step 6's matrix, the same way. To tell which entry is later, find the commit that added each entry's lines by `git blame` or a pickaxe search (`git log -S`), path-scoped to `<MISSION_DIR>/requirements.md`: the entry from the newer commit is the later-recorded one (where an entry's lines came from more than one commit, the newest dates it). Never order a pair by its position in the file, and never take the order from the note. Flag nothing for either kind of pair, neither in step 8's plan nor in step 11's report: the brief simply follows the later entry. A noted contradiction never blocks the run, since step 4's `list` call stays the whole precondition on the requirements.
 
 ### 6. Prove coverage (requirement → task matrix)
@@ -124,6 +131,7 @@ Then re-read `requirements.md` bullet by bullet and build a traceability matrix 
 
 - Every requirement must map to ≥1 brief. If a requirement maps to none, you have a gap — add a brief (or note why it's already satisfied by the project's existing state per the **Relevant starting state**).
 - If a requirement is already satisfied by what already exists — or by a completed task the `tasks` call listed — mark it so and do not create a brief for it; note it in the report instead.
+- The closing check counts as already satisfied by a completed task only when this run derives no other brief and no task was completed after it. Otherwise it is a brief again, since it has not covered the work that came or comes after it.
 - Where step 5's tie-break let the later-recorded entry of a conflicting pair govern, that entry is the requirement a brief covers; the earlier entry's conflicting text maps to no brief and is no gap, while whatever else of that entry still holds maps as usual.
 - Do not invent requirements that aren't in the spec.
 
@@ -131,7 +139,7 @@ Do not proceed until the matrix has no unexplained gaps.
 
 ### 7. Order the briefs by dependency
 
-Order briefs so each one's prerequisites come first: a brief that produces something other briefs build on or refer to must precede any brief that depends on it. The top of `TASKS_TODO.md` is the highest priority / done first.
+Order briefs so each one's prerequisites come first: a brief that produces something other briefs build on or refer to must precede any brief that depends on it. The top of `TASKS_TODO.md` is the highest priority / done first. The closing check, when step 5 wrote one, is the last brief of the list, after every brief whose work it covers.
 
 ### 8. Present the plan
 
@@ -179,9 +187,9 @@ On the task-list tool's `Error:` line — two briefs whose titles fold to the sa
 
 Re-read the finished `<MISSION_DIR>/TASKS_TODO.md` and confirm every brief from the matrix produced a task section.
 
-On the success path — the call printed `derivation commit landed` — print exactly one fixed terse status line for the whole run — `Tasks derived.` — with no list of the ordered task titles and no next-step pointer. **Alongside** that terse line, keep the one git-absent advisory this step owns: explicitly flag any requirement you could not trace to a task (flag as a gap — never silently omit).
+On the success path — the call printed `derivation commit landed` — print exactly one fixed terse status line for the whole run — `Tasks derived.` — with no list of the ordered task titles and no next-step pointer. **Alongside** that terse line, keep the one git-absent advisory this step owns: explicitly flag any requirement you could not trace to a task, and a closing check that nothing describes (flag as a gap — never silently omit).
 
-If the run derived nothing, so nothing is committed, do not print the terse success line; instead print the one fixed no-op line its case gives:
+If the run derived nothing, so nothing is committed, do not print the terse success line; instead print the one fixed no-op line its case gives, with the same advisory alongside it when a closing check that nothing describes is to be flagged:
 
 - **Step 8 skipped the call because no brief was derived** — `No tasks derived — every requirement is already satisfied.`
 - **Step 10's commit tool found `TASKS_TODO.md` unchanged** — `No tasks derived — the list matched the task file already.`

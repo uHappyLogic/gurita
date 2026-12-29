@@ -1,11 +1,5 @@
 # TASKS TODO
 
-## Derive The Closing Check As The Last Task
-
-`core/skills/derive-tasks/SKILL.md` has the derivation write the check of the mission's whole as the last brief of the list, after every task whose work it covers, as exactly the check the mission's requirements or the project's context file describe, and none where a decision records that the mission needs no such check; it works out no check of its own and skips none silently, and `complete-all-tasks` and `finish-mission` stay as they are, neither gaining a check of its own. The brief is completed like any other task, by an agent of `complete-all-tasks` or by hand through `complete-task`. It is verified by reading the skill against the decisions `Step that carries out the closing check` and `Closing check for every mission`, by `uv run scripts/build_hosts.py --check` passing on the rebuilt host trees, and by the user pages that describe the derivation still saying what it does.
-
----
-
 ## Correct Closing Check Findings Within Their Task
 
 `core/shared/complete-procedure.md` has the task that carries out a mission's closing check correct every finding itself, whatever its size, and check again, with no limit on the rounds, until nothing is found; it stops and reports, the mission left open, only when it cannot correct a finding at all, and a finding does not become a new task on the mission's list. It is verified by reading the procedure against the decision `Failed closing check`, by `uv run scripts/build_hosts.py --check` passing on the rebuilt host trees, and by the tests that read the rendered procedure passing.
