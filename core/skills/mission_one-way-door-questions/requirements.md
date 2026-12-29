@@ -112,5 +112,9 @@ The definition of a one-way door is the plugin's, the same for every project, an
 
 Only a one-way door leaves a trace in its block: a block judged a two-way door carries no record of that judgment. A two-way door is any block that carries a pick and no mark, so a pick made without a judgment, by an earlier copy of the plugin for instance, counts as a two-way door too and is recorded unread like every other unmarked pick.
 
+### The queue and one-way doors
+
+This mission changes nothing in the queue of Gurita for VS Code. The queue goes on telling only whether an open question is left, starts each action in its turn whatever the marks say, and passes over rounds only once no question is open. Whether a queued chain records a marked question's pick follows from the lines of its recipe alone. A later mission may take the queue up once the canvas of `gurita-vscode/mission_visual-nodes-for-the-queue/` is finished.
+
 ## Out of Scope
 
