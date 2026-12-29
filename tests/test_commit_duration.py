@@ -37,6 +37,10 @@ RECORD = [
     "Gurita-Resume: person",
 ]
 UNREADABLE = ["", "  ", "abc", "12.5", "-754", "+754", "1e9", "0x10", "2026-11-27T10:00:00Z", "١٢٣", "12 34"]
+# The case of a moment still to come, which started() reads from the clock as the test runs. Every
+# worker collects this file by itself, so a clock reading among the parameters would give a test
+# another id in each of them, on which pytest-xdist stops before any test.
+FUTURE = "an hour from now"
 
 
 # --- the trailer, with the clock given ----------------------------------------------------
@@ -199,18 +203,24 @@ def test_the_duration_is_written_whatever_the_subject(run_commit, project, git, 
 # --- commits made with no readable moment -------------------------------------------------
 
 
-@pytest.mark.parametrize("value", UNREADABLE + [str(int(time.time()) + 3600)])
+def started(value):
+    """The GURITA_STARTED value a case names: the value itself, or, for FUTURE, the moment an hour
+    from now."""
+    return str(int(time.time()) + 3600) if value == FUTURE else value
+
+
+@pytest.mark.parametrize("value", UNREADABLE + [FUTURE])
 def test_an_unreadable_or_future_value_commits_as_without_it(run_commit, project, git, environment, value):
     change(project)
-    values = {"GURITA_STARTED": value}
+    values = {"GURITA_STARTED": started(value)}
     committed(run_commit, project, environment, "--subject", SUBJECT, "--body", BAR, "--", "notes/a.md", values=values)
     assert message(git, project, environment) == SUBJECT + "\n\n" + BAR + "\n"
 
 
-@pytest.mark.parametrize("value", ["abc", str(int(time.time()) + 3600)], ids=["unreadable", "future"])
+@pytest.mark.parametrize("value", ["abc", FUTURE], ids=["unreadable", "future"])
 def test_an_unreadable_value_leaves_the_rest_of_the_record_as_it_stands(run_commit, project, git, environment, value):
     change(project)
-    values = dict(VALUES, GURITA_STARTED=value)
+    values = dict(VALUES, GURITA_STARTED=started(value))
     committed(run_commit, project, environment, "--subject", SUBJECT, "--body", BAR, "--", "notes/a.md", values=values)
     assert message(git, project, environment) == SUBJECT + "\n\n" + BAR + "\n\n" + "\n".join(RECORD) + "\n"
 
