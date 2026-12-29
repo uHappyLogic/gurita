@@ -1,45 +1,4 @@
 <open-questions>
-  <open-question id="Running part of npm test">
-    <question>`npm test` in `gurita-vscode/` compiles with `tsc` and then runs every compiled test file. No script runs a part of the suite, though `node --test` takes single files. When a task is to run only the extension tests its change could break, by what does it run them: a script of `package.json` that is given the files to run, or `node --test` called directly on the compiled files after a compile?</question>
-    <applied-principle>Standing surfaces stay unchanged</applied-principle>
-    <applied-principle>Hold it by construction</applied-principle>
-    <recommendation option="New script, whole files">One short command compiles before every partial run, so stale output in `out/` is never what gets tested, and `npm test`, on which CI, the release skill, and the publish workflow rely, stays exactly as it is; once no file is long, a whole file is narrow enough, and single tests chosen by a name pattern can come out green with nothing run.</recommendation>
-    <alternative id="New script, whole files">
-      `package.json` gains a second script beside `test`, for example `test:some`, which compiles and then runs `node --test` on the compiled files named after `--`: `npm run test:some -- out/test/colours.test.js`. The smallest part a task runs is one test file. `npm test` stays as it is.
-      <advantage>One short command always compiles first, so a task cannot test stale output in `out/`, and `npm test`, which CI and the release run, is untouched.</advantage>
-      <drawback>A one-line script checks nothing it is given: called with a quoted glob that matches no file, `node --test` reports 0 tests and exits 0. A change covered by `queueEngine.test.ts` still waits for that whole file, 272 s today, so how much is saved there depends on how the long files are made quicker.</drawback>
-    </alternative>
-    <alternative id="New script, files or single tests">
-      `package.json` gains a second script beside `test`, for example `test:some`, which compiles and then hands everything after `--` to `node --test`. A task names the compiled files and, where a file is long, also the tests in it: `npm run test:some -- --test-name-pattern=&quot;...&quot; out/test/queueEngine.test.js`. `npm test` stays as it is.
-      <advantage>Always compiles first and also cuts the wait inside the longest files: two single tests of `queueEngine.test.ts`, tried by name, took 6 s and 21 s against 272 s for the file.</advantage>
-      <drawback>Can come out green with nothing tested: a name pattern that matches no test still reports one pass, and a pattern written after the file is silently ignored. Choosing single tests also makes it easier to miss one the change breaks.</drawback>
-    </alternative>
-    <alternative id="npm test takes files">
-      `npm test` itself takes the files to run: `npm test -- colours stops` compiles and runs those test files alone, and `npm test` with nothing after it runs every file as today. Since npm only appends arguments to a script&apos;s command, the `test` script calls a small Node script under `gurita-vscode/scripts/`, which turns the names into compiled files and refuses a name that has none. The smallest part a task runs is one test file.
-      <advantage>One command for the whole and for a part, which compiles first and fails on a misspelt name instead of passing with nothing run.</advantage>
-      <drawback>Adds a script to write and maintain, and puts it in the path of the whole run that CI, the release skill, and the publish workflow rely on, where a fault in it could drop files unseen. A change covered by a long file still waits for that whole file, so the saving there depends on how the long files are made quicker.</drawback>
-    </alternative>
-    <alternative id="npm test takes files or single tests">
-      `npm test` itself takes the files to run and, where wanted, a pattern of test names within them, and with nothing after it runs every file as today. The `test` script calls a small Node script under `gurita-vscode/scripts/`, which turns the names into compiled files, passes the pattern to `node --test`, and fails where a name has no file or the pattern matches no test.
-      <advantage>The narrowest check with the least chance of a false green: single tests of a long file can be run in seconds, and a selection that matches nothing fails.</advantage>
-      <drawback>The most to build and maintain: `node --test` counts a file with no matching test as one pass, so the script has to read the test results itself, and it stands in the path of the whole run that CI and the release rely on. Choosing single tests also makes it easier to miss one the change breaks.</drawback>
-    </alternative>
-    <alternative id="Direct node --test, whole files">
-      No script is added. A task runs `npm run compile &amp;&amp; node --test out/test/colours.test.js` in `gurita-vscode/`, naming the compiled files, and that command is written down where the repository tells how the extension is tested. The smallest part a task runs is one test file.
-      <advantage>Works today with nothing to build or maintain, and both halves are commands the project already uses.</advantage>
-      <drawback>The compile is a step of its own that can be left out, and the stale output in `out/` is then tested and can pass; a quoted glob that matches no file also exits 0. A change covered by a long file still waits for that whole file, so the saving there depends on how the long files are made quicker.</drawback>
-    </alternative>
-    <alternative id="Direct node --test, files or single tests">
-      No script is added. A task runs `npm run compile &amp;&amp; node --test` on the compiled files it names and, where a file is long, adds `--test-name-pattern=&quot;...&quot;` ahead of the file to run single tests of it. Both forms are written down where the repository tells how the extension is tested.
-      <advantage>Gives the narrowest check with nothing to build: single tests of `queueEngine.test.ts` took 6 s and 21 s when tried, against 272 s for the file.</advantage>
-      <drawback>Leaves the most to whoever types it: a forgotten compile tests stale output, a pattern that matches no test still reports one pass, and a pattern placed after the file is silently ignored. Choosing single tests also makes it easier to miss one the change breaks.</drawback>
-    </alternative>
-    <alternative id="No partial run">
-      The extension suite is never run in part. A task whose change could break any extension test runs `npm test` whole, and a task whose change could break none runs none of it. No script and no further command is added.
-      <advantage>No task can miss a broken extension test by choosing the wrong files, and there is nothing to choose, build, or document.</advantage>
-      <drawback>Every task that touches the extension waits for the whole suite, 4 min 34 s today, though its change may be covered by a file that runs in under a second. It is bearable only if the whole run is made much quicker, and it fits the goal&apos;s narrow task check only in its coarsest form.</drawback>
-    </alternative>
-  </open-question>
   <open-question id="Task check scope">
     <question>A task in this repository is to check only what its change could break. No document says in general which tests a given change can break; the pytest modules are named for their subject, `tests/test_&lt;name&gt;.py`, and the extension&apos;s test files for theirs. How does a task tell which checks its change calls for: from a written rule that names, for each folder or kind of file, the checks a change to it calls for, from the judgment of whoever carries out the task with no such list, or from something that works it out from the change itself?</question>
     <applied-principle>No record without a reader</applied-principle>

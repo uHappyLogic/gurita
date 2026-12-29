@@ -90,5 +90,9 @@ A test that passes alone and fails when others run beside it is always corrected
 
 The whole `npm test` run, and so every one of its test files, comes under 60 s on the maintainer's machine, measured once with nothing else running, as the bar of this mission's work. That takes in `queueEngine.test.ts`, `pane.test.ts` (116 s), and `runs.test.ts` (70 s); `missionTree.test.ts` (38 s) and all shorter files stay as they are. No limit is kept for later changes.
 
+### Running part of npm test
+
+`package.json` in `gurita-vscode/` gains a second script beside `test`, for example `test:some`, which compiles and then runs `node --test` on the compiled files named after `--`, as in `npm run test:some -- out/test/colours.test.js`. The smallest part a task runs is one whole test file, and single tests are not chosen by a name pattern. `npm test` stays exactly as it is.
+
 ## Out of Scope
 
