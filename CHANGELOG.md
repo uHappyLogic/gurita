@@ -2,6 +2,31 @@
 
 Each entry is the notes of that version's [GitHub release](https://github.com/uHappyLogic/gurita/releases), verbatim, newest first, each prepended by `/release-plugin` in its `Release: <VERSION>` commit.
 
+## 4.0.0 — 2026-12-29
+
+### Quicker checks for tasks and missions
+
+- Completing a task now checks only what that task's change could break, taking the wider check when in doubt, instead of running every check the project names for each task.
+- A mission can end on a closing check of its whole. `/derive-tasks` writes it as the last task when the mission's requirements or the project's context file say how a mission is checked, and flags the gap when nothing does.
+- `/review-mission-requirements` raises an open question asking how the mission's whole is checked when nothing written settles it. That the mission needs no such check is a valid answer.
+- The task carrying out the closing check corrects every finding itself and checks again until none is left, and stops with the mission still open when a finding cannot be corrected.
+
+### One-way door questions
+
+- `/recommend-all-open-questions` marks each open question whose recommended answer would be hard to undo as a one-way door, with one sentence naming what cannot be undone. In doubt, it marks.
+- `open_questions.xml` and the answer sweep put the one-way doors first, together with every question they depend on. A document without marks keeps its earlier order.
+- `/discuss-open-question` shows a standing mark with its reason.
+- The mark adds no new way of answering: answer the one-way doors by hand, run the recommendation pass again, and let the answer sweep record the picks still standing. `docs/workflow.md` explains the two kinds of door and what to do when you disagree with a mark.
+
+### Project-wide principle training
+
+- `/capture-mission-principle-updates` is gone with no alias, replaced by `/train-principle-store`: update any headless chain or saved command that calls it. The new skill takes no argument.
+- One training reads the recorded answers of every mission finished since the last training and recomposes `answer_decision_principles.md` as one body of principles. The first training reads every finished mission.
+- Accepted recommendations now teach the store too. Those among the first quarter of a mission's answers can yield a principle where their reasoning recurs, while later ones, and overrides without a stated reason, count as evidence only.
+- A training asks you only where your answers pull apart on a direction, and commits the store only after you have reviewed and accepted its diff.
+
+**Full Changelog**: https://github.com/uHappyLogic/gurita/compare/3.0.0...4.0.0
+
 ## 3.0.0 — 2026-12-21
 
 ### Ideation stage
