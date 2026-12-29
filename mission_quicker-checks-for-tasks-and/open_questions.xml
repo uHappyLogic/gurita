@@ -1,45 +1,4 @@
 <open-questions>
-  <open-question id="Step of the closing check">
-    <question>In the plugin no step checks a mission&apos;s work as a whole today: `complete-all-tasks` ends once the task list is empty, with no check of its own, `finish-mission` checks only that no open question and no task stands, and where a mission did end on a check of the whole, that check was one of its tasks. Once the plugin has a mission end on a check of the whole, which step carries it out: a last task that `derive-tasks` writes into the list, `complete-all-tasks` once the list is empty, or `finish-mission` before it removes the mission?</question>
-    <applied-principle>Build on what stands</applied-principle>
-    <recommendation option="Last task from derive-tasks">It uses what the plugin already has and what the missions that ended on a check of the whole already did: a fresh agent derives the bar, makes the check, and leaves the bar as verified in a `Task-completion:` commit, with no second kind of dispatch in `complete-all-tasks` and no way of correcting work to build into `finish-mission`, and `derive-tasks` is the skill the goal names.</recommendation>
-    <one-way-door>What follows a failed check and which missions end on one are each decided for a check that is a task of the list, and once released `derive-tasks` writes that brief into the task lists of every project&apos;s missions.</one-way-door>
-    <alternative id="Last task from derive-tasks">
-      `derive-tasks` writes the check of the whole as the last brief of the list, after every task whose work it covers. It is then completed like any other task, by an agent of `complete-all-tasks` or by hand through `complete-task`. `complete-all-tasks` and `finish-mission` stay as they are.
-      <advantage>It uses what the plugin already has: a fresh agent derives the bar and does the check, and the bar, as verified, stands in a `Task-completion:` commit even when the check finds nothing to change. The missions that did end on a check of the whole did it this way.</advantage>
-      <drawback>Its place at the end is not kept: `submit-task` appends a new task after it by default, and a task added once the list is done lands after the check, so later work goes unchecked unless `submit-task` is changed too. A mission whose tasks came only through `submit-task` gets no check at all.</drawback>
-    </alternative>
-    <alternative id="complete-all-tasks after the last task">
-      Once the list is empty, `complete-all-tasks` dispatches one more fresh agent that checks the mission&apos;s work as a whole, and prints `All tasks completed.` only after it. The check never stands in the task list.
-      <advantage>The check always follows every task the run completed, those submitted after the derivation included, and it comes within the unattended run, while a finding can still be dealt with before anyone turns to finishing the mission.</advantage>
-      <drawback>A mission whose last tasks are completed one by one with `complete-task` never reaches it, and today a run started on an empty list stops at once. A check that finds nothing changes no file, so no commit records that it was made. It also needs a second kind of dispatch, with a prompt and return of its own, in a skill that today only hands out tasks.</drawback>
-    </alternative>
-    <alternative id="Completion of the list&apos;s last task">
-      The shared completion procedure carries it out: whoever completes a task and finds no other task left in the list also checks the mission&apos;s work as a whole before removing that task. It holds for `complete-task` and for the agents of `complete-all-tasks` alike, with no task and no step of its own.
-      <advantage>It is reached whichever way the tasks were entered and completed, by hand or in an unattended run, and its result stands in the last task&apos;s commit, with one shared file changed.</advantage>
-      <drawback>It mixes two scopes in one task: the last task&apos;s bar, which the procedure keeps to &quot;nothing wider&quot; than its brief, takes in the whole mission, and a fault in earlier work holds up a task that is itself done. The check is repeated each time a task is added to an emptied list and completed.</drawback>
-    </alternative>
-    <alternative id="finish-mission before the removal">
-      `finish-mission` checks the mission&apos;s work as a whole after it has seen that no open question and no task stands, and before it composes the summary and removes the directory. The task list and the completion skills stay as they are.
-      <advantage>Every mission passes through it exactly at its end, so nothing done in the mission can come after the check, however its tasks were entered or completed, and no mission is recorded as finished without it.</advantage>
-      <drawback>It comes latest, when the user expects only to close the mission, and turns a short bookkeeping step into one that may run long or stop. The skill commits only the removal and its knowledge edits, so it has no way today to correct and record faulty work, and the documented chain runs it on a lighter model and effort than the tasks.</drawback>
-    </alternative>
-    <alternative id="Last task, backed by finish-mission">
-      `derive-tasks` writes the check as the last brief of the list, and `finish-mission` looks in the mission&apos;s completed tasks, which it already reads, for that check standing after all other work. Where it is missing or other tasks were completed after it, `finish-mission` does not finish the mission before the whole has been checked.
-      <advantage>The check is done as an ordinary task, with its own agent and its bar on record, and still no mission ends unchecked when tasks were submitted later or the list was never derived.</advantage>
-      <drawback>Two skills must agree on what counts as the check, and a brief is free prose with a free title, so `finish-mission` can only recognize it by judgment or by a fixed mark the task format does not have. A small task added late makes the whole check due again.</drawback>
-    </alternative>
-    <alternative id="Skill of its own">
-      A new skill, run between `complete-all-tasks` and `finish-mission`, checks the mission&apos;s work as a whole and does nothing else. The user runs it, or the documented chains hold a line for it, and the existing skills stay as they are.
-      <advantage>It can be run whenever wanted, again after a correction or a late task, on a model and effort chosen for it, and no existing skill takes on a second job.</advantage>
-      <drawback>Nothing makes sure it is run: a user who goes straight from the last task to `finish-mission` skips it. It adds one more skill to learn, to document, and to build for three hosts, and one more line to every chain that completes a mission.</drawback>
-    </alternative>
-    <alternative id="No step in the plugin">
-      No skill is given the check. As today, a mission ends on a check of the whole only where its own requirements call for one, and `derive-tasks` then writes it as an ordinary brief under its present rules, as in `mission_rename-cairn-to-gurita/`.
-      <advantage>Nothing in the plugin changes, and no mission pays for a closing check it did not ask for; a mission that needs one can already have it, placed and worded as its decisions say.</advantage>
-      <drawback>The check happens only when someone thinks of it while the mission&apos;s questions are decided, so most missions go on ending without one. It is viable only if a check of the whole at the end is not among the guidelines taken into the plugin, which the goal gives as an example of what goes there.</drawback>
-    </alternative>
-  </open-question>
   <open-question id="Number of workers">
     <question>The parallel pytest runs were timed with 8 workers on the maintainer&apos;s machine of 14 cores, while a CI runner and a contributor&apos;s machine may have fewer cores. How many workers does a parallel pytest run use: a fixed number written into the command or the configuration, or as many as the machine it runs on has cores?</question>
     <applied-principle>Limit sized by recorded cases</applied-principle>
@@ -518,7 +477,6 @@
     <question>The plugin&apos;s `derive-tasks` adds no brief the requirements do not state, and how work is verified comes from the project&apos;s context file, not from the plugin. Once the plugin asks for a check of the whole at the end of a mission, does every mission end on one, the plugin&apos;s step working out what the whole is from the mission itself, or only a mission whose requirements or whose project&apos;s context file describe such a check?</question>
     <applied-principle>Settle judgment before the run</applied-principle>
     <applied-principle>Standing rule holds whole</applied-principle>
-    <depends-on question="Step of the closing check" option="Last task from derive-tasks"/>
     <recommendation option="Settled with the author before derivation">What the whole is gets decided by the person who knows, before work starts, and is never invented by an agent at the mission&apos;s end; a project whose context file describes the check is asked nothing, and since the check then stands in the requirements, `derive-tasks` keeps its rule of adding no brief they do not state.</recommendation>
     <alternative id="Settled with the author before derivation">
       The plugin works out no check on its own and skips none silently. Where neither the requirements nor the context file say how the mission&apos;s whole is checked, the review of the requirements raises it as an open question, and the answer, which may be that the mission needs no such check, is recorded as a decision. The mission then ends on exactly the check its requirements or its context file describe.
@@ -550,7 +508,6 @@
     <question>What follows when the check of the whole at the end of a mission finds something wrong: is it corrected within the same step that ran the check, which then checks again, does each finding become a new task on the mission&apos;s list, or does the run stop and report, the mission left open?</question>
     <applied-principle>One rule for every member</applied-principle>
     <applied-principle>Build on what stands</applied-principle>
-    <depends-on question="Step of the closing check" option="Last task from derive-tasks"/>
     <recommendation option="Correct in the step until it passes">A closing check that is a task follows the rule every task follows, to diagnose, fix, and retry until every criterion passes, as the text-comparison mission in the idea did in its last task, with the corrections in that task&apos;s own commit and a failure it cannot correct stopping the run with the mission left open, so no limit, branch, or hand-back of findings is built.</recommendation>
     <alternative id="Correct in the step until it passes">
       The step that ran the closing check corrects every finding itself, whatever its size, and checks again, with no limit on the rounds, until nothing is found. It stops and reports, the mission left open, only when it cannot correct a finding at all.

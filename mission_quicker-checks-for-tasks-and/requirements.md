@@ -66,5 +66,9 @@ The pytest suite is run in parallel by `pytest-xdist`. It is added beside `pytes
 
 The plugin's skills take up two of the three rules as guidelines for every project: a task checks only what its change could break, and the mission ends on a check of the whole. The rule that a check which passed is not run again to see whether it still passes stays with this repository alone and goes into no skill of the plugin.
 
+### Step that carries out the closing check
+
+In the plugin the check of the whole at the end of a mission is a task. `derive-tasks` writes it as the last brief of the list, after every task whose work it covers, and it is completed like any other task, by an agent of `complete-all-tasks` or by hand through `complete-task`. `complete-all-tasks` and `finish-mission` stay as they are, and neither gains a check of its own.
+
 ## Out of Scope
 
