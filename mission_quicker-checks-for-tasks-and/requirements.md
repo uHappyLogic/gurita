@@ -134,5 +134,9 @@ The plugin works out no check of the whole on its own and skips none silently. W
 
 The step that ran the closing check corrects every finding itself, whatever its size, and checks again, with no limit on the rounds, until nothing is found. It stops and reports, the mission left open, only when it cannot correct a finding at all. A finding does not become a new task on the mission's list.
 
+### Further slow checks
+
+The mission makes the pytest suite and `npm test` quicker and no other check. The host suite, `npm run package`, and `scripts/capture_demo.js` are left as slow or quick as they are: the mission neither times them nor looks for ways to make them quicker. No follow-up is promised, and a later mission takes them up only if someone asks for it.
+
 ## Out of Scope
 
