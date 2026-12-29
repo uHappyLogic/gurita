@@ -1,11 +1,5 @@
 # TASKS TODO
 
-## Open-Question Tool Learns The Mark Element
-
-Teach `core/tools/open_questions.py` the one new child element of a question's block that marks a one-way door, named for it, a sibling of `<recommendation>` and at most one per block, whose text is the one sentence naming what cannot be undone and whose presence is the mark: every subcommand reads a document holding it, every write renders it in a fixed place of the canonical child order, and any other unknown element or attribute is refused as today. The mark enters a block only in the fragment of `embed --recommendation`, together with that fragment's pick, and leaves with the pick wherever one is cleared (`strip --recommendation`, the bare `strip`, and `remove`'s reconciliation of dependents and undermined blocks), while `lift`'s line, `list` and its filters, and the set of subcommands stay as they are and a block judged a two-way door carries no element at all; the skill and shared-procedure texts that state what clearing a pick deletes follow in the same change, `core/agents/` left as it is. Verified by tests in `tests/` for each subcommand touched and a golden fixture holding a marked block, and by the drift gate and both pytest runs passing.
-
----
-
 ## Walk And Sort Put One-Way Doors First
 
 Change the one order `walk` prints and `sort` writes in `core/tools/open_questions.py`, as far as the dependencies allow: the front holds the marked questions together with every unmarked question they depend on, directly or through others, each one after those it depends on, the remaining questions with a pick follow in dependency order, and those without a pick stay last, so the answer sweep records in the order the document shows. The texts that state this order (the tool's help, the recommendation pass, the answer sweep) are made true to it in the same change, no call of theirs changing. Verified by tests of `walk` and `sort` on seeded graphs (a marked block behind an unmarked one it depends on, marked and unmarked chains mixed, a document holding no mark keeping today's order), the two sweep tests passing on the rebuilt host trees, and the drift gate and both pytest runs passing.

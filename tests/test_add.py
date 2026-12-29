@@ -434,3 +434,11 @@ def test_add_refuses_an_unsafe_short_title_before_reading_the_document(run_tool,
     assert result.returncode == 1
     assert result.stderr == b'Error: the Short Title "a/b" contains a "/", which no file name can carry\n'
     assert list(tmp_path.iterdir()) == []
+
+
+def test_add_keeps_the_marks_of_the_standing_blocks(run_tool, mission_dir):
+    target = mission_dir("marked")
+    before = (target / open_questions.DOCUMENT_NAME).read_text(encoding="utf-8")
+    assert run_tool("add", str(target), "One more", stdin=b"And this?").returncode == 0
+    after = (target / open_questions.DOCUMENT_NAME).read_text(encoding="utf-8")
+    assert after.startswith(before[: -len("</open-questions>\n")])

@@ -66,7 +66,7 @@ When step 3 named at least one undermined pick, clear them all with one call to 
 python3 ${CLAUDE_PLUGIN_ROOT}/tools/open_questions.py strip --recommendation <MISSION_DIR> "<Short Title>" …
 ```
 
-The call deletes each named block's `<recommendation>`, `<depends-on>`, and `<applied-principle>` children and keeps its `<alternative>` children, so the block stays a live question for the next `/recommend-all-open-questions` run to re-pick under the revised goal. It touches no other block: a block whose `<depends-on>` names a cleared block keeps its pick and its tag. Do not follow such tags and do not add those blocks to the call — the clearing is not transitive.
+The call deletes each named block's `<recommendation>`, `<one-way-door>`, `<depends-on>`, and `<applied-principle>` children and keeps its `<alternative>` children, so the block stays a live question for the next `/recommend-all-open-questions` run to re-pick under the revised goal. It touches no other block: a block whose `<depends-on>` names a cleared block keeps its pick and its tag. Do not follow such tags and do not add those blocks to the call — the clearing is not transitive.
 
 This is the only change the skill makes to `open_questions.xml`: no block is removed, added, or reworded, whatever step 3 found the revision to settle, open, or make irrelevant. When step 3 named no undermined pick, or the step-4 edit left the `## Goal` section as it was, make no call.
 

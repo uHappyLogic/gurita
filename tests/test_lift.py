@@ -185,3 +185,9 @@ def test_find_alternative_is_case_folded_and_names_the_ids_on_a_miss():
     with pytest.raises(open_questions.ToolError) as info:
         open_questions.find_alternative(Question("R", "Why?"), "Any")
     assert str(info.value) == '<open-question id="R"> carries no <alternative> elements'
+
+
+def test_lift_prints_the_line_of_a_marked_block_without_its_mark(run_tool, mission_dir):
+    result = run_tool("lift", str(mission_dir("marked")), "Storage format")
+    assert (result.returncode, result.stderr) == (0, b"")
+    assert result.stdout.decode("utf-8") == "JSON file — Every reader the project has already parses it.\n"

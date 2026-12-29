@@ -2,15 +2,15 @@
 pair over one shared validation core. The whole message carrying the half is read from
 standard input and the fragment sliced out of it — with --alternatives from the first
 <alternative line through the last </alternative> line, with --recommendation from the first
-<applied-principle, <depends-on, or <recommendation line through the last </recommendation>
-line (the identity on a clean message either way) — then parsed and validated: no wrapper or
+<applied-principle, <depends-on, <recommendation, or <one-way-door line through the last
+</recommendation> line or a <one-way-door> line further down (the identity on a clean message either way) — then parsed and validated: no wrapper or
 <question> line, no text outside the elements, no element of an unknown kind and none of the
 other half, never the order of the children. --alternatives is accepted only into a block
 carrying no <alternative> yet and writes only the alternatives; --recommendation is accepted
 only into a block carrying at least one <alternative> and no <recommendation> yet, checks the
 recommendation's option against the block's own alternative ids, resolves every <depends-on>
 one hop against a sibling carrying <alternative> elements and one of its ids (whether that
-sibling carries a <recommendation> is not asked), and writes only its own three kinds, so the
+sibling carries a <recommendation> is not asked), and writes only its own four kinds, so the
 alternative set stays frozen. Every miss is one Error line with the document unchanged."""
 
 import io
@@ -110,7 +110,7 @@ def children_of(text, short_title):
 def halves_of(text, short_title):
     """The named block's child lines split into the two halves embed takes, each joined: the
     <alternative> elements with everything inside them, and the recommendation half."""
-    recommendation_half = ("    <applied-principle", "    <depends-on", "    <recommendation")
+    recommendation_half = ("    <applied-principle", "    <depends-on", "    <recommendation", "    <one-way-door")
     lines = children_of(text, short_title)
     alternatives = [line for line in lines if not line.startswith(recommendation_half)]
     recommendation = [line for line in lines if line.startswith(recommendation_half)]
@@ -514,8 +514,12 @@ def test_extract_fragment_slices_from_the_first_opening_line_to_the_last_closing
     assert open_questions.extract_fragment("x\ny\n" + ONLY_RECOMMENDATION, RECOMMENDATION_SHAPE) == ONLY_RECOMMENDATION
 
 
-def test_extract_fragment_opens_the_recommendation_half_on_any_of_its_three_start_tags():
-    for first in ("<applied-principle>P</applied-principle>", '<depends-on question="Q" option="O"/>'):
+def test_extract_fragment_opens_the_recommendation_half_on_any_of_its_start_tags():
+    for first in (
+        "<applied-principle>P</applied-principle>",
+        '<depends-on question="Q" option="O"/>',
+        "<one-way-door>M</one-way-door>",
+    ):
         message = "above\n" + first + "\n" + ONLY_RECOMMENDATION + "\nbelow"
         assert open_questions.extract_fragment(message, RECOMMENDATION_SHAPE) == first + "\n" + ONLY_RECOMMENDATION
 
@@ -575,7 +579,7 @@ def test_embed_groups_misordered_children_by_kind(run_tool, mission_dir):
 
 
 def test_embed_recommendation_takes_the_recommendation_before_its_siblings(run_tool, mission_dir):
-    # The slice opens on the first of the half's three start tags, whichever it is, and the
+    # The slice opens on the first of the half's start tags, whichever it is, and the
     # recommendation need not come last: the closing anchor is the last </recommendation> line.
     target = mission_dir("annotated")
     assert_ok(embed_alternatives(run_tool, target, BARE, ALTERNATIVES))
@@ -860,7 +864,7 @@ def test_embed_recommendation_refuses_a_message_with_no_opening_line_of_its_half
         embed_recommendation(run_tool, target, FIRST, body),
         target,
         before,
-        "no <applied-principle>, <depends-on>, or <recommendation> line to extract from",
+        "no <applied-principle>, <depends-on>, <recommendation>, or <one-way-door> line to extract from",
     )
 
 
@@ -887,7 +891,7 @@ def test_embed_recommendation_refuses_a_closing_recommendation_line_above_the_fi
         embed_recommendation(run_tool, target, FIRST, body),
         target,
         before,
-        "the last </recommendation> line precedes the first <applied-principle>, <depends-on>, or <recommendation> line",
+        "the last </recommendation> line precedes the first <applied-principle>, <depends-on>, <recommendation>, or <one-way-door> line",
     )
 
 
@@ -1434,3 +1438,73 @@ def test_embed_fragment_writes_each_half_on_the_parsed_tree(tmp_path):
         recommendation=Recommendation(option="x", rationale="r"),
     )
     assert target == Question(id="Target", question="target?", alternatives=[Alternative(id="B", text="b")])
+
+
+# --- the one-way-door mark ------------------------------------------------------------
+
+MARK = "<one-way-door>Released files keep the format.</one-way-door>"
+PICK = '<recommendation option="A">r</recommendation>'
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        f"{PICK}\n{MARK}",
+        f"{MARK}\n{PICK}",
+        f"Grounding summary.\n{PICK}\n{MARK}\nClosing remark.",
+        f"{PICK}\n<one-way-door>\nReleased files\nkeep the format.\n</one-way-door>\nClosing remark.",
+    ],
+)
+def test_embed_recommendation_writes_the_mark_with_its_pick(run_tool, mission_dir, body):
+    target = prepared(mission_dir, "--recommendation")
+    assert_ok(embed_recommendation(run_tool, target, FIRST, body))
+    assert children_of(document_of(target).decode("utf-8"), FIRST)[:2] == [
+        '    <recommendation option="A">r</recommendation>',
+        "    <one-way-door>Released files keep the format.</one-way-door>",
+    ]
+
+
+def test_embed_recommendation_without_a_mark_leaves_no_trace_of_one(run_tool, mission_dir):
+    target = prepared(mission_dir, "--recommendation")
+    assert_ok(embed_recommendation(run_tool, target, FIRST, PICK))
+    assert by_id(target, FIRST).one_way_door is None
+    assert b"one-way-door" not in document_of(target)
+
+
+def test_embed_reproduces_a_partially_stripped_marked_block_byte_for_byte(run_tool, mission_dir):
+    target = mission_dir("marked")
+    fixture = read_fixture("marked")
+    for short_title in ("Storage format", "Export command name"):
+        _, recommendation = halves_of(fixture, short_title)
+        assert MARK.split(">")[0] in recommendation
+        assert_ok(run_tool("strip", "--recommendation", str(target), short_title))
+        assert_ok(embed_recommendation(run_tool, target, short_title, recommendation))
+    assert document_of(target).decode("utf-8") == fixture
+
+
+@pytest.mark.parametrize(
+    "shape, body, reason",
+    [
+        ("--recommendation", f"{PICK}\n{MARK}\n{MARK}", "the fragment carries 2 <one-way-door> elements"),
+        (
+            "--recommendation",
+            f"{PICK}\n<one-way-door/>",
+            "the <one-way-door> element of the fragment is empty; its text names what cannot be undone",
+        ),
+        (
+            "--recommendation",
+            f'{PICK}\n<one-way-door kind="x">m</one-way-door>',
+            'the <one-way-door> element of the fragment carries an unknown attribute "kind"',
+        ),
+        ("--recommendation", MARK, "no </recommendation> line to extract to"),
+        (
+            "--alternatives",
+            f'<alternative id="A">a</alternative>\n{MARK}\n<alternative id="B">b</alternative>',
+            "the fragment carries a <one-way-door> element, which --alternatives does not take",
+        ),
+    ],
+)
+def test_embed_refuses_a_mark_outside_its_one_form(run_tool, mission_dir, shape, body, reason):
+    target = prepared(mission_dir, shape)
+    before = document_of(target)
+    assert_refused(embed(run_tool, target, FIRST, body, shape), target, before, reason)

@@ -145,3 +145,11 @@ def test_find_question_is_case_folded_and_find_questions_is_ordered_and_deduplic
     with pytest.raises(open_questions.ToolError) as info:
         open_questions.find_questions(document, ["First bare question", "Nope"])
     assert 'no <open-question> block has the id "Nope"' in str(info.value)
+
+
+def test_locate_prints_a_marked_block_with_its_mark(run_tool, mission_dir):
+    result = run_tool("locate", str(mission_dir("marked")), "Export command name")
+    assert (result.returncode, result.stderr) == (0, b"")
+    lines = result.stdout.decode("utf-8").split("\n")
+    mark = lines.index("    <one-way-door>Scripts outside the repository call the published name.</one-way-door>")
+    assert lines[mark - 1].startswith("    <recommendation ")

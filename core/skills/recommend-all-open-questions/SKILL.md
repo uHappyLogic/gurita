@@ -106,8 +106,8 @@ recommendation is left as it stands — the tool's `embed --recommendation` refu
 already carrying one, so the rule holds in the tool and not only here. The primary re-run
 motive is exactly the recommendation-less set a later `/review-mission-requirements` pass
 surfaces, or that an answer's cascade cleared: a dependent whose pick an answer invalidated
-loses its `<recommendation>`, `<depends-on>`, and `<applied-principle>` children and keeps its
-`<alternative>` children, so it is this pass's to re-pick on the next run, against the same
+loses its `<recommendation>`, `<one-way-door>`, `<depends-on>`, and `<applied-principle>`
+children and keeps its `<alternative>` children, so it is this pass's to re-pick on the next run, against the same
 frozen set. A standing recommendation on a block this run is not writing is **context**: step
 3 reads it as a sibling pick this run's own picks may build on and declare a `<depends-on>`
 against, and never revises it.
@@ -119,8 +119,8 @@ python3 {{PLUGIN_ROOT}}/tools/open_questions.py strip --recommendation <MISSION_
 ```
 
 (one or more Short Titles), then re-run this skill. `strip --recommendation` deletes only the
-`<recommendation>`, `<depends-on>`, and `<applied-principle>` children of each named block,
-leaving its `<alternative>` children, its wrapper, and its `<question>` intact and every other
+`<recommendation>`, `<one-way-door>`, `<depends-on>`, and `<applied-principle>` children of each
+named block, leaving its `<alternative>` children, its wrapper, and its `<question>` intact and every other
 block untouched; the block now carries no `<recommendation>`, so the next run's
 `--without-recommendation` list yields it and this pass re-picks it against the same frozen
 set. That call and a re-run are the whole hatch — `open_questions.xml` is never edited by

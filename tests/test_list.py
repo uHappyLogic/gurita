@@ -202,3 +202,15 @@ def test_main_lists_with_question_in_process(capsys, mission_dir):
         "Second bare question\tWhat follows from the first decision?\n",
         "",
     )
+
+
+def test_list_and_its_filters_take_no_notice_of_a_mark(run_tool, mission_dir):
+    target = str(mission_dir("marked"))
+    everything = b"Storage format\nExport command name\nColour theme\nLater matter\n"
+    for flags, printed in (
+        ((), everything),
+        (("--without-alternatives",), b"Later matter\n"),
+        (("--without-recommendation",), b"Later matter\n"),
+    ):
+        result = run_tool("list", *flags, target)
+        assert (result.returncode, result.stdout, result.stderr) == (0, printed, b"")

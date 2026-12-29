@@ -1,8 +1,8 @@
 """The strip subcommand: every child but <question> deleted from each named block, the
 wrapper and <question> kept, every other block — a <depends-on> tag naming the stripped
 block included — untouched, an unknown id refused with the document unchanged, and a bare
-block left as it is; with --recommendation only the <recommendation>, <depends-on>, and
-<applied-principle> children deleted and the <alternative> children left standing, through
+block left as it is; with --recommendation only the <recommendation>, <one-way-door>,
+<depends-on>, and <applied-principle> children deleted and the <alternative> children left standing, through
 the one per-block primitive the cascade's partial strip reuses."""
 
 from pathlib import Path
@@ -502,3 +502,24 @@ def test_strip_recommendation_leaves_a_block_carrying_only_alternatives_unchange
     question = Question(id="Alternatives only", question="What?", alternatives=[Alternative(id="A", text="a")])
     assert open_questions.strip_recommendation(question) is False
     assert question == Question(id="Alternatives only", question="What?", alternatives=[Alternative(id="A", text="a")])
+
+
+@pytest.mark.parametrize("flags", [(), ("--recommendation",)])
+def test_strip_deletes_the_one_way_door_mark_with_the_pick(run_tool, mission_dir, flags):
+    target = mission_dir("marked")
+    before = read_fixture("marked")
+    result = run_tool("strip", *flags, str(target), "Storage format")
+    assert (result.returncode, result.stdout, result.stderr) == (0, b"", b"")
+    after = document_of(target).decode("utf-8")
+    question = open_questions.find_question(open_questions.load_document(str(target)), "Storage format")
+    assert (question.recommendation, question.one_way_door) == (None, None)
+    assert [alternative.id for alternative in question.alternatives] == (["JSON file", "SQLite database"] if flags else [])
+    assert block_lines(after, "Export command name") == block_lines(before, "Export command name")
+
+
+def test_strip_primitives_count_a_lone_mark_as_something_to_delete():
+    for strip in (open_questions.strip_recommendation, open_questions.strip_question):
+        question = Question(id="Q", question="Q?", one_way_door="Gone for good.")
+        assert not open_questions.is_bare(question)
+        assert strip(question)
+        assert question == Question(id="Q", question="Q?")

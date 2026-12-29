@@ -54,8 +54,8 @@ python3 ${CLAUDE_PLUGIN_ROOT}/tools/open_questions.py locate <MISSION_DIR> "<SHO
 ```
 
 On success it prints the matched block verbatim — its `<question>` and, when the recommend
-sweep annotated it, its `<alternative id="…">`, `<applied-principle>`, `<depends-on>`, and
-`<recommendation>` children. Hold that print: step 2 reasons over it and step 5 judges
+sweep annotated it, its `<alternative id="…">`, `<applied-principle>`, `<depends-on>`,
+`<recommendation>`, and `<one-way-door>` children. Hold that print: step 2 reasons over it and step 5 judges
 against its alternative ids.
 
 If it fails — no block's `id` matches SHORT TITLE — **stop without changing anything** and
@@ -143,8 +143,8 @@ Short Title of UNDERMINED PICKS as given, each its own quoted argument, when the
 supplied that input and left off when it did not. In that one write the tool deletes the
 block and reconciles every block that depended on it — a dependent that assumed the
 `--option` given loses only that tag and keeps its analysis; every other dependent, and every
-dependent when no `--option` is given, loses its `<recommendation>`, `<depends-on>`, and
-`<applied-principle>` children while keeping its `<alternative>` children, and is the
+dependent when no `--option` is given, loses its `<recommendation>`, `<one-way-door>`,
+`<depends-on>`, and `<applied-principle>` children while keeping its `<alternative>` children, and is the
 recommendation pass's (`/recommend-all-open-questions`) to re-pick over that kept set —
 leaving no `<depends-on>` tag naming the removed block; a block named under `--undermined`
 is reconciled in that same write as a dependent no tag declares. What this step owns is

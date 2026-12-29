@@ -34,12 +34,12 @@ Subcommands:
       so the ids a loaded document already holds are checked for duplicates only
   strip MISSION_DIR [--recommendation] SHORT_TITLE...
       delete every child but <question> from each named block — its <alternative>,
-      <applied-principle>, <depends-on>, and <recommendation> elements — leaving the
-      wrapper and <question> intact; with --recommendation delete only the <recommendation>,
-      <depends-on>, and <applied-principle> elements and leave the <alternative> elements
-      standing; either way no other block is touched, so a <depends-on> tag that names a
-      stripped block stays where it is, and a block holding nothing the call would delete is
-      left as it is
+      <applied-principle>, <depends-on>, <recommendation>, and <one-way-door> elements —
+      leaving the wrapper and <question> intact; with --recommendation delete only the
+      <recommendation>, <one-way-door>, <depends-on>, and <applied-principle> elements and
+      leave the <alternative> elements standing; either way no other block is touched, so a
+      <depends-on> tag that names a stripped block stays where it is, and a block holding
+      nothing the call would delete is left as it is
   embed MISSION_DIR SHORT_TITLE (--alternatives | --recommendation)
       put one half of a block's children into the named block, the half the required flag
       names: the whole message carrying them is the body read from standard input, the
@@ -60,9 +60,12 @@ Subcommands:
       holds are not checked. With --recommendation the block must
       already carry at least one <alternative> and no <recommendation> yet (strip
       --recommendation is the hatch), the slice runs from the first line holding
-      "<applied-principle", "<depends-on", or "<recommendation" through the last line
-      holding "</recommendation>", the fragment must hold exactly one <recommendation> whose
-      option names one of the block's own <alternative> ids, and every
+      "<applied-principle", "<depends-on", "<recommendation", or "<one-way-door" through the
+      last line holding "</recommendation>" or, when one stands further down, the last line
+      holding a <one-way-door> tag, so a mark written after the pick is never cut off; the
+      fragment must hold exactly one <recommendation> whose option names one of the block's
+      own <alternative> ids and may hold one <one-way-door>, the mark of a one-way door,
+      which enters a block in no other way, and every
       <depends-on question="…" option="…"/> must resolve one hop to another block of the
       document that carries <alternative> elements and to one of that block's <alternative>
       ids — so the alternative set the first shape embedded stays frozen under the second
@@ -119,14 +122,17 @@ Document format, the canonical form every write re-renders the whole document in
     <open-question id="Short Title"> at 2, its children at 4, and inside an alternative
     the what-it-is text, <advantage>, and <drawback> at 6
   - each block's children grouped by kind: a block carrying a <recommendation> in the
-    order <question>, <applied-principle>, <depends-on>, <recommendation>, the one
-    <alternative> whose id the recommendation's option names, then the other <alternative>
-    elements in their relative order — an option naming none of them promotes nothing, the
+    order <question>, <applied-principle>, <depends-on>, <recommendation>, <one-way-door>,
+    the one <alternative> whose id the recommendation's option names, then the other
+    <alternative> elements in their relative order — an option naming none of them promotes nothing, the
     alternatives keeping their relative order after the recommendation; a block carrying
     none in the order <question>, the <alternative> elements (in their relative order),
-    <applied-principle>, <depends-on>; the order written is the alternatives' relative order
-    from then on, so a later strip --recommendation keeps it; inside an alternative the
-    what-it-is text, then every <advantage>, then every <drawback>
+    <applied-principle>, <depends-on>, <one-way-door>; the order written is the
+    alternatives' relative order from then on, so a later strip --recommendation keeps it;
+    inside an alternative the what-it-is text, then every <advantage>, then every <drawback>
+  - at most one <one-way-door> per block, with no attribute, its text the one sentence naming
+    what cannot be undone: its presence marks the question a one-way door, so an empty one is
+    refused, and a block without one carries no record of having been judged
   - every text and attribute value folded to one line: whitespace runs collapsed to one
     space, ends trimmed
   - an element with neither text nor children written self-closing as <tag/>
@@ -200,6 +206,8 @@ class Question:
     principles: List[str] = field(default_factory=list)
     depends_on: List[Dependency] = field(default_factory=list)
     recommendation: Optional[Recommendation] = None
+    # The text of the <one-way-door> mark, the sentence naming what cannot be undone.
+    one_way_door: Optional[str] = None
 
 
 @dataclass
@@ -272,13 +280,15 @@ def _parse_question(elem):
 
 
 def _parse_children(elem, context, question):
-    """Fill the block's alternatives, applied principles, depends-on tags, and recommendation
-    from the element's children in document order — the walk a block of the document and an
-    embed fragment share — and return the texts of its <question> children for the
-    caller to judge; a child the format does not define, text between the children, a repeated
-    alternative id, or a second <recommendation> is a ToolError."""
+    """Fill the block's alternatives, applied principles, depends-on tags, recommendation, and
+    one-way-door mark from the element's children in document order — the walk a block of the
+    document and an embed fragment share — and return the texts of its <question> children for
+    the caller to judge; a child the format does not define, text between the children, a
+    repeated alternative id, a second <recommendation> or <one-way-door>, or an empty
+    <one-way-door> is a ToolError."""
     question_texts = []
     recommendations = []
+    marks = []
     alternative_ids = set()
     for child in elem:
         if child.tag == "question":
@@ -303,6 +313,12 @@ def _parse_children(elem, context, question):
             (option,) = _attributes(child, ("option",), f"the <recommendation> element of {context}")
             rationale = _leaf_text(child, f"the <recommendation> element of {context}")
             recommendations.append(Recommendation(option=option, rationale=rationale))
+        elif child.tag == "one-way-door":
+            _attributes(child, (), f"the <one-way-door> element of {context}")
+            mark = _leaf_text(child, f"the <one-way-door> element of {context}")
+            if not mark:
+                raise ToolError(f"the <one-way-door> element of {context} is empty; its text names what cannot be undone")
+            marks.append(mark)
         else:
             raise ToolError(f"{context} carries an unexpected <{child.tag}> element")
         _no_text(child.tail, context)
@@ -311,6 +327,10 @@ def _parse_children(elem, context, question):
         raise ToolError(f"{context} carries {len(recommendations)} <recommendation> elements")
     if recommendations:
         question.recommendation = recommendations[0]
+    if len(marks) > 1:
+        raise ToolError(f"{context} carries {len(marks)} <one-way-door> elements")
+    if marks:
+        question.one_way_door = marks[0]
     return question_texts
 
 
@@ -378,7 +398,7 @@ def render_document(document):
 def _question_lines(question, depth):
     """The lines of one block. A block carrying a <recommendation> renders its recommendation
     half first, then the alternative its option names, then the rest in their relative order;
-    a block without one renders its alternatives before the other three kinds."""
+    a block without one renders its alternatives before the other kinds."""
     children = _element_lines(depth + 1, "question", (), question.question, ())
     if question.recommendation is None:
         children.extend(_alternatives_lines(question.alternatives, depth + 1))
@@ -410,7 +430,8 @@ def _alternatives_lines(alternatives, depth):
 
 
 def _recommendation_half_lines(question, depth):
-    """The block's <applied-principle>, <depends-on>, and <recommendation> lines, in that order."""
+    """The block's <applied-principle>, <depends-on>, <recommendation>, and <one-way-door>
+    lines, in that order."""
     lines = []
     for principle in question.principles:
         lines.extend(_element_lines(depth, "applied-principle", (), principle, ()))
@@ -420,6 +441,8 @@ def _recommendation_half_lines(question, depth):
     if question.recommendation is not None:
         attributes = (("option", question.recommendation.option),)
         lines.extend(_element_lines(depth, "recommendation", attributes, question.recommendation.rationale, ()))
+    if question.one_way_door is not None:
+        lines.extend(_element_lines(depth, "one-way-door", (), question.one_way_door, ()))
     return lines
 
 
@@ -565,21 +588,32 @@ def find_alternative(question, alternative_id):
 def is_bare(question):
     """Whether the block holds nothing but its <question>."""
     return not (
-        question.alternatives or question.principles or question.depends_on or question.recommendation is not None
+        question.alternatives
+        or question.principles
+        or question.depends_on
+        or question.recommendation is not None
+        or question.one_way_door is not None
     )
 
 
 def strip_recommendation(question):
-    """Delete the block's <recommendation>, <depends-on>, and <applied-principle> elements —
-    the recommendation half — leaving its <alternative> elements, wrapper, and <question>
-    intact and touching no other block. The one per-block primitive behind strip
-    --recommendation and the partial strip of dependent reconciliation; returns whether
-    anything was deleted, so a block carrying none of the three reports no change."""
-    if not (question.principles or question.depends_on or question.recommendation is not None):
+    """Delete the block's <recommendation>, <one-way-door>, <depends-on>, and
+    <applied-principle> elements — the recommendation half — leaving its <alternative>
+    elements, wrapper, and <question> intact and touching no other block. The one per-block
+    primitive behind strip --recommendation and the partial strip of dependent reconciliation;
+    returns whether anything was deleted, so a block carrying none of the four reports no
+    change."""
+    if not (
+        question.principles
+        or question.depends_on
+        or question.recommendation is not None
+        or question.one_way_door is not None
+    ):
         return False
     question.principles = []
     question.depends_on = []
     question.recommendation = None
+    question.one_way_door = None
     return True
 
 
@@ -644,8 +678,9 @@ def remove_question(document, question, recorded_option=None, undermined=()):
     every <depends-on> tag naming the removed block carries that same option (compared
     un-escaped and case-folded) loses just those tags and keeps its other children, and every
     other dependent is stripped as strip_recommendation strips — its <recommendation>,
-    <depends-on>, and <applied-principle> children deleted, its <alternative> children kept
-    for the recommendation pass to re-pick over; without one every dependent is so stripped.
+    <one-way-door>, <depends-on>, and <applied-principle> children deleted, its <alternative>
+    children kept for the recommendation pass to re-pick over; without one every dependent is
+    so stripped.
     The undermined blocks — other blocks of the document, as find_undermined has resolved
     them — are dependents no tag declares: each is stripped the same way after the tagged
     ones, whatever its own tags naming the removed block say. The strip is transitive: a
@@ -733,18 +768,20 @@ FRAGMENT_TAG = "fragment"
 # A start or end tag of the wrapper or of <question>, by name and a boundary after it.
 _BLOCK_TAG_LINE = re.compile(rf"</?({BLOCK_TAG}|question)(?=[\s/>])")
 # Every child kind a block's fragment half may carry, across both shapes.
-CHILD_KINDS = ("alternative", "applied-principle", "depends-on", "recommendation")
+CHILD_KINDS = ("alternative", "applied-principle", "depends-on", "recommendation", "one-way-door")
 
 
 @dataclass(frozen=True)
 class Shape:
     """One of the two halves embed puts into a block, named by the flag that selects it: the
-    child kinds the half holds, and the one kind among them the fragment must hold — whose
-    end tag also closes the slice extract_fragment takes out of the message."""
+    child kinds the half holds, the one kind among them the fragment must hold — whose end tag
+    also closes the slice extract_fragment takes out of the message — and the optional kinds
+    that may follow it, any tag of which carries the slice on to its own line."""
 
     flag: str
     kinds: tuple
     required: str
+    trailing: tuple = ()
 
     @property
     def name(self):
@@ -764,10 +801,18 @@ class Shape:
         """The end-tag marker the slice closes on."""
         return f"</{self.required}>"
 
+    @property
+    def trailing_markers(self):
+        """The start- and end-tag markers of the kinds that may follow the required one."""
+        return tuple(marker for kind in self.trailing for marker in (f"<{kind}", f"</{kind}>"))
+
 
 ALTERNATIVES_SHAPE = Shape(flag="--alternatives", kinds=("alternative",), required="alternative")
 RECOMMENDATION_SHAPE = Shape(
-    flag="--recommendation", kinds=("applied-principle", "depends-on", "recommendation"), required="recommendation"
+    flag="--recommendation",
+    kinds=("applied-principle", "depends-on", "recommendation", "one-way-door"),
+    required="recommendation",
+    trailing=("one-way-door",),
 )
 
 
@@ -782,8 +827,10 @@ def _listed(items):
 
 
 def _article(tag):
-    """The article before a tag or tag name read aloud: "an <alternative>", "a </question>"."""
-    return "an" if tag.lstrip("<").startswith(("a", "o")) else "a"
+    """The article before a tag or tag name read aloud: "an <alternative>", "a </question>",
+    "a <one-way-door>"."""
+    name = tag.lstrip("<")
+    return "an" if name.startswith(("a", "o")) and not name.startswith("one-") else "a"
 
 
 def check_block_state(question, shape):
@@ -807,8 +854,9 @@ def check_block_state(question, shape):
 
 def extract_fragment(message, shape):
     """The shape's fragment inside a whole message: its lines from the first line holding one
-    of the shape's start-tag markers through the last line holding its end-tag marker, joined
-    — the identity on a clean message, the discarding of a grounding summary above or a
+    of the shape's start-tag markers through the last line holding its end-tag marker, or a tag
+    of a kind that may follow it when one stands further down, joined — the identity on a
+    clean message, the discarding of a grounding summary above or a
     closing remark below otherwise. A message missing either anchor line is a ToolError
     naming it."""
     lines = message.splitlines()
@@ -818,7 +866,8 @@ def extract_fragment(message, shape):
         raise ToolError(f"no {shape.opening_tags} line to extract from")
     if not ends:
         raise ToolError(f"no {shape.closing} line to extract to")
-    start, end = starts[0], ends[-1]
+    ends.extend(index for index, line in enumerate(lines) if any(marker in line for marker in shape.trailing_markers))
+    start, end = starts[0], max(ends)
     if end < start:
         raise ToolError(f"the last {shape.closing} line precedes the first {shape.opening_tags} line")
     return "\n".join(lines[start : end + 1])
@@ -829,10 +878,10 @@ def parse_fragment(region, shape):
     text, once the fragment is well-formed and valid under the shape: no <open-question> or
     <question> line, no text outside its elements, no element of a kind the format does not
     define, no element of the other half, and the shape's required kind present — at least one
-    <alternative> for --alternatives, exactly one <recommendation> for --recommendation. The
-    order of the children is not checked (the writer groups them by kind), and what the
-    fragment must agree with in the document — the recommendation's option, every
-    <depends-on> tag — is checked by embed_fragment against the block."""
+    <alternative> for --alternatives, exactly one <recommendation> for --recommendation, which
+    also takes at most one <one-way-door>. The order of the children is not
+    checked (the writer groups them by kind), and what the fragment must agree with in the
+    document — the recommendation's option, every <depends-on> tag — is checked by embed_fragment against the block."""
     for line in region.splitlines():
         found = _BLOCK_TAG_LINE.search(line)
         if found:
@@ -954,7 +1003,8 @@ def embed_fragment(document, question, fragment, shape):
     alternatives in their returned order and nothing else changes; under --recommendation,
     once the recommendation's option names one of the block's own alternatives and every
     <depends-on> tag resolves against the document, the block takes the fragment's applied
-    principles, depends-on tags, and recommendation and its alternatives stay frozen; an
+    principles, depends-on tags, recommendation, and one-way-door mark, or no mark when the
+    fragment holds none, and its alternatives stay frozen; an
     alternative id check_new_alternative_ids refuses is refused before anything changes. The
     caller writes, and the writer groups the children by kind."""
     if shape == ALTERNATIVES_SHAPE:
@@ -966,6 +1016,7 @@ def embed_fragment(document, question, fragment, shape):
     question.principles = list(fragment.principles)
     question.depends_on = list(fragment.depends_on)
     question.recommendation = fragment.recommendation
+    question.one_way_door = fragment.one_way_door
 
 
 # --- subcommands ----------------------------------------------------------------------
@@ -1218,8 +1269,8 @@ def build_parser():
         cmd_strip,
         "delete every child but <question> from each named block, leaving the wrapper and "
         "<question> intact and every other block, <depends-on> tags naming it included, "
-        "untouched; with --recommendation delete only the <recommendation>, <depends-on>, and "
-        "<applied-principle> children and leave the <alternative> children standing; a block "
+        "untouched; with --recommendation delete only the <recommendation>, <one-way-door>, "
+        "<depends-on>, and <applied-principle> children and leave the <alternative> children standing; a block "
         "holding nothing the call would delete is left as it is",
     )
     strip_parser.add_argument(
@@ -1231,7 +1282,7 @@ def build_parser():
     strip_parser.add_argument(
         "--recommendation",
         action="store_true",
-        help="delete only the <recommendation>, <depends-on>, and <applied-principle> children, "
+        help="delete only the <recommendation>, <one-way-door>, <depends-on>, and <applied-principle> children, "
         "keeping the <alternative> children",
     )
 
@@ -1244,13 +1295,15 @@ def build_parser():
         "is refused), "
         "the fragment is sliced out of it — with --alternatives from the first <alternative line "
         "through the last </alternative> line, with --recommendation from the first "
-        "<applied-principle, <depends-on, or <recommendation line through the last "
-        "</recommendation> line — parsed, validated (no <open-question> or <question> line, no "
-        "text outside the elements, no unknown element and none of the other half; with "
+        "<applied-principle, <depends-on, <recommendation, or <one-way-door line through the last "
+        "</recommendation> line or a <one-way-door> line further down — parsed, validated "
+        "(no <open-question> or <question> line, no text outside the elements, "
+        "no unknown element and none of the other half; with "
         "--alternatives at least one <alternative> into a block carrying none yet, no id holding "
         "a '\"', a '$', a backtick, a '\\', or a spaced em dash ' — '; with "
         "--recommendation exactly one <recommendation> naming one of the block's own "
-        "<alternative> ids, into a block carrying alternatives and no <recommendation> yet, "
+        "<alternative> ids and at most one <one-way-door>, its text naming what cannot be undone, "
+        "into a block carrying alternatives and no <recommendation> yet, "
         "every <depends-on> resolving to another block carrying <alternative> elements and one "
         "of its ids; child order is not checked), and written with the whole block in the "
         "canonical child order the module docstring's document format states; every miss is one "
@@ -1275,7 +1328,8 @@ def build_parser():
         dest="shape",
         action="store_const",
         const=RECOMMENDATION_SHAPE,
-        help="embed the <recommendation>, <depends-on>, and <applied-principle> elements into a "
+        help="embed the <recommendation>, <depends-on>, and <applied-principle> elements, and the "
+        "<one-way-door> element of a question marked one, into a "
         "block carrying <alternative> elements and no <recommendation> yet",
     )
 

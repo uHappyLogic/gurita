@@ -12,6 +12,8 @@
 - → `notes/missions-tool.md` — The ten queries of the missions tool. Read it before changing one or a use of its print.
 - → `notes/commits.md` — Who commits what, and the commit tool. Read it before changing a commit step, a subject, or `commit.py`.
 - → `notes/host-build.md` — What the build renders and what a change in `core/` owes. Read it before adding, moving, or excluding a file or a slot, or committing a change to an agent.
+- **The one-way-door mark lives and dies with its pick.** `<one-way-door>` is an optional child of a question's block in `open_questions.xml`, at most one and never empty, its text the one sentence naming what cannot be undone and its presence the whole mark. It enters only in the fragment of `embed --recommendation`, and `strip_recommendation` in `open_questions.py`, the one primitive behind both `strip` forms and `remove`'s reconciliation, deletes it with the rest of the recommendation half; `lift` and `list` never show it. Reason: the mark judges the recommended answer alone, so one left beside a cleared or new pick would speak of another answer. Retired forms: none recorded.
+- **The recommendation fragment's slice runs on to a mark standing below the pick.** `extract_fragment` ends at the last `</recommendation>` line or at a `<one-way-door>` tag further down, whichever comes later, and `</recommendation>` alone is required. Reason: the canonical order puts the mark after the pick, and a slice ending at the pick would drop the mark without an error, leaving a one-way door that reads as a two-way one. Retired forms: none recorded.
 
 ## Commands
 

@@ -1,8 +1,8 @@
 """The remove subcommand: the named block deleted and its dependents reconciled before the
 one write — with --option a dependent whose <depends-on> names the removed id with that same
 option (un-escaped, case-folded) loses only the tag and every other dependent takes the
-partial strip, without it every dependent takes it — its <recommendation>, <depends-on>, and
-<applied-principle> children deleted and its <alternative> children kept, as strip
+partial strip, without it every dependent takes it — its <recommendation>, <one-way-door>,
+<depends-on>, and <applied-principle> children deleted and its <alternative> children kept, as strip
 --recommendation strips — both transitively over the dependents of a stripped block, so no
 removal leaves a <depends-on> tag naming a removed or stripped block and no removal costs a
 dependent its alternatives; an --option naming none of the removed block's own <alternative>
@@ -46,7 +46,7 @@ def has_block(text, short_title):
     return f'  <open-question id="{open_questions.escape(short_title)}">' in text.split("\n")
 
 
-RECOMMENDATION_HALF = ("    <applied-principle>", "    <depends-on ", "    <recommendation ")
+RECOMMENDATION_HALF = ("    <applied-principle>", "    <depends-on ", "    <recommendation ", "    <one-way-door>")
 
 
 def stripped_lines(lines):
@@ -59,7 +59,10 @@ def pick_stripped(question):
     """Whether the block holds its <alternative> children and nothing of the recommendation
     half — the cascade's outcome for a stripped dependent."""
     return bool(question.alternatives) and not (
-        question.principles or question.depends_on or question.recommendation is not None
+        question.principles
+        or question.depends_on
+        or question.recommendation is not None
+        or question.one_way_door is not None
     )
 
 
@@ -1052,3 +1055,37 @@ def test_check_recorded_option_accepts_the_blocks_own_alternatives_only():
     with pytest.raises(open_questions.ToolError) as bare:
         open_questions.check_recorded_option(Question(id="Bare", question="What?"), "Anything")
     assert str(bare.value) == '--option "Anything" was given, but <open-question id="Bare"> carries no <alternative> elements'
+
+
+# --- the one-way-door mark ------------------------------------------------------------
+
+
+def test_remove_keeps_the_mark_of_a_dependent_that_assumed_the_recorded_option(run_tool, mission_dir):
+    target = mission_dir("marked")
+    before = read_fixture("marked")
+    assert run_tool("remove", str(target), "Storage format", "--option", "JSON file").returncode == 0
+    after = document_of(target).decode("utf-8")
+    assert not has_block(after, "Storage format")
+    assert block_lines(after, "Export command name") == [
+        line for line in block_lines(before, "Export command name") if not line.startswith("    <depends-on ")
+    ]
+
+
+@pytest.mark.parametrize(
+    "args, cleared",
+    [
+        (("Storage format", "--option", "SQLite database"), "Export command name"),
+        (("Storage format",), "Export command name"),
+        (("Colour theme", "--undermined", "Export command name"), "Export command name"),
+        (("Colour theme", "--undermined", "Storage format"), "Export command name"),
+        (("Colour theme", "--undermined", "Storage format"), "Storage format"),
+    ],
+)
+def test_remove_clears_the_mark_with_the_pick_of_a_reconciled_block(run_tool, mission_dir, args, cleared):
+    target = mission_dir("marked")
+    before = read_fixture("marked")
+    result = run_tool("remove", str(target), *args)
+    assert (result.returncode, result.stdout, result.stderr) == (0, b"", b"")
+    after = document_of(target).decode("utf-8")
+    assert block_lines(after, cleared) == stripped_lines(block_lines(before, cleared))
+    assert pick_stripped(by_id(load(target), cleared))

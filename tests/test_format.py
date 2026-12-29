@@ -223,6 +223,33 @@ def test_render_of_a_block_without_a_recommendation_keeps_the_alternatives_first
     ]
 
 
+def test_render_places_the_one_way_door_mark_right_after_the_recommendation():
+    question = recommended("B", "A", "B")
+    question.one_way_door = "Can't be <undone>."
+    text = render_document(Document([question]))
+    assert child_heads(text) == [
+        "<question>Which?</question>",
+        "<applied-principle>P</applied-principle>",
+        '<depends-on question="Other" option="X"/>',
+        '<recommendation option="B">Because.</recommendation>',
+        "<one-way-door>Can&apos;t be &lt;undone&gt;.</one-way-door>",
+        '<alternative id="B">',
+        '<alternative id="A">',
+    ]
+    assert parse_document(text).questions[0].one_way_door == "Can't be <undone>."
+    assert render_document(parse_document(text)) == text
+
+
+def test_the_marked_fixture_holds_marked_and_unmarked_picks():
+    marks = {question.id: question.one_way_door for question in parse_document(read_fixture("marked")).questions}
+    assert marks == {
+        "Storage format": "Files users have saved stay in the released format & can't be recalled.",
+        "Export command name": "Scripts outside the repository call the published name.",
+        "Colour theme": None,
+        "Later matter": None,
+    }
+
+
 OLD_ORDER = """\
 <open-questions>
   <open-question id="Old">
@@ -319,6 +346,12 @@ BLOCK = '<open-questions><open-question id="A">{body}</open-question></open-ques
             BLOCK.format(body='<question>Q</question><recommendation option="X">a</recommendation><recommendation option="X">b</recommendation>'),
             "carries 2 <recommendation> elements",
         ),
+        (BLOCK.format(body="<question>Q</question><one-way-door>a</one-way-door><one-way-door>b</one-way-door>"), "carries 2 <one-way-door> elements"),
+        (BLOCK.format(body="<question>Q</question><one-way-door/>"), 'the <one-way-door> element of <open-question id="A"> is empty'),
+        (BLOCK.format(body="<question>Q</question><one-way-door> </one-way-door>"), 'the <one-way-door> element of <open-question id="A"> is empty'),
+        (BLOCK.format(body='<question>Q</question><one-way-door kind="x">a</one-way-door>'), 'unknown attribute "kind"'),
+        (BLOCK.format(body="<question>Q</question><one-way-door>a<b>c</b></one-way-door>"), "carries an unexpected <b> element"),
+        (BLOCK.format(body="<question>Q</question><two-way-door>a</two-way-door>"), "carries an unexpected <two-way-door> element"),
         (BLOCK.format(body="<question>Q<b>bold</b></question>"), "<question> element of <open-question id=\"A\"> carries an unexpected <b>"),
         (BLOCK.format(body='<question>Q</question><depends-on question="B"/>'), "<depends-on> element of <open-question id=\"A\"> has no option attribute"),
         (BLOCK.format(body='<question>Q</question><depends-on question="B" option="X">t</depends-on>'), "<depends-on> element of <open-question id=\"A\"> carries text"),

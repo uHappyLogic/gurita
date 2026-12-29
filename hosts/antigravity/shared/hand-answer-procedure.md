@@ -37,8 +37,8 @@ The UNDERMINED PICKS input of the recording core is **not** an input here — th
 ### 1. Read the standing picks
 
 Read `<MISSION_DIR>/open_questions.xml` whole with the file-reading tool. The read shows
-every block with its `<alternative>`, `<applied-principle>`, `<depends-on>`, and
-`<recommendation>` children. That whole read is for reasoning only: every locate, list,
+every block with its `<alternative>`, `<applied-principle>`, `<depends-on>`,
+`<recommendation>`, and `<one-way-door>` children. That whole read is for reasoning only: every locate, list,
 lift, and write is a call to the plugin's open-question tool, and the recording core makes
 them. Never edit the file yourself.
 

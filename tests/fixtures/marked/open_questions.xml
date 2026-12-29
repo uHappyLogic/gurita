@@ -1,0 +1,52 @@
+<open-questions>
+  <open-question id="Storage format">
+    <question>Which format does the tool save its data in?</question>
+    <applied-principle>One rule over two</applied-principle>
+    <recommendation option="JSON file">Every reader the project has already parses it.</recommendation>
+    <one-way-door>Files users have saved stay in the released format &amp; can&apos;t be recalled.</one-way-door>
+    <alternative id="JSON file">
+      One JSON file per project.
+      <advantage>No dependency.</advantage>
+      <drawback>Rewritten whole on every save.</drawback>
+    </alternative>
+    <alternative id="SQLite database">
+      One database per project.
+      <advantage>Partial writes.</advantage>
+      <drawback>Not readable as text.</drawback>
+    </alternative>
+  </open-question>
+  <open-question id="Export command name">
+    <question>What is the export command called?</question>
+    <depends-on question="Storage format" option="JSON file"/>
+    <recommendation option="export">The word names the act.</recommendation>
+    <one-way-door>Scripts outside the repository call the published name.</one-way-door>
+    <alternative id="export">
+      The command is `export`.
+      <advantage>Plain.</advantage>
+      <drawback>Generic.</drawback>
+    </alternative>
+    <alternative id="dump-json">
+      The command is `dump-json`.
+      <advantage>Names the format.</advantage>
+      <drawback>Tied to the format.</drawback>
+    </alternative>
+  </open-question>
+  <open-question id="Colour theme">
+    <question>Which colours does the export command print in?</question>
+    <depends-on question="Export command name" option="export"/>
+    <recommendation option="Terminal colours">They follow the user&apos;s own settings.</recommendation>
+    <alternative id="Terminal colours">
+      The terminal&apos;s own palette.
+      <advantage>Nothing to choose.</advantage>
+      <drawback>Varies by terminal.</drawback>
+    </alternative>
+    <alternative id="Fixed palette">
+      Six fixed colours.
+      <advantage>Looks the same everywhere.</advantage>
+      <drawback>May clash with a theme.</drawback>
+    </alternative>
+  </open-question>
+  <open-question id="Later matter">
+    <question>What is left for later?</question>
+  </open-question>
+</open-questions>

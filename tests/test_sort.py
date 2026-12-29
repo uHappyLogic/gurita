@@ -326,3 +326,14 @@ def test_main_sorts_in_process(capsys, tmp_path):
     captured = capsys.readouterr()
     assert (captured.out, captured.err) == ("", "")
     assert ids_of(target) == ["A", "B", "U"]
+
+
+def test_sort_moves_a_marked_block_with_its_mark(run_tool, mission_dir):
+    target = mission_dir("marked")
+    document = open_questions.load_document(str(target))
+    golden = open_questions.render_document(document)
+    document.questions.insert(0, document.questions.pop())
+    open_questions.save_document(str(target), document)
+    result = run_tool("sort", str(target))
+    assert (result.returncode, result.stdout, result.stderr) == (0, b"", b"")
+    assert (target / open_questions.DOCUMENT_NAME).read_text(encoding="utf-8") == golden

@@ -303,3 +303,8 @@ def test_main_walks_in_process(capsys, mission_dir):
     assert open_questions.main(["walk", str(mission_dir("annotated"))]) == 0
     captured = capsys.readouterr()
     assert (captured.out, captured.err) == (f"{HATCH}\n{ROOT_FORM}\n", "")
+
+
+def test_walk_reads_a_document_holding_marks(run_tool, mission_dir):
+    result = run_tool("walk", str(mission_dir("marked")))
+    assert (result.returncode, result.stdout, result.stderr) == (0, b"Storage format\nExport command name\nColour theme\n", b"")
