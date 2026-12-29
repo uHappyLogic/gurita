@@ -1,11 +1,5 @@
 # TASKS TODO
 
-## Divide The Runs Tests By Subject
-
-`gurita-vscode/src/test/runs.test.ts`, taking 70 s, is divided by subject into test files that run side by side over a shared helper module, under the same limits as the two files divided before it: real timer values, no change in the extension's source, every test kept, no setting for the intervals, and no fake of the tool or of `git`; `missionTree.test.ts` (38 s) and all shorter files stay as they are. As the last of the mission's work on `npm test`, it is verified by the whole `npm test` run, and so every one of its test files, passing in under 60 s on the maintainer's machine, measured once with nothing else running, with no limit kept for later changes.
-
----
-
 ## Scope A Task Check In The Completion Procedure
 
 `core/shared/complete-procedure.md` gains the guideline that a task checks only what its change could break, standing there alone, over the bar derived in step 2 and the project's way of verifying in steps 3 and 4, and worded for any kind of work; `core/shared/task-format.md` gains only the limit that serves it: a brief says what would show the task done and asks for no check of the whole, unless checking the whole is what the task is for, and briefs are not asked to name the narrow check. The rule that a check which passed is not run again stays with this repository and goes into no skill of the plugin. It is verified by reading both files against the decisions `Guidelines taken into the plugin` and `Where the task-scoping guideline stands`, by `uv run scripts/build_hosts.py --check` passing on the rebuilt host trees, and by the tests that read the two rendered files passing.
