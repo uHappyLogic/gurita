@@ -1,11 +1,5 @@
 # TASKS TODO
 
-## Divide The Queue Engine Tests By Subject
-
-`gurita-vscode/src/test/queueEngine.test.ts`, 101 tests taking 272 s, is divided by subject into test files that run side by side over a shared helper module, so that each of them comes under 60 s on the maintainer's machine; the timers keep their real values, nothing changes in the extension's source, every test is kept and still runs the real tool at the intervals users get, and no setting for the intervals and no fake of the tool or of `git` is added. It is verified by each new file passing through `npm run test:some` in under 60 s, the 101 tests all still run among them, and by every statement that names the old file, in `gurita-vscode/src/README.md` among others, being corrected.
-
----
-
 ## Divide The Pane Tests By Subject
 
 `gurita-vscode/src/test/pane.test.ts`, taking 116 s, is divided by subject into test files that run side by side over a shared helper module, so that each of them comes under 60 s on the maintainer's machine; the timers keep their real values, nothing changes in the extension's source, every test is kept, and no setting for the intervals and no fake of the tool or of `git` is added. It is verified by each new file passing through `npm run test:some` in under 60 s, no test of the old file missing among them, and by every statement that names the old file being corrected.
