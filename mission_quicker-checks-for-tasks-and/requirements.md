@@ -138,5 +138,9 @@ The step that ran the closing check corrects every finding itself, whatever its 
 
 The mission makes the pytest suite and `npm test` quicker and no other check. The host suite, `npm run package`, and `scripts/capture_demo.js` are left as slow or quick as they are: the mission neither times them nor looks for ways to make them quicker. No follow-up is promised, and a later mission takes them up only if someone asks for it.
 
+### Parallel by default
+
+The parallel option is set once in `pyproject.toml`, so a bare `uv run pytest` is parallel. The runs that gain nothing from it turn it off on their own command line (`-n 0` with `pytest-xdist`): the host suite's commands, whose model sessions stay one after another, and the documented form for one module, `uv run pytest tests/test_<name>.py`. No hook and no script is kept to choose between the two.
+
 ## Out of Scope
 
