@@ -80,5 +80,9 @@ The mark changes the order the question document is kept in, as far as the depen
 
 A question is judged by its recommended answer alone. It is marked when recording that pick would be hard to undo, which includes a pick that does little now but closes off another alternative for good, and doubt about the pick still marks the question. An alternative that was not picked never marks the question, however hard to reverse it would be itself. An unmarked question thus means exactly that its recorded answer can be gone back on.
 
+### Who sets the mark
+
+The recommendation pass is the only thing that puts a mark on a question or leaves it off, and this mission builds no way to change a mark by hand. A user who disagrees acts on the question instead: answers an unmarked one by hand before its pick is recorded, records the pick of a marked one with `answer-open-question-with-recommendation`, or clears the pick and runs the pass again.
+
 ## Out of Scope
 
