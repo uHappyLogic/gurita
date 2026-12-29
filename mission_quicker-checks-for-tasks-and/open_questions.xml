@@ -135,6 +135,36 @@
   </open-question>
   <open-question id="Battery at mission end">
     <question>A relevant battery of tests is to run at the end of a mission in this repository. What does it hold: always the same set, the drift check `uv run scripts/build_hosts.py --check`, both pytest runs whole, and `npm test`, or only those of them that the mission&apos;s changes taken together could break, so that a mission that changed nothing under `gurita-vscode/` runs no `npm test`?</question>
+    <alternative id="Same four checks always">
+      Every mission ends on the same set, each check whole, whatever the mission changed: the drift check `uv run scripts/build_hosts.py --check`, the pinned pytest run, the floor run under Python 3.9, and `npm test` in `gurita-vscode/`. `npm run package` is not in it and is first run by CI.
+      <advantage>Nobody has to judge what the mission could break, so whatever a task&apos;s narrow check missed in these suites is caught here. That matters because the suites cross folders: extension tests read `core/tools/missions.py` and `core/skills/`, and pytest modules read the extension&apos;s icons and test its `runner.py`.</advantage>
+      <drawback>A mission that changed only documents or one skill still waits for all of it. As timed today that is over 11 minutes one after another, `npm test` 4 min 34 s of it; how much remains depends on how far the parallel pytest runs and the quicker `npm test` bring it down. A break in packaging still shows only in CI.</drawback>
+    </alternative>
+    <alternative id="Everything CI runs always">
+      Every mission ends on the same set, and that set is the one `.github/workflows/drift-gate.yml` runs: the drift check, both pytest runs whole, `npm test`, and `npm run package`, whatever the mission changed.
+      <advantage>A mission that passes its battery has passed every check the push will meet, packaging included, which fits the rule that a pull request passes exactly what a maintainer runs. The set needs no definition of its own beyond pointing at CI&apos;s.</advantage>
+      <drawback>It is the longest wait of all and falls on every mission, also on one that touched nothing the extension builds from. `npm run package` was never timed, compiles the extension a second time, and leaves a VSIX nobody uses.</drawback>
+    </alternative>
+    <alternative id="Pytest always, extension when touched">
+      The drift check and both pytest runs whole close every mission. The extension&apos;s checks, `npm test` whole and `npm run package`, join them only when the mission changed something they read: any file under `gurita-vscode/`, or one of the files outside it that they use, such as `core/tools/missions.py`, `core/skills/`, `tests/fixed_console_lines.tsv`, and `VERSION`.
+      <advantage>It leaves out the slowest check where it has nothing to find, with a single condition to settle, while the suite that covers the tools, the shipped calls, and the runner is never skipped.</advantage>
+      <drawback>The condition is wider than the folder: tested on `gurita-vscode/` alone, it would let a change to `missions.py` close without the extension tests that run it, so the list of outside files has to be kept true as tests change. It also saves little in practice, since 10 of the 12 latest finished missions stood under `gurita-vscode/`, and a mission of documents alone still waits for both pytest runs.</drawback>
+    </alternative>
+    <alternative id="Whole checks the mission could break">
+      Each of CI&apos;s checks, the drift check, the pinned run, the floor run, `npm test`, and `npm run package`, is in the battery only if the mission&apos;s changes taken together could break something in it, and one that is in is run whole. A mission of extension TypeScript alone runs no pytest, one of tools or skills runs pytest and, where the extension reads what changed, `npm test`, and one of documents no check reads runs none.
+      <advantage>The wait follows what the mission did, on both sides of the repository, and the battery stays relevant in the goal&apos;s own word. Running each chosen check whole still finds breaks the tasks did not foresee within that suite.</advantage>
+      <drawback>A wrong judgment leaves a whole suite out at the last check before the mission is closed, and the links between folders make it easy to misjudge. It depends on how a change is matched to the checks it calls for, which the question on a task&apos;s check scope decides.</drawback>
+    </alternative>
+    <alternative id="Only the test files at risk">
+      The battery is narrowed below whole suites: from the mission&apos;s whole diff it takes the pytest modules and extension test files that the changes together could break, with the drift check and `npm run package` where they are at risk, and runs no suite whole unless the changes reach all of it. The whole suites are run by CI on the push.
+      <advantage>It is the shortest battery that still checks the mission as one change, so it catches one task breaking what another built, and it spares a small mission the long suites, `queueEngine.test.ts` with its 272 s among them.</advantage>
+      <drawback>It selects by the same judgment as the tasks&apos; own checks, so a dependency they overlooked is likely overlooked here too, and nothing before the push runs a suite whole. It depends on there being a way to match changes to test files and to run a part of `npm test`, both open in other questions.</drawback>
+    </alternative>
+    <alternative id="CI run as the battery">
+      Nothing is run on the maintainer&apos;s machine for the battery. The mission&apos;s commits are pushed, and the `drift-gate.yml` run on them, the drift check, both pytest runs, `npm test`, and `npm run package`, is the mission&apos;s battery, which has to be green before the mission is finished.
+      <advantage>The machine and its sessions run no whole suite at all, while every mission still gets the full fixed set, in a clean checkout and with no run going beside it to disturb the timing-dependent tests.</advantage>
+      <drawback>The mission cannot be finished without pushing, and a break is found only once it is public on the pushed branch and after CI&apos;s own steps have run one after another. It ties the end of a mission to the network and to GitHub, and depends on whichever step carries the closing check being able to wait for CI&apos;s result.</drawback>
+    </alternative>
   </open-question>
   <open-question id="Host suite timing">
     <question>A change to a host&apos;s trigger set (its definition under `scripts/hosts/`, `core/agents/*.md`, `scripts/build_hosts.py`, or `host_tests/`) owes a passing run of the host suite on each host it touches before it is committed, and that suite drives real model sessions. When tasks of a mission change a trigger set, does each such task still owe its run before its commit, or is the suite run once at the end of the mission on every host whose set the mission changed, as `mission_rename-cairn-to-gurita/` did?</question>
