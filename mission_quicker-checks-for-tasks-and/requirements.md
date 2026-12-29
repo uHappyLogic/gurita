@@ -94,5 +94,9 @@ The whole `npm test` run, and so every one of its test files, comes under 60 s o
 
 `package.json` in `gurita-vscode/` gains a second script beside `test`, for example `test:some`, which compiles and then runs `node --test` on the compiled files named after `--`, as in `npm run test:some -- out/test/colours.test.js`. The smallest part a task runs is one whole test file, and single tests are not chosen by a name pattern. `npm test` stays exactly as it is.
 
+### How a task tells its checks
+
+In this repository a task tells which checks its change calls for from a short written rule and, beyond it, from judgment. The rule gives the general way: run the tests named for the subject changed, then those of whatever uses it. It lists only the links that the names do not show, such as the extension tests that run `core/tools/missions.py`, the tests that read `tests/fixtures/` or the rendered `hosts/claude/`, and the shared `tests/conftest.py`, a change to which calls for the whole suite. Beyond that the one carrying out the task judges, and takes the wider check when in doubt. No full map from folders or kinds of file to checks is written, and no script works the checks out from the change.
+
 ## Out of Scope
 

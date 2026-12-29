@@ -1,45 +1,4 @@
 <open-questions>
-  <open-question id="Task check scope">
-    <question>A task in this repository is to check only what its change could break. No document says in general which tests a given change can break; the pytest modules are named for their subject, `tests/test_&lt;name&gt;.py`, and the extension&apos;s test files for theirs. How does a task tell which checks its change calls for: from a written rule that names, for each folder or kind of file, the checks a change to it calls for, from the judgment of whoever carries out the task with no such list, or from something that works it out from the change itself?</question>
-    <applied-principle>No record without a reader</applied-principle>
-    <applied-principle>Build on what stands</applied-principle>
-    <recommendation option="Short rule plus judgment">The names of the test files already say which tests belong to a subject, so only the links they do not show are written down, a few lines that change seldom, and the wider check is taken in doubt; a full map is a long list nothing fails on when it goes out of date, and a script is a tool to keep for what reading the names already gives.</recommendation>
-    <alternative id="Short rule plus judgment">
-      A short written rule gives the general way: run the tests named for the subject changed, then those of whatever uses it. It lists only the links that names do not show, such as the extension tests that run `core/tools/missions.py`, the tests that read `tests/fixtures/` or the rendered `hosts/claude/`, and the shared `tests/conftest.py`, which calls for the whole suite. Beyond that the one carrying out the task judges, and takes the wider check when in doubt.
-      <advantage>It writes down only what a reader could not find by the names, so it stays short and changes seldom, while the check can still be fitted to the actual change.</advantage>
-      <drawback>The result still varies with the agent&apos;s judgment. 18 of the 101 modules directly in `gurita-vscode/src/`, `queueSubject.ts` and `extension.ts` among them, have no test file of their own name, so there the general way gives no direct answer, and a link found missing from the list helps later tasks only if someone adds it.</drawback>
-    </alternative>
-    <alternative id="Judgment alone">
-      This repository&apos;s rule says only that a task checks what its change could break. Whoever carries out the task finds the tests for each change afresh, by the names of the test files, by reading, and by searching for what uses the changed file. No list of checks is written and no tool is made.
-      <advantage>It needs no upkeep, never goes out of date, and can choose the narrowest check that fits the actual change, down to single tests, which no list by folder can.</advantage>
-      <drawback>Each task&apos;s agent starts fresh and pays for the search again, and two agents can choose differently for the same change. Links that names do not show are easily missed: 13 of the extension&apos;s test files run `core/tools/missions.py`, four read `tests/fixtures/`, and tests of the fixed shell calls read the rendered `hosts/claude/`. An unsure agent can also fall back on whole suites, which loses the time the goal wants saved.</drawback>
-    </alternative>
-    <alternative id="Rule by whole suites">
-      A short written rule names whole suites for each large area: a change under `core/`, `scripts/`, or `tests/` calls for the drift check and the pytest suite, one to the extension&apos;s TypeScript for `npm test`, one to its Python files for `gurita-vscode/runner_tests/`, and the few links across areas are named with them. A task never chooses single test files.
-      <advantage>It is a few lines that rarely change, leaves nothing to judge, and within an area misses nothing. Areas a change does not touch are already spared.</advantage>
-      <drawback>Every task on the extension&apos;s TypeScript still waits for all 96 test files, today 4 min 34 s, and `npm test` was the largest part of the time lost, about 9 of 51 hours. How much this option saves so depends on how quick the whole suites themselves become.</drawback>
-    </alternative>
-    <alternative id="Full written map">
-      A written rule in the knowledge tree names, for each folder or kind of file, the test files and other checks a change to it calls for, links across folders included. A task runs what is listed for the files it changed, and the whole suite of the area for a file the map does not cover.
-      <advantage>Every task gets the same, predictable answer by reading, with no search, and links the names do not show are found once and kept for all later tasks.</advantage>
-      <drawback>It is a long list to write and keep true over 77 modules in `tests/`, 21 runner test modules, and 96 extension test files. Nothing fails when an entry goes out of date, so a new test or a new link is silently left out until someone notices.</drawback>
-    </alternative>
-    <alternative id="Script over a kept map">
-      A script of this repository holds the map from paths to checks as data, takes the files the task changed, and prints or runs the checks they call for, giving the whole suite of the area for a path with no entry. A test makes sure that every test file is named in the map and that every entry leads to a file that exists. The task runs what the script gives.
-      <advantage>The answer is the same every time and costs one call instead of reading and thought, and a new or renamed test file missing from the map fails a check rather than being forgotten.</advantage>
-      <drawback>It is a further tool to build, test, and maintain, and the map behind it is still filled in by hand: the test can show that an entry is missing, not that an entry leaves out a link.</drawback>
-    </alternative>
-    <alternative id="Script from the code&apos;s own links">
-      A script works out the tests from the change with no map kept: for the extension it follows the imports from each test file to the changed one, and for the tools, runner, and rendered trees it looks for the tests that name the changed file&apos;s path or run it. The task runs all the tests the script gives.
-      <advantage>It is current with every commit without anyone keeping a list, and it finds indirect uses that neither a name nor a hand-kept list shows.</advantage>
-      <drawback>It selects far too much where the time is lost: by imports `queueEngine.test.ts`, the longest file at 272 s, reaches all 101 modules directly in `gurita-vscode/src/`, so every change there would run it. For Python, imports say little, as the tests start the tools as processes and share paths through `tests/conftest.py`, so the search by path is guesswork that can miss a test. It is also a tool to build and maintain.</drawback>
-    </alternative>
-    <alternative id="Script suggests, judgment decides">
-      The same kind of script, working from imports and named paths with no map kept, only lists the tests that could be concerned. Whoever carries out the task picks from that list by what the change does, and may add a test the list lacks.
-      <advantage>Indirect links are laid before the agent without a list to keep, while judgment leaves out the tests that merely load the changed module, such as `queueEngine.test.ts` for a change it has nothing to do with.</advantage>
-      <drawback>It carries both costs: a script to build and maintain, and a choice that varies from agent to agent. For a widely used module the list is so long, half of the extension&apos;s modules being reached by 19 or more of the 96 test files, that it narrows little by itself.</drawback>
-    </alternative>
-  </open-question>
   <open-question id="Interpreters in a task check">
     <question>A rule of this repository has both pytest runs, the pinned one and the floor run under Python 3.9, pass before a change to a tool under `core/tools/` is committed. When a task that changes a tool runs only the tests its change could break, does it run them under both interpreters, or under the pinned one alone, with the floor run left to the check at the end of the mission?</question>
     <applied-principle>Standing rule holds whole</applied-principle>
