@@ -1,11 +1,5 @@
 # TASKS TODO
 
-## Scope A Task Check In The Completion Procedure
-
-`core/shared/complete-procedure.md` gains the guideline that a task checks only what its change could break, standing there alone, over the bar derived in step 2 and the project's way of verifying in steps 3 and 4, and worded for any kind of work; `core/shared/task-format.md` gains only the limit that serves it: a brief says what would show the task done and asks for no check of the whole, unless checking the whole is what the task is for, and briefs are not asked to name the narrow check. The rule that a check which passed is not run again stays with this repository and goes into no skill of the plugin. It is verified by reading both files against the decisions `Guidelines taken into the plugin` and `Where the task-scoping guideline stands`, by `uv run scripts/build_hosts.py --check` passing on the rebuilt host trees, and by the tests that read the two rendered files passing.
-
----
-
 ## Raise The Closing Check In The Requirements Review
 
 `core/skills/review-mission-requirements/SKILL.md` has the review raise, as an open question, how the mission's whole is checked at its end wherever neither the mission's requirements nor the project's context file say it, so that the answer, which may be that the mission needs no such check, is recorded as a decision; the plugin works out no check of the whole on its own and skips none silently. It is verified by reading the skill against the decision `Closing check for every mission`, by `uv run scripts/build_hosts.py --check` passing on the rebuilt host trees, and by the user pages that describe the review still saying what it does.

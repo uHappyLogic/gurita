@@ -45,5 +45,8 @@ parses sections by it.
 - **No open decisions**: decide *which* approach (traceable to `requirements.md`) — never
   "choose the appropriate approach". That is different from spelling out the work: pick the
   strategy, leave the execution.
+- **No check of the whole**: the brief says what would show this task done, and asks for no
+  check of the whole project or of the mission's whole work, unless checking the whole is what
+  the task is for.
 - **Quote numeric values, durations, thresholds, and configuration values** directly from
   `requirements.md` — do not paraphrase them.
