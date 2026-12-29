@@ -1,11 +1,5 @@
 # TASKS TODO
 
-## Add A Script For Single Extension Test Files
-
-`package.json` in `gurita-vscode/` gains a second script beside `test`, `test:some`, which compiles and then runs `node --test` on the compiled files named after `--`, as in `npm run test:some -- out/test/colours.test.js`, so that a task can run one whole test file where its change can break no more; `npm test` stays exactly as it is, and single tests are not chosen by a name pattern. It is verified by that example running the tests of `colours.test.js` alone and passing, and by the script standing where the extension's commands are given.
-
----
-
 ## Write The Rules Scoping Task Checks
 
 This repository's knowledge tree gains the short written rule by which a mission's task tells its checks: run the tests named for the subject changed, then those of whatever uses it, listing only the links the names do not show (the extension tests that run `core/tools/missions.py`, the tests that read `tests/fixtures/` or the rendered `hosts/claude/`, and the shared `tests/conftest.py`, a change to which calls for the whole suite), with judgment beyond it, the wider check in doubt, and no full map and no script working the checks out. With it stand that a task changing a tool runs the tests its change could break under both the pinned Python 3.13 and Python 3.9 before its commit, that a green test is not run again until an edit could break it, within a task and from one task of a mission to the next, with no run before a task's first edit and the battery at the mission's end not bound by this, and that every change made outside a mission still passes both pytest runs whole after a change to a tool under `core/tools/` and the pinned run after a change to the build; every statement of the old whole-suite rule, in `CLAUDE.md`, `tests/README.md`, `notes/test-suite.md`, and `CONTRIBUTING.md`, is corrected to match, step 6 of `CONTRIBUTING.md` staying as it is. It is verified by reading the written rules against the decisions `How a task tells its checks`, `Interpreters in a task's check`, `Running a green test again`, and `Changes outside a mission`.

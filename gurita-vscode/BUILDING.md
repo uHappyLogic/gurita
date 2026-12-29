@@ -30,6 +30,7 @@ Every Node command runs under Node 22 through nvm, in a subshell, from the repos
 (source "$HOME/.nvm/nvm.sh" && nvm use 22 && cd gurita-vscode && npm ci)
 (source "$HOME/.nvm/nvm.sh" && nvm use 22 && cd gurita-vscode && npm run compile)
 (source "$HOME/.nvm/nvm.sh" && nvm use 22 && cd gurita-vscode && npm test)
+(source "$HOME/.nvm/nvm.sh" && nvm use 22 && cd gurita-vscode && npm run test:some -- out/test/colours.test.js)
 (source "$HOME/.nvm/nvm.sh" && nvm use 22 && cd gurita-vscode && npm run package)
 ```
 
@@ -78,6 +79,8 @@ Every Node command runs under Node 22 through nvm, in a subshell, from the repos
   timers also drive the 15 seconds a handed-over task's inbox message is held for its session's
   id, and the rebuild's confirmation is the modal warning of the `vscode` stub, answered by the
   test. No test opens a network connection, and none makes a live pass against Discord.
+- `npm run test:some -- <file> …` compiles, then runs only the compiled test files named after
+  `--`, each whole.
 - `npm run package` runs `vsce package`, which first runs the `vscode:prepublish` script: the
   compile, then `scripts/bundle.js`, the extension's own build step, which copies
   `core/tools/missions.py`, the extension's shipped recipe file, `gurita-vscode/shipped_recipes.md`,
