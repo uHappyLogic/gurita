@@ -102,5 +102,9 @@ In this repository a task tells which checks its change calls for from a short w
 
 A task that changes a tool runs the tests its change could break twice before its commit, once under the pinned Python 3.13 and once under Python 3.9, and both pass. The rule that both runs pass before a tool change is committed stays, its width cut from the whole suite to those tests.
 
+### Running a green test again
+
+The rule against running a green test again binds the mission's tasks together. Within a task, a pass holds until an edit that could break the test. A later task takes the tests as green where the earlier tasks left them, since each was committed only after its bar was verified: it makes no run before its first edit and runs an earlier task's green test only once its own change could break it, and it needs no record of the earlier runs. The battery at the end of the mission is not bound by the rule.
+
 ## Out of Scope
 
