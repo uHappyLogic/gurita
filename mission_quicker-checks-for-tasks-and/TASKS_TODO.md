@@ -1,11 +1,5 @@
 # TASKS TODO
 
-## Divide The Pane Tests By Subject
-
-`gurita-vscode/src/test/pane.test.ts`, taking 116 s, is divided by subject into test files that run side by side over a shared helper module, so that each of them comes under 60 s on the maintainer's machine; the timers keep their real values, nothing changes in the extension's source, every test is kept, and no setting for the intervals and no fake of the tool or of `git` is added. It is verified by each new file passing through `npm run test:some` in under 60 s, no test of the old file missing among them, and by every statement that names the old file being corrected.
-
----
-
 ## Divide The Runs Tests By Subject
 
 `gurita-vscode/src/test/runs.test.ts`, taking 70 s, is divided by subject into test files that run side by side over a shared helper module, under the same limits as the two files divided before it: real timer values, no change in the extension's source, every test kept, no setting for the intervals, and no fake of the tool or of `git`; `missionTree.test.ts` (38 s) and all shorter files stay as they are. As the last of the mission's work on `npm test`, it is verified by the whole `npm test` run, and so every one of its test files, passing in under 60 s on the maintainer's machine, measured once with nothing else running, with no limit kept for later changes.
