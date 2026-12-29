@@ -229,6 +229,29 @@ test('a hand-written block is read whole: folded text, every reference, comments
   assert.deepStrictEqual(ids(withoutRecommendation(document)), ['Cache warmup']);
 });
 
+test('a marked block carries its mark and reason, and an unmarked one neither', () => {
+  const document = repositoryDocument('marked');
+  assert.deepStrictEqual(
+    document.questions.map((each) => [each.id, each.oneWayDoor]),
+    [
+      ['Storage format', "Files users have saved stay in the released format & can't be recalled."],
+      ['Export command name', 'Scripts outside the repository call the published name.'],
+      ['Colour theme', undefined],
+      ['Later matter', undefined],
+    ],
+  );
+  assert.ok(!('oneWayDoor' in block(document, 'Colour theme')));
+  assert.strictEqual(block(document, 'Storage format').recommendation?.option, 'JSON file');
+  assert.deepStrictEqual(ids(withoutRecommendation(document)), ['Later matter']);
+});
+
+test('a block holding an element the format does not define beside its mark is refused', () => {
+  assert.strictEqual(
+    refusal(fs.readFileSync(path.join(OWN_FIXTURES, 'unknown_element.xml'), 'utf8')),
+    'open_questions.xml: <open-question id="Storage format"> carries an unexpected <two-way-door> element',
+  );
+});
+
 test('a document holding merge-conflict markers is refused with the marker line named', () => {
   const message = refusal(fs.readFileSync(path.join(OWN_FIXTURES, 'conflict.xml'), 'utf8'));
   assert.strictEqual(message, 'open_questions.xml holds a merge-conflict marker at line 2: <<<<<<< HEAD');
@@ -293,6 +316,26 @@ test('a well-formed document of a shape the format does not define is refused', 
     [
       '<open-questions><open-question id="A" kind="x"><question>Q</question></open-question></open-questions>',
       /carries an unknown attribute "kind"/,
+    ],
+    [
+      '<open-questions><open-question id="A"><question>Q</question><one-way-door>r</one-way-door><one-way-door>s</one-way-door></open-question></open-questions>',
+      /carries 2 <one-way-door> elements/,
+    ],
+    [
+      '<open-questions><open-question id="A"><question>Q</question><one-way-door/></open-question></open-questions>',
+      /the <one-way-door> element of <open-question id="A"> is empty/,
+    ],
+    [
+      '<open-questions><open-question id="A"><question>Q</question><one-way-door kind="x">r</one-way-door></open-question></open-questions>',
+      /the <one-way-door> element of <open-question id="A"> carries an unknown attribute "kind"/,
+    ],
+    [
+      '<open-questions><open-question id="A"><question>Q</question><one-way-door>r<b>s</b></one-way-door></open-question></open-questions>',
+      /the <one-way-door> element of <open-question id="A"> carries an unexpected <b> element/,
+    ],
+    [
+      '<open-questions><open-question id="A"><question>Q</question><recommendation option="x">r<one-way-door>s</one-way-door></recommendation></open-question></open-questions>',
+      /the <recommendation> element of <open-question id="A"> carries an unexpected <one-way-door> element/,
     ],
   ];
   for (const [text, expected] of cases) {

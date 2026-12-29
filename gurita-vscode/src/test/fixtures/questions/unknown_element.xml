@@ -1,0 +1,13 @@
+<open-questions>
+  <open-question id="Storage format">
+    <question>Which format does the tool save its data in?</question>
+    <recommendation option="JSON file">Every reader the project has already parses it.</recommendation>
+    <one-way-door>Files users have saved stay in the released format.</one-way-door>
+    <two-way-door>An element the format does not define.</two-way-door>
+    <alternative id="JSON file">
+      One JSON file per project.
+      <advantage>No dependency.</advantage>
+      <drawback>Rewritten whole on every save.</drawback>
+    </alternative>
+  </open-question>
+</open-questions>

@@ -4,7 +4,8 @@ import { execFileSync } from 'node:child_process';
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
-import { DocumentFacts } from '../documents';
+import { DocumentFacts, documentFacts } from '../documents';
+import { Question, parseQuestionDocument } from '../questions';
 import {
   OPTIONAL_STEPS,
   WORKFLOW_STEPS,
@@ -82,6 +83,28 @@ test('every open question carrying a pick makes derive tasks the step, whatever 
   for (const reviews of [undefined, 0, 1, 2, 5]) {
     assert.strictEqual(nextStep('defined', open(false, false, false), reviews), 'derive');
     assert.strictEqual(nextStep('started', open(false, false, false), reviews), 'derive');
+  }
+});
+
+test('a one-way door mark never changes the step, derive tasks once every open question carries a pick', () => {
+  const fixture = path.join(__dirname, '..', '..', '..', 'tests', 'fixtures', 'marked', 'open_questions.xml');
+  const marked = parseQuestionDocument(fs.readFileSync(fixture, 'utf8')).questions;
+  const unmarked = marked.map((each) => {
+    const { oneWayDoor: _mark, ...rest } = each;
+    return rest;
+  });
+  const isPicked = (each: Question): boolean => each.recommendation !== undefined;
+  assert.ok(marked.filter(isPicked).some((each) => each.oneWayDoor !== undefined), 'the fixture holds a mark');
+  const step = (state: string, questions: Question[], reviews: number) =>
+    nextStep(state, documentFacts({ state: 'read', questions }, { state: 'read', remaining: [] }), reviews);
+  for (const state of ['started', 'defined']) {
+    for (const reviews of [0, 1, 2]) {
+      assert.strictEqual(step(state, marked.filter(isPicked), reviews), 'derive');
+      assert.strictEqual(step(state, unmarked.filter(isPicked), reviews), 'derive');
+      const round = reviews === 0 ? 'first-review' : 'additional-review';
+      assert.strictEqual(step(state, marked, reviews), round);
+      assert.strictEqual(step(state, unmarked, reviews), round);
+    }
   }
 });
 

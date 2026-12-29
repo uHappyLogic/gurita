@@ -3,6 +3,7 @@
 // `<open-questions>` root, self-closing when empty, holding `<open-question id="Short Title">`
 // blocks, each with one `<question>`, any number of `<applied-principle>` and
 // `<depends-on question="…" option="…"/>` elements, at most one `<recommendation option="…">`,
+// at most one `<one-way-door>`, the mark of a one-way door, whose text names what cannot be undone,
 // and `<alternative id="…">` elements each holding its what-it-is text and `<advantage>` and
 // `<drawback>` children. Every block is returned whole with its entities reversed and every text
 // folded to one line, so which blocks lack alternatives or a recommendation and whether the
@@ -51,6 +52,8 @@ export interface Question {
   dependsOn: Dependency[];
   /** Its `<recommendation>`, when it carries one. */
   recommendation?: Recommendation;
+  /** The text of its `<one-way-door>`, the sentence naming what cannot be undone, when it carries one: its presence marks the question a one-way door. */
+  oneWayDoor?: string;
   /** Its `<alternative>` elements, in document order. */
   alternatives: Alternative[];
 }
@@ -440,6 +443,7 @@ function question(elem: Element): Question {
   const block: Question = { id, question: '', principles: [], dependsOn: [], alternatives: [] };
   const questionTexts: string[] = [];
   const recommendations: Recommendation[] = [];
+  const marks: string[] = [];
   const alternativeIds = new Set<string>();
   for (const child of elements(elem)) {
     if (child.tag === 'question') {
@@ -464,6 +468,13 @@ function question(elem: Element): Question {
     } else if (child.tag === 'recommendation') {
       const [option] = attributes(child, ['option'], `the <recommendation> element of ${context}`);
       recommendations.push({ option, rationale: leafText(child, `the <recommendation> element of ${context}`) });
+    } else if (child.tag === 'one-way-door') {
+      attributes(child, [], `the <one-way-door> element of ${context}`);
+      const mark = leafText(child, `the <one-way-door> element of ${context}`);
+      if (mark === '') {
+        shapeError(`the <one-way-door> element of ${context} is empty; its text names what cannot be undone`);
+      }
+      marks.push(mark);
     } else {
       shapeError(`${context} carries an unexpected <${child.tag}> element`);
     }
@@ -477,9 +488,15 @@ function question(elem: Element): Question {
   if (recommendations.length > 1) {
     shapeError(`${context} carries ${recommendations.length} <recommendation> elements`);
   }
+  if (marks.length > 1) {
+    shapeError(`${context} carries ${marks.length} <one-way-door> elements`);
+  }
   block.question = questionTexts[0];
   if (recommendations.length === 1) {
     block.recommendation = recommendations[0];
+  }
+  if (marks.length === 1) {
+    block.oneWayDoor = marks[0];
   }
   return block;
 }
