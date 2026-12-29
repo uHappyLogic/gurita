@@ -3787,11 +3787,12 @@ export function pageShell(webview: vscode.Webview, scripts: vscode.Uri[], title:
   .card .slot h5 { margin-bottom: 0.2em; }
   .card code, .introduction code, .tasks code, .finished code, .thinking code, .idea code, .not-found code { font-family: var(--vscode-editor-font-family); font-size: 0.95em; background: var(--vscode-textCodeBlock-background); padding: 0 0.2em; border-radius: 3px; }
   .card .question-text { box-sizing: border-box; border-top: none; margin-top: 0; }
+  .one-way-door p { margin-top: 0.35em; }
   .alternative { margin: 0.4em 0 0; padding: 0; }
   .alternative-head { display: flex; align-items: center; gap: 0.6em; }
   .alternative-actions { display: flex; align-items: center; margin: 0.25em 0 0.2em; }
   .alternative.recommended h6 { color: var(--vscode-textLink-foreground); }
-  .alternative-head .badge { font-size: 0.85em; padding: 0 0.5em; border-radius: 1em; background: var(--vscode-badge-background); color: var(--vscode-badge-foreground); white-space: nowrap; }
+  .alternative-head .badge, .one-way-door .badge { font-size: 0.85em; padding: 0 0.5em; border-radius: 1em; background: var(--vscode-badge-background); color: var(--vscode-badge-foreground); white-space: nowrap; }
   .alternative p.rationale { margin-top: 0.35em; padding-left: 0.6em; border-left: 3px solid var(--vscode-textLink-foreground); font-style: italic; }
   .alternative + .alternative { margin-top: 0.7em; padding-top: 0.6em; border-top: 1px dashed var(--vscode-panel-border); }
   .alternative ul.points { margin-top: 0.35em; }

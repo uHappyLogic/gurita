@@ -645,12 +645,16 @@ stacks the question text in an area as tall as the mission's longest open questi
 the window's current width, so what follows it starts at the same height on every card and no
 question is cut off or scrolls inside it: the area is measured again whenever the window is
 resized and whenever the open questions change, so it shrinks once the longest question is
-answered and grows when a longer one is added, then the alternatives, the dependencies, and the principles, and carries
+answered and grows when a longer one is added, then, on a question marked a one-way door, a
+`One-way door` badge with the mark's reason, the sentence naming what cannot be undone, beneath it,
+then the alternatives, the dependencies, and the principles, and carries
 **Discuss** and **Answer** buttons and an **Answer with this alternative** button on each
-alternative. The alternative the question's pick names is listed first, a `Recommended` badge
+alternative. A question without the mark shows nothing in the badge's place. The marked cards are
+not set apart otherwise: the cards stand in the order the question file holds them, and the counter
+and the buttons that move between them take in every card, marked or not. The alternative the question's pick names is listed first, a `Recommended` badge
 beside its id, and the pick's rationale stands inside it, beneath its text and above its
 advantages and drawbacks; the other alternatives follow in the order the question file holds
-them. Between the question and the alternatives a line of its own stands only while no badge
+them. Directly above the alternatives a line of its own stands only while no `Recommended` badge
 can carry the pick: `No pick yet` while the question has no pick, and, while the pick names no
 alternative of the question, the warning `Pick: <id> (names no alternative of this question)`
 with its rationale beneath it, the alternatives then keeping the file's order with none badged.
@@ -664,7 +668,7 @@ or `Drawback` word and coloured by its kind: the word and a left border take the
 chart colour for an advantage and its orange chart colour for a drawback, never the error
 colour, so a drawback does not read as a fault, and the kept word still tells the two apart
 where the colours do not. Every alternative is drawn in full, with nothing to fold, each set
-apart from the one above it by a gap and a dashed rule. The question, the pick's rationale, and each
+apart from the one above it by a gap and a dashed rule. The question, the mark's reason, the pick's rationale, and each
 alternative's text, advantages, and drawbacks are drawn by the extension's own small text
 renderer: text between two backticks, such as a file name or a command, shows as code in the
 editor's font with no backticks around it, and nothing else is read as markup: emphasis, links,

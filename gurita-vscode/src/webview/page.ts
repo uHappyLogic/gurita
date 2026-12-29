@@ -178,7 +178,8 @@
 // buttons, the question text in an area as tall as the mission's longest open question drawn at
 // the window's current width, measured by the page and measured again on every redraw and every
 // change of the window's width, so what follows it starts at the same height on every card and no
-// question scrolls inside it, then a one-line `No pick yet` while the question
+// question scrolls inside it, then, on a question marked a one-way door alone, a `One-way door`
+// badge with the mark's reason beneath it, then a one-line `No pick yet` while the question
 // has no pick, or the stray-pick warning with its rationale while the pick names no alternative
 // of the question, then the alternatives, the one the pick names listed first under a
 // `Recommended` badge on its head line with the pick's rationale beneath its text, the others in
@@ -264,6 +265,8 @@ declare function acquireVsCodeApi(): VsCodeApi;
     principles: string[];
     dependsOn: { question: string; option: string }[];
     recommendation?: { option: string; rationale: string };
+    /** The sentence naming what cannot be undone, on a question marked a one-way door alone. */
+    oneWayDoor?: string;
     alternatives: Alternative[];
   }
 
@@ -582,6 +585,8 @@ declare function acquireVsCodeApi(): VsCodeApi;
   /** The badge on the alternative a question's pick names, listed first on its card, and its hover text. */
   const RECOMMENDED_BADGE = 'Recommended';
   const RECOMMENDED_HOVER = "The question's pick: its rationale stands beneath the alternative's text";
+  /** The badge on the card of a question marked a one-way door, above the mark's reason. */
+  const ONE_WAY_DOOR_BADGE = 'One-way door';
   /** The one line a card's pick slot holds while its question has no pick. */
   const NO_PICK = 'No pick yet';
   /** The hover text of a block the diagram has passed, drawn muted with a check. */
@@ -1400,7 +1405,8 @@ declare function acquireVsCodeApi(): VsCodeApi;
 
   /**
    * One question's card, fully opened: flat, non-indented slots stacked as the Short Title with
-   * the card's buttons, the question text in its area sized to the mission's longest question, a pick slot only while
+   * the card's buttons, the question text in its area sized to the mission's longest question, the
+   * `One-way door` badge and the mark's reason only on a marked question, a pick slot only while
    * no badge can carry the pick (`No pick yet` with no pick, the stray-pick warning and its
    * rationale with a pick naming no alternative), the alternatives, the dependencies, and the
    * principles. The alternative the pick names is listed first, a `Recommended` badge beside its
@@ -1409,8 +1415,8 @@ declare function acquireVsCodeApi(): VsCodeApi;
    * its answer-with-alternative button and dropdown on a row of their own beneath it, above its
    * text. Its advantages and drawbacks are one list in the tool's order,
    * each item opening on its bold `Advantage` or `Drawback` word and coloured by its kind, and
-   * every alternative is drawn in full, set apart from the one above it. The question, the pick's
-   * rationale, and each alternative's text, advantages, and drawbacks are drawn by the text
+   * every alternative is drawn in full, set apart from the one above it. The question, the mark's
+   * reason, the pick's rationale, and each alternative's text, advantages, and drawbacks are drawn by the text
    * renderer's inline part, so a stretch between backticks shows as code and every other
    * character as written.
    */
@@ -1435,6 +1441,12 @@ declare function acquireVsCodeApi(): VsCodeApi;
     const area = inline('p', question.question, 'slot question-text');
     questionArea = { area, texts: questions.map((each) => each.question), shown: question.question };
     body.append(area);
+
+    if (question.oneWayDoor !== undefined) {
+      const box = element('div', undefined, 'slot one-way-door');
+      box.append(element('span', ONE_WAY_DOOR_BADGE, 'badge'), inline('p', question.oneWayDoor));
+      body.append(box);
+    }
 
     const pick = question.recommendation;
     const recommended = pick === undefined ? -1 : question.alternatives.findIndex((alternative) => alternative.id === pick.option);

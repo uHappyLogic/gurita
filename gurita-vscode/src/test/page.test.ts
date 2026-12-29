@@ -3802,6 +3802,39 @@ test('First jumps straight back to the first card from any card in one click, sa
   assert.ok(texts(page).includes('1 / 3'), 'it jumps back from the second card too');
 });
 
+test('a marked card carries the One-way door badge and the reason, an unmarked one neither, and every card is stepped through in the document order', () => {
+  const page = loadPage();
+  const built = threeQuestions() as { mission: { questions: { questions: Record<string, unknown>[] } } };
+  const questions = built.mission.questions.questions;
+  questions[1].oneWayDoor = 'Users keep the `tab` names.';
+  questions[2].oneWayDoor = 'The key map is released.';
+  delete questions[2].recommendation;
+  page.send(built);
+  const shown = () => [pagerParts(page)[2], (page.root.all().find((each) => each.has('short-title')) as FakeElement).textContent, cardSlots(page)];
+  const plain = ['1 / 3', 'Pane Layout', ['head', 'question', 'slot: Alternatives']];
+  const marked = ['2 / 3', 'Tab Order', ['head', 'question', 'slot one-way-door: One-way door', 'slot: Alternatives']];
+  assert.deepStrictEqual(shown(), plain, 'the unmarked first card stays first and shows no badge');
+  assert.ok(!texts(page).some((text) => /one-way|two-way/i.test(text)), 'nothing on the unmarked card names the mark');
+  named(page, 'Next').click();
+  assert.deepStrictEqual(shown(), marked);
+  const slot = page.root.all().find((each) => each.has('one-way-door'));
+  assert.ok(slot !== undefined);
+  const [badge, reason] = slot.children as FakeElement[];
+  assert.ok(badge.has('badge'));
+  assert.strictEqual(slot.children.length, 2, 'the slot holds the badge and the reason alone');
+  assert.deepStrictEqual(inlineShape(reason), ['Users keep the ', { code: 'tab' }, ' names.'], 'the reason is drawn by the text renderer');
+  named(page, 'Next').click();
+  assert.deepStrictEqual(shown(), ['3 / 3', 'Key Map', ['head', 'question', 'slot one-way-door: One-way door', 'slot pick: No pick yet', 'slot: Alternatives']]);
+  named(page, 'Previous').click();
+  assert.deepStrictEqual(shown(), marked);
+  named(page, 'Previous').click();
+  assert.deepStrictEqual(shown(), plain, 'the badge is gone again on the unmarked card');
+  named(page, 'Next').click();
+  named(page, 'First').click();
+  assert.deepStrictEqual(shown(), plain);
+  assert.ok(stylesheetRules().some((rule) => rule.selectors.includes('.one-way-door .badge')), 'the stylesheet holds a rule for the badge');
+});
+
 test('a page reopened on the position First saved shows the first card, and First stays enabled while a run is going', () => {
   const page = loadPage();
   page.send(threeQuestions());
