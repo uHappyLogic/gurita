@@ -108,5 +108,9 @@ When the block of the question under discussion carries a mark, `discuss-open-qu
 
 The definition of a one-way door is the plugin's, the same for every project, and stands in the text of `core/skills/recommend-all-open-questions/SKILL.md`, the skill that makes the mark. The shared pick procedure `core/shared/recommend-procedure.md` stays as it is and says nothing of one-way doors, and no file of the project holds or changes any part of the definition.
 
+### Record of a two-way door
+
+Only a one-way door leaves a trace in its block: a block judged a two-way door carries no record of that judgment. A two-way door is any block that carries a pick and no mark, so a pick made without a judgment, by an earlier copy of the plugin for instance, counts as a two-way door too and is recorded unread like every other unmarked pick.
+
 ## Out of Scope
 
