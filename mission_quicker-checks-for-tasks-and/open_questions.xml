@@ -1,45 +1,4 @@
 <open-questions>
-  <open-question id="Tests that disturb each other">
-    <question>Once the pytest suite runs in parallel, a test may be found that passes alone and fails when others run beside it. What is the rule for such a test: must it be corrected until it passes beside the others, or may it be marked to run by itself, outside the parallel run?</question>
-    <applied-principle>One rule for every member</applied-principle>
-    <applied-principle>Build on what stands</applied-principle>
-    <recommendation option="Always corrected">Every test stays in the one parallel run and the cause is always looked for, which in the one case known was a key that `runner.py` itself loses, a fault a mark would have hidden; a marker and a second, serial step would be kept for no test that needs them, the lock tests having passed in every run timed.</recommendation>
-    <alternative id="Always corrected">
-      Every such test is corrected, in the test or in the code it tests, until it passes beside the others. No mark for running alone exists, and every test belongs to the one parallel run.
-      <advantage>The suite stays one run with no serial remainder, and the cause is always looked for. The one case known so far, the end-session test, comes from a key that `runner.py` itself loses, a fault a run-alone mark would have hidden. It also failed in a serial run while other runs went on the machine, which only a correction prevents.</advantage>
-      <drawback>A test whose subject is time has no way out. The lock tests assert upper bounds on elapsed time, the tightest being the retry window plus 3 s, and if load ever breaks one, the bound must be loosened or the test redesigned, which may weaken what it proves. Whoever meets the failure must also finish the correction before the suite is green again.</drawback>
-    </alternative>
-    <alternative id="Corrected unless it cannot be">
-      Correction is the rule. A test may be marked to run by itself, outside the parallel run, only where what it asserts cannot hold beside others, such as a tight bound on elapsed time, and the mark states that reason. A race or shared state in the test or the code is always corrected. A justified mark may stay for good.
-      <advantage>Real faults are still corrected, while a test that truly measures time keeps its strict assertion and is not weakened to survive load.</advantage>
-      <drawback>Whether a test &quot;cannot&quot; be corrected is a judgment, so the exception can be stretched. It also needs a marker and a second, serial step in each parallel run, possibly for no test at all, since the lock tests passed in every run timed so far. Running alone does not shield a test from other work on the same machine.</drawback>
-    </alternative>
-    <alternative id="Marked until corrected">
-      Any such test may be marked at once to run by itself, outside the parallel run, whatever the cause. The mark is temporary: it names the cause as far as known, and the correction is owed as work of its own, after which the mark is removed.
-      <advantage>A failure found in the middle of an unrelated task does not stop that task: the suite is green again at once, the test still runs, and the fault stays on record.</advantage>
-      <drawback>Nothing in the repository enforces the later correction, so marks can stay and the serial part can grow. Once the test passes alone, a fault in the tested code loses its urgency. The marker and the second, serial step are needed here too.</drawback>
-    </alternative>
-    <alternative id="Marked freely">
-      Any such test may be marked to run by itself, outside the parallel run, for good, with no correction owed and no reason asked for.
-      <advantage>The least work for each test: one line settles it, and no test or tested code is changed for the sake of the parallel run.</advantage>
-      <drawback>Races in the tested code are put aside unexamined, and the serial part grows at the cost of the time the parallel run saves. The end-session module alone takes 31 s by itself, against 52 s for the whole suite in parallel under the pinned Python.</drawback>
-    </alternative>
-    <alternative id="Kept apart inside the parallel run">
-      Tests that clash over something they share are marked as one group, which runs one after another on one worker while the rest of the suite runs beside it. No test leaves the parallel run, and a test that fails from load or timing alone is corrected.
-      <advantage>Separates the tests that clash with each other while keeping one command and one run, with no serial step added.</advantage>
-      <drawback>Helps only where tests share state, and none is known to: each builds its files under its own `tmp_path`, and the one known failure comes from timing. It is viable only if the means chosen for running in parallel can hold a group on one worker.</drawback>
-    </alternative>
-    <alternative id="Failures run again alone">
-      The tests carry no mark and owe no correction. Whatever fails in the parallel run is run again by itself, and a pass there counts as a pass.
-      <advantage>Covers tests nobody has yet found to be sensitive, with no upkeep of marks, and costs time only when something fails.</advantage>
-      <drawback>Real races in the tested code pass unnoticed as noise, and each one costs its time again on every run where it appears, 30 s per failure for the end-session test. Every place that runs the suite, CI included, needs the second step, or the same commit passes in one place and fails in another.</drawback>
-    </alternative>
-    <alternative id="No rule">
-      No rule is set now. Whoever meets such a test decides then whether to correct it or run it by itself, and a rule is written later if cases pile up.
-      <advantage>Nothing is laid down for a case that has appeared once: with 8 workers the whole suite passed under the pinned Python, and under 3.9 only the end-session race failed.</advantage>
-      <drawback>Tasks are carried out by fresh agents that know nothing of each other&apos;s choices, so like cases will be settled differently, and an agent in a hurry can choose the quickest way out with nothing to tell it otherwise.</drawback>
-    </alternative>
-  </open-question>
   <open-question id="Target time for npm test">
     <question>`npm test` in `gurita-vscode/` lasts as long as its longest test file: `queueEngine.test.ts` takes 272 s, `pane.test.ts` 116 s, `runs.test.ts` 70 s, and `missionTree.test.ts` 38 s. How far is the run brought down: is there a time the whole run, and so every one of its files, must come under, and what is it, or is `queueEngine.test.ts` alone dealt with, whatever the run then takes?</question>
     <applied-principle>Settle judgment before the run</applied-principle>

@@ -82,5 +82,9 @@ The floor run under Python 3.9 is run in parallel too. It spreads its tests over
 
 The race is removed where it lies, in the runner. `wait_for_key` in `gurita-vscode/runner.py` puts the terminal into cbreak mode first and prints `Press any key to close this terminal.` only then, so every key pressed after the line is shown is read. Keys typed before the line are still discarded, and the saved terminal mode is still restored on every way out. `gurita-vscode/runner_tests/test_runner_end_session.py` stays as it is and runs beside the other modules in the parallel run.
 
+### Tests that disturb each other
+
+A test that passes alone and fails when others run beside it is always corrected, in the test or in the code it tests, until it passes beside the others. No mark for running alone exists, no second, serial step is kept, and every test belongs to the one parallel run.
+
 ## Out of Scope
 
