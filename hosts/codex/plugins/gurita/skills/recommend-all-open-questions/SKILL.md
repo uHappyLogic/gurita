@@ -11,10 +11,11 @@ non-interactive batch form of `/discuss-open-question`'s pick: the alternatives 
 its frozen set of `<alternative>` elements, and this pass picks one of them per block. It runs
 **inline and dispatches no agents**: you read the question document whole, hold every question
 still lacking a `<recommendation>` in view at once, follow the shared pick procedure over that
-whole set, and embed each block's `<recommendation>`, its `<depends-on>` declarations, and its
-`<applied-principle>` citations yourself, through the plugin's open-question tool. You are the
-only party in this pass that changes `<MISSION_DIR>/open_questions.xml`, and every write
-you make of it is a tool call — `embed` to write, `lift` to read back the lines the commit
+whole set, judge which of the questions you pick for are one-way doors, and embed each block's
+`<recommendation>`, its `<depends-on>` declarations, its `<applied-principle>` citations, and
+the `<one-way-door>` mark of a one-way door yourself, through the plugin's open-question tool.
+You are the only party in this pass that changes `<MISSION_DIR>/open_questions.xml`, and every
+write you make of it is a tool call — `embed` to write, `lift` to read back the lines the commit
 records, `sort` to reorder — never a direct edit, and every commit of it is a call to the
 plugin's commit tool, never a git write of your own; reading the document whole
 with the file-reading tool is for reasoning only, and every list, locate, or lift of a block
@@ -28,7 +29,7 @@ will walk them — and commits that reorder as its own `Question-ordering: <MISS
 commit, a fixed step of every run that found questions. A run makes that call once, and once
 more only to re-send the blocks it refused, so it lands at most two annotation commits. It takes
 **no Short Title**, records **no decisions**, triggers **no cascades**, and never adds, drops,
-or edits a block's `<alternative>` — it only picks and orders.
+or edits a block's `<alternative>` — it only picks, marks, and orders.
 Each embedded recommendation is consumed later, when it is recorded as an answer, by
 `/answer-open-question-with-recommendation` or the
 `/answer-all-open-questions-with-recommendation` sweep.
@@ -103,7 +104,9 @@ printed stay valid for the whole run.
 Step 1's `--without-recommendation` filter is the whole skip test: a block that already
 carries a `<recommendation>` element is never re-picked, so re-runs are cheap and a standing
 recommendation is left as it stands — the tool's `embed --recommendation` refuses a block
-already carrying one, so the rule holds in the tool and not only here. The primary re-run
+already carrying one, so the rule holds in the tool and not only here. Nor is a standing
+recommendation judged again: its block's `<one-way-door>` mark, or the lack of one, stays as it
+is for as long as the recommendation stands, whatever has changed elsewhere. The primary re-run
 motive is exactly the recommendation-less set a later `/review-mission-requirements` pass
 surfaces, or that an answer's cascade cleared: a dependent whose pick an answer invalidated
 loses its `<recommendation>`, `<one-way-door>`, `<depends-on>`, and `<applied-principle>`
@@ -123,9 +126,10 @@ python3 ${PLUGIN_ROOT}/tools/open_questions.py strip --recommendation <MISSION_D
 named block, leaving its `<alternative>` children, its wrapper, and its `<question>` intact and every other
 block untouched; the block now carries no `<recommendation>`, so the next run's
 `--without-recommendation` list yields it and this pass re-picks it against the same frozen
-set. That call and a re-run are the whole hatch — `open_questions.xml` is never edited by
-hand, since the tool is its sole writer. Revising the alternative set itself is the
-alternatives pass's hatch (the bare `strip`, then that pass), not this one's.
+set and judges the new pick afresh. That call and a re-run are the whole hatch —
+`open_questions.xml` is never edited by hand, since the tool is its sole writer. Revising the
+alternative set itself is the alternatives pass's hatch (the bare `strip`, then that pass), not
+this one's.
 
 When such a re-picked block's new `<recommendation option>` differs from the option that
 surviving dependents' `<depends-on question="…" option="…"/>` elements assumed of it, **leave
@@ -154,7 +158,8 @@ procedure's grounding step names the live project, the principle store, and the 
 questions with their alternatives and any standing recommendations), then form one
 recommendation per question, keeping every question's set in view while you reason so the
 picks cohere with one another and with the recommendations already standing. Decide every
-pick before rendering any of them; what follows in steps 4 and 5 is rendering and writing only.
+pick, and judge every one as the end of this step states, before rendering any of them; what
+follows in steps 4 and 5 is rendering and writing only.
 
 Two of the procedure's outcomes carry over into this pass as its own rules:
 
@@ -173,6 +178,30 @@ Two of the procedure's outcomes carry over into this pass as its own rules:
   which says the block needs a fresh alternative set, since only one can give it something to
   pick from. That is the one judged skip this pass has.
 
+**Then judge which questions are one-way doors.** With every pick decided and the whole set
+still in view, judge each question you picked for. This is the whole definition, the same for
+every project, and no file of the project adds to it or changes it:
+
+- A question is a **one-way door** when recording its recommended answer would be hard to undo.
+  An answer is hard to undo when many other decisions build on it, when it takes relatively
+  much time or resources, or when it leaves the repository, as a released format, stored data,
+  or a public name does.
+- Every other question is a **two-way door**: its recorded answer can be gone back on.
+
+Judge by these rules:
+
+- **The recommended answer alone decides.** An alternative you did not pick never makes the
+  question a one-way door, however hard it would be to undo itself.
+- **A pick that closes off another alternative for good is hard to undo**, even when it does
+  little now.
+- **In doubt, the question is a one-way door.**
+- **Only how hard the answer is to undo counts**, not how important or difficult the question
+  seems, nor how likely the user is to want a say in it.
+
+For each one-way door, form one sentence naming what cannot be undone once the answer is
+recorded. It names the thing itself, such as the files users will have saved in the released
+format, and never says only that the answer is important or hard to reverse.
+
 ### 4. Render each pick as XML
 
 For every question you picked for in step 3, render the pick as the sub-elements that go
@@ -184,6 +213,7 @@ For every question you picked for in step 3, render the pick as the sub-elements
 <applied-principle>Short Title</applied-principle>
 <depends-on question="Sibling Short Title" option="Option X"/>
 <recommendation option="Option A">one-line rationale</recommendation>
+<one-way-door>one sentence naming what cannot be undone</one-way-door>
 ```
 
 - One `<applied-principle>` element per confirmed principle that bore on the pick, carrying
@@ -196,8 +226,11 @@ For every question you picked for in step 3, render the pick as the sub-elements
 - Exactly one `<recommendation option="…">…</recommendation>` element: its `option` names the
   winning alternative by that alternative's `id`, and its text is the one-line rationale
   alone — the answer path lifts this element by recombining the two as
-  "`<option>` — `<rationale>`", so the rationale carries neither a principle citation nor a
-  sibling dependency, which live only in their own sibling elements.
+  "`<option>` — `<rationale>`", so the rationale carries no principle citation, no sibling
+  dependency, and nothing of the mark, which live only in their own sibling elements.
+- One `<one-way-door>` element, the mark, for a question you judged a one-way door (step 3): it
+  has no attribute, and its text is the one sentence you formed there. For a two-way door
+  **nothing at all**: no element, not even an empty one, and no other trace of the judgment.
 
 The elements must be well-formed XML, since the tool parses them before it writes them — a
 literal `&` or `<` in element text or an attribute value is written `&amp;` or `&lt;`. Beyond
@@ -250,9 +283,9 @@ with the section written zero times; there is no branch and no second form.
 Each section's `embed --recommendation` is its own process. It parses and validates the
 fragment — no wrapper or `<question>` line, no text outside the elements, no `<alternative>`
 element, exactly one `<recommendation>` whose `option` names one of the block's own
-`<alternative>` ids, every `<depends-on>` resolving to another block of the document that
-carries `<alternative>` elements and to one of that block's ids, a target block carrying
-alternatives and no `<recommendation>` yet — and writes those elements into the existing block
+`<alternative>` ids, at most one `<one-way-door>` and never an empty one, every `<depends-on>`
+resolving to another block of the document that carries `<alternative>` elements and to one of
+that block's ids, a target block carrying alternatives and no `<recommendation>` yet — and writes those elements into the existing block
 re-rendered in canonical form, adding, dropping, and editing no `<alternative>`; or it refuses
 the block with one `Error:` line and the document unchanged for that block, while every other
 section's process still writes. Its stderr is captured into `err`. On exit 0 that block's
@@ -337,7 +370,8 @@ three in strict order and print the first that holds.
      `Nothing embedded or reordered — every question to pick was skipped.`
 
 Each line is the whole of its output and names no identifier: no annotated-vs-skipped
-breakdown, no moved-block count, no per-question listing, and no consumer pointer to the
+breakdown, no moved-block count, no per-question listing, no word on which or how many
+questions are one-way doors, and no consumer pointer to the
 `/answer-open-question-with-recommendation` / `/answer-all-open-questions-with-recommendation`
 skills. Those lines are the whole vocabulary, and the strict order is what keeps each
 true to the git log: the success line means there are new recommendations to answer, the
@@ -362,9 +396,9 @@ the annotated `open_questions.xml` show only the blocks that *were* annotated, a
 `Question-ordering:` commit shows only where blocks moved, so a block left un-annotated is
 git-absent and the console must carry it.
 
-A block that **was** annotated gets **no console mention at all**, however its fragment
-reached the document — the first call or the re-send. The embedded block in the diff is the
-whole record.
+A block that **was** annotated gets **no console mention at all**, marked or not, and however
+its fragment reached the document — the first call or the re-send. The embedded block in the
+diff is the whole record.
 
 If there were no questions at all, or the step-1a call failed, step 1a's line is the whole
 output — nothing to report here. If step 1b stopped the run, its stop message is the whole

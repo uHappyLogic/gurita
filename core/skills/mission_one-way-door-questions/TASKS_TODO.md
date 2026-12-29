@@ -1,11 +1,5 @@
 # TASKS TODO
 
-## Recommendation Pass Marks The One-Way Doors
-
-Give `core/skills/recommend-all-open-questions/SKILL.md` the plugin's definition of a one-way door, the same for every project and stated nowhere else (for a mission: an answer many other decisions build on, one taking relatively much time or resources, or one that leaves the repository, such as a released format, stored data, or a public name), with `core/shared/recommend-procedure.md` left as it is. For each question it picks for, the pass judges the recommended answer alone, marking the question when recording that pick would be hard to undo (a pick that does little now but closes off another alternative for good included, doubt marking, an alternative not picked never marking) and rendering the mark with its one sentence naming what cannot be undone beside the pick in the same fragment, nothing at all for a two-way door; a standing pick is never judged again, and the pass's fixed report lines and commit bodies stay as they are, naming no question. Verified by a hand run on a scratch mission that leaves one block marked with its reason and one unmarked and prints the one fixed line, a re-run that changes neither, and the drift gate and both pytest runs passing.
-
----
-
 ## Discussion Shows The Standing Mark
 
 Have `/discuss-open-question` show the mark of the block under discussion: when the located block carries one, it shows it with its reason, labelled as the recommendation pass's and called a one-way door, forming no judgment of its own on whether the question is one, and for a block without a mark, or one the pass has not reached, it says nothing on the matter. Verified by runs on a scratch mission (a marked block shown with its reason under that label, an unmarked and a bare block discussed with no word on it), and the drift gate and both pytest runs passing.
