@@ -2,6 +2,44 @@
 
 The release notes of Gurita for VS Code, one entry per version published to the Visual Studio Marketplace and Open VSX, newest first.
 
+## 1.1.0 — 2026-12-29
+
+### Visual nodes for the queue
+
+- The Gurita Queue window is a free canvas, panned and zoomed: every action on an idea or a mission is a node you drag anywhere, and a line drawn from one node to another has the second wait for the first.
+- Add nodes with the `+` on a node or with **Add an action**, and click a node to open its settings beside the canvas. The colours of nodes and lines show how far the work has come.
+- A node can wait for several others, and a line that would close a circle is refused. The condition **Open questions left?** has a flow go on by its Yes or its No exit, skipping what only the other way leads to.
+- Nothing you lay out runs until you click **Start flow**. Everything that bears on what runs and when can also be arranged by keyboard.
+- **Save as flow** keeps the marked nodes of one idea or mission under a name in `~/.gurita/flows.json`, to be dragged from the palette onto any idea or mission in every project.
+
+### One-way door questions
+
+- An open question that Gurita 4.0.0's recommendation pass marked as hard to undo shows a `One-way door` badge on its card, with the sentence naming what cannot be undone.
+- A mission's side-bar row counts its marked questions with the letter `D`, as in `Derive · 3 Q · 1 D · 2 T`. The mark changes nothing in the steps, recipes, or queue.
+
+### VS Code run queue
+
+- Gurita for VS Code has a queue that lines up actions across all ideas and missions of a project. It opens from an icon beside the Settings gear or from the Command Palette.
+- Queued actions start by themselves once all they wait for is done: those of one idea or mission one at a time, different ones side by side. A promoted idea's actions go on as those of its mission.
+- Clicking an action on a page, or a promotion on an idea's side-bar row, while a run of that idea or mission goes queues it behind that run.
+- Task work is kept back while another started mission holds its scope. Actions with nothing left to act on, such as one on a finished mission, hold nothing back.
+- An action that stopped holds what waits for it until you pick **Run again**, **Count as done**, or **Remove**. The queue outlives a reload or a restart, a run cut off by one counting as stopped.
+- Notifications tell of a task waiting for you, of a queued run that stopped, and of the whole queue being done, whether or not the project is connected to Discord.
+
+### VS Code extension improvements pack
+
+- Every live mission and every idea has an icon of its own beside its colour, on its row, its tab, and its terminals, kept when the idea becomes a mission.
+- A harness, model, or effort pick changes any recipe variant in place, kept in `~/.gurita/variants.json`, and each variant has a **Reset**. The Settings window names and filters variants by their action, and a gear beside each recipe button opens that action's entry.
+- An idea's open question now has **Give input** alone, its **Discuss** button and recipe being gone. Each of the question's samples has a button that opens the input panel with that sample as the starting text.
+- The Command Palette offers **New idea**, **Settings**, and **Open Idea…**, and an idea's row has a context menu for opening `idea.md`, revealing it in the Explorer view, and copying its path.
+- Mission and idea windows come back from a reload or a restart as they were left, and the buttons under Actions share one size.
+- The listing has a new demo recording of the whole way from New idea to Finish mission.
+
+### Project-wide principle training
+
+- The Settings window has an **Answer decision principles** section that shows how many finished missions are new since the last training and starts one in its own terminal with **Train the principles**, on the harness, model, and effort you pick. It runs `/train-principle-store`, which needs Gurita 4.0.0.
+- The **Capture principles** button and its recipe are gone, and a finished mission's window is a read-only view.
+
 ## 1.0.1 — 2026-12-21
 
 ### Changes since gurita-vscode-1.0.0
