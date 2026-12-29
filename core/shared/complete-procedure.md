@@ -256,6 +256,16 @@ For each criterion:
 
 Do not proceed to step 5 until every criterion passes.
 
+**Correct what a mission's closing check finds within this task.** When the task is the check of
+the mission's whole, all its work taken together, every finding of that check is this task's own
+work, whatever its size and whichever task's work it lies in. Correct it as step 3 has any
+change made, its reads and the running list of touched paths included, then make the check
+again, and go on so, with no limit on the rounds, until it finds nothing. Correcting a finding
+is no widening of the task's scope, and a finding never becomes a new task on the mission's
+list. Only when a finding cannot be corrected at all, stop: do not go on to step 5, so that the
+task stays in `TASKS_TODO.md` and the mission stays open, and report the finding and why it
+cannot be corrected, in the way your runner reports a task it could not complete.
+
 ### 5. Remove the task from the list and hand on its bar
 
 The finished task's record is the brief its section held together with the bar the work was
