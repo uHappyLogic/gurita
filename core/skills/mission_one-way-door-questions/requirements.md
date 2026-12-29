@@ -88,5 +88,9 @@ The recommendation pass is the only thing that puts a mark on a question or leav
 
 A standing mark is never judged again while its pick stands. The mark, or its absence, is made with the pick, cleared by whatever clears the pick, and made again by the next run of the recommendation pass; no change elsewhere touches it. A stale mark is righted by the present escape hatch, `strip --recommendation` and a re-run of the pass, which picks and judges that question afresh.
 
+### Name of the mark
+
+A marked question is called a one-way door, and an unmarked one a two-way door, in every place a user meets the mark: what the skills print, the user pages, and the extension. The user pages say once what the term means; elsewhere it stands without an explanation.
+
 ## Out of Scope
 
