@@ -131,16 +131,43 @@ git rev-parse --abbrev-ref HEAD
 Anything other than `main` — including a detached HEAD, which prints `HEAD` — stops the run.
 Report the branch found.
 
-**c. `main` is not behind `origin/main`.**
+**c. `main` is pushed, and CI passed on it.** Call the commit the release is made on
+`<CHECKED>`: `HEAD` on a fresh run, and `HEAD~1`, the commit below the release commit, on a
+resumption.
 
 ```bash
 git fetch origin main
 git rev-list --count main..origin/main
+git merge-base --is-ancestor <CHECKED> origin/main
+gh run list --repo uHappyLogic/gurita --workflow drift-gate --branch main --event push \
+  --commit "$(git rev-parse <CHECKED>)" --json databaseId,status,conclusion,url
 ```
 
 A non-zero count means `origin/main` carries commits `main` does not, so the release would
-tag an outdated tree. Stop and report the count. Being *ahead* of `origin/main` is fine and
-expected — those local commits are pushed later in the run.
+tag an outdated tree. Stop and report the count. A non-zero exit from the second command means
+`<CHECKED>` is not pushed, so CI has not seen it: stop, and say to push it with
+`git push origin main` and re-run `/release-plugin <VERSION>`. The run never pushes it by itself,
+since nothing is public before step 7's pause. The last command lists the `drift-gate` run of
+that push; call its id `<RUN_ID>`:
+
+- `completed` with conclusion `success`: the check passes.
+- Any other status than `completed`: CI is still at work. Watch it to its end, as a background
+  command, waiting for its completion notice rather than polling, then read the list again:
+
+  ```bash
+  gh run watch <RUN_ID> --repo uHappyLogic/gurita --exit-status --compact
+  ```
+
+- `completed` with any other conclusion: stop, reporting the run's URL and its failed step. The
+  remedy is the maintainer's: fix the cause in a commit of its own and push it, or, where the
+  failure has nothing to do with the commit, run the failed job again
+  (`gh run rerun <RUN_ID> --repo uHappyLogic/gurita --failed`); then re-run
+  `/release-plugin <VERSION>`.
+- `[]`: CI never ran on that commit. Stop and report it.
+
+The check comes before the release commit because that commit spends the version: once it is
+pushed, a failure can be fixed only under the next number, tag or no tag. CI runs on Linux, where
+tests that pass on this machine have failed, so the local runs do not stand in for it.
 
 **d. No untracked files under the host build's source paths.**
 

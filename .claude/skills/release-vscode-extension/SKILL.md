@@ -120,7 +120,7 @@ git ls-files --others --exclude-standard -- gurita-vscode/
 
 The tracked tree is clean (the first command prints nothing), `HEAD` is on `main` (the second
 prints exactly `main`; a detached `HEAD` prints `HEAD`), `main` is not behind `origin/main`
-(the count is `0`; being ahead is expected, those commits are pushed in step 8), and no
+(the count is `0`; whether it is pushed is check f's), and no
 untracked file stands under the extension's source paths (the last command prints nothing; it
 already leaves out the git-ignored build directories).
 
@@ -178,6 +178,41 @@ curl -s -o /dev/null -w '%{http_code}\n' https://open-vsx.org/api/BusyMinds
 `200` passes; anything else stops the run. Skip this query on a resumption. The Marketplace's
 trusted-publishing policy on the `BusyMinds` publisher cannot be read from this machine: the
 publish workflow's run is its check.
+
+**f. CI passed on the commit being released.** Call the commit the release is made on
+`<CHECKED>`: `HEAD` on a fresh run, and `HEAD~1`, the commit below the release commit, on a
+resumption.
+
+```bash
+git merge-base --is-ancestor <CHECKED> origin/main
+gh run list --repo uHappyLogic/gurita --workflow drift-gate --branch main --event push \
+  --commit "$(git rev-parse <CHECKED>)" --json databaseId,status,conclusion,url
+```
+
+A non-zero exit from the first command means `<CHECKED>` is not pushed, so CI has not seen it:
+stop, and say to push it with `git push origin main` and re-run
+`/release-vscode-extension <VERSION>`. The run never pushes it by itself, since nothing is public
+before step 7's pause. The second command lists the `drift-gate` run of that push; call its id
+`<RUN_ID>`:
+
+- `completed` with conclusion `success`: the check passes.
+- Any other status than `completed`: CI is still at work. Watch it to its end, as a background
+  command, waiting for its completion notice rather than polling, then read the list again:
+
+  ```bash
+  gh run watch <RUN_ID> --repo uHappyLogic/gurita --exit-status --compact
+  ```
+
+- `completed` with any other conclusion: stop, reporting the run's URL and its failed step. The
+  remedy is the maintainer's: fix the cause in a commit of its own and push it, or, where the
+  failure has nothing to do with the commit, run the failed job again
+  (`gh run rerun <RUN_ID> --repo uHappyLogic/gurita --failed`); then re-run
+  `/release-vscode-extension <VERSION>`.
+- `[]`: CI never ran on that commit. Stop and report it.
+
+The check comes before the release commit because that commit spends the version: once it is
+pushed, a failure can be fixed only under the next number, tag or no tag. CI runs on Linux, where
+tests that pass on this machine have failed, so the local runs do not stand in for it.
 
 ### 3. Bundled plugin state
 
