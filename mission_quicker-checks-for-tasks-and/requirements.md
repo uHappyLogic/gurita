@@ -86,5 +86,9 @@ The race is removed where it lies, in the runner. `wait_for_key` in `gurita-vsco
 
 A test that passes alone and fails when others run beside it is always corrected, in the test or in the code it tests, until it passes beside the others. No mark for running alone exists, no second, serial step is kept, and every test belongs to the one parallel run.
 
+### Target time for npm test
+
+The whole `npm test` run, and so every one of its test files, comes under 60 s on the maintainer's machine, measured once with nothing else running, as the bar of this mission's work. That takes in `queueEngine.test.ts`, `pane.test.ts` (116 s), and `runs.test.ts` (70 s); `missionTree.test.ts` (38 s) and all shorter files stay as they are. No limit is kept for later changes.
+
 ## Out of Scope
 

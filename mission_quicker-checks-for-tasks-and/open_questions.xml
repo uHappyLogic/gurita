@@ -1,35 +1,4 @@
 <open-questions>
-  <open-question id="Target time for npm test">
-    <question>`npm test` in `gurita-vscode/` lasts as long as its longest test file: `queueEngine.test.ts` takes 272 s, `pane.test.ts` 116 s, `runs.test.ts` 70 s, and `missionTree.test.ts` 38 s. How far is the run brought down: is there a time the whole run, and so every one of its files, must come under, and what is it, or is `queueEngine.test.ts` alone dealt with, whatever the run then takes?</question>
-    <applied-principle>Settle judgment before the run</applied-principle>
-    <applied-principle>Goal&apos;s wording is the bar</applied-principle>
-    <recommendation option="Under one minute, reached once">One minute gives the work a plain number, fixed before it starts, that dividing three files can reach, the longest single test taking about 14 s, where 30 s would probably need the tests to do less work; a standing limit is a rule the goal does not name, over a figure that moves with the machine and its load.</recommendation>
-    <alternative id="Under one minute, reached once">
-      The whole run, and so every test file, comes under 60 s on the maintainer&apos;s machine, measured once with nothing else running, as the bar of this mission&apos;s work. That takes in `queueEngine.test.ts`, `pane.test.ts` (116 s), and `runs.test.ts` (70 s); `missionTree.test.ts` (38 s) and all shorter files stay as they are. No limit is kept for later changes.
-      <advantage>It makes the run more than four times as quick with three files touched, and gives the work a plain number to be checked against.</advantage>
-      <drawback>The number holds only on the day it is measured: tests added later to a long file bring the wait back unseen, as they did for the run queue&apos;s engine. Whether three files can be brought that far depends on the means by which the run is made quicker.</drawback>
-    </alternative>
-    <alternative id="queueEngine.test.ts alone">
-      No time is set. Only `queueEngine.test.ts` (272 s) is dealt with, until it is no longer the longest file; every other test file stays as it is, and the run then lasts about as long as `pane.test.ts`, some 116 s on the maintainer&apos;s machine. A limit of two minutes for the whole run would come to the same work.
-      <advantage>It takes more than half off the run, from 4 min 34 s to about 2 min, by touching one test file, the smallest change that gains anything.</advantage>
-      <drawback>Every whole run still waits about two minutes on `pane.test.ts`, though the goal asks that every check that can be made quicker is made quicker, and nothing stops a file from growing long again.</drawback>
-    </alternative>
-    <alternative id="Under one minute, kept as a rule">
-      The whole run, and so every test file, comes under 60 s on the maintainer&apos;s machine, by dealing with `queueEngine.test.ts`, `pane.test.ts`, and `runs.test.ts`, and the limit is written down as a standing rule of the extension&apos;s tests: a change that takes a file past it brings that file back under it. It is a written rule read by whoever changes the tests, not a time the run itself fails on.
-      <advantage>The gain lasts: the run is as long as its longest file, so one limit per file is enough to keep the whole run short as tests are added.</advantage>
-      <drawback>It adds a rule every later extension change must keep to, over a figure that varies with the machine and its load: on the same 14 cores, the run that took 4 min 34 s took 6 min 22 s with other work beside it. A file near the limit then leaves it unclear whether the rule is broken.</drawback>
-    </alternative>
-    <alternative id="Under 30 seconds, reached once">
-      The whole run, and so every test file, comes under 30 s on the maintainer&apos;s machine, measured once with nothing else running. That takes in `queueEngine.test.ts`, `pane.test.ts`, `runs.test.ts`, and `missionTree.test.ts`, with `ideaWindow.test.ts` and `settingsWindow.test.ts`, the next longest, to be measured and dealt with where they come near it. No limit is kept for later changes.
-      <advantage>It brings the whole run close to the shortest it can be, about a ninth of today&apos;s time, so running all of it costs a task hardly more than running a part.</advantage>
-      <drawback>It may not be reachable: under load, single tests took up to 19 s and the whole run used about 810 s of processor time, where 14 cores give 420 s in half a minute, so the tests would probably have to do less work and not only run side by side. Whether that is open depends on the means by which the run is made quicker.</drawback>
-    </alternative>
-    <alternative id="As short as it reasonably goes, no number">
-      No time is set. The longest file is dealt with, then the next longest, starting with `queueEngine.test.ts`, `pane.test.ts`, `runs.test.ts`, and `missionTree.test.ts`, until dealing with a further file no longer shortens the run noticeably; the time reached is reported.
-      <advantage>It follows the goal&apos;s wording most closely, that what can be made quicker is made quicker, and neither stops early at a number nor forces one that proves out of reach.</advantage>
-      <drawback>Whoever carries out the work decides when it is done, so there is nothing plain to check it against, and it can spend much rework of tests on the last few seconds or stop too soon.</drawback>
-    </alternative>
-  </open-question>
   <open-question id="Running part of npm test">
     <question>`npm test` in `gurita-vscode/` compiles with `tsc` and then runs every compiled test file. No script runs a part of the suite, though `node --test` takes single files. When a task is to run only the extension tests its change could break, by what does it run them: a script of `package.json` that is given the files to run, or `node --test` called directly on the compiled files after a compile?</question>
     <applied-principle>Standing surfaces stay unchanged</applied-principle>
