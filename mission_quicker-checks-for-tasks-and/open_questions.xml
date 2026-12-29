@@ -1,40 +1,4 @@
 <open-questions>
-  <open-question id="Number of workers">
-    <question>The parallel pytest runs were timed with 8 workers on the maintainer&apos;s machine of 14 cores, while a CI runner and a contributor&apos;s machine may have fewer cores. How many workers does a parallel pytest run use: a fixed number written into the command or the configuration, or as many as the machine it runs on has cores?</question>
-    <applied-principle>Limit sized by recorded cases</applied-principle>
-    <applied-principle>Hold whichever way it behaves</applied-principle>
-    <recommendation option="One per core, at most 8">Eight workers gave the full measured gain on the 14-core machine, 36 s against 35 s with 10 or 14, and leave six cores free, while the count by cores keeps a CI runner or a laptop from getting more workers than it has cores, a setting nobody timed and the one where the tests bound to elapsed time are likeliest to fail.</recommendation>
-    <alternative id="One per core, at most 8">
-      A parallel pytest run starts as many workers as the machine has cores but never more than 8 (`-n auto --maxprocesses 8` in `pytest-xdist`): 8 on the maintainer&apos;s machine, the core count on a machine with fewer.
-      <advantage>It has the full measured speed on the 14-core machine, 36 s, with 6 cores left free, and still never gives a small CI runner or laptop more workers than cores.</advantage>
-      <drawback>It takes two settings in place of one, and the cap is a number measured on one machine with today&apos;s suite, which nothing shows to be out of date later. Both settings belong to `pytest-xdist`, so this depends on the means of running in parallel offering a count and a cap.</drawback>
-    </alternative>
-    <alternative id="Fixed at 8">
-      Every parallel pytest run starts 8 workers, a number written once where the run is defined, whatever machine it runs on.
-      <advantage>It is the smallest number that gives the full gain on the maintainer&apos;s machine: tried there under the pinned Python, without `test_commit_duration.py` and `test_runner_end_session.py`, the suite took 36 s with 8 workers, 35 s with 10, and 35 s with 14. Every run is also split the same way, so a failure is easier to compare between machines.</advantage>
-      <drawback>A machine of four cores or fewer, such as a CI runner may be, gets two or more workers per core. That was not timed, and it is the setting in which the tests that assert an elapsed time or wait out a limit are likeliest to fail. The number also has to be revisited by hand when the suite or the machines change.</drawback>
-    </alternative>
-    <alternative id="Fixed at 4">
-      Every parallel pytest run starts 4 workers, a low number written once where the run is defined, whatever machine it runs on.
-      <advantage>It suits small and large machines alike with one plain number, and on the 14-core machine it leaves most cores free for whatever else runs beside the tests, such as `npm test` or another agent&apos;s run.</advantage>
-      <drawback>It gives up speed where most runs happen: the same trial on the maintainer&apos;s machine took 65 s with 4 workers against 36 s with 8. A machine of two cores is still given more workers than cores.</drawback>
-    </alternative>
-    <alternative id="One per core">
-      A parallel pytest run starts as many workers as the machine has cores, counted at each run (`-n auto` in `pytest-xdist`): 14 on the maintainer&apos;s machine, fewer on a smaller one.
-      <advantage>It fits every machine with nothing to maintain: a CI runner or a contributor&apos;s laptop is never given more workers than cores, and a larger machine needs no edit.</advantage>
-      <drawback>On the 14-core machine the workers above 8 bought nothing, 35 s against 36 s, while they take every core, the 4 slower efficiency cores included, from anything running beside the tests. More workers also make a collection fault likelier: `test_commit_duration.py` puts the current second into a test&apos;s name, so workers that load it in different seconds stop the whole run, as happened with 14 and with 8 workers. That module needs correcting under any parallel run. The automatic count is a feature of `pytest-xdist`, so this depends on the means of running in parallel offering one.</drawback>
-    </alternative>
-    <alternative id="Half the cores">
-      A parallel pytest run starts half as many workers as the machine has cores, counted at each run: 7 on the maintainer&apos;s machine, 2 on a machine of four cores.
-      <advantage>It always leaves half the machine free, on every machine and with no fixed number, so runs side by side, two agents&apos; suites or pytest beside `npm test`, disturb each other and the time-sensitive tests least.</advantage>
-      <drawback>Small machines gain little, a two-core one nothing, though the tests mostly wait on processes they start. `pytest-xdist` has no setting for a share of the cores, so the project would keep a small hook of its own in a `conftest.py` that covers both test folders, and this depends on the means of running in parallel allowing one.</drawback>
-    </alternative>
-    <alternative id="No number set by the project">
-      The project sets no worker count and recommends none: whoever starts a parallel run, a person, an agent, or a CI step, gives the number for that run.
-      <advantage>Each run can be fitted to its machine and to what else is running at that moment, and there is no setting to maintain.</advantage>
-      <drawback>Every agent has to choose a number on each run with nothing to go by, so runs differ in time and in which tests share a worker, and a poor choice loses the speed the mission is after. It works only where the count is given on the command line, so it depends on whether parallel is the default for every run.</drawback>
-    </alternative>
-  </open-question>
   <open-question id="Floor run in parallel">
     <question>The floor run, `uv run --no-project --python 3.9 --with pytest pytest`, takes its pytest from its command line alone and nothing from `uv.lock`. Tried in parallel with 8 workers it took 122 s for the whole suite, two tests failing on a race and each waiting out a limit of 30 s, where `tests/` alone took 176 s one test after another. Is the floor run run in parallel too, or does it stay one test after another?</question>
     <applied-principle>Goal&apos;s wording is the bar</applied-principle>

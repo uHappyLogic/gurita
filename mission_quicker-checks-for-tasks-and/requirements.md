@@ -70,5 +70,9 @@ The plugin's skills take up two of the three rules as guidelines for every proje
 
 In the plugin the check of the whole at the end of a mission is a task. `derive-tasks` writes it as the last brief of the list, after every task whose work it covers, and it is completed like any other task, by an agent of `complete-all-tasks` or by hand through `complete-task`. `complete-all-tasks` and `finish-mission` stay as they are, and neither gains a check of its own.
 
+### Number of workers
+
+A parallel pytest run starts as many workers as the machine it runs on has cores, but never more than 8 (`-n auto --maxprocesses 8` in `pytest-xdist`): 8 on the maintainer's machine of 14 cores, the core count on a machine with fewer.
+
 ## Out of Scope
 
