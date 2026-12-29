@@ -3,8 +3,8 @@ one host, chosen per run, against that host's installed plugin copy.
 
 The directory sits outside pyproject.toml's `testpaths`, so `uv run pytest` and the 3.9
 floor run never reach it; it runs only when named, with the host given by the required
-`--host` option: `uv run pytest host_tests --host <host>`, <host> exactly one of claude,
-antigravity, or codex. Before any test, one up-front check stops the whole run with a
+`--host` option: `uv run pytest -n 0 host_tests --host <host>`, <host> exactly one of
+claude, antigravity, or codex. Before any test, one up-front check stops the whole run with a
 non-zero exit and one line when the run names no host or an unknown one, or when a
 prerequisite of the named host is missing: its CLI on PATH, the installed copy that CLI
 reports (Antigravity's at its fixed global path), and that copy equal, file for file, to the

@@ -1,11 +1,5 @@
 # TASKS TODO
 
-## Run The Pytest Suite In Parallel
-
-`pytest-xdist` is added beside `pytest` in the `dev` group of `pyproject.toml` and pinned in `uv.lock` together with `execnet`, and `-n auto --maxprocesses 8` is set once in `pyproject.toml`, so a bare `uv run pytest` is one parallel run with one summary; the floor run names what it needs on its own command line, as `--with pytest-xdist` does, and still takes nothing from `uv.lock`, the host suite's commands and the documented one-module form `uv run pytest tests/test_<name>.py` turn the option off with `-n 0`, and `.github/workflows/drift-gate.yml`, still one job with its steps one after another, and every document stating these commands give them in the form a maintainer now runs. A test that passes alone and fails when others run beside it is corrected, in the test or in the code it tests, with no mark for running alone and no second, serial step, and that rule is recorded for later changes. It is verified by the pinned run and the floor run, each started apart from the other, passing whole in parallel; within this mission the change to the host suite's commands owes no host-suite run before its commit.
-
----
-
 ## Add A Script For Single Extension Test Files
 
 `package.json` in `gurita-vscode/` gains a second script beside `test`, `test:some`, which compiles and then runs `node --test` on the compiled files named after `--`, as in `npm run test:some -- out/test/colours.test.js`, so that a task can run one whole test file where its change can break no more; `npm test` stays exactly as it is, and single tests are not chosen by a name pattern. It is verified by that example running the tests of `colours.test.js` alone and passing, and by the script standing where the extension's commands are given.

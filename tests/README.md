@@ -21,12 +21,14 @@ This node is for maintainers of `tests/`, the pytest suite of the six tools unde
 - → `notes/host-suite.md` — Why the fixture project's mission under `tests/fixtures/host_project/` is tracked under a name the discovery pattern does not match. Read it before renaming anything there.
 - → `notes/knowledge-tree.md` — Which skill alone checks the knowledge tree's form, so no test here does. Read it before adding a test that reads the tree.
 - → `CONTRIBUTING.md#development` — The build loop and both test runs, for a contributor.
+- **Every test passes with any other test running beside it.** A test here or in `gurita-vscode/runner_tests/` that passes alone and fails when others run beside it is corrected, in the test or in the code it tests, until it passes beside them. So a test writes only under its own `tmp_path`, changes nothing in the tracked trees, waits for a state rather than a fixed time, and is collected under the same id in the same order by every worker, which a parameter list built from a set is not. Reason: both runs hand their tests to worker processes in no fixed order, so a test that needs the machine or a shared file to itself fails now and then on changes that did not touch it. Retired forms: a mark for running alone, a second, serial step.
+- **The parallel option is set once, in `addopts` of `pyproject.toml`, and a run that gains nothing from it adds `-n 0`.** That is one worker per core and never more than 8. The host suite's commands, whose model sessions stay one after another, and the one-module command turn it off. The pinned run and the floor run are started one after the other, never beside each other. The floor run needs `--with pytest-xdist` although it takes nothing from `uv.lock`: it reads the same `addopts`, and pytest without the plugin stops on `-n` as an unknown option. Reason: a bare `uv run pytest` is then one parallel run with one summary for everyone, CI included. Retired forms: a hook or script that chooses between parallel and serial, a script that divides the suite.
 
 ## Commands
 
 - `uv run pytest` — the pinned run, collecting `tests/` and `gurita-vscode/runner_tests/`.
-- `uv run --no-project --python 3.9 --with pytest pytest` — the floor run; run both before committing a tool change.
-- `uv run pytest tests/test_<name>.py` — one module, under the pinned interpreter.
+- `uv run --no-project --python 3.9 --with pytest --with pytest-xdist pytest` — the floor run; run both before committing a tool change.
+- `uv run pytest -n 0 tests/test_<name>.py` — one module, under the pinned interpreter, with no workers started.
 - `uv run scripts/build_hosts.py` — rebuild the host trees the fixed-call and console-lines tests read.
 
 ## Pointers

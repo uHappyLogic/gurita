@@ -35,11 +35,11 @@ uv run scripts/build_hosts.py --check     # drift gate: render, validate, compar
 
 Before writing anything it runs every selected host's render through its full check set (listed in the docstring) and swaps the results into the committed `hosts/claude/`, `hosts/antigravity/`, and `hosts/codex/` trees only when every selected host passes; otherwise it exits non-zero listing every failing file and check. Those trees are generated output, never hand-edited: rebuild after changing `core/` or a host definition and commit the rebuilt trees with that change. `--check` compares a fresh render byte-for-byte against the committed trees and is the first thing a release runs.
 
-The Python tools under `core/tools/` share a pytest suite under the repository-root `tests/` (golden fixtures included), run two ways — once under the pinned interpreter with the locked `dev`-group pytest, and once under the Python 3.9 floor the plugin promises its users:
+The Python tools under `core/tools/` share a pytest suite under the repository-root `tests/` (golden fixtures included), run two ways — once under the pinned interpreter with the locked `dev`-group pytest and pytest-xdist, and once under the Python 3.9 floor the plugin promises its users:
 
 ```bash
-uv run pytest                                              # pinned run: the .python-version interpreter, locked pytest
-uv run --no-project --python 3.9 --with pytest pytest      # floor run: Python 3.9 with the last pytest that supports it
+uv run pytest                                                             # pinned run: the .python-version interpreter, locked pytest and pytest-xdist
+uv run --no-project --python 3.9 --with pytest --with pytest-xdist pytest  # floor run: Python 3.9 with the last pytest and pytest-xdist that support it
 ```
 
 Both must pass before a change to a tool is committed, and the suite stays on the pytest API the two runs share.
@@ -51,9 +51,9 @@ CI runs both pytest runs as the two steps after `--check` in the same `drift-gat
 A third suite, the host suite, `host_tests/` at the repository root, drives one host's installed CLI (`claude`, `agy`, or `codex`), run with your real home directory, against the plugin copy that host has installed, and sits outside `testpaths`, so neither pytest run above nor CI reaches it. It runs only when named, with the host chosen per run by the required `--host` option, which takes exactly one of `claude`, `antigravity`, or `codex` and has no default:
 
 ```bash
-uv run pytest host_tests --host claude         # Claude Code
-uv run pytest host_tests --host antigravity    # Antigravity
-uv run pytest host_tests --host codex          # Codex
+uv run pytest -n 0 host_tests --host claude         # Claude Code
+uv run pytest -n 0 host_tests --host antigravity    # Antigravity
+uv run pytest -n 0 host_tests --host codex          # Codex
 ```
 
 Before any test it checks the named host alone, in order: its CLI on `PATH`, the installed copy that CLI reports, that copy present, and that copy equal, file for file (a missing or extra file included), to the host's plugin directory in the committed built tree. A run that names no host, an unknown one, or more than one, or that finds one of these missing, stops before any test with one `host suite prerequisite missing:` line on stderr and a non-zero exit, never a skip, and every stop on one of the host's own checks names that host's remedy in its line. The suite writes nothing to any installation: bringing a copy up to date is yours to do by hand, with that host's documented install:

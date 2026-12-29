@@ -11,9 +11,9 @@ This node is for maintainers of `host_tests/`, the on-demand host suite. It driv
 
 ## Commands
 
-- `uv run pytest host_tests --host claude` — run the suite against Claude Code's installed copy.
-- `uv run pytest host_tests --host antigravity` — run it against Antigravity's installed copy.
-- `uv run pytest host_tests --host codex` — run it against Codex's installed copy.
+- `uv run pytest -n 0 host_tests --host claude` — run the suite against Claude Code's installed copy.
+- `uv run pytest -n 0 host_tests --host antigravity` — run it against Antigravity's installed copy.
+- `uv run pytest -n 0 host_tests --host codex` — run it against Codex's installed copy.
 
 ## Pointers
 

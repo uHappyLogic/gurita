@@ -10,6 +10,7 @@ dependencies = [
 [dependency-groups]
 dev = [
     "pytest>=8.4",
+    "pytest-xdist>=3.8",
 ]
 
 [tool.uv]
@@ -18,3 +19,6 @@ package = false
 [tool.pytest.ini_options]
 pythonpath = ["core/tools"]
 testpaths = ["tests", "gurita-vscode/runner_tests"]
+# Every pytest run is parallel, one worker per core and never more than 8; a run that gains
+# nothing from it adds `-n 0`.
+addopts = ["-n", "auto", "--maxprocesses", "8"]

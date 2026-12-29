@@ -79,7 +79,7 @@ This repository is `gurita`, a plugin for Claude Code, Antigravity, and Codex th
 
 - `uv run scripts/build_hosts.py` — rebuild `hosts/` after any change under `core/` or `scripts/hosts/`, committing the rebuilt trees with that change.
 - `uv run scripts/build_hosts.py --check` — the drift gate: fails if a committed host tree differs from a fresh build.
-- `uv run pytest` and `uv run --no-project --python 3.9 --with pytest pytest` — the pinned run and the 3.9 floor run; run both before committing a tool change.
+- `uv run pytest` and `uv run --no-project --python 3.9 --with pytest --with pytest-xdist pytest` — the pinned run and the 3.9 floor run; run both before committing a tool change.
 
 ## Pointers
 

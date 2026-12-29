@@ -368,9 +368,9 @@ ended. Run it as a background command, because it can outlast a foreground call'
 wait for its completion notice rather than polling the logs:
 
 ```bash
-( uv run pytest host_tests --host claude > <LOG_DIR>/claude.log 2>&1; echo $? > <LOG_DIR>/claude.exit ) &
-( uv run pytest host_tests --host antigravity > <LOG_DIR>/antigravity.log 2>&1; echo $? > <LOG_DIR>/antigravity.exit ) &
-( uv run pytest host_tests --host codex > <LOG_DIR>/codex.log 2>&1; echo $? > <LOG_DIR>/codex.exit ) &
+( uv run pytest -n 0 host_tests --host claude > <LOG_DIR>/claude.log 2>&1; echo $? > <LOG_DIR>/claude.exit ) &
+( uv run pytest -n 0 host_tests --host antigravity > <LOG_DIR>/antigravity.log 2>&1; echo $? > <LOG_DIR>/antigravity.exit ) &
+( uv run pytest -n 0 host_tests --host codex > <LOG_DIR>/codex.log 2>&1; echo $? > <LOG_DIR>/codex.exit ) &
 wait
 ```
 
