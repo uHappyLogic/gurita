@@ -175,11 +175,12 @@
 // left and right arrow keys, the first button before them jumping straight back to the first
 // card, and a dependency link on a card jumps to the named question's card.
 // Each card stacks flat, non-indented slots: its Short Title with the discuss and answer
-// buttons, the question text in an area as tall as the mission's longest open question drawn at
-// the window's current width, measured by the page and measured again on every redraw and every
-// change of the window's width, so what follows it starts at the same height on every card and no
-// question scrolls inside it, then, on a question marked a one-way door alone, a `One-way door`
-// badge with the mark's reason beneath it, then a one-line `No pick yet` while the question
+// buttons, then an area holding the question text and, on a question marked a one-way door alone,
+// a `One-way door` badge with the mark's reason beneath it, the area as tall as the tallest of the
+// mission's open questions, each taken with its own badge and reason, drawn at the window's current
+// width, measured by the page and measured again on every redraw and every change of the window's
+// width, so what follows it starts at the same height on every card, blank space filling a shorter
+// one, and no question scrolls inside it, then a one-line `No pick yet` while the question
 // has no pick, or the stray-pick warning with its rationale while the pick names no alternative
 // of the question, then the alternatives, the one the pick names listed first under a
 // `Recommended` badge on its head line with the pick's rationale beneath its text, the others in
@@ -743,11 +744,10 @@ declare function acquireVsCodeApi(): VsCodeApi;
   /** The workflow diagram drawn on the page and its line of blocks, so it can be laid out again whenever the window's width changes. */
   let diagram: { section: HTMLElement; flow: HTMLElement } | undefined;
   /**
-   * The question area of the card drawn on the page, the text of every open question of its mission,
-   * and the text of the question shown, so the area can be sized again to the longest of them
-   * whenever the window's width changes.
+   * The question area of the card drawn on the page and every open question of its mission, so the
+   * area can be sized again to the tallest of them whenever the window's width changes.
    */
-  let questionArea: { area: HTMLElement; texts: string[]; shown: string } | undefined;
+  let questionArea: { area: HTMLElement; questions: Question[] } | undefined;
   /** The pane whose header the person clicked last, as saved, undefined while none was, the mission's default then deciding. */
   let picked: MissionPane | undefined = saved.pane === 'tasks' || saved.pane === 'questions' ? saved.pane : undefined;
   /** Whether the introduction shows the goal, as saved, hidden in a window opened afresh. */
@@ -1378,26 +1378,42 @@ declare function acquireVsCodeApi(): VsCodeApi;
   }
 
   /**
-   * Sizes the drawn card's question area to the longest open question of its mission as drawn at
-   * the window's current width: the area takes each question's text in turn with no height of its
-   * own, its laid-out height is measured, and the shown question's text is put back with the
-   * tallest height measured set on the area, so every card's area is that height, what follows it
-   * starts at the same place on every card, and no question is cut off or scrolls inside it. The
-   * measuring and the sizing both land before the page is painted. An area measured with no height
-   * at all, the window not laid out, is left to take its own text's height.
+   * What a card's question area holds for `question`: its text and, on a question marked a one-way
+   * door alone, the slot with the `One-way door` badge and the mark's reason beneath it.
+   */
+  function questionParts(question: Question): HTMLElement[] {
+    const parts: HTMLElement[] = [inline('p', question.question, 'slot question-text')];
+    if (question.oneWayDoor !== undefined) {
+      const box = element('div', undefined, 'slot one-way-door');
+      box.append(element('span', ONE_WAY_DOOR_BADGE, 'badge'), inline('p', question.oneWayDoor));
+      parts.push(box);
+    }
+    return parts;
+  }
+
+  /**
+   * Sizes the drawn card's question area to the tallest open question of its mission, its text
+   * together with its own one-way-door slot, as drawn at the window's current width: the area takes
+   * each question's parts in turn with no height of its own, its laid-out height is measured, and
+   * the shown question's parts are put back with the tallest height measured set on the area, so
+   * every card's area is that height, what follows it starts at the same place on every card, and
+   * no question is cut off or scrolls inside it. The measuring and the sizing both land before the
+   * page is painted. An area measured with no height at all, the window not laid out, is left to
+   * take its own content's height.
    */
   function fitQuestion(): void {
     if (questionArea === undefined) {
       return;
     }
-    const { area, texts, shown } = questionArea;
+    const { area, questions } = questionArea;
+    const shown = [...area.children];
     area.style.height = '';
     let tallest = 0;
-    for (const text of texts) {
-      area.replaceChildren(...renderInline(text));
+    for (const question of questions) {
+      area.replaceChildren(...questionParts(question));
       tallest = Math.max(tallest, area.getBoundingClientRect().height);
     }
-    area.replaceChildren(...renderInline(shown));
+    area.replaceChildren(...shown);
     if (tallest > 0) {
       area.style.height = `${Math.ceil(tallest)}px`;
     }
@@ -1405,8 +1421,8 @@ declare function acquireVsCodeApi(): VsCodeApi;
 
   /**
    * One question's card, fully opened: flat, non-indented slots stacked as the Short Title with
-   * the card's buttons, the question text in its area sized to the mission's longest question, the
-   * `One-way door` badge and the mark's reason only on a marked question, a pick slot only while
+   * the card's buttons, the question area sized to the mission's tallest question and holding the
+   * question text and, only on a marked question, the `One-way door` badge and the mark's reason, a pick slot only while
    * no badge can carry the pick (`No pick yet` with no pick, the stray-pick warning and its
    * rationale with a pick naming no alternative), the alternatives, the dependencies, and the
    * principles. The alternative the pick names is listed first, a `Recommended` badge beside its
@@ -1438,15 +1454,10 @@ declare function acquireVsCodeApi(): VsCodeApi;
     head.append(title, actions);
     body.append(head);
 
-    const area = inline('p', question.question, 'slot question-text');
-    questionArea = { area, texts: questions.map((each) => each.question), shown: question.question };
+    const area = element('div', undefined, 'question-area');
+    area.append(...questionParts(question));
+    questionArea = { area, questions };
     body.append(area);
-
-    if (question.oneWayDoor !== undefined) {
-      const box = element('div', undefined, 'slot one-way-door');
-      box.append(element('span', ONE_WAY_DOOR_BADGE, 'badge'), inline('p', question.oneWayDoor));
-      body.append(box);
-    }
 
     const pick = question.recommendation;
     const recommended = pick === undefined ? -1 : question.alternatives.findIndex((alternative) => alternative.id === pick.option);
@@ -2387,7 +2398,7 @@ declare function acquireVsCodeApi(): VsCodeApi;
 
   /**
    * Every change of the window's width lays the workflow diagram out again, as a row or as a stack,
-   * and sizes the question area again to the longest question as drawn at the new width.
+   * and sizes the question area again to the tallest question as drawn at the new width.
    */
   window.addEventListener('resize', () => {
     fitWorkflow();

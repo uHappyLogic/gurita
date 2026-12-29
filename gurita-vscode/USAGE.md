@@ -645,15 +645,16 @@ and keeps each assignment that passes its check, and stays disabled while no
 position counter such as `3 / 12`: **Previous** and **Next**, or the left and right arrow keys,
 move between the cards, **First**, before **Previous**, jumps straight back to the first card,
 and a dependency on a card links to the named question's card. Each card
-stacks the question text in an area as tall as the mission's longest open question drawn at
-the window's current width, so what follows it starts at the same height on every card and no
-question is cut off or scrolls inside it: the area is measured again whenever the window is
-resized and whenever the open questions change, so it shrinks once the longest question is
-answered and grows when a longer one is added, then, on a question marked a one-way door, a
-`One-way door` badge with the mark's reason, the sentence naming what cannot be undone, beneath it,
-then the alternatives, the dependencies, and the principles, and carries
+opens on an area that holds the question text and, on a question marked a one-way door, a
+`One-way door` badge beneath it with the mark's reason, the sentence naming what cannot be undone.
+The area is as tall as the tallest of the mission's open questions, each taken with its own badge
+and reason, drawn at the window's current width, so what follows it starts at the same height on
+every card, marked or not, and no question is cut off or scrolls inside it: it is measured again
+whenever the window is resized and whenever the open questions change, so it shrinks once the
+tallest question is answered and grows when a taller one is added. Beneath the area the card stacks
+the alternatives, the dependencies, and the principles, and carries
 **Discuss** and **Answer** buttons and an **Answer with this alternative** button on each
-alternative. A question without the mark shows nothing in the badge's place. The marked cards are
+alternative. A question without the mark shows only blank space in the badge's place. The marked cards are
 not set apart otherwise: the cards stand in the order the question file holds them, and the counter
 and the buttons that move between them take in every card, marked or not. The alternative the question's pick names is listed first, a `Recommended` badge
 beside its id, and the pick's rationale stands inside it, beneath its text and above its

@@ -1338,35 +1338,47 @@ test("each alternative's id stands on its head line, the recommended one's besid
 const CHAR_WIDTH = 8;
 const LINE_HEIGHT = 18.4;
 
+/** The height the one-way-door slot's badge and spacing take in that layout, its reason's lines apart. */
+const BADGE_HEIGHT = 30;
+
 /**
- * A page whose question area is laid out in a pane `pane.width` wide: the area wraps its text at
- * `CHAR_WIDTH` per character into lines `LINE_HEIGHT` high, or takes the height set on it when one
- * is, as the browser's layout does; every other element takes no size.
+ * A page whose question area is laid out in a pane `pane.width` wide: the question text and a mark's
+ * reason each wrap at `CHAR_WIDTH` per character into lines `LINE_HEIGHT` high, a mark adding
+ * `BADGE_HEIGHT`, or the area takes the height set on it when one is, as the browser's layout does;
+ * every other element takes no size.
  */
 function questionPage(pane: { width: number }): Page {
   return loadPage((element) => {
-    if (!element.has('question-text')) {
+    if (!element.has('question-area')) {
       return 0;
     }
     if (element.style.height !== undefined && element.style.height !== '') {
       return { width: pane.width, height: Number.parseFloat(element.style.height) };
     }
-    const lines = Math.max(1, Math.ceil((renderedText(element).length * CHAR_WIDTH) / pane.width));
-    return { width: pane.width, height: lines * LINE_HEIGHT };
+    const wrapped = (text: FakeElement) => Math.max(1, Math.ceil((renderedText(text).length * CHAR_WIDTH) / pane.width)) * LINE_HEIGHT;
+    const height = (element.children as FakeElement[])
+      .map((part) => (part.has('one-way-door') ? BADGE_HEIGHT + wrapped(part.children[1] as FakeElement) : wrapped(part)))
+      .reduce((sum, each) => sum + each, 0);
+    return { width: pane.width, height };
   });
 }
 
-/** Alpha's page with one open question per text in `texts`, each titled by its place. */
-function questionsPage(texts: string[]): unknown {
+/** Alpha's page with one open question per text in `texts`, each titled by its place and marked a one-way door where `reasons` holds a reason at that place. */
+function questionsPage(texts: string[], reasons: (string | undefined)[] = []): unknown {
   const built = mission(ALPHA, 'Alpha') as { questions: { questions: Record<string, unknown>[] } };
   const [template] = built.questions.questions;
-  built.questions.questions = texts.map((question, index) => ({ ...template, id: `Question ${index + 1}`, question }));
+  built.questions.questions = texts.map((question, index) => ({
+    ...template,
+    id: `Question ${index + 1}`,
+    question,
+    ...(reasons[index] === undefined ? {} : { oneWayDoor: reasons[index] }),
+  }));
   return pageOf(built);
 }
 
 /** The question area of the card shown. */
 function questionArea(page: Page): FakeElement {
-  const found = page.root.all().filter((each) => each.has('question-text'));
+  const found = page.root.all().filter((each) => each.has('question-area'));
   assert.strictEqual(found.length, 1, 'one question area is drawn');
   return found[0];
 }
@@ -1386,7 +1398,7 @@ test("the question area takes the height of the mission's longest question at th
     assert.strictEqual(area.style.height, '74px', `card ${index + 1} takes the longest question's height`);
     assert.strictEqual(renderedText(area), text.replace(/`/g, ''), `card ${index + 1} shows its own question`);
     if (index === 0) {
-      assert.deepStrictEqual(inlineShape(area), ['Is it ', { code: 'on' }, '?'], 'the shown question keeps its rendered code');
+      assert.deepStrictEqual(inlineShape(area.children[0] as FakeElement), ['Is it ', { code: 'on' }, '?'], 'the shown question keeps its rendered code');
     }
     page.key('ArrowRight');
   }
@@ -1425,12 +1437,57 @@ test('the question area is sized again to the longest question whenever the ques
   assert.strictEqual(renderedText(questionArea(page)), 'Is it on?');
 });
 
+/** What the question area shown holds: its question's text and, where the slot stands, the badge and the reason. */
+function areaParts(page: Page): string[] {
+  return (questionArea(page).children as FakeElement[]).flatMap((part) => (part.has('one-way-door') ? (part.children as FakeElement[]).map(renderedText) : [renderedText(part)]));
+}
+
+test('the question area takes the height of the tallest question with its own one-way-door slot, on marked and unmarked cards alike, at every width', () => {
+  const pane = { width: 400 };
+  const page = questionPage(pane);
+  const texts = ['Plain?', LONG_QUESTION, MEDIUM_QUESTION, 'Short?'];
+  const reasons = [undefined, undefined, 'R'.repeat(140), 'Brief.'];
+  page.send(questionsPage(texts, reasons));
+  paneHeader(page, 'questions').click();
+  // The longest text, unmarked, is not the tallest question: a shorter one with its reason is.
+  for (const [width, height] of [
+    [400, '122px'], // 90 characters in 2 lines, the badge's 30, and 140 in 3 lines; the longest text takes 73.6.
+    [200, '214px'], // 4 lines, the badge, and 6 lines.
+    [1000, '86px'], // 1 line, the badge, and 2 lines.
+    [2000, '67px'], // 1 line, the badge, and 1 line.
+  ] as [number, string][]) {
+    pane.width = width;
+    page.resize();
+    for (const [index, text] of texts.entries()) {
+      assert.strictEqual(questionArea(page).style.height, height, `card ${index + 1} at ${width}`);
+      const reason = reasons[index];
+      assert.deepStrictEqual(areaParts(page), reason === undefined ? [text] : [text, 'One-way door', reason], `card ${index + 1} holds its own parts alone`);
+      page.key('ArrowRight');
+    }
+    named(page, 'First').click();
+  }
+});
+
+test('the question area is sized again as marked questions come and go, and a mission with none marked reserves nothing for a mark', () => {
+  const page = questionPage({ width: 400 });
+  page.send(questionsPage([SHORT_QUESTION, LONG_QUESTION]));
+  paneHeader(page, 'questions').click();
+  assert.strictEqual(questionArea(page).style.height, '74px', 'none marked: the longest text alone');
+  page.send(questionsPage([SHORT_QUESTION, LONG_QUESTION, SHORT_QUESTION], [undefined, 'It is released.']));
+  assert.strictEqual(questionArea(page).style.height, '122px', 'the longest marked: 4 lines, the badge, and 1 line');
+  assert.deepStrictEqual(areaParts(page), ['Is it on?'], 'the unmarked card shown holds its text alone');
+  page.send(questionsPage([SHORT_QUESTION, SHORT_QUESTION], [undefined, 'It is released.']));
+  assert.strictEqual(questionArea(page).style.height, '67px', 'the tallest answered: 1 line, the badge, and 1 line');
+  page.send(questionsPage([SHORT_QUESTION, SHORT_QUESTION]));
+  assert.strictEqual(questionArea(page).style.height, '19px', 'the mark gone, its space goes with it');
+});
+
 test('an area the window has not laid out is given no height, and the stylesheet gives the area none and no scrolling', () => {
   const page = loadPage();
   page.send(questionsPage([SHORT_QUESTION, LONG_QUESTION]));
   paneHeader(page, 'questions').click();
   assert.strictEqual(questionArea(page).style.height, '', 'measured at no height, the area takes its own');
-  const rules = stylesheetRules().filter((rule) => rule.selectors.some((selector) => selector.includes('question-text')));
+  const rules = stylesheetRules().filter((rule) => rule.selectors.some((selector) => selector.includes('question-')));
   assert.deepStrictEqual(rules.map((rule) => rule.selectors), [['.card .question-text']]);
   for (const property of ['height', 'max-height', 'min-height', 'overflow', 'overflow-y']) {
     assert.ok(!rules[0].declarations.has(property), `.card .question-text sets no ${property}`);
@@ -1460,7 +1517,8 @@ function threeAlternatives(recommendation: { option: string; rationale: string }
 function cardSlots(page: Page): string[] {
   const card = page.root.all().find((each) => each.has('card'));
   assert.ok(card !== undefined, 'a card is drawn');
-  return (card.children as FakeElement[]).map((child) =>
+  const slots = (card.children as FakeElement[]).flatMap((child) => (child.has('question-area') ? (child.children as FakeElement[]) : [child]));
+  return slots.map((child) =>
     child.has('card-head') ? 'head' : child.has('question-text') ? 'question' : `${child.className}: ${(child.children[0] as FakeElement).textContent}`,
   );
 }
