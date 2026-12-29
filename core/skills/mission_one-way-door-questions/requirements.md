@@ -100,5 +100,9 @@ In Gurita for VS Code the description of a mission's side-bar row carries the nu
 
 The principle training passes over the mark in this mission: an accepted recommendation is weighed by its place alone, early in the first quarter of its mission's answers and later otherwise, and the mark has no effect on any weight, so the digest agent, its fixed call, and the table of weights stay as they are. The answers query goes on printing the mark with the rest of the block, so a later mission can still take it into account once finished missions carry marks.
 
+### The mark in a discussion
+
+When the block of the question under discussion carries a mark, `discuss-open-question` shows it with its reason, labelled as the recommendation pass's. It forms no judgment of its own on whether the question is a one-way door, and for a block without a mark, or one the pass has not reached, it says nothing on the matter.
+
 ## Out of Scope
 

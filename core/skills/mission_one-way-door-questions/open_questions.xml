@@ -151,37 +151,6 @@
       <drawback>Each commit holds only the questions picked in that run and is never brought up to date, so after a re-run the marks are spread over several commits that also name questions answered since, and a user who does not read the log sees nothing.</drawback>
     </alternative>
   </open-question>
-  <open-question id="Mark in a discussion">
-    <question>discuss-open-question talks one open question through: it forms a pick of its own and shows it beside the pick standing in the question&apos;s block, with the principles and sibling answers that pick rests on. Once a block can also carry the mark of a one-way door and its reason, what does a discussion do with it: show the standing mark, judge afresh whether the question is a one-way door as it does for the pick, both, or neither?</question>
-    <applied-principle>In sight, detail beside</applied-principle>
-    <applied-principle>Goal&apos;s wording is the bar</applied-principle>
-    <recommendation option="Show the standing mark only">The user weighing the question has what cannot be undone in view at the cost of one sentence, and the mark keeps its one judge, the recommendation pass, since a verdict of the discussion&apos;s own would bind nothing: the skill writes nothing, no mark is changed by hand, and the question under discussion already has the user&apos;s attention, which is all the mark is for.</recommendation>
-    <alternative id="Show the standing mark only">
-      When the block carries a mark, the discussion shows it with its reason, labelled as the recommendation pass&apos;s. It forms no judgment of its own on whether the question is a one-way door, and for a block without a mark, or one the pass has not reached, it says nothing on the matter.
-      <advantage>The user has what cannot be undone in view while deciding, at the cost of one lifted sentence, and the mark keeps a single judge, so no second verdict can contradict it.</advantage>
-      <drawback>The discussion gives an independent read of the pick but passes the mark on unexamined, so a stale or mistaken mark is repeated as fact, and a one-way door the pass missed, the costly error by the idea&apos;s own account, is not caught even when the conversation has the question&apos;s full context in hand.</drawback>
-    </alternative>
-    <alternative id="Neither shown nor judged">
-      discuss-open-question stays as it is: it neither presents a standing mark and its reason nor says whether the question is a one-way door. It goes on forming its own pick and showing the block&apos;s standing pick beside it.
-      <advantage>Nothing is added to the skill or to an already long opening brief. A user who opens a discussion has already chosen to give this question their attention, which is what the mark is for.</advantage>
-      <drawback>The one sentence naming what cannot be undone is left out of the conversation where the user weighs exactly that, and a wrong mark goes unremarked. The skill reads the whole block, so it would hold the mark and pass over it in silence, while it is bound never to omit the standing pick.</drawback>
-    </alternative>
-    <alternative id="Show it and object when it looks wrong">
-      When the block carries a mark, the discussion shows it with its reason. It gives no verdict of its own as a matter of course, but speaks up when its grounding contradicts what the block says: a mark whose reason no longer holds, or a block carrying a pick and no mark whose answer looks hard to reverse. When it finds nothing against the block, it adds nothing, and a block without a pick gets no word on the matter.
-      <advantage>Mistaken marks and missed one-way doors come up where someone is looking closely, while a discussion of a rightly judged question grows by no more than the mark&apos;s one sentence.</advantage>
-      <drawback>The check starts from the pass&apos;s verdict rather than from an independent judgment, so it tends to confirm it, and silence does not tell the user whether the question was checked and found right or not considered. It needs the definition of a one-way door within the discussion&apos;s reach, which turns on where that definition stands.</drawback>
-    </alternative>
-    <alternative id="Judge afresh without the standing mark">
-      The discussion judges for itself, on every block it takes up, a bare one included, whether the question is a one-way door, and states its verdict with a one-sentence reason. It does not present the mark the block may carry.
-      <advantage>Every discussed question gets a current verdict formed from the live project and the answers recorded since, in the same form whatever state the block is in, including questions the recommendation pass has not reached.</advantage>
-      <drawback>When the verdict differs from the block&apos;s mark, the user is not told that the two differ, though the mark goes on steering what is shown to them and what is recorded unread. It also breaks with the skill&apos;s handling of the pick, which is always shown beside its own. It needs the definition of a one-way door within the discussion&apos;s reach, which turns on where that definition stands.</drawback>
-    </alternative>
-    <alternative id="Both, side by side as for the pick">
-      The discussion judges afresh, on every block it takes up, whether the question is a one-way door, and states its verdict with a one-sentence reason. When the block carries a pick, it shows what the block says beside that verdict, the mark and its reason or the absence of a mark, and says plainly whether the two agree and why. On a block without a pick its own verdict stands alone.
-      <advantage>The mark gets the same independent second read the pick already gets, under the one rule the skill follows today, so a stale mark, a needless one, and a missed one-way door are each named openly to the user.</advantage>
-      <drawback>Every discussion&apos;s opening grows by a second comparison, also where the mark is beyond doubt. The skill writes nothing, so what a disagreement leads to while the question stays open turns on whether a user can change a mark by hand, and reading an absent mark as a judgment turns on whether a two-way door leaves a record. It also needs the definition of a one-way door within the discussion&apos;s reach, which turns on where that definition stands.</drawback>
-    </alternative>
-  </open-question>
   <open-question id="Marked cards in the pane">
     <question>The Open questions pane of a mission&apos;s page in Gurita for VS Code shows one fully opened card at a time, in the question document&apos;s order, under a counter with First, Previous, and Next; nothing filters or reorders the cards, and no card carries a mark of its own. How does the pane let a user go through the questions marked one-way doors alone: by putting their cards first in the one sequence, by a switch that shows only them, or only by a mark and its reason on each such card?</question>
     <alternative id="Marked cards first in one sequence">
@@ -220,7 +189,6 @@
     <applied-principle>Home beside what it serves</applied-principle>
     <applied-principle>Goal&apos;s wording is the bar</applied-principle>
     <applied-principle>Build on what stands</applied-principle>
-    <depends-on question="Mark in a discussion" option="Show the standing mark only"/>
     <recommendation option="In the recommendation skill">The idea fixes the definition itself and asks for no project&apos;s own version of it, and the pass that writes the mark is its only reader, so it stands in that skill beside the steps that render the mark, with the pick procedure and the discussion that follows it left as they are and no file added for a few sentences.</recommendation>
     <alternative id="In the recommendation skill">
       The definition is the plugin&apos;s, the same for every project, and stands in the text of `core/skills/recommend-all-open-questions/SKILL.md`, the skill that makes the mark. The shared pick procedure `core/shared/recommend-procedure.md` stays as it is and says nothing of one-way doors, and no file of the project holds or changes any part of the definition.
