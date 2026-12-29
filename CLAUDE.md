@@ -73,6 +73,7 @@ This repository is `gurita`, a plugin for Claude Code, Antigravity, and Codex th
   changes the nodes and `notes/`, and no runtime file, tool, test, page, skill, or other document.
   Reason: each of these has another reader or writer. Retired forms: none recorded.
 - → `notes/mission-record.md` — The mission's names, three files, and commits. Read it before changing how a mission is named, kept, or finished.
+- → `folder-notes/README.md#rules` — The checks a mission here ends on. Read it before settling a mission's requirements, deriving its tasks, or checking its whole at the end.
 
 ## Commands
 

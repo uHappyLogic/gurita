@@ -1,11 +1,5 @@
 # TASKS TODO
 
-## Write The Rules For Mission-End Checks
-
-This repository's knowledge tree states what a mission ends on, placed by the root node's rules where the derivation and the closing task of any mission here find it: the battery is chosen from CI's checks (`uv run scripts/build_hosts.py --check`, the pinned pytest run, the floor run under Python 3.9, `npm test`, and `npm run package`), each of them in it only if the mission's changes taken together could break something in it, by what a check reads and not by the folder a change lies in, and each one that is in is run whole, never narrowed to some of its tests. The host-suite rule in `notes/host-build.md` and `CONTRIBUTING.md` is reworded for a mission's tasks: no task owes a host-suite run before its commit, and the whole suite runs once, after the last task that changes any trigger set, on every host whose set the mission's tasks changed taken together, and must pass there before the mission is finished. It is verified by reading the written rules against the decisions `Battery at the end of a mission` and `Host suite timing`, each rule standing once and in the form the root node gives.
-
----
-
 ## Run The Pytest Suite In Parallel
 
 `pytest-xdist` is added beside `pytest` in the `dev` group of `pyproject.toml` and pinned in `uv.lock` together with `execnet`, and `-n auto --maxprocesses 8` is set once in `pyproject.toml`, so a bare `uv run pytest` is one parallel run with one summary; the floor run names what it needs on its own command line, as `--with pytest-xdist` does, and still takes nothing from `uv.lock`, the host suite's commands and the documented one-module form `uv run pytest tests/test_<name>.py` turn the option off with `-n 0`, and `.github/workflows/drift-gate.yml`, still one job with its steps one after another, and every document stating these commands give them in the form a maintainer now runs. A test that passes alone and fails when others run beside it is corrected, in the test or in the code it tests, with no mark for running alone and no second, serial step, and that rule is recorded for later changes. It is verified by the pinned run and the floor run, each started apart from the other, passing whole in parallel; within this mission the change to the host suite's commands owes no host-suite run before its commit.
