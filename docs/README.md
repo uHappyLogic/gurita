@@ -7,6 +7,7 @@ This node is for maintainers of `docs/`. The folder holds four pages written for
 - → `notes/user-pages.md` — What a page may say and which source each mechanic is left to. Read it before editing a page.
 - → `notes/skill-invocation.md` — The form of a chain line, which `docs/ways-of-using.md` keeps in step with the hand-use chains. Read it before changing a chain line.
 - → `CONTRIBUTING.md#development` — The build loop and both test runs, for a maintainer changing anything a page describes.
+- **The terms one-way door and two-way door are explained once, in `docs/workflow.md`.** Every other page uses them without a second explanation, at most linking the section that holds it. The explanation there follows the definition in `core/skills/recommend-all-open-questions/SKILL.md` and is corrected with it. Reason: the definition is the plugin's one judgment rule, and a second explanation would drift from it with no check failing. Retired forms: none recorded.
 
 ## Pointers
 

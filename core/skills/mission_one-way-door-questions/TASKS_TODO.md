@@ -1,11 +1,5 @@
 # TASKS TODO
 
-## User Pages Tell Of One-Way Doors
-
-Bring `docs/` in line with the mark: `docs/workflow.md` says once what a one-way door and a two-way door are, that the recommendation pass marks the one-way doors and puts them, with what they depend on, at the front of the question document, that the order of answering stays hand answers first, then a re-run of the recommendation pass, then the answer sweep, the mark adding only which questions to answer by hand, and how a user who disagrees with a mark acts on the question itself; `docs/skill-reference.md` follows for the recommendation pass, `/discuss-open-question`, and the sweep's order, the term standing there with no second explanation, and a design claim the change made untrue is corrected. Verified by every statement on the pages matching the live `SKILL.md` files, the term explained exactly once across the pages, the pages holding user content only, and every link into their headings still resolving.
-
----
-
 ## Extension Reads The Mark Element
 
 Teach the question parser of Gurita for VS Code (`gurita-vscode/src/questions.ts`) the one mark element the open-question tool writes, as strictly as the tool reads it (a sibling of the recommendation, at most one per block, its text the reason) and as strict as today toward any other element or attribute, so a document holding marks reads where it now turns `unparsable`, and each read question carries its mark and reason for the views. The step choice, the recipes a page lists, and the queue never read the mark: once every open question carries a pick, the diagram fills Derive tasks, the page lists Approve picks and review again, Derive tasks, and Derive and complete tasks, and Derive tasks is the primary button, whether or not a question is marked. Verified by `questions.test.ts` on a fixture holding a marked block and on one holding an unknown element, `workflow.test.ts` giving the same step with and without marks, and the extension's unit tests passing.

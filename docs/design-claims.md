@@ -64,8 +64,9 @@ the test of claim 12. No suite runs the other tests yet.
 ### 6. Related questions are answered in the correct order.
 
 - **Design:** A recommendation names each sibling recommendation it depends on.
-  The batch answer skill answers the questions in that order, from the
-  questions that depend on nothing. When an answer is the option that a
+  The batch answer skill answers each question after the questions it depends
+  on. It answers the one-way doors first, together with the questions that
+  they depend on. When an answer is the option that a
   dependent recommendation assumed, the dependent recommendation stays. When
   it is not, the dependent recommendation is removed and its alternatives
   stay, and the same occurs to the questions that depend on it. A
