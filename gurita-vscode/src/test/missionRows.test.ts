@@ -45,6 +45,25 @@ test('a row reads its label from the title and its description from the short st
   );
 });
 
+test('marked questions are counted behind the open ones in the description and spelled out in the hover text, and a mission with none marked shows neither', () => {
+  const marked = (id: string): Question => ({ ...question(id), oneWayDoor: `${id} cannot be undone.` });
+  const workflow: MissionWorkflow = { step: 'derive', defaultPane: 'questions' };
+  const row = (questions: Question[]) =>
+    missionRow(MISSION, documents({ state: 'read', questions }, { state: 'read', remaining: [task('One'), task('Two')] }), workflow, false);
+  const plain = row([question('A'), question('B'), question('C')]);
+  assert.strictEqual(plain.description, 'Derive · 3 Q · 2 T');
+  assert.ok(!/door/i.test(plain.tooltip), plain.tooltip);
+  const one = row([marked('A'), question('B'), question('C')]);
+  assert.deepStrictEqual(one, {
+    ...plain,
+    description: 'Derive · 3 Q · 1 D · 2 T',
+    tooltip: plain.tooltip.replace('Open questions: 3\n', 'Open questions: 3\nOne-way doors: 1\n'),
+  });
+  const all = row([marked('A'), marked('B'), marked('C')]);
+  assert.strictEqual(all.description, 'Derive · 3 Q · 3 D · 2 T');
+  assert.ok(all.tooltip.includes('\nOpen questions: 3\nOne-way doors: 3\nRemaining tasks: 2\n'), all.tooltip);
+});
+
 test('what waits in the queue closes the description and the hover text, every slot before it as without', () => {
   const read = documents(QUESTIONS_MISSING, { state: 'read', remaining: [task('One')] });
   const [bare, row] = [undefined, { count: '1 queued', list: ['Queued actions: 1', '1. Finish mission'], line: '' }].map((queued) =>

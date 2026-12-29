@@ -1,12 +1,15 @@
 // What the side-bar view's row of one live mission shows, out of the session's live read: its
 // label, the mission's title; its description, the next workflow step's short name followed by the
 // counts of its open questions and its remaining tasks in a compact form such as
-// `Derive · 3 Q · 2 T`, kept short enough to fit a side bar of normal width; its state, which its
+// `Derive · 3 Q · 2 T`, kept short enough to fit a side bar of normal width, the count of its one-way
+// doors standing behind that of its open questions while at least one is marked, as in
+// `Derive · 3 Q · 1 D · 2 T`; its state, which its
 // icon shows: waiting while it waits on the user (`missionWaits`), also for a task in the middle of
 // its run, running while its run is going otherwise, and idle with neither; and its tooltip, the mission's title and path, then the
 // directory it holds (`holdStatement` in `live.ts`: `Holds <dir>` once started, `Will hold <dir> once
 // started` while defined), with all five facts spelled out in full beneath them, the step under its
-// full name, giving whatever the description shortens. Each
+// full name, giving whatever the description shortens, and the number of one-way doors on a line of
+// its own while there is one. Each
 // step or count that could not be read is replaced, on its own, by the one fixed placeholder in
 // its slot, never by a zero count, the facts that did read drawn as usual, and the tooltip names
 // the cause of each: the file that is missing or does not parse, with its path, or for the step a
@@ -67,7 +70,7 @@ export function missionWaits(documents: MissionDocuments, workflow: MissionWorkf
 /** The one placeholder standing in the slot of a step or count that could not be read. */
 export const UNREAD = '?';
 
-/** The separator between the description's three slots. */
+/** The separator between the description's slots. */
 export const SLOT_SEPARATOR = ' · ';
 
 /** The short name each workflow step is shown under in a row's description. */
@@ -95,6 +98,9 @@ export const STEP_FULL_NAMES: Readonly<Record<WorkflowStep, string>> = {
 /** The letter the count of open questions carries in a row's description. */
 export const QUESTIONS_MARK = 'Q';
 
+/** The letter the count of one-way doors among the open questions carries in a row's description. */
+export const ONE_WAY_DOORS_MARK = 'D';
+
 /** The letter the count of remaining tasks carries in a row's description. */
 export const TASKS_MARK = 'T';
 
@@ -107,9 +113,9 @@ export interface MissionRow {
   path: string;
   /** The mission's title. */
   label: string;
-  /** The step's short name and the two counts with their letters, each slot unread shown as the placeholder, and the count of the queued actions while any wait. */
+  /** The step's short name and the two counts with their letters, each slot unread shown as the placeholder, the count of one-way doors between them while any is marked, and the count of the queued actions while any wait. */
   description: string;
-  /** The title, the path, the directory it holds, and the five facts spelled out in full, each unread one with its cause, what holds its actions in the queue while one does, and the queued actions while any wait. */
+  /** The title, the path, the directory it holds, and the five facts spelled out in full, each unread one with its cause, the number of one-way doors while any is marked, what holds its actions in the queue while one does, and the queued actions while any wait. */
   tooltip: string;
   /** Whether the mission's run is going. */
   running: boolean;
@@ -160,11 +166,13 @@ export function missionRow(mission: LiveMission, documents: MissionDocuments, wo
   const step = workflow.step === undefined ? undefined : STEP_NAMES[workflow.step];
   const fullStep = workflow.step === undefined ? undefined : STEP_FULL_NAMES[workflow.step];
   const questions = documents.questions.state === 'read' ? documents.questions.questions.length : undefined;
+  const oneWayDoors = documents.questions.state === 'read' ? documents.questions.questions.filter((each) => each.oneWayDoor !== undefined).length : 0;
   const tasks = documents.tasks.state === 'read' ? documents.tasks.remaining.length : undefined;
 
   const description = [
     step ?? UNREAD,
     `${questions ?? UNREAD} ${QUESTIONS_MARK}`,
+    ...(oneWayDoors === 0 ? [] : [`${oneWayDoors} ${ONE_WAY_DOORS_MARK}`]),
     `${tasks ?? UNREAD} ${TASKS_MARK}`,
     ...(queued === undefined ? [] : [queued.count]),
   ].join(SLOT_SEPARATOR);
@@ -175,6 +183,7 @@ export function missionRow(mission: LiveMission, documents: MissionDocuments, wo
     holdStatement(mission),
     `Next step: ${fullStep ?? `not read (${stepCause(documents)})`}`,
     `Open questions: ${documents.questions.state === 'read' ? questions : `not read (${noticeCause(documents.questions.notice)})`}`,
+    ...(oneWayDoors === 0 ? [] : [`One-way doors: ${oneWayDoors}`]),
     `Remaining tasks: ${documents.tasks.state === 'read' ? tasks : `not read (${noticeCause(documents.tasks.notice)})`}`,
     `Run: ${running ? 'going' : 'not going'}`,
     ...(held === undefined ? [] : [heldLine(held)]),

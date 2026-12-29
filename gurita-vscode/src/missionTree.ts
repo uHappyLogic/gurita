@@ -10,7 +10,7 @@
 // with no folder open, tells so in an error notification before it asks for anything; then one row per live mission,
 // in the order `missions.py live` prints them. Each
 // row is drawn from the session's live read as `missionRows.ts` lays it out: its label the
-// mission's title, its description the next workflow step's name and the two counts, its tooltip
+// mission's title, its description the next workflow step's name and its counts, its tooltip
 // the five facts spelled out in full beside the mission's path and the directory it holds, both closing on
 // what waits in the queue for the mission while anything does (`canvasWork.ts`), an idea's row alike, and its icon a spinning
 // `ThemeIcon` while the mission's run is going, a bell while the mission waits on the user, for a task

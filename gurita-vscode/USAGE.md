@@ -158,7 +158,10 @@ offers) is hidden from the Command Palette.
   questions and its remaining tasks, each count with one letter, `Q` for questions and `T` for
   tasks, in a compact form such as `Derive · 3 Q · 2 T`, short enough to fit a side bar of
   normal width, and, while actions of the mission wait in the queue, by their count, as in
-  `Derive · 3 Q · 2 T · 2 queued`, those not started yet counted too and a condition not. The step is one of **First review round**, **Additional review round**,
+  `Derive · 3 Q · 2 T · 2 queued`, those not started yet counted too and a condition not. While at least one
+  open question is marked as a one-way door, the number of marked ones follows the count of open
+  questions with the letter `D`, as in `Derive · 3 Q · 1 D · 2 T`; with none marked nothing stands
+  there. The step is one of **First review round**, **Additional review round**,
   **Derive tasks**, **Execute tasks**, and **Finish**, shown as `Review`, `Review 2+`, `Derive`,
   `Execute`, and `Finish`, and chosen as a mission window's workflow diagram chooses its
   filled block: while a run the extension started for the mission goes, the step the running
@@ -196,7 +199,8 @@ offers) is hidden from the Command Palette.
   badge.
 - Its hover text spells out all five facts in full beside the mission's path: the title, the
   next step under its full name, the number of open questions, the number of remaining tasks,
-  and whether a run is going, then what holds the mission in the queue while anything does, and, while any wait, the mission's queued actions in their order. Beneath the path, on a line of its own, it names the directory the
+  and whether a run is going. While at least one open question is marked, a line beneath the number
+  of open questions gives the number of marked ones, such as `One-way doors: 1`. Then comes what holds the mission in the queue while anything does, and, while any wait, the mission's queued actions in their order. Beneath the path, on a line of its own, it names the directory the
   mission holds, the parent of the mission's path, the same statement the mission page shows
   beneath its title (see The mission windows below): `Holds gurita-vscode/` for a started
   mission, `Will hold gurita-vscode/ once started` for one only defined, and `the project root`
