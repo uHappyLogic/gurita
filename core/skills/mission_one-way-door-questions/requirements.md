@@ -124,5 +124,9 @@ Outside the extension, the mark and its reason stand in the question's block of 
 
 In the Open questions pane of a mission's page, each marked question's card carries a badge naming the mark and, with it, the reason sentence. The sequence stays in the question document's order, the counter stays as it is, and First, Previous, and Next go through every card. The pane offers no way of going through the marked cards alone: it neither puts them first by an order of its own nor has a switch that shows only them.
 
+### Form of the mark and earlier copies
+
+The mark is a child element of the question's block, a sibling of the recommendation and at most one per block, whose text is the one sentence naming what cannot be undone; its presence is the mark. The open-question tool and the extension each learn this one element and stay as strict as today toward any other element or attribute. An earlier copy of the plugin or of the extension need not read a document holding the element: it may refuse the document, with the `Error:` line or the notice it gives today.
+
 ## Out of Scope
 
