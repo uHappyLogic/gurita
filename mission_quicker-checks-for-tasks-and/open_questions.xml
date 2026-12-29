@@ -174,6 +174,46 @@
   </open-question>
   <open-question id="Means of quicker npm test">
     <question>`npm test` in `gurita-vscode/` takes 4 min 34 s. Node already runs the 96 test files side by side and the tests within one file one after another, so the run lasts as long as its longest file, `queueEngine.test.ts` with 101 tests at 272 s. That file&apos;s tests share one activated extension, one git fixture, and one HOME, and wait on real timers and processes, using about a fifth of one core. By what means is the run made quicker: by dividing the long files into several that run side by side, by shortening or mocking the timers the tests wait on, or by both?</question>
+    <alternative id="Divide the files only">
+      Each long test file is divided by subject into several files that Node runs side by side, each with its own activated extension, git fixture, and HOME built by a shared helper module. The timers and the processes the tests start stay as they are.
+      <advantage>It is the one means that removes the cause named in the question, that a run lasts as long as its longest file, and it changes nothing about what a test exercises. The longest single test of `queueEngine.test.ts` took about 14 s, so its files can come far below today&apos;s 272 s, and each part can also be run by itself.</advantage>
+      <drawback>The roughly 340 lines of stub, fixture, and helpers at the head of `queueEngine.test.ts`, and the helpers defined further down, must move into a shared module, and any test that leans on what an earlier one left must be found. The total work stays the same and only spreads over cores, so a CI runner with few cores gains much less, and new tests can let a file grow long again.</drawback>
+    </alternative>
+    <alternative id="Shorten the timers only">
+      The files stay whole. The tests run with the extension&apos;s own intervals (`DEBOUNCE_MS`, `FINISHED_POLL_MS`, `UNFIT_POLL_MS`, and the window polls) set to a fraction of their value, while the timers stay real and the processes are started as today.
+      <advantage>It is a small change that moves no test. Tried with the intervals at a tenth, every test of the three longest files passed, and `runs.test.ts`, which mostly waits on such intervals, fell from about 70 s to 8 s.</advantage>
+      <drawback>It hardly touches the file that sets the length of the run: `queueEngine.test.ts` went only from 240 s to 210 s in the same trial, since most of its time goes to starting processes, not to timers. The tests also no longer run at the intervals users get, so a fault that shows only at the real ones can be missed.</drawback>
+    </alternative>
+    <alternative id="Cheaper Python starts only">
+      The files and the timers stay as they are. The test run finds the real Python interpreter once and puts it first on the `PATH` of the tests, so that the `python3` the extension starts for every re-read no longer goes through a version manager&apos;s launcher.
+      <advantage>It meets the largest single cost found: on the maintainer&apos;s machine `python3` is a `pyenv` launcher taking about 150 ms a start, against 14 ms for the interpreter itself, and one re-read starts several. With this alone `queueEngine.test.ts` fell from 240 s to 155 s and `pane.test.ts` from the recorded 116 s to 75 s, all tests passing, with no test or source changed.</advantage>
+      <drawback>The run still lasts about two and a half minutes, as long as its longest file. The gain belongs to machines whose `python3` is such a launcher; one where it is the interpreter already, as a CI runner&apos;s may be, gains nothing.</drawback>
+    </alternative>
+    <alternative id="Divide and shorten the timers">
+      The long files are divided by subject into files that run side by side over a shared helper module, and the tests run with the extension&apos;s intervals set to a fraction of their value. The processes are started as today.
+      <advantage>Each means covers what the other leaves: division brings down `queueEngine.test.ts`, and shorter intervals bring down files that mostly wait, such as `runs.test.ts` (70 s to 8 s in a trial), which then need no dividing.</advantage>
+      <drawback>It carries the cost of moving the tests and their shared setup as well as that of testing at intervals users do not get, and it leaves the slow Python starts, the largest cost within `queueEngine.test.ts`, in every part.</drawback>
+    </alternative>
+    <alternative id="Divide and cheaper Python starts">
+      The long files are divided by subject into files that run side by side over a shared helper module, and the test run puts the real Python interpreter first on the tests&apos; `PATH`. The timers keep their real values.
+      <advantage>It brings down both the longest file and the work inside it (`queueEngine.test.ts` 240 s to 155 s before any dividing), so fewer parts are needed, while every test still runs the real tool at the intervals users get.</advantage>
+      <drawback>The tests and their shared setup must still be moved, and files that mostly wait on intervals stay slow unless divided too: `runs.test.ts` stayed at 70 s with the quicker Python.</drawback>
+    </alternative>
+    <alternative id="Shorten timers, cheaper Python">
+      The files stay whole. The tests run with the extension&apos;s intervals set to a fraction of their value and with the real Python interpreter first on their `PATH`.
+      <advantage>It about halves the run for two small changes in how the tests are set up and moves no test: in a trial `queueEngine.test.ts` took 129 s, `pane.test.ts` 49 s, and `runs.test.ts` 8 s, all passing.</advantage>
+      <drawback>The run stays bound to one file of about two minutes that grows with every test added to it, so it serves only if the target time, a question of its own, allows that. The tests also no longer run at the intervals users get.</drawback>
+    </alternative>
+    <alternative id="Divide, shorten, cheaper Python">
+      All three together: the long files are divided by subject over a shared helper module, the tests run with the extension&apos;s intervals set to a fraction of their value, and the real Python interpreter stands first on their `PATH`.
+      <advantage>It gives the shortest run that still starts the real tool and real `git`. The two setup changes already take `queueEngine.test.ts` to 129 s and `runs.test.ts` to 8 s, so only `queueEngine.test.ts`, and perhaps `pane.test.ts`, is left to divide, into few parts.</advantage>
+      <drawback>It is the most to change and keep of the means that leave the tests real: a shared helper module, a setting for the intervals, and a lookup of the interpreter. It also tests at intervals users do not get.</drawback>
+    </alternative>
+    <alternative id="Mock the clock and the reads">
+      The files stay whole. In the long files the timers are mocked, as six Discord test files do today, and the reads through `python3` and `git` are answered by fakes within the test process, since a mocked clock alone does not bring a real process to its end.
+      <advantage>It takes out nearly all waiting instead of spreading or shortening it, so the files run quickly on any machine, a CI runner with few cores included, and no longer depend on how loaded that machine is.</advantage>
+      <drawback>The waits in `queueEngine.test.ts` (101 tests) and the other long files must be rewritten to advance the clock by hand, and fakes of the missions tool and `git` must be kept true to them. These tests would no longer notice when the extension and the real tool stop agreeing.</drawback>
+    </alternative>
   </open-question>
   <open-question id="Target time for npm test">
     <question>`npm test` in `gurita-vscode/` lasts as long as its longest test file: `queueEngine.test.ts` takes 272 s, `pane.test.ts` 116 s, `runs.test.ts` 70 s, and `missionTree.test.ts` 38 s. How far is the run brought down: is there a time the whole run, and so every one of its files, must come under, and what is it, or is `queueEngine.test.ts` alone dealt with, whatever the run then takes?</question>
