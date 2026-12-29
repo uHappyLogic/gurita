@@ -50,5 +50,9 @@ No other mission is live, so nothing in flight touches this ground. The three la
 
 ## Decisions
 
+### Battery at the end of a mission
+
+In this repository the battery at the end of a mission is chosen from CI's checks: the drift check `uv run scripts/build_hosts.py --check`, the pinned pytest run, the floor run under Python 3.9, `npm test`, and `npm run package`. Each of them is in the battery only if the mission's changes taken together could break something in it, and one that is in is run whole, never narrowed to some of its tests. A mission that changed the extension's TypeScript alone therefore runs no pytest, one that changed tools or skills runs pytest and, where the extension reads what changed, `npm test` as well, and one that changed only documents no check reads runs none of them. What a check reads decides, not the folder the change lies in, since the suites cross folders in both directions.
+
 ## Out of Scope
 
