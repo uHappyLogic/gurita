@@ -66,11 +66,15 @@ No new path for recording picks is built: no skill and no flag that records the 
 
 ### Picks that assume a one-way door
 
-No rule is made for a pick that assumes the answer to an open one-way door. The one-way doors are answered before the sweep runs, and a hand answer clears the picks it undermines as it does today, so the sweep keeps its present order and holds no pick back.
+No rule is made for a pick that assumes the answer to an open one-way door. The one-way doors are answered before the sweep runs, and a hand answer clears the picks it undermines as it does today, so the sweep holds no pick back and records in the order the document is kept in.
 
 ### The chains that record picks
 
 Approve picks and review again, Derive tasks, and Derive and complete tasks keep opening with the answer sweep and recording every standing pick, and no chain that leaves the marked questions open is added to `snippets/GURITA_USAGE.md`, `docs/ways-of-using.md`, or the extension's shipped recipes.
+
+### Order of the question document
+
+The mark changes the order the question document is kept in, as far as the dependencies allow. The front of the document holds the marked questions together with every unmarked question they depend on, directly or through others, each one after those it depends on; the remaining questions with a pick follow in dependency order, and those without a pick stay last. The tool's `walk` and `sort` share this rule, so the answer sweep records in the order the document shows.
 
 ## Out of Scope
 
