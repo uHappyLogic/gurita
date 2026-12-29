@@ -104,5 +104,9 @@ The principle training passes over the mark in this mission: an accepted recomme
 
 When the block of the question under discussion carries a mark, `discuss-open-question` shows it with its reason, labelled as the recommendation pass's. It forms no judgment of its own on whether the question is a one-way door, and for a block without a mark, or one the pass has not reached, it says nothing on the matter.
 
+### Where the definition stands
+
+The definition of a one-way door is the plugin's, the same for every project, and stands in the text of `core/skills/recommend-all-open-questions/SKILL.md`, the skill that makes the mark. The shared pick procedure `core/shared/recommend-procedure.md` stays as it is and says nothing of one-way doors, and no file of the project holds or changes any part of the definition.
+
 ## Out of Scope
 
