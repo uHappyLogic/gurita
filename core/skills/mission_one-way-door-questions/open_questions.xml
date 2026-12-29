@@ -65,47 +65,6 @@
       <drawback>It is the most to build and to write: a sentence on every question and a second kind of work for the pass and the tool. It is viable only if a judgment may be made apart from its pick, which the question on re-judging a standing mark bears on.</drawback>
     </alternative>
   </open-question>
-  <open-question id="Re-judging a standing mark">
-    <question>The recommendation pass never picks again for a question whose pick stands, and the mark of a one-way door is cleared and made again only together with that pick. A mark can go stale while its pick still holds: an answer recorded since, or questions a later review added, can make a question that was easy to reverse hard to reverse, or the other way round. Is a standing mark judged again only once its pick has been cleared, or also when something changes what is reversible while the pick stands?</question>
-    <applied-principle>Goal&apos;s wording is the bar</applied-principle>
-    <applied-principle>Build on what stands</applied-principle>
-    <recommendation option="Only with its pick">The idea has the mark stripped and made again together with the pick, so pick and mark stay one unit with one life, cleared by what clears picks today, and nothing is added to the pass&apos;s rule of leaving standing picks alone or to the tool&apos;s refusal of a block that carries one, a stale mark being righted by the escape hatch that exists.</recommendation>
-    <alternative id="Only with its pick">
-      A standing mark is never judged again while its pick stands. The mark, or its absence, is made with the pick, cleared by whatever clears the pick, and made again by the next run of the recommendation pass. No change elsewhere touches it. Whoever sees a stale mark uses the present escape hatch, strip --recommendation and a re-run, which picks and judges that question afresh.
-      <advantage>Pick and mark stay one unit with one life: nothing is added to the pass&apos;s rule of leaving standing picks alone, to the tool, whose embed refuses a block that carries a pick, or to the steps that clear picks today.</advantage>
-      <drawback>A question that has become hard to reverse while its pick held stays unmarked, and nothing says so. A path that records unmarked picks unread then records it, which is the missed one-way door the idea calls the costly error. The escape hatch helps only a user who has already read the question.</drawback>
-    </alternative>
-    <alternative id="Every pass, both ways">
-      Every run of the recommendation pass judges the mark of every open question again, those with a standing pick included, and also when the run has nothing to pick. It sets, removes, or rewords the mark and its reason as the present decisions and questions call for, and leaves the standing pick, its dependencies, and its principles as they are. Between two runs the marks stand as they were.
-      <advantage>After each pass all marks rest on one judgment over the whole set, current with every recorded answer and every question a review added. The pass already reads the whole document, and Review requirements already ends on it, so each review round refreshes the marks without a new step.</advantage>
-      <drawback>The mark gets a life apart from its pick: the tool needs a way to write a mark on a block that carries a pick, and the pass a commit and a report for runs that change marks alone. A run that is a cheap no-op today judges everything, and a borderline mark can flip between runs though nothing changed. After a hand answer the marks stay stale until someone runs the pass. If a user can set or remove a mark by hand, the pass also needs a rule for not overriding that.</drawback>
-    </alternative>
-    <alternative id="Every pass, only adding marks">
-      Every run of the recommendation pass looks again at the open questions whose pick stands without a mark, also when the run has nothing to pick, and marks those that have become hard to reverse. A mark already standing is never removed or reworded while its pick stands, and goes only when the pick is cleared. The standing picks are left as they are.
-      <advantage>It mends only the costly direction, a one-way door left unmarked, in line with the rule that a question in doubt is marked, and a mark the user has seen does not vanish between two runs.</advantage>
-      <drawback>Marks pile up over the review rounds: a question that has become easy to reverse stays marked with a reason that no longer holds, which weakens the mark as a sign of what matters most. It needs the same new way to write a mark beside a standing pick, and the marks are still stale between a hand answer and the next run. If a user can take a mark off by hand, the pass needs a rule for not putting it back.</drawback>
-    </alternative>
-    <alternative id="Only in a pass that picks">
-      A run of the recommendation pass that has at least one question to pick for also judges the marks of all the questions whose pick stands, in both directions, leaving their picks as they are. A run with nothing to pick judges no mark and stays the no-op it is today.
-      <advantage>New questions from a review and picks cleared by an answer are covered at the moment the pass is reasoning over the whole set anyway, so the second judgment costs little and an idle re-run neither costs anything nor flips a mark.</advantage>
-      <drawback>An answer that changes what is reversible without clearing any pick leaves nothing to pick, so the marks stay stale and running the pass does not help, which is hard for a user to foresee. It still needs a way to write a mark beside a standing pick, and a rule for a mark set by hand if a user can set one.</drawback>
-    </alternative>
-    <alternative id="Clear pick and mark at the change">
-      The steps that change what is reversible, which are recording a hand answer, revising the goal, refreshing the starting state, and a review that adds questions, also name the open questions whose mark no longer holds, and clear pick and mark together there. The next run of the recommendation pass picks and judges those questions again. The mark is never written without its pick.
-      <advantage>It keeps pick and mark one unit and uses the clearing that exists: three of the four steps already name undermined picks and clear them through the tool. A cleared question has no pick, so it cannot be recorded unread while its mark is in doubt.</advantage>
-      <drawback>It throws away picks that still hold, and the new pick can come out differently for no reason of its own. Each of these steps must know the definition of a one-way door and weigh it for every open question, the review step takes on a clearing judgment it does not make today, and a mission whose picks were complete needs another recommendation run before it can go on. Changes that come from recorded recommendations are not seen, since the sweep judges nothing.</drawback>
-    </alternative>
-    <alternative id="Re-judge the mark at the change">
-      The steps that change what is reversible, which are recording a hand answer, revising the goal, refreshing the starting state, and a review that adds questions, judge the marks of the other open questions again on the spot, in both directions, and write the changed marks in the same commit. The standing picks are kept, and the recommendation pass judges only the questions it picks for.
-      <advantage>The marks are current as soon as the change is recorded, with no further run and no valid pick lost, so a user who answers one question sees at once which of the others now matter.</advantage>
-      <drawback>The mark is then made in several skills instead of in the recommendation pass alone, against the way already chosen. Each needs the definition and a new way to write a mark beside a standing pick, each hand answer grows slower, and marks judged at different moments by different steps can be uneven. Changes that come from recorded recommendations are not seen, since the sweep judges nothing.</drawback>
-    </alternative>
-    <alternative id="Re-judge before recording unread">
-      Marks stand with their picks and are judged again at one moment only: when the path that records the unmarked picks and leaves the marked ones open is run. Before it records anything, it judges the mark of every open question again against the decisions and questions as they stand, in both directions, writes the changed marks with the picks kept, and then records by the fresh marks.
-      <advantage>It puts the check exactly where a stale mark does harm, just before picks are recorded without being read, and covers every kind of change since the marks were made, whether or not the recommendation pass was run in between.</advantage>
-      <drawback>The marks a user reads before that run can be stale, and the run can record or hold back other questions than the ones they showed. Recording picks judges nothing today and would take on a judgment over the whole set and a new way to write a mark beside a standing pick. It depends on how that path is run, and a user who never takes it never gets refreshed marks.</drawback>
-    </alternative>
-  </open-question>
   <open-question id="Name of the mark">
     <question>The open questions whose answer will be hard to reverse are to be marked, and the concept behind the mark is the one-way door decision, as used at Amazon, with the two-way door as its opposite. What is a marked question called where a user meets the mark, in what the skills print, on the user pages, and in the extension: a one-way door, or a plainer name such as hard to reverse?</question>
     <applied-principle>One name, one meaning</applied-principle>
@@ -364,7 +323,6 @@
     <applied-principle>Goal&apos;s wording is the bar</applied-principle>
     <applied-principle>Build on what stands</applied-principle>
     <depends-on question="Mark in a discussion" option="Show the standing mark only"/>
-    <depends-on question="Re-judging a standing mark" option="Only with its pick"/>
     <recommendation option="In the recommendation skill">The idea fixes the definition itself and asks for no project&apos;s own version of it, and the pass that writes the mark is its only reader, so it stands in that skill beside the steps that render the mark, with the pick procedure and the discussion that follows it left as they are and no file added for a few sentences.</recommendation>
     <alternative id="In the recommendation skill">
       The definition is the plugin&apos;s, the same for every project, and stands in the text of `core/skills/recommend-all-open-questions/SKILL.md`, the skill that makes the mark. The shared pick procedure `core/shared/recommend-procedure.md` stays as it is and says nothing of one-way doors, and no file of the project holds or changes any part of the definition.

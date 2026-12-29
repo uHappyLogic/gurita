@@ -84,5 +84,9 @@ A question is judged by its recommended answer alone. It is marked when recordin
 
 The recommendation pass is the only thing that puts a mark on a question or leaves it off, and this mission builds no way to change a mark by hand. A user who disagrees acts on the question instead: answers an unmarked one by hand before its pick is recorded, records the pick of a marked one with `answer-open-question-with-recommendation`, or clears the pick and runs the pass again.
 
+### Re-judging a standing mark
+
+A standing mark is never judged again while its pick stands. The mark, or its absence, is made with the pick, cleared by whatever clears the pick, and made again by the next run of the recommendation pass; no change elsewhere touches it. A stale mark is righted by the present escape hatch, `strip --recommendation` and a re-run of the pass, which picks and judges that question afresh.
+
 ## Out of Scope
 
