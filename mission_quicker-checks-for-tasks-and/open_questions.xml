@@ -1,30 +1,4 @@
 <open-questions>
-  <open-question id="End-session test race">
-    <question>`gurita-vscode/runner_tests/test_runner_end_session.py` passes alone and failed in three of four runs that had other runs going beside them. Its `dismiss` sends a key as soon as the line `Press any key to close this terminal.` is printed, while `wait_for_key` in `gurita-vscode/runner.py` prints that line before it calls `tty.setcbreak`, which discards input already typed, so a key sent between the two is lost and the test fails after 30 s. What becomes of it: is `runner.py` changed so that no key is lost, is the test changed to send its key only once it can be taken, or is the module kept out of the parallel run and run by itself?</question>
-    <applied-principle>Hold it by construction</applied-principle>
-    <applied-principle>Hold whichever way it behaves</applied-principle>
-    <recommendation option="Print the line once keys are taken">It removes the cause where it lies, in the runner, so the line is true the moment it is shown, for a person, for `install_plugin.py`, and for the test alike, and the suite keeps its one real keypress wait on a pseudo-terminal, where a test that reads the terminal mode from the master side was never tried on CI&apos;s Linux and would hide the gap it works around.</recommendation>
-    <alternative id="Print the line once keys are taken">
-      `wait_for_key` in `gurita-vscode/runner.py` puts the terminal into cbreak mode first and prints `Press any key to close this terminal.` only then, so every key pressed after the line is shown is read. Keys typed before the line are still discarded, and the saved terminal mode is still restored on every way out. The test module stays as it is and runs beside the others.
-      <advantage>It removes the cause: the line becomes true the moment it is shown, for the person at a run&apos;s terminal and for `install_plugin.py`, which waits through the same function, as well as for the test. The existing `dismiss` then checks that order on a real pseudo-terminal.</advantage>
-      <drawback>It changes shipped runner code for a gap a person would hardly ever hit, and the changed part has to restore the terminal also when it is interrupted between the mode change and the read. `read_answer`, which discards typed keys after its question is already printed, keeps the same kind of gap unless it is dealt with too.</drawback>
-    </alternative>
-    <alternative id="Test waits until a key can be taken">
-      `runner.py` stays as it is. `dismiss` in `test_runner_end_session.py` waits for the printed line and then until the pseudo-terminal has left canonical mode, read with `termios.tcgetattr` on its master side, and only then sends the key. The module runs beside the others and still ends each run by a real keypress.
-      <advantage>It is a change to one helper of one test module, with no shipped behaviour touched, and it waits on the very state the key depends on rather than on a pause. Reading the mode from the master side was tried on the maintainer&apos;s macOS and showed the change as it happened.</advantage>
-      <drawback>The runner still announces the keypress before it can take one, and the test now works around that gap, so nothing would report it. The helper also depends on the terminal mode being readable from the master side on every system the suite runs on, which was not tried on CI&apos;s Linux.</drawback>
-    </alternative>
-    <alternative id="Test skips the key wait">
-      `runner.py` stays as it is. The module&apos;s `DRIVER`, which already replaces the runner&apos;s grace and fixed lines in the started interpreter, replaces `wait_for_key` too, so the run exits by itself after its report. `dismiss` goes, each test waiting for the exit through `finish`, and the module runs beside the others.
-      <advantage>No key is sent, so none can be lost, on any system and under any load. It follows the other runner tests, which already replace `wait_for_key`, and the tests&apos; subject, ending the reopened session on request, stays covered on a real terminal.</advantage>
-      <drawback>The one place where the suite runs the real keypress wait on a terminal is lost, and with it the check that the runner can read a key again after a session&apos;s process group held the terminal. The gap in the runner stays and is no longer exercised at all.</drawback>
-    </alternative>
-    <alternative id="Module runs by itself">
-      Neither `runner.py` nor the test is changed. `test_runner_end_session.py` is kept out of the parallel run and run on its own, one test after another, with nothing else of the suite beside it.
-      <advantage>Neither shipped code nor test code is touched, and the module passed when it was run alone, 19 tests in 31 s.</advantage>
-      <drawback>The race stays and is only made less likely: the module also failed where its own run was serial while other runs went beside it, so any other load on the machine can bring the failure and its 30 s wait back. It adds about 31 s to each whole run, against 52 s for the whole suite in parallel, and is open only if a test may be marked to run outside the parallel run at all.</drawback>
-    </alternative>
-  </open-question>
   <open-question id="Tests that disturb each other">
     <question>Once the pytest suite runs in parallel, a test may be found that passes alone and fails when others run beside it. What is the rule for such a test: must it be corrected until it passes beside the others, or may it be marked to run by itself, outside the parallel run?</question>
     <applied-principle>One rule for every member</applied-principle>

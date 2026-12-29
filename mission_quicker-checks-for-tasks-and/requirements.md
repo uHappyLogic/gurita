@@ -78,5 +78,9 @@ A parallel pytest run starts as many workers as the machine it runs on has cores
 
 The floor run under Python 3.9 is run in parallel too. It spreads its tests over several workers as its own run, started apart from the pinned one, the two never going beside each other. Its command line names what it needs for that beside pytest, as `--with pytest-xdist` would, and it still takes nothing from `uv.lock`.
 
+### End-session test race
+
+The race is removed where it lies, in the runner. `wait_for_key` in `gurita-vscode/runner.py` puts the terminal into cbreak mode first and prints `Press any key to close this terminal.` only then, so every key pressed after the line is shown is read. Keys typed before the line are still discarded, and the saved terminal mode is still restored on every way out. `gurita-vscode/runner_tests/test_runner_end_session.py` stays as it is and runs beside the other modules in the parallel run.
+
 ## Out of Scope
 
