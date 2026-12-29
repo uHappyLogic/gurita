@@ -1,11 +1,5 @@
 # TASKS TODO
 
-## Remove The Key-Wait Race In The Runner
-
-`wait_for_key` in `gurita-vscode/runner.py` puts the terminal into cbreak mode first and prints `Press any key to close this terminal.` only then, so every key pressed after the line is shown is read, while keys typed before the line are still discarded and the saved terminal mode is still restored on every way out. The mission needs it because a key lost between the two fails `gurita-vscode/runner_tests/test_runner_end_session.py` after its `DEADLINE`, 30 s, whenever other tests run beside it, which the parallel run would meet. It is verified by that module, left exactly as it is, passing under the pinned Python 3.13 and under Python 3.9 while other test modules run beside it.
-
----
-
 ## Write The Rules For Mission-End Checks
 
 This repository's knowledge tree states what a mission ends on, placed by the root node's rules where the derivation and the closing task of any mission here find it: the battery is chosen from CI's checks (`uv run scripts/build_hosts.py --check`, the pinned pytest run, the floor run under Python 3.9, `npm test`, and `npm run package`), each of them in it only if the mission's changes taken together could break something in it, by what a check reads and not by the folder a change lies in, and each one that is in is run whole, never narrowed to some of its tests. The host-suite rule in `notes/host-build.md` and `CONTRIBUTING.md` is reworded for a mission's tasks: no task owes a host-suite run before its commit, and the whole suite runs once, after the last task that changes any trigger set, on every host whose set the mission's tasks changed taken together, and must pass there before the mission is finished. It is verified by reading the written rules against the decisions `Battery at the end of a mission` and `Host suite timing`, each rule standing once and in the form the root node gives.

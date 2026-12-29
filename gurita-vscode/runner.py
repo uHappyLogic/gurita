@@ -1243,7 +1243,9 @@ def take_terminal(fd: int) -> None:
 
 
 def wait_for_key() -> None:
-    """Wait for one keypress on the terminal; return at once when there is no terminal."""
+    """Wait for one keypress on the terminal; return at once when there is no terminal. The keys typed
+    before the line that asks for it are discarded, and every key pressed once it is shown is read:
+    `tty.setcbreak` drops what was typed until then, so the line is printed only after it."""
     if not sys.stdin.isatty():
         return
     import termios
@@ -1251,15 +1253,18 @@ def wait_for_key() -> None:
 
     fd = sys.stdin.fileno()
     take_terminal(fd)
-    sys.stdout.write("Press any key to close this terminal.\n")
-    sys.stdout.flush()
+    asked = "Press any key to close this terminal.\n"
     try:
         saved = termios.tcgetattr(fd)
     except termios.error:
+        sys.stdout.write(asked)
+        sys.stdout.flush()
         sys.stdin.readline()
         return
     try:
         tty.setcbreak(fd)
+        sys.stdout.write(asked)
+        sys.stdout.flush()
         os.read(fd, 1)
     except (KeyboardInterrupt, OSError):
         pass
