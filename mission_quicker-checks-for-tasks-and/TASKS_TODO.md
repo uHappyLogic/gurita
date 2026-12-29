@@ -1,11 +1,5 @@
 # TASKS TODO
 
-## Raise The Closing Check In The Requirements Review
-
-`core/skills/review-mission-requirements/SKILL.md` has the review raise, as an open question, how the mission's whole is checked at its end wherever neither the mission's requirements nor the project's context file say it, so that the answer, which may be that the mission needs no such check, is recorded as a decision; the plugin works out no check of the whole on its own and skips none silently. It is verified by reading the skill against the decision `Closing check for every mission`, by `uv run scripts/build_hosts.py --check` passing on the rebuilt host trees, and by the user pages that describe the review still saying what it does.
-
----
-
 ## Derive The Closing Check As The Last Task
 
 `core/skills/derive-tasks/SKILL.md` has the derivation write the check of the mission's whole as the last brief of the list, after every task whose work it covers, as exactly the check the mission's requirements or the project's context file describe, and none where a decision records that the mission needs no such check; it works out no check of its own and skips none silently, and `complete-all-tasks` and `finish-mission` stay as they are, neither gaining a check of its own. The brief is completed like any other task, by an agent of `complete-all-tasks` or by hand through `complete-task`. It is verified by reading the skill against the decisions `Step that carries out the closing check` and `Closing check for every mission`, by `uv run scripts/build_hosts.py --check` passing on the rebuilt host trees, and by the user pages that describe the derivation still saying what it does.
