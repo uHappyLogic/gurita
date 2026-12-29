@@ -42,9 +42,9 @@ uv run pytest                                                             # pinn
 uv run --no-project --python 3.9 --with pytest --with pytest-xdist pytest  # floor run: Python 3.9 with the last pytest and pytest-xdist that support it
 ```
 
-Both must pass before a change to a tool is committed, and the suite stays on the pytest API the two runs share.
+Both must pass whole before a change to a tool made outside a mission is committed; a mission's task that changes a tool runs the tests its change could break, under both interpreters. The suite stays on the pytest API the two runs share.
 
-The same suite holds one test of the build itself, `tests/test_build_rendering.py`: it imports `scripts/build_hosts.py` in-process, renders a small synthetic `core/` through one synthetic host definition into a temporary directory, and asserts that inline and file-backed slot values land in the rendered files in the build's substitution order, with one case for each refusal of a bad file-backed `[slots]` entry. It runs under the pinned interpreter only: the build needs Python 3.11+ (`tomllib`), so the module skips itself below 3.11 and the floor run reports it skipped. It covers rendering, not the check set or `--check`; run the pinned pytest after changing the build.
+The same suite holds one test of the build itself, `tests/test_build_rendering.py`: it imports `scripts/build_hosts.py` in-process, renders a small synthetic `core/` through one synthetic host definition into a temporary directory, and asserts that inline and file-backed slot values land in the rendered files in the build's substitution order, with one case for each refusal of a bad file-backed `[slots]` entry. It runs under the pinned interpreter only: the build needs Python 3.11+ (`tomllib`), so the module skips itself below 3.11 and the floor run reports it skipped. It covers rendering, not the check set or `--check`; run the pinned pytest whole after changing the build outside a mission.
 
 CI runs both pytest runs as the two steps after `--check` in the same `drift-gate` job, so one status covers the drift gate and both test runs.
 

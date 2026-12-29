@@ -27,7 +27,7 @@ This node is for maintainers of `tests/`, the pytest suite of the six tools unde
 ## Commands
 
 - `uv run pytest` — the pinned run, collecting `tests/` and `gurita-vscode/runner_tests/`.
-- `uv run --no-project --python 3.9 --with pytest --with pytest-xdist pytest` — the floor run; run both before committing a tool change.
+- `uv run --no-project --python 3.9 --with pytest --with pytest-xdist pytest` — the floor run; run both whole before committing a tool change made outside a mission.
 - `uv run pytest -n 0 tests/test_<name>.py` — one module, under the pinned interpreter, with no workers started.
 - `uv run scripts/build_hosts.py` — rebuild the host trees the fixed-call and console-lines tests read.
 

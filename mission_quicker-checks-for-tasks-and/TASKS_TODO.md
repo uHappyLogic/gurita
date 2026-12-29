@@ -1,11 +1,5 @@
 # TASKS TODO
 
-## Write The Rules Scoping Task Checks
-
-This repository's knowledge tree gains the short written rule by which a mission's task tells its checks: run the tests named for the subject changed, then those of whatever uses it, listing only the links the names do not show (the extension tests that run `core/tools/missions.py`, the tests that read `tests/fixtures/` or the rendered `hosts/claude/`, and the shared `tests/conftest.py`, a change to which calls for the whole suite), with judgment beyond it, the wider check in doubt, and no full map and no script working the checks out. With it stand that a task changing a tool runs the tests its change could break under both the pinned Python 3.13 and Python 3.9 before its commit, that a green test is not run again until an edit could break it, within a task and from one task of a mission to the next, with no run before a task's first edit and the battery at the mission's end not bound by this, and that every change made outside a mission still passes both pytest runs whole after a change to a tool under `core/tools/` and the pinned run after a change to the build; every statement of the old whole-suite rule, in `CLAUDE.md`, `tests/README.md`, `notes/test-suite.md`, and `CONTRIBUTING.md`, is corrected to match, step 6 of `CONTRIBUTING.md` staying as it is. It is verified by reading the written rules against the decisions `How a task tells its checks`, `Interpreters in a task's check`, `Running a green test again`, and `Changes outside a mission`.
-
----
-
 ## Put Real Python First On Extension Test Path
 
 The extension's test run puts the real Python interpreter first on the tests' `PATH`, for `npm test` and `npm run test:some` alike, so that each start of `python3` by a test is cheaper, with nothing changed in the extension's source and every test still running the real missions tool and `git`. The mission needs it as one of the two means that bring `npm test` under 60 s. It is verified by `npm test` passing whole and by the time `queueEngine.test.ts` takes alone, 272 s at the mission's start, coming out lower.

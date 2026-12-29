@@ -73,13 +73,13 @@ This repository is `gurita`, a plugin for Claude Code, Antigravity, and Codex th
   changes the nodes and `notes/`, and no runtime file, tool, test, page, skill, or other document.
   Reason: each of these has another reader or writer. Retired forms: none recorded.
 - → `notes/mission-record.md` — The mission's names, three files, and commits. Read it before changing how a mission is named, kept, or finished.
-- → `folder-notes/README.md#rules` — The checks a mission here ends on. Read it before settling a mission's requirements, deriving its tasks, or checking its whole at the end.
+- → `folder-notes/README.md#rules` — The checks a task, a change outside a mission, and a mission's end owe. Read it before checking a change, settling a mission's requirements, deriving its tasks, or checking its whole at the end.
 
 ## Commands
 
 - `uv run scripts/build_hosts.py` — rebuild `hosts/` after any change under `core/` or `scripts/hosts/`, committing the rebuilt trees with that change.
 - `uv run scripts/build_hosts.py --check` — the drift gate: fails if a committed host tree differs from a fresh build.
-- `uv run pytest` and `uv run --no-project --python 3.9 --with pytest --with pytest-xdist pytest` — the pinned run and the 3.9 floor run; run both before committing a tool change.
+- `uv run pytest` and `uv run --no-project --python 3.9 --with pytest --with pytest-xdist pytest` — the pinned run and the 3.9 floor run; run both whole before committing a tool change made outside a mission.
 
 ## Pointers
 
