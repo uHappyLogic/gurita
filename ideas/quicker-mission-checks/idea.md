@@ -35,3 +35,7 @@ The idea holds which checks should cost less time, what a task and the end of a 
 - **Scope of a task's check** How a task tells what its change could break, and which checks that calls for
 - **Check at the end of a mission** What the battery at the end holds, which step runs it, and what follows when something in it fails
 - **Guideline in the skills** What the work-agnostic guideline says, and which skills and shared procedures carry it
+
+## Open questions
+
+Handed over as `mission_quicker-checks-for-tasks-and/`. Every open question under this line stood open then and is left unanswered; an answer may since stand in `mission_quicker-checks-for-tasks-and/requirements.md`, and none is promised.
