@@ -74,5 +74,9 @@ In the plugin the check of the whole at the end of a mission is a task. `derive-
 
 A parallel pytest run starts as many workers as the machine it runs on has cores, but never more than 8 (`-n auto --maxprocesses 8` in `pytest-xdist`): 8 on the maintainer's machine of 14 cores, the core count on a machine with fewer.
 
+### Floor run in parallel
+
+The floor run under Python 3.9 is run in parallel too. It spreads its tests over several workers as its own run, started apart from the pinned one, the two never going beside each other. Its command line names what it needs for that beside pytest, as `--with pytest-xdist` would, and it still takes nothing from `uv.lock`.
+
 ## Out of Scope
 
