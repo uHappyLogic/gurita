@@ -126,5 +126,9 @@ The release skills and the publish workflow keep every check they run today, and
 
 The guideline that a task checks only what its change could break stands in `core/shared/complete-procedure.md` alone, over the bar in step 2 and the project's way of verifying in steps 3 and 4. `core/shared/task-format.md` carries only a limit that serves it: a brief says what would show the task done and asks for no check of the whole, unless checking the whole is what the task is for. Briefs are not asked to name the narrow check.
 
+### Closing check for every mission
+
+The plugin works out no check of the whole on its own and skips none silently. Where neither a mission's requirements nor the project's context file say how the mission's whole is checked, the review of the requirements raises it as an open question, and the answer, which may be that the mission needs no such check, is recorded as a decision. The mission then ends on exactly the check its requirements or its context file describe.
+
 ## Out of Scope
 

@@ -1,35 +1,4 @@
 <open-questions>
-  <open-question id="Closing check for every mission">
-    <question>The plugin&apos;s `derive-tasks` adds no brief the requirements do not state, and how work is verified comes from the project&apos;s context file, not from the plugin. Once the plugin asks for a check of the whole at the end of a mission, does every mission end on one, the plugin&apos;s step working out what the whole is from the mission itself, or only a mission whose requirements or whose project&apos;s context file describe such a check?</question>
-    <applied-principle>Settle judgment before the run</applied-principle>
-    <applied-principle>Standing rule holds whole</applied-principle>
-    <recommendation option="Settled with the author before derivation">What the whole is gets decided by the person who knows, before work starts, and is never invented by an agent at the mission&apos;s end; a project whose context file describes the check is asked nothing, and since the check then stands in the requirements, `derive-tasks` keeps its rule of adding no brief they do not state.</recommendation>
-    <alternative id="Settled with the author before derivation">
-      The plugin works out no check on its own and skips none silently. Where neither the requirements nor the context file say how the mission&apos;s whole is checked, the review of the requirements raises it as an open question, and the answer, which may be that the mission needs no such check, is recorded as a decision. The mission then ends on exactly the check its requirements or its context file describe.
-      <advantage>What the whole is gets decided by the person who knows, before work starts, which is what the plugin exists for, and because the check is then stated in the requirements, `derive-tasks` keeps its rule of adding nothing they do not state.</advantage>
-      <drawback>Every mission in a project whose context file is silent costs its author one more question, small missions included, and a mission whose tasks are derived without a review of its requirements is never asked and ends without a check.</drawback>
-    </alternative>
-    <alternative id="Every mission, worked out where undescribed">
-      Every mission ends on a check of the whole, with no exception. Where the mission&apos;s requirements or the project&apos;s context file describe such a check, that description says what it holds; where neither does, the plugin&apos;s step works out what the whole is from the mission itself: its goal, its recorded decisions, and what its completed tasks produced.
-      <advantage>Every project gets the check without having to set anything up, so narrowing each task&apos;s check to what the task could break never leaves a mission with nothing that looks at its parts together.</advantage>
-      <drawback>A mission of one task, or of tasks that do not touch each other, pays for a check that mostly repeats what its tasks verified, and where nothing is described the agent invents the check&apos;s scope, which may come out too wide or empty. It also sets aside the plugin&apos;s present stance that a project says how its work is verified, and whether `derive-tasks` needs an exception to its rule against briefs the requirements do not state depends on which step carries the check out.</drawback>
-    </alternative>
-    <alternative id="Every mission whose parts can affect each other">
-      A mission ends on a check of the whole when the requirements or the context file describe one, and also, with nothing described, when the plugin&apos;s step judges that the mission&apos;s tasks taken together could have broken or left inconsistent something no single task checked. The step then works out the check from the mission itself. A mission of one task, or of independent tasks, ends without one.
-      <advantage>The check is spent only where it can find something the tasks&apos; own checks could not, as in the idea&apos;s two examples, a workspace rearranged folder by folder and a long comparison built table by table, and it still needs no setup from the project.</advantage>
-      <drawback>Whether a mission ends on a check rests on an agent&apos;s judgment, so two similar missions may end differently and a wrongly skipped check goes unnoticed unless the step says that it skipped it. How well the judgment can be made depends on which step carries the check out, since that fixes whether it sees planned or finished work.</drawback>
-    </alternative>
-    <alternative id="Only where one is described">
-      A mission ends on a check of the whole only when its requirements or the project&apos;s context file, a document that file directs to included, describe such a check. The plugin&apos;s step carries out what is described and works out nothing itself; with no description, the mission ends as it does today, on its last task.
-      <advantage>It keeps the division the plugin already has: the project says how work is verified and the plugin applies it, assuming no kind of work. This repository gets its battery by writing it down once, and no other project gets a check it never asked for.</advantage>
-      <drawback>A project that describes no such check, which is every existing one until its author learns of the convention, gets nothing, and gets it silently. If its tasks&apos; checks are narrowed all the same, whatever breaks between tasks is then caught by no step.</drawback>
-    </alternative>
-    <alternative id="No closing check asked for by the plugin">
-      The plugin never asks for a check of the whole, and its skills stay as they are on this point. A mission ends on one only when its author states it as a requirement, which `derive-tasks` already turns into a task, and this repository places its own battery through its own documents.
-      <advantage>It adds no step, no wording, and no cost to any project, and the present route is shown to work: `mission_rename-cairn-to-gurita/` and the idea&apos;s two missions outside engineering all ended on a check of the whole with nothing in the plugin asking for it.</advantage>
-      <drawback>It leaves out the very guideline the mission&apos;s goal gives as its example for the plugin&apos;s skills, so other projects gain nothing, and a check of the whole goes on depending on the author remembering to require it in each mission.</drawback>
-    </alternative>
-  </open-question>
   <open-question id="Failed closing check">
     <question>What follows when the check of the whole at the end of a mission finds something wrong: is it corrected within the same step that ran the check, which then checks again, does each finding become a new task on the mission&apos;s list, or does the run stop and report, the mission left open?</question>
     <applied-principle>One rule for every member</applied-principle>
