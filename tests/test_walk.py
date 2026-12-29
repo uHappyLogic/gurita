@@ -1,5 +1,6 @@
 """The walk subcommand: the ids of every block carrying a <recommendation>, one per line in
-the answer sweep's dispatch order — origins first, then every block whose every resolvable
+the answer sweep's dispatch order — the marked blocks with every block they depend on, then the
+rest, and within each group origins first, then every block whose every resolvable
 <depends-on> edge names a block already placed, same-depth ties in document order, an edge
 naming an absent or recommendation-less block dropped, and a stranded remainder (a cycle)
 broken by promoting its document-order-first block to an origin; an empty document or one
@@ -16,7 +17,7 @@ ROOT_FORM = "Root element form"
 BARE = "Fixture bare block"
 
 
-def annotated(block_id, depends_on=(), option="A"):
+def annotated(block_id, depends_on=(), option="A", mark=None):
     """An annotated block whose <depends-on> tags name the given targets, each assuming "A"."""
     return Question(
         id=block_id,
@@ -24,7 +25,13 @@ def annotated(block_id, depends_on=(), option="A"):
         alternatives=[Alternative(id=alternative_id, text=f"{alternative_id} is this") for alternative_id in ("A", "B")],
         depends_on=[Dependency(question=target, option="A") for target in depends_on],
         recommendation=Recommendation(option=option, rationale=f"because of {block_id}"),
+        one_way_door=mark,
     )
+
+
+def marked(block_id, depends_on=()):
+    """An annotated block carrying the one-way-door mark."""
+    return annotated(block_id, depends_on, mark=f"{block_id} cannot be undone.")
 
 
 def bare(block_id):
@@ -208,6 +215,51 @@ def test_walk_self_edge_is_a_cycle_of_one(run_tool, tmp_path):
 def test_walk_two_cycles_are_promoted_one_at_a_time_in_document_order():
     web = [annotated("A", ["B"]), annotated("B", ["A"]), annotated("C", ["D"]), annotated("D", ["C"])]
     assert order_of(*web) == ["A", "B", "C", "D"]
+
+
+# --- the marked front --------------------------------------------------------------------
+
+
+def test_walk_places_a_marked_block_before_the_unmarked_ones(run_tool, tmp_path):
+    target = write_document(tmp_path, annotated("A"), annotated("B", ["A"]), bare("U"), marked("M"))
+    assert printed(run_tool("walk", str(target))) == ["M", "A", "B"]
+
+
+def test_walk_places_an_unmarked_target_of_a_marked_block_in_the_front_before_it(run_tool, tmp_path):
+    target = write_document(tmp_path, annotated("X"), marked("M", ["T"]), annotated("T"))
+    assert printed(run_tool("walk", str(target))) == ["T", "M", "X"]
+
+
+def test_walk_front_reaches_the_targets_through_others():
+    web = [annotated("X"), marked("M", ["C"]), annotated("C", ["B"]), annotated("B", ["A"]), annotated("Y", ["A"]), annotated("A")]
+    assert order_of(*web) == ["A", "B", "C", "M", "X", "Y"]
+
+
+def test_walk_mixes_marked_and_unmarked_chains():
+    # Two marked chains share the front by depth; the dependents of a marked block stay behind it.
+    web = [
+        annotated("P"),
+        annotated("Q", ["P"]),
+        annotated("After", ["M1"]),
+        marked("M2", ["M1", "T"]),
+        annotated("T"),
+        marked("M1"),
+        annotated("R", ["Q", "M2"]),
+    ]
+    assert order_of(*web) == ["T", "M1", "M2", "P", "After", "Q", "R"]
+
+
+def test_walk_of_a_document_marked_throughout_keeps_the_plain_dependency_order():
+    web = [("D", ["B", "C"]), ("C", ["A"]), ("B", ["A"]), ("A", [])]
+    assert order_of(*(marked(*block) for block in web)) == order_of(*(annotated(*block) for block in web)) == ["A", "C", "B", "D"]
+
+
+def test_walk_front_takes_a_cycle_whole_and_breaks_it_in_document_order():
+    assert order_of(annotated("X"), annotated("B", ["A"]), marked("A", ["B"])) == ["B", "A", "X"]
+
+
+def test_walk_front_drops_an_edge_to_an_absent_or_recommendation_less_block():
+    assert order_of(annotated("X"), marked("M", ["Gone", "U"]), bare("U")) == ["M", "X"]
 
 
 # --- totality ---------------------------------------------------------------------------

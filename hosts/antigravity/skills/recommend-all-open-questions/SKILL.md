@@ -268,24 +268,26 @@ After the last section the call runs the one command of the shared commit proced
 as its body. That commit is conditioned on a non-empty `body`, so a call that wrote no block
 never commits an empty-bodied annotation. The call then runs `sort`, which rewrites the
 document with the `<recommendation>`-bearing blocks first, in exactly the order the answer
-sweep's `walk` will dispatch them, and every block still carrying none last in its prior order
-— so a reader meets the questions whose answers no dependency can nullify before the questions
-that build on them — and commits the reorder through the same tool under `Question-ordering:
-<MISSION_DIR>` with **no body**. Each time, the tool runs the dirty-own-path guard over the
-one document, stages exactly it, and commits it with it as the commit's pathspec, so nothing
-else the index holds — a change another run has staged included — rides in the commit, and it
-repeats a git write another process's lock refused before giving up. Its stdout is captured in
-`out`: empty when the commit landed, its fixed no-op line when the document did not change, so
-each commit's marker line is printed only when `out` is empty and a no-op commits and prints
-nothing. That guard is the sort's **only** no-op test: a document already in sorted order is
-left as it is, the path stays unchanged, and nothing is committed. Never test the outcome
-yourself — no `list` before and after, no diff read. Because the annotation commit lands before
-the sort runs, no annotation rides in the `Question-ordering:` commit and no reorder in the
-annotation commit; a failed annotation commit stops the call before the sort for the same
-reason. `err`, `body`, and `out` are each one quoted text value set and used within this one
-call, never a tool command or a path list. This pass requires **no** clean working tree: each
-commit is made with the one document as its pathspec, so a dirty tree elsewhere stays out of
-it.
+sweep's `walk` will dispatch them — the blocks carrying a `<one-way-door>` at the front,
+together with every block they depend on, directly or through others, then the other
+`<recommendation>`-bearing blocks, each block after the blocks it depends on — and every block
+still carrying none last in its prior order, so a reader meets the marked questions, and what
+they build on, before the rest; and commits the reorder through the same tool under
+`Question-ordering: <MISSION_DIR>` with **no body**. Each time, the tool runs the
+dirty-own-path guard over the one document, stages exactly it, and commits it with it as the
+commit's pathspec, so nothing else the index holds — a change another run has staged included —
+rides in the commit, and it repeats a git write another process's lock refused before giving
+up. Its stdout is captured in `out`: empty when the commit landed, its fixed no-op line when
+the document did not change, so each commit's marker line is printed only when `out` is empty
+and a no-op commits and prints nothing. That guard is the sort's **only** no-op test: a
+document already in sorted order is left as it is, the path stays unchanged, and nothing is
+committed. Never test the outcome yourself — no `list` before and after, no diff read. Because
+the annotation commit lands before the sort runs, no annotation rides in the
+`Question-ordering:` commit and no reorder in the annotation commit; a failed annotation commit
+stops the call before the sort for the same reason. `err`, `body`, and `out` are each one
+quoted text value set and used within this one call, never a tool command or a path list. This
+pass requires **no** clean working tree: each commit is made with the one document as its
+pathspec, so a dirty tree elsewhere stays out of it.
 
 What the call prints is the whole outcome:
 

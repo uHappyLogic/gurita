@@ -92,10 +92,13 @@ Subcommands:
       answer sweep dispatches them: those blocks are gathered in document order, each one's
       <depends-on question="…"> values are edges to the gathered block that id names (an edge
       naming a block that is absent or carries no <recommendation> is dropped, so a block left
-      with no edge is an origin), and the blocks are placed origins first, then every block
-      whose every edge names a block already placed, same-depth ties in document order, a
-      stranded remainder (a cycle) broken by promoting its document-order-first block to an
-      origin; a document with no such block prints nothing
+      with no edge is an origin), and the blocks are placed in two groups, first the front —
+      the blocks carrying a <one-way-door> together with every block they reach over the edges,
+      directly or through others — then the rest, a document holding no mark having no front;
+      within each group the origins come first, then every block whose every edge names a block
+      already placed, same-depth ties in document order, a stranded remainder (a cycle) broken
+      by promoting its document-order-first block to an origin; a document with no such block
+      prints nothing
   sort MISSION_DIR
       rewrite the document with the blocks carrying a <recommendation> first, in exactly the
       order walk prints them, and every block carrying none last, in its prior document
@@ -725,28 +728,39 @@ def walk_order(document):
     gathered block that id names (compared un-escaped and case-folded; the option is not read),
     and an edge naming a block that is absent or carries no <recommendation> is dropped — this
     sweep never answers that block, so a block left with no edge is an ordinary origin. The
-    walk places the origins first in document order, then, repeatedly, every unplaced block
-    whose every edge names a placed block, in document order among themselves, so a target
-    always precedes its dependents; when blocks remain but each waits on another of them (a
-    <depends-on> cycle), the document-order-first remaining block is promoted to an origin and
-    the walk goes on. Deterministic and total: every gathered block is placed exactly once."""
+    gathered blocks are placed in two groups: the front, every block carrying a <one-way-door>
+    together with every block it reaches over the edges, directly or through others, then the
+    rest; the front waits on nothing outside itself, and without a mark it is empty. Within a
+    group the walk places the origins first in document order, then, repeatedly, every unplaced
+    block whose every edge names a placed block, in document order among themselves, so a
+    target always precedes its dependents; when blocks remain but each waits on another of them
+    (a <depends-on> cycle), the document-order-first remaining block is promoted to an origin
+    and the walk goes on. Deterministic and total: every gathered block is placed exactly once."""
     gathered = [question for question in document.questions if question.recommendation is not None]
     annotated = {id_key(question.id) for question in gathered}
     edges = {
         id_key(question.id): {id_key(dependency.question) for dependency in question.depends_on} & annotated
         for question in gathered
     }
+    front = set()
+    pending = [id_key(question.id) for question in gathered if question.one_way_door is not None]
+    while pending:
+        key = pending.pop()
+        if key not in front:
+            front.add(key)
+            pending.extend(edges[key])
     placed = set()
     order = []
-    remaining = gathered
-    while remaining:
-        ready = [question for question in remaining if edges[id_key(question.id)] <= placed]
-        if not ready:
-            ready = remaining[:1]
-        for question in ready:
-            order.append(question)
-            placed.add(id_key(question.id))
-        remaining = [question for question in remaining if id_key(question.id) not in placed]
+    for in_front in (True, False):
+        remaining = [question for question in gathered if (id_key(question.id) in front) is in_front]
+        while remaining:
+            ready = [question for question in remaining if edges[id_key(question.id)] <= placed]
+            if not ready:
+                ready = remaining[:1]
+            for question in ready:
+                order.append(question)
+                placed.add(id_key(question.id))
+            remaining = [question for question in remaining if id_key(question.id) not in placed]
     return order
 
 
@@ -1375,7 +1389,9 @@ def build_parser():
         "walk",
         cmd_walk,
         "print the id of every block carrying a <recommendation>, one per line in the answer "
-        "sweep's dispatch order: the blocks a block's <depends-on> tags name among them precede "
+        "sweep's dispatch order: the blocks carrying a <one-way-door> come first, together with "
+        "every block they depend on, directly or through others, then the rest, and within each "
+        "of the two groups the blocks a block's <depends-on> tags name among them precede "
         "it (a tag naming an absent or recommendation-less block is ignored), same-depth ties "
         "fall in document order, and a cycle is broken by promoting its document-order-first "
         "block to an origin; a document with no such block prints nothing",

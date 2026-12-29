@@ -1,11 +1,5 @@
 # TASKS TODO
 
-## Walk And Sort Put One-Way Doors First
-
-Change the one order `walk` prints and `sort` writes in `core/tools/open_questions.py`, as far as the dependencies allow: the front holds the marked questions together with every unmarked question they depend on, directly or through others, each one after those it depends on, the remaining questions with a pick follow in dependency order, and those without a pick stay last, so the answer sweep records in the order the document shows. The texts that state this order (the tool's help, the recommendation pass, the answer sweep) are made true to it in the same change, no call of theirs changing. Verified by tests of `walk` and `sort` on seeded graphs (a marked block behind an unmarked one it depends on, marked and unmarked chains mixed, a document holding no mark keeping today's order), the two sweep tests passing on the rebuilt host trees, and the drift gate and both pytest runs passing.
-
----
-
 ## Recommendation Pass Marks The One-Way Doors
 
 Give `core/skills/recommend-all-open-questions/SKILL.md` the plugin's definition of a one-way door, the same for every project and stated nowhere else (for a mission: an answer many other decisions build on, one taking relatively much time or resources, or one that leaves the repository, such as a released format, stored data, or a public name), with `core/shared/recommend-procedure.md` left as it is. For each question it picks for, the pass judges the recommended answer alone, marking the question when recording that pick would be hard to undo (a pick that does little now but closes off another alternative for good included, doubt marking, an alternative not picked never marking) and rendering the mark with its one sentence naming what cannot be undone beside the pick in the same fragment, nothing at all for a two-way door; a standing pick is never judged again, and the pass's fixed report lines and commit bodies stay as they are, naming no question. Verified by a hand run on a scratch mission that leaves one block marked with its reason and one unmarked and prints the one fixed line, a re-run that changes neither, and the drift gate and both pytest runs passing.

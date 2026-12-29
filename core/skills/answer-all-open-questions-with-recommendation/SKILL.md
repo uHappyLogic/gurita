@@ -72,14 +72,16 @@ done
 Its `list --with-question` prints every `<open-question>` block in document order, one line
 each: the block's `id` (its Short Title), a tab, and its `<question>` text —
 recommendation-less blocks included. Its `walk` then yields the `id` of every block that
-carries a `<recommendation>` element, each placed after every yielded block its `<depends-on>`
-tags name, and for each one in that order the loop prints three lines: the `id`, bare; the
-block's lifted line, "`<option>` — `<rationale>`"; and the picked alternative's line,
-"`<option>` — `<what-it-is>`", lifted with the option taken from the held line as its text
-before the first spaced em dash. A walked `id` whose lift fails is followed by that lift's
-`Error:` line in place of the pick and by no alternative line: it has no pick to record and
-gets no section in step 3's call. `id` and `pick` are each one quoted value per walked
-question, set and used within this one call, never a tool command or a path list.
+carries a `<recommendation>` element — those carrying a `<one-way-door>` first, together with
+every yielded block they depend on, directly or through others, then the rest, each placed
+after every yielded block its `<depends-on>` tags name — and for each one in that order the
+loop prints three lines: the `id`, bare; the block's lifted line, "`<option>` — `<rationale>`";
+and the picked alternative's line, "`<option>` — `<what-it-is>`", lifted with the option taken
+from the held line as its text before the first spaced em dash. A walked `id` whose lift fails
+is followed by that lift's `Error:` line in place of the pick and by no alternative line: it
+has no pick to record and gets no section in step 3's call. `id` and `pick` are each one quoted
+value per walked question, set and used within this one call, never a tool command or a path
+list.
 
 That one call is the whole gather, the whole ordering, and the whole view of the question
 document: never read `open_questions.xml` with the file-reading tool, to gather, to order, or

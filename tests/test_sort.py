@@ -1,6 +1,6 @@
 """The sort subcommand: the document rewritten with the blocks carrying a <recommendation>
 first, in exactly walk's order, and every block carrying none last in its prior document
-order — so afterwards walk prints exactly the annotated prefix of list; the identity on a
+order, the marked blocks and what they depend on leading as walk has them — so afterwards walk prints exactly the annotated prefix of list; the identity on a
 document already in that order (every golden fixture included), idempotent, silent on
 success, one Error line with the document untouched on failure, and the one subcommand that
 reorders blocks: render_document and every other write keep the order they were given."""
@@ -21,7 +21,7 @@ ROOT_FORM = "Root element form"
 BARE = "Fixture bare block"
 
 
-def annotated(block_id, depends_on=(), option="A"):
+def annotated(block_id, depends_on=(), option="A", mark=None):
     """An annotated block whose <depends-on> tags name the given targets, each assuming "A"."""
     return Question(
         id=block_id,
@@ -29,7 +29,13 @@ def annotated(block_id, depends_on=(), option="A"):
         alternatives=[Alternative(id=alternative_id, text=f"{alternative_id} is this") for alternative_id in ("A", "B")],
         depends_on=[Dependency(question=target, option="A") for target in depends_on],
         recommendation=Recommendation(option=option, rationale=f"because of {block_id}"),
+        one_way_door=mark,
     )
+
+
+def marked(block_id, depends_on=()):
+    """An annotated block carrying the one-way-door mark."""
+    return annotated(block_id, depends_on, mark=f"{block_id} cannot be undone.")
 
 
 def bare(block_id):
@@ -127,6 +133,22 @@ def test_sort_of_a_bare_document_leaves_its_prior_order(run_tool, tmp_path):
     assert ids_of(target) == ["C", "A", "B"]
 
 
+def test_sort_writes_the_marked_front_then_the_other_picks_then_the_rest(run_tool, tmp_path):
+    target = write_document(tmp_path, bare("U"), annotated("X"), marked("M", ["T"]), annotated("Y", ["X"]), annotated("T"), bare("V"))
+    walked = printed(run_tool("walk", str(target)))
+    silent(run_tool("sort", str(target)))
+    assert ids_of(target) == walked + ["U", "V"] == ["T", "M", "X", "Y", "U", "V"]
+
+
+def test_sort_leaves_a_marked_block_without_a_pick_among_the_rest(run_tool, tmp_path):
+    # Only a hand-made document holds one; without a pick it is not gathered, so it leads nothing.
+    pickless = bare("U")
+    pickless.one_way_door = "Cannot be undone."
+    target = write_document(tmp_path, pickless, annotated("A"), bare("V"))
+    silent(run_tool("sort", str(target)))
+    assert ids_of(target) == ["A", "U", "V"]
+
+
 # --- the blocks themselves -----------------------------------------------------------------
 
 
@@ -204,8 +226,10 @@ def test_sort_is_the_identity_on_the_annotated_fixture_and_walk_is_its_annotated
         [annotated("A", ["B"]), bare("U"), annotated("B", ["C"]), annotated("C", ["A"]), annotated("D", ["A"]), annotated("E")],
         [bare("V"), annotated("A", ["A"]), annotated("B", ["B"]), annotated("C", ["A", "B"]), bare("U")],
         [annotated("E", ["A", "D"]), annotated("A"), annotated("D", ["C"]), annotated("C", ["A", "Gone"]), bare("U"), bare("V")],
+        [annotated("X"), bare("U"), annotated("Y", ["M"]), marked("M", ["T"]), annotated("T"), marked("N")],
+        [annotated("X"), marked("A", ["B"]), bare("U"), annotated("B", ["A"]), annotated("Y", ["X", "B"])],
     ],
-    ids=["diamond-interleaved", "cycle-with-tail", "self-edges", "mixed-with-dropped-edge"],
+    ids=["diamond-interleaved", "cycle-with-tail", "self-edges", "mixed-with-dropped-edge", "marked-front", "marked-cycle"],
 )
 def test_sort_is_idempotent_and_a_second_sort_writes_nothing(run_tool, tmp_path, web):
     target = write_document(tmp_path, *web)
