@@ -76,5 +76,9 @@ Approve picks and review again, Derive tasks, and Derive and complete tasks keep
 
 The mark changes the order the question document is kept in, as far as the dependencies allow. The front of the document holds the marked questions together with every unmarked question they depend on, directly or through others, each one after those it depends on; the remaining questions with a pick follow in dependency order, and those without a pick stay last. The tool's `walk` and `sort` share this rule, so the answer sweep records in the order the document shows.
 
+### What the mark judges
+
+A question is judged by its recommended answer alone. It is marked when recording that pick would be hard to undo, which includes a pick that does little now but closes off another alternative for good, and doubt about the pick still marks the question. An alternative that was not picked never marks the question, however hard to reverse it would be itself. An unmarked question thus means exactly that its recorded answer can be gone back on.
+
 ## Out of Scope
 
