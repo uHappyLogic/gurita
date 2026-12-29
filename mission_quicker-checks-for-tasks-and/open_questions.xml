@@ -10,6 +10,26 @@
   </open-question>
   <open-question id="Floor run in parallel">
     <question>The floor run, `uv run --no-project --python 3.9 --with pytest pytest`, takes its pytest from its command line alone and nothing from `uv.lock`. Tried in parallel with 8 workers it took 122 s for the whole suite, two tests failing on a race and each waiting out a limit of 30 s, where `tests/` alone took 176 s one test after another. Is the floor run run in parallel too, or does it stay one test after another?</question>
+    <alternative id="Parallel floor run">
+      The floor run spreads its tests over several workers, as its own run started apart from the pinned one. Its command line names what it needs for that beside pytest, as `--with pytest-xdist` would, and it still takes nothing from `uv.lock`.
+      <advantage>It shortens the slower of the two pytest runs without dropping a test: 122 s for the whole suite with 8 workers, two 30 s waits on the end-session race included, against 176 s for `tests/` alone one after another. Python 3.9 is no obstacle to `pytest-xdist`: its version 3.8.0 supports 3.9, and `uv` picks it by itself because 3.9.0 asks for Python 3.10.</advantage>
+      <drawback>The run was not green when tried: two tests failed on the end-session race, so its worth depends on what becomes of that race and of any other test that others disturb. The floor command also grows in every place that states it (`CLAUDE.md`, `tests/README.md`, `CONTRIBUTING.md`, CI), and its parallel package comes from the command line, outside the lock, at a version that can differ from the pinned run&apos;s.</drawback>
+    </alternative>
+    <alternative id="Serial floor run">
+      The floor run stays as it is: one test after another, its command unchanged, started apart from the pinned run.
+      <advantage>It needs no package beyond pytest under an old interpreter and no change to the command wherever it is stated, and it keeps one run in which no test has another of its own run beside it, so a failure there points at Python 3.9 or the code and not at tests disturbing each other.</advantage>
+      <drawback>The floor run stays the longest pytest wait, over 176 s each time against 52 s measured for a parallel pinned run, though the goal asks that every check that can be made quicker is. It also reads the same `pyproject.toml`, so it depends on whether parallel running is set there: a parallel option in that file stops a run that has no `pytest-xdist`, and the floor command would then have to override it.</drawback>
+    </alternative>
+    <alternative id="Serial floor run beside the pinned run">
+      The floor run keeps running its tests one after another, but wherever both pytest runs are due it is started at the same time as the pinned run and the two are waited for together.
+      <advantage>The pinned run no longer adds to the wait, since both are over when the floor run is, and this costs the floor run one core and no package beyond pytest.</advantage>
+      <drawback>The wait never falls below the floor run&apos;s own, over 176 s, and a floor run that is due alone gains nothing. It is not safe from the end-session race either, which also failed in runs that were themselves serial while others ran beside them. Whoever runs the checks must start two commands together and read two results, and like any serial floor run it must override a parallel option if one is set in `pyproject.toml`.</drawback>
+    </alternative>
+    <alternative id="Parallel floor run beside the pinned run">
+      The floor run spreads its tests over several workers, with what it needs for that named on its command line, and wherever both pytest runs are due it is started at the same time as the pinned run and the two are waited for together.
+      <advantage>It aims at the shortest wait for the two runs together: each is shortened, and neither waits for the other to end.</advantage>
+      <drawback>The two runs compete for the same cores, so the gain over running them in turn is unmeasured and small or none where cores are few, and it depends on the number of workers each run takes. The load is also the heaviest on tests that depend on timing: the end-session race, and the lock tests with their upper bounds on elapsed time, the tightest 3 s over the retry window.</drawback>
+    </alternative>
   </open-question>
   <open-question id="End-session test race">
     <question>`gurita-vscode/runner_tests/test_runner_end_session.py` passes alone and failed in three of four runs that had other runs going beside them. Its `dismiss` sends a key as soon as the line `Press any key to close this terminal.` is printed, while `wait_for_key` in `gurita-vscode/runner.py` prints that line before it calls `tty.setcbreak`, which discards input already typed, so a key sent between the two is lost and the test fails after 30 s. What becomes of it: is `runner.py` changed so that no key is lost, is the test changed to send its key only once it can be taken, or is the module kept out of the parallel run and run by itself?</question>
