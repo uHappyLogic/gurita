@@ -26,43 +26,138 @@
       <drawback>There is no common summary: the output of about a hundred modules comes mixed together, and a failure has to be searched for in it, which costs an agent or a person part of the time gained. It is bounded by the longest module as well (54 s for the longest one passing in a trial with 8 processes), the long command must be repeated exactly wherever it is given, and a bare `uv run pytest` stays serial, so its use depends on &quot;Parallel by default&quot;.</drawback>
     </alternative>
   </open-question>
-  <open-question id="Parallel by default">
-    <question>Once the pytest suite can run in parallel, is that how every pytest run in this repository goes, set once in `pyproject.toml` so that a bare `uv run pytest` and a run of one module are parallel too, or is it an option given on the command line of those runs that are to be parallel?</question>
-    <applied-principle>Hold it by construction</applied-principle>
+  <open-question id="Means of quicker npm test">
+    <question>`npm test` in `gurita-vscode/` takes 4 min 34 s. Node already runs the 96 test files side by side and the tests within one file one after another, so the run lasts as long as its longest file, `queueEngine.test.ts` with 101 tests at 272 s. That file&apos;s tests share one activated extension, one git fixture, and one HOME, and wait on real timers and processes, using about a fifth of one core. By what means is the run made quicker: by dividing the long files into several that run side by side, by shortening or mocking the timers the tests wait on, or by both?</question>
     <applied-principle>Build on what stands</applied-principle>
-    <depends-on question="Means of parallel pytest" option="pytest-xdist in the dev group"/>
-    <depends-on question="Floor run in parallel" option="Parallel floor run"/>
-    <depends-on question="Further slow checks" option="Leave all three"/>
-    <recommendation option="Default with stated exceptions">The run that costs the most time, and every narrow run of several modules a task makes, is parallel with nothing to remember and the pinned run&apos;s documented command unchanged, while the host suite keeps its model sessions one after another by a switch on its own commands, and neither a hook nor a script is kept for a gain of about a second on small modules.</recommendation>
-    <alternative id="Default with stated exceptions">
-      The parallel option is set once in `pyproject.toml`, so a bare `uv run pytest` is parallel, and the runs that gain nothing from it turn it off on their own command line (`-n 0` with `pytest-xdist`): the host suite&apos;s commands and the documented form for one module, `uv run pytest tests/test_&lt;name&gt;.py`.
-      <advantage>The run that costs the most time is parallel even when the caller types nothing extra, while the host suite and a quick check of one small module keep today&apos;s behavior.</advantage>
-      <drawback>The exception is what must now be remembered: the host suite&apos;s commands stand in `CONTRIBUTING.md`, `host_tests/README.md`, and the release skill, and one left without the switch starts model sessions side by side. The floor run reads the same setting and fails on the unknown option unless its command brings in the plugin or clears the setting.</drawback>
+    <recommendation option="Divide and cheaper Python starts">Dividing removes the cause named, a run as long as its longest file, and the real interpreter first on the `PATH` removes the largest cost inside those files, `queueEngine.test.ts` 240 s to 155 s, with nothing changed in the extension&apos;s source and every test still running the real tool at the intervals users get, so no setting for the intervals and no fake of the tool or of `git` is kept.</recommendation>
+    <one-way-door>Dividing `queueEngine.test.ts`, `pane.test.ts`, and `runs.test.ts` over a shared helper module is a rework of the three longest test files, and the time it takes is spent whichever means is preferred afterwards.</one-way-door>
+    <alternative id="Divide and cheaper Python starts">
+      The long files are divided by subject into files that run side by side over a shared helper module, and the test run puts the real Python interpreter first on the tests&apos; `PATH`. The timers keep their real values.
+      <advantage>It brings down both the longest file and the work inside it (`queueEngine.test.ts` 240 s to 155 s before any dividing), so fewer parts are needed, while every test still runs the real tool at the intervals users get.</advantage>
+      <drawback>The tests and their shared setup must still be moved, and files that mostly wait on intervals stay slow unless divided too: `runs.test.ts` stayed at 70 s with the quicker Python.</drawback>
     </alternative>
-    <alternative id="Default for every run">
-      The parallel option is set once, in the pytest section of `pyproject.toml` (`addopts`), and every pytest run that reads that file is parallel with no exception: the bare `uv run pytest`, a run of one folder, a run of one module, and the host suite, `uv run pytest host_tests --host &lt;host&gt;`.
-      <advantage>Nobody has to remember anything: every command written today in `CLAUDE.md`, `tests/README.md`, `CONTRIBUTING.md`, the release skill, and CI becomes parallel unchanged, and a large module gains too (`tests/test_embed.py`, tried with 8 workers, went from 17 s to 6 s).</advantage>
-      <drawback>The setting reaches runs it was not meant for. The host suite would start several real model sessions at once. The floor run reads the same file and, as tried, stops with `unrecognized arguments: -n` when its command does not also bring in `pytest-xdist`, so that command has to change whether or not the floor run is to be parallel. A small module gets about 1 s slower from starting the workers (`tests/test_build_rendering.py` from 0.4 s to 1.3 s).</drawback>
+    <alternative id="Divide the files only">
+      Each long test file is divided by subject into several files that Node runs side by side, each with its own activated extension, git fixture, and HOME built by a shared helper module. The timers and the processes the tests start stay as they are.
+      <advantage>It is the one means that removes the cause named in the question, that a run lasts as long as its longest file, and it changes nothing about what a test exercises. The longest single test of `queueEngine.test.ts` took about 14 s, so its files can come far below today&apos;s 272 s, and each part can also be run by itself.</advantage>
+      <drawback>The roughly 340 lines of stub, fixture, and helpers at the head of `queueEngine.test.ts`, and the helpers defined further down, must move into a shared module, and any test that leans on what an earlier one left must be found. The total work stays the same and only spreads over cores, so a CI runner with few cores gains much less, and new tests can let a file grow long again.</drawback>
     </alternative>
-    <alternative id="Default chosen by what is run">
-      Parallel is the default in the configuration, and a small piece of repository code, a hook in a `conftest.py`, decides for each run whether it applies: a run of the whole suite or of a whole folder is parallel, while a run of named modules or tests and the host suite go one test after another. No command carries an option.
-      <advantage>Every command stays as written today and each run gets the form that suits it, with neither a switch to remember nor workers started for a module that takes a second.</advantage>
-      <drawback>It is code to maintain for a gain of about 1 s on small modules, and it hides from the caller how a run goes, which makes a failure seen only in parallel harder to understand. It also rests on the chosen means of parallel running offering such a hook, and the floor run still meets the setting in `pyproject.toml`.</drawback>
+    <alternative id="Shorten the timers only">
+      The files stay whole. The tests run with the extension&apos;s own intervals (`DEBOUNCE_MS`, `FINISHED_POLL_MS`, `UNFIT_POLL_MS`, and the window polls) set to a fraction of their value, while the timers stay real and the processes are started as today.
+      <advantage>It is a small change that moves no test. Tried with the intervals at a tenth, every test of the three longest files passed, and `runs.test.ts`, which mostly waits on such intervals, fell from about 70 s to 8 s.</advantage>
+      <drawback>It hardly touches the file that sets the length of the run: `queueEngine.test.ts` went only from 240 s to 210 s in the same trial, since most of its time goes to starting processes, not to timers. The tests also no longer run at the intervals users get, so a fault that shows only at the real ones can be missed.</drawback>
     </alternative>
-    <alternative id="Option on whole runs only">
-      `pyproject.toml` sets nothing. The parallel option is written on the command line of the whole-suite runs alone, wherever that command is documented or called; a bare `uv run pytest`, every run of one folder or module, and the host suite go one test after another.
-      <advantage>Nothing changes for a run that did not ask for it: the host suite and the floor run are untouched, each command shows how it runs, and a single test is debugged in the plain serial form.</advantage>
-      <drawback>The option is repeated in every place that gives the whole run (`CLAUDE.md`, `tests/README.md`, `CONTRIBUTING.md`, and whatever else calls it), and an agent or contributor who types the familiar `uv run pytest` silently waits more than three minutes instead of about one. Large modules run alone stay slow.</drawback>
+    <alternative id="Cheaper Python starts only">
+      The files and the timers stay as they are. The test run finds the real Python interpreter once and puts it first on the `PATH` of the tests, so that the `python3` the extension starts for every re-read no longer goes through a version manager&apos;s launcher.
+      <advantage>It meets the largest single cost found: on the maintainer&apos;s machine `python3` is a `pyenv` launcher taking about 150 ms a start, against 14 ms for the interpreter itself, and one re-read starts several. With this alone `queueEngine.test.ts` fell from 240 s to 155 s and `pane.test.ts` from the recorded 116 s to 75 s, all tests passing, with no test or source changed.</advantage>
+      <drawback>The run still lasts about two and a half minutes, as long as its longest file. The gain belongs to machines whose `python3` is such a launcher; one where it is the interpreter already, as a CI runner&apos;s may be, gains nothing.</drawback>
     </alternative>
-    <alternative id="Option on any run that gains">
-      `pyproject.toml` sets nothing. The parallel option is written on the command line of the whole-suite runs and also given to a narrower run that is long enough to gain from it, such as several modules together, `gurita-vscode/runner_tests`, or a large module; the documents state when to add it, and short runs and the host suite go without.
-      <advantage>It saves time on the narrow checks a task waits for as well as on the whole run (`tests/test_embed.py` 17 s to 6 s), with no setting that leaks into the host suite or the floor run.</advantage>
-      <drawback>Whoever runs a check has to judge each time whether the option pays, without knowing how long the modules take, so it will often be left out or added for nothing, and a forgotten option on the whole run costs minutes.</drawback>
+    <alternative id="Divide and shorten the timers">
+      The long files are divided by subject into files that run side by side over a shared helper module, and the tests run with the extension&apos;s intervals set to a fraction of their value. The processes are started as today.
+      <advantage>Each means covers what the other leaves: division brings down `queueEngine.test.ts`, and shorter intervals bring down files that mostly wait, such as `runs.test.ts` (70 s to 8 s in a trial), which then need no dividing.</advantage>
+      <drawback>It carries the cost of moving the tests and their shared setup as well as that of testing at intervals users do not get, and it leaves the slow Python starts, the largest cost within `queueEngine.test.ts`, in every part.</drawback>
     </alternative>
-    <alternative id="Own command for the parallel run">
-      `pyproject.toml` sets nothing, and the parallel whole run gets a command of its own, a small script under `scripts/` that holds the option and calls pytest; documents and CI name that script, while `uv run pytest`, with or without a module, and the host suite go one test after another.
-      <advantage>The option stands in one place, as with a default, yet reaches no run that did not ask for it, neither the host suite nor the floor run.</advantage>
-      <drawback>It adds a file to maintain and a command peculiar to this repository around what is one pytest option, and whoever types the usual `uv run pytest` out of habit still gets the slow run.</drawback>
+    <alternative id="Shorten timers, cheaper Python">
+      The files stay whole. The tests run with the extension&apos;s intervals set to a fraction of their value and with the real Python interpreter first on their `PATH`.
+      <advantage>It about halves the run for two small changes in how the tests are set up and moves no test: in a trial `queueEngine.test.ts` took 129 s, `pane.test.ts` 49 s, and `runs.test.ts` 8 s, all passing.</advantage>
+      <drawback>The run stays bound to one file of about two minutes that grows with every test added to it, so it serves only if the target time, a question of its own, allows that. The tests also no longer run at the intervals users get.</drawback>
+    </alternative>
+    <alternative id="Divide, shorten, cheaper Python">
+      All three together: the long files are divided by subject over a shared helper module, the tests run with the extension&apos;s intervals set to a fraction of their value, and the real Python interpreter stands first on their `PATH`.
+      <advantage>It gives the shortest run that still starts the real tool and real `git`. The two setup changes already take `queueEngine.test.ts` to 129 s and `runs.test.ts` to 8 s, so only `queueEngine.test.ts`, and perhaps `pane.test.ts`, is left to divide, into few parts.</advantage>
+      <drawback>It is the most to change and keep of the means that leave the tests real: a shared helper module, a setting for the intervals, and a lookup of the interpreter. It also tests at intervals users do not get.</drawback>
+    </alternative>
+    <alternative id="Mock the clock and the reads">
+      The files stay whole. In the long files the timers are mocked, as six Discord test files do today, and the reads through `python3` and `git` are answered by fakes within the test process, since a mocked clock alone does not bring a real process to its end.
+      <advantage>It takes out nearly all waiting instead of spreading or shortening it, so the files run quickly on any machine, a CI runner with few cores included, and no longer depend on how loaded that machine is.</advantage>
+      <drawback>The waits in `queueEngine.test.ts` (101 tests) and the other long files must be rewritten to advance the clock by hand, and fakes of the missions tool and `git` must be kept true to them. These tests would no longer notice when the extension and the real tool stop agreeing.</drawback>
+    </alternative>
+  </open-question>
+  <open-question id="Guideline taken into the plugin">
+    <question>Three rules are meant for this repository: a task checks only what its change could break, the whole is checked at the end of the mission, and a check that passed is not run again to see whether it still passes. The plugin&apos;s skills take up only what holds for any kind of work, missions that are no engineering included. Which of the three go into the plugin&apos;s skills as a guideline for every project, and which stay with this repository alone?</question>
+    <applied-principle>Goal&apos;s wording is the bar</applied-principle>
+    <recommendation option="Narrow task check and closing check">These are the two rules the goal itself names for the plugin, and the two missions outside engineering cited in the idea already ended this way, while the rule against repeats is worded for tests and carries over least surely to work checked by reading, so it stays with this repository, where the completion procedure already follows what the project&apos;s documents direct.</recommendation>
+    <one-way-door>Where the scoping stands, which step runs the closing check, which missions end on one, and what follows a failure are each decided for these two rules, and once released their wording steers the missions of every project that has the plugin installed.</one-way-door>
+    <alternative id="Narrow task check and closing check">
+      The plugin&apos;s skills take up two rules: a task checks only what its change could break, and the mission ends on a check of the whole. The rule against repeating a passed check stays with this repository alone.
+      <advantage>These are the two the mission&apos;s goal names as examples of a guideline fit for any work, and the two missions outside engineering cited in the idea already ended this way, one checking a rearranged workspace once for lost paths and links, the other reviewing a whole comparison once. What is taken up is what has been seen to fit.</advantage>
+      <drawback>Other projects keep the repeated checks: `complete-procedure.md` goes on asking for verification after each file change and again before the task is removed, with nothing saying that a check still valid from the first need not be run for the second.</drawback>
+    </alternative>
+    <alternative id="All three rules">
+      The plugin&apos;s skills take up all three as guidelines for every project: a task checks only what its change could break, the mission ends on a check of the whole, and a check that passed is not repeated while nothing it covers has changed. This repository keeps only what is about its own tests and commands.
+      <advantage>Every project gets the full saving, and the three hold each other up: narrow task checks are safe because the whole is checked once at the end, and neither is paid for twice. It also reaches the repetition the plugin itself causes, since `complete-procedure.md` verifies after every file change in step 3 and again against the bar in step 4.</advantage>
+      <drawback>The third rule fits work outside engineering least well: a second reading of a text or a comparison can find what the first missed, so a passed review proves less than a green test, and the wording has to keep an agent from skipping a check that is still owed. It is also the largest change to the skills, and the one with the most wording to keep true for any kind of work.</drawback>
+    </alternative>
+    <alternative id="Closing check and no repeats">
+      The plugin&apos;s skills take up the check of the whole at the end of the mission and the rule that a passed check is not repeated while nothing it covers has changed. The rule on how wide a task&apos;s check is stays with this repository alone.
+      <advantage>It adds only what the plugin lacks entirely: `complete-procedure.md` already derives a bar of what the brief asks for &quot;and nothing wider&quot;, so a narrow bar is arguably there, while nothing speaks of a closing check or of repeats.</advantage>
+      <drawback>The existing &quot;nothing wider&quot; limits the scope of the bar, not how much is run to verify it, so a project whose context file names one broad check still has every task run it whole, and the closing check then comes on top of that cost instead of in its place.</drawback>
+    </alternative>
+    <alternative id="Narrow task check and no repeats">
+      The plugin&apos;s skills take up the two rules about a task&apos;s own checks: it checks only what its change could break, and it does not repeat a passed check while nothing it covers has changed. The check of the whole at the end stays with this repository alone.
+      <advantage>Both rules only take checking away, so every project&apos;s missions get faster and none gains a step, and whether a mission has a whole worth checking is left to each project&apos;s context file and requirements, where verification is defined today.</advantage>
+      <drawback>Tasks everywhere check less with nothing in the plugin to catch what a narrow check misses, such as two tasks that each pass and together break something. A project that states no closing check of its own would finish missions on weaker proof than today.</drawback>
+    </alternative>
+    <alternative id="Closing check only">
+      The plugin&apos;s skills take up only the check of the whole at the end of the mission. How wide a task&apos;s check is, and whether a passed one is repeated, stay with this repository alone.
+      <advantage>It fills the plain gap in the plugin, where `complete-all-tasks` ends on an empty list and `finish-mission` looks only for open questions and tasks, and it lowers no project&apos;s level of checking.</advantage>
+      <drawback>For other projects it only adds checking and saves nothing by itself: their tasks go on verifying as widely and as often as before, which is the opposite of the time the mission sets out to save.</drawback>
+    </alternative>
+    <alternative id="Narrow task check only">
+      The plugin&apos;s skills take up only the rule that a task checks what its change could break and no more. The closing check and the rule against repeats stay with this repository alone.
+      <advantage>It is a small addition in line with what the plugin already says of the bar, &quot;nothing wider&quot; than the brief asks, and it aims at the largest cost seen here, a whole suite run for a change that touches a part.</advantage>
+      <drawback>It takes away the breadth of each task&apos;s check without the closing check that makes this safe, so breakage across tasks goes unseen in any project that states no such check itself, and the repeats caused by steps 3 and 4 of `complete-procedure.md` remain.</drawback>
+    </alternative>
+    <alternative id="No repeats only">
+      The plugin&apos;s skills take up only the rule that a passed check is not repeated while nothing it covers has changed. How wide a task&apos;s check is and the check of the whole at the end stay with this repository alone.
+      <advantage>It corrects the one waste the plugin&apos;s own procedure causes, verifying after every file change and again before the task is removed, without changing what gets checked or adding a step, and it leaves the breadth of checks to each project&apos;s context file.</advantage>
+      <drawback>It takes up the rule that carries over least surely to work checked by reading and judgment, and leaves out the two the mission&apos;s goal names as its examples, so the larger cost, broad checks in every task, stays in every other project.</drawback>
+    </alternative>
+    <alternative id="None of the three">
+      All three rules stay with this repository, written into its own knowledge tree, and the plugin&apos;s skills are left as they are. Every other project goes on saying in its context file how its work is verified.
+      <advantage>It keeps the plugin&apos;s present line that how work is verified is the project&apos;s to say, and it costs no change to the skills, host trees, or user pages. The rules still work here, because the completion procedure already follows what this repository&apos;s documents direct.</advantage>
+      <drawback>It gives up the part of the mission&apos;s goal that has a fitting guideline go into the plugin&apos;s skills, so the goal would have to be changed, and every other project must find and write down the same rules for itself.</drawback>
+    </alternative>
+  </open-question>
+  <open-question id="Step of the closing check">
+    <question>In the plugin no step checks a mission&apos;s work as a whole today: `complete-all-tasks` ends once the task list is empty, with no check of its own, `finish-mission` checks only that no open question and no task stands, and where a mission did end on a check of the whole, that check was one of its tasks. Once the plugin has a mission end on a check of the whole, which step carries it out: a last task that `derive-tasks` writes into the list, `complete-all-tasks` once the list is empty, or `finish-mission` before it removes the mission?</question>
+    <applied-principle>Build on what stands</applied-principle>
+    <depends-on question="Guideline taken into the plugin" option="Narrow task check and closing check"/>
+    <recommendation option="Last task from derive-tasks">It uses what the plugin already has and what the missions that ended on a check of the whole already did: a fresh agent derives the bar, makes the check, and leaves the bar as verified in a `Task-completion:` commit, with no second kind of dispatch in `complete-all-tasks` and no way of correcting work to build into `finish-mission`, and `derive-tasks` is the skill the goal names.</recommendation>
+    <one-way-door>What follows a failed check and which missions end on one are each decided for a check that is a task of the list, and once released `derive-tasks` writes that brief into the task lists of every project&apos;s missions.</one-way-door>
+    <alternative id="Last task from derive-tasks">
+      `derive-tasks` writes the check of the whole as the last brief of the list, after every task whose work it covers. It is then completed like any other task, by an agent of `complete-all-tasks` or by hand through `complete-task`. `complete-all-tasks` and `finish-mission` stay as they are.
+      <advantage>It uses what the plugin already has: a fresh agent derives the bar and does the check, and the bar, as verified, stands in a `Task-completion:` commit even when the check finds nothing to change. The missions that did end on a check of the whole did it this way.</advantage>
+      <drawback>Its place at the end is not kept: `submit-task` appends a new task after it by default, and a task added once the list is done lands after the check, so later work goes unchecked unless `submit-task` is changed too. A mission whose tasks came only through `submit-task` gets no check at all.</drawback>
+    </alternative>
+    <alternative id="complete-all-tasks after the last task">
+      Once the list is empty, `complete-all-tasks` dispatches one more fresh agent that checks the mission&apos;s work as a whole, and prints `All tasks completed.` only after it. The check never stands in the task list.
+      <advantage>The check always follows every task the run completed, those submitted after the derivation included, and it comes within the unattended run, while a finding can still be dealt with before anyone turns to finishing the mission.</advantage>
+      <drawback>A mission whose last tasks are completed one by one with `complete-task` never reaches it, and today a run started on an empty list stops at once. A check that finds nothing changes no file, so no commit records that it was made. It also needs a second kind of dispatch, with a prompt and return of its own, in a skill that today only hands out tasks.</drawback>
+    </alternative>
+    <alternative id="Completion of the list&apos;s last task">
+      The shared completion procedure carries it out: whoever completes a task and finds no other task left in the list also checks the mission&apos;s work as a whole before removing that task. It holds for `complete-task` and for the agents of `complete-all-tasks` alike, with no task and no step of its own.
+      <advantage>It is reached whichever way the tasks were entered and completed, by hand or in an unattended run, and its result stands in the last task&apos;s commit, with one shared file changed.</advantage>
+      <drawback>It mixes two scopes in one task: the last task&apos;s bar, which the procedure keeps to &quot;nothing wider&quot; than its brief, takes in the whole mission, and a fault in earlier work holds up a task that is itself done. The check is repeated each time a task is added to an emptied list and completed.</drawback>
+    </alternative>
+    <alternative id="finish-mission before the removal">
+      `finish-mission` checks the mission&apos;s work as a whole after it has seen that no open question and no task stands, and before it composes the summary and removes the directory. The task list and the completion skills stay as they are.
+      <advantage>Every mission passes through it exactly at its end, so nothing done in the mission can come after the check, however its tasks were entered or completed, and no mission is recorded as finished without it.</advantage>
+      <drawback>It comes latest, when the user expects only to close the mission, and turns a short bookkeeping step into one that may run long or stop. The skill commits only the removal and its knowledge edits, so it has no way today to correct and record faulty work, and the documented chain runs it on a lighter model and effort than the tasks.</drawback>
+    </alternative>
+    <alternative id="Last task, backed by finish-mission">
+      `derive-tasks` writes the check as the last brief of the list, and `finish-mission` looks in the mission&apos;s completed tasks, which it already reads, for that check standing after all other work. Where it is missing or other tasks were completed after it, `finish-mission` does not finish the mission before the whole has been checked.
+      <advantage>The check is done as an ordinary task, with its own agent and its bar on record, and still no mission ends unchecked when tasks were submitted later or the list was never derived.</advantage>
+      <drawback>Two skills must agree on what counts as the check, and a brief is free prose with a free title, so `finish-mission` can only recognize it by judgment or by a fixed mark the task format does not have. A small task added late makes the whole check due again.</drawback>
+    </alternative>
+    <alternative id="Skill of its own">
+      A new skill, run between `complete-all-tasks` and `finish-mission`, checks the mission&apos;s work as a whole and does nothing else. The user runs it, or the documented chains hold a line for it, and the existing skills stay as they are.
+      <advantage>It can be run whenever wanted, again after a correction or a late task, on a model and effort chosen for it, and no existing skill takes on a second job.</advantage>
+      <drawback>Nothing makes sure it is run: a user who goes straight from the last task to `finish-mission` skips it. It adds one more skill to learn, to document, and to build for three hosts, and one more line to every chain that completes a mission.</drawback>
+    </alternative>
+    <alternative id="No step in the plugin">
+      No skill is given the check. As today, a mission ends on a check of the whole only where its own requirements call for one, and `derive-tasks` then writes it as an ordinary brief under its present rules, as in `mission_rename-cairn-to-gurita/`.
+      <advantage>Nothing in the plugin changes, and no mission pays for a closing check it did not ask for; a mission that needs one can already have it, placed and worded as its decisions say.</advantage>
+      <drawback>The check happens only when someone thinks of it while the mission&apos;s questions are decided, so most missions go on ending without one. It is viable only if a check of the whole at the end is not among the guidelines taken into the plugin, which the goal gives as an example of what goes there.</drawback>
     </alternative>
   </open-question>
   <open-question id="Number of workers">
@@ -195,52 +290,6 @@
       <drawback>Tasks are carried out by fresh agents that know nothing of each other&apos;s choices, so like cases will be settled differently, and an agent in a hurry can choose the quickest way out with nothing to tell it otherwise.</drawback>
     </alternative>
   </open-question>
-  <open-question id="Means of quicker npm test">
-    <question>`npm test` in `gurita-vscode/` takes 4 min 34 s. Node already runs the 96 test files side by side and the tests within one file one after another, so the run lasts as long as its longest file, `queueEngine.test.ts` with 101 tests at 272 s. That file&apos;s tests share one activated extension, one git fixture, and one HOME, and wait on real timers and processes, using about a fifth of one core. By what means is the run made quicker: by dividing the long files into several that run side by side, by shortening or mocking the timers the tests wait on, or by both?</question>
-    <applied-principle>Build on what stands</applied-principle>
-    <recommendation option="Divide and cheaper Python starts">Dividing removes the cause named, a run as long as its longest file, and the real interpreter first on the `PATH` removes the largest cost inside those files, `queueEngine.test.ts` 240 s to 155 s, with nothing changed in the extension&apos;s source and every test still running the real tool at the intervals users get, so no setting for the intervals and no fake of the tool or of `git` is kept.</recommendation>
-    <one-way-door>Dividing `queueEngine.test.ts`, `pane.test.ts`, and `runs.test.ts` over a shared helper module is a rework of the three longest test files, and the time it takes is spent whichever means is preferred afterwards.</one-way-door>
-    <alternative id="Divide and cheaper Python starts">
-      The long files are divided by subject into files that run side by side over a shared helper module, and the test run puts the real Python interpreter first on the tests&apos; `PATH`. The timers keep their real values.
-      <advantage>It brings down both the longest file and the work inside it (`queueEngine.test.ts` 240 s to 155 s before any dividing), so fewer parts are needed, while every test still runs the real tool at the intervals users get.</advantage>
-      <drawback>The tests and their shared setup must still be moved, and files that mostly wait on intervals stay slow unless divided too: `runs.test.ts` stayed at 70 s with the quicker Python.</drawback>
-    </alternative>
-    <alternative id="Divide the files only">
-      Each long test file is divided by subject into several files that Node runs side by side, each with its own activated extension, git fixture, and HOME built by a shared helper module. The timers and the processes the tests start stay as they are.
-      <advantage>It is the one means that removes the cause named in the question, that a run lasts as long as its longest file, and it changes nothing about what a test exercises. The longest single test of `queueEngine.test.ts` took about 14 s, so its files can come far below today&apos;s 272 s, and each part can also be run by itself.</advantage>
-      <drawback>The roughly 340 lines of stub, fixture, and helpers at the head of `queueEngine.test.ts`, and the helpers defined further down, must move into a shared module, and any test that leans on what an earlier one left must be found. The total work stays the same and only spreads over cores, so a CI runner with few cores gains much less, and new tests can let a file grow long again.</drawback>
-    </alternative>
-    <alternative id="Shorten the timers only">
-      The files stay whole. The tests run with the extension&apos;s own intervals (`DEBOUNCE_MS`, `FINISHED_POLL_MS`, `UNFIT_POLL_MS`, and the window polls) set to a fraction of their value, while the timers stay real and the processes are started as today.
-      <advantage>It is a small change that moves no test. Tried with the intervals at a tenth, every test of the three longest files passed, and `runs.test.ts`, which mostly waits on such intervals, fell from about 70 s to 8 s.</advantage>
-      <drawback>It hardly touches the file that sets the length of the run: `queueEngine.test.ts` went only from 240 s to 210 s in the same trial, since most of its time goes to starting processes, not to timers. The tests also no longer run at the intervals users get, so a fault that shows only at the real ones can be missed.</drawback>
-    </alternative>
-    <alternative id="Cheaper Python starts only">
-      The files and the timers stay as they are. The test run finds the real Python interpreter once and puts it first on the `PATH` of the tests, so that the `python3` the extension starts for every re-read no longer goes through a version manager&apos;s launcher.
-      <advantage>It meets the largest single cost found: on the maintainer&apos;s machine `python3` is a `pyenv` launcher taking about 150 ms a start, against 14 ms for the interpreter itself, and one re-read starts several. With this alone `queueEngine.test.ts` fell from 240 s to 155 s and `pane.test.ts` from the recorded 116 s to 75 s, all tests passing, with no test or source changed.</advantage>
-      <drawback>The run still lasts about two and a half minutes, as long as its longest file. The gain belongs to machines whose `python3` is such a launcher; one where it is the interpreter already, as a CI runner&apos;s may be, gains nothing.</drawback>
-    </alternative>
-    <alternative id="Divide and shorten the timers">
-      The long files are divided by subject into files that run side by side over a shared helper module, and the tests run with the extension&apos;s intervals set to a fraction of their value. The processes are started as today.
-      <advantage>Each means covers what the other leaves: division brings down `queueEngine.test.ts`, and shorter intervals bring down files that mostly wait, such as `runs.test.ts` (70 s to 8 s in a trial), which then need no dividing.</advantage>
-      <drawback>It carries the cost of moving the tests and their shared setup as well as that of testing at intervals users do not get, and it leaves the slow Python starts, the largest cost within `queueEngine.test.ts`, in every part.</drawback>
-    </alternative>
-    <alternative id="Shorten timers, cheaper Python">
-      The files stay whole. The tests run with the extension&apos;s intervals set to a fraction of their value and with the real Python interpreter first on their `PATH`.
-      <advantage>It about halves the run for two small changes in how the tests are set up and moves no test: in a trial `queueEngine.test.ts` took 129 s, `pane.test.ts` 49 s, and `runs.test.ts` 8 s, all passing.</advantage>
-      <drawback>The run stays bound to one file of about two minutes that grows with every test added to it, so it serves only if the target time, a question of its own, allows that. The tests also no longer run at the intervals users get.</drawback>
-    </alternative>
-    <alternative id="Divide, shorten, cheaper Python">
-      All three together: the long files are divided by subject over a shared helper module, the tests run with the extension&apos;s intervals set to a fraction of their value, and the real Python interpreter stands first on their `PATH`.
-      <advantage>It gives the shortest run that still starts the real tool and real `git`. The two setup changes already take `queueEngine.test.ts` to 129 s and `runs.test.ts` to 8 s, so only `queueEngine.test.ts`, and perhaps `pane.test.ts`, is left to divide, into few parts.</advantage>
-      <drawback>It is the most to change and keep of the means that leave the tests real: a shared helper module, a setting for the intervals, and a lookup of the interpreter. It also tests at intervals users do not get.</drawback>
-    </alternative>
-    <alternative id="Mock the clock and the reads">
-      The files stay whole. In the long files the timers are mocked, as six Discord test files do today, and the reads through `python3` and `git` are answered by fakes within the test process, since a mocked clock alone does not bring a real process to its end.
-      <advantage>It takes out nearly all waiting instead of spreading or shortening it, so the files run quickly on any machine, a CI runner with few cores included, and no longer depend on how loaded that machine is.</advantage>
-      <drawback>The waits in `queueEngine.test.ts` (101 tests) and the other long files must be rewritten to advance the clock by hand, and fakes of the missions tool and `git` must be kept true to them. These tests would no longer notice when the extension and the real tool stop agreeing.</drawback>
-    </alternative>
-  </open-question>
   <open-question id="Target time for npm test">
     <question>`npm test` in `gurita-vscode/` lasts as long as its longest test file: `queueEngine.test.ts` takes 272 s, `pane.test.ts` 116 s, `runs.test.ts` 70 s, and `missionTree.test.ts` 38 s. How far is the run brought down: is there a time the whole run, and so every one of its files, must come under, and what is it, or is `queueEngine.test.ts` alone dealt with, whatever the run then takes?</question>
     <applied-principle>Settle judgment before the run</applied-principle>
@@ -313,32 +362,6 @@
       The extension suite is never run in part. A task whose change could break any extension test runs `npm test` whole, and a task whose change could break none runs none of it. No script and no further command is added.
       <advantage>No task can miss a broken extension test by choosing the wrong files, and there is nothing to choose, build, or document.</advantage>
       <drawback>Every task that touches the extension waits for the whole suite, 4 min 34 s today, though its change may be covered by a file that runs in under a second. It is bearable only if the whole run is made much quicker, and it fits the goal&apos;s narrow task check only in its coarsest form.</drawback>
-    </alternative>
-  </open-question>
-  <open-question id="Further slow checks">
-    <question>Beside the pytest suite and `npm test`, a task in this repository can wait for three slow checks, none of which was timed: the host suite, which drives real model sessions, `npm run package`, and `scripts/capture_demo.js`, which records the listing&apos;s GIF and stills again when the UI they show changes. Does the mission look for ways to make these three quicker as well, or does it leave them as they are and deal with the pytest suite and `npm test` alone?</question>
-    <applied-principle>Hold whichever way it behaves</applied-principle>
-    <depends-on question="Host suite timing" option="Once at mission end"/>
-    <recommendation option="Leave all three">The idea counted the time lost in whole runs of pytest and of `npm test` and names none of these three: the package step took 3 s in CI, the capture has no recorded time and no test, and the host suite&apos;s one means, model sessions side by side on one account and one home directory, rests on host behaviour nobody has observed, for a run a mission owes once.</recommendation>
-    <alternative id="Leave all three">
-      The mission deals with the pytest suite and `npm test` alone. The host suite, `npm run package`, and `scripts/capture_demo.js` stay as they are, neither timed nor changed, and no follow-up is promised: a later mission takes them up only if someone asks for it.
-      <advantage>The work goes where the time was seen to be lost: the idea counted about 6 hours of whole pytest runs and 9 of `npm test` in 51 hours of task sessions, and names none of these three. `npm run package` has almost nothing to give, 3 s in a CI run of 2026-12-22, and the other two are owed only by a change to a trigger set or to the UI the listing shows.</advantage>
-      <drawback>The goal says every check a task waits for that can be made quicker is made quicker, and the host suite is a long wait left in place: its six tests of 2026-11-26 took 315 s on Claude Code, 446 s on Antigravity, and 280 s on Codex, about 17 minutes when the three are run one after another. The goal would then need this exception recorded under Out of Scope.</drawback>
-    </alternative>
-    <alternative id="Host suite only">
-      The mission also makes the host suite quicker, and leaves `npm run package` and `scripts/capture_demo.js` as they are. Its seven tests, each waiting on headless sessions in a repository it seeds for itself, are run side by side within one host, and a change that owes several hosts runs those hosts side by side, as `/release-plugin` already does. What the tests assert stays the same.
-      <advantage>It takes the one of the three with a long recorded time and an evident means: the time is nearly all waiting on model sessions, not on the processor, so running side by side could bring a host&apos;s run near the length of its longest test. A change to `core/agents/*.md`, `scripts/build_hosts.py`, or `host_tests/` owes that run on all three hosts.</advantage>
-      <drawback>The sessions share the real home directory and one account per host, so running them at once may meet rate limits or disturb each other&apos;s records, and a failure is harder to tell from a model&apos;s own variation. Proving it costs repeated real sessions on three hosts, each change to `host_tests/` itself owing a run on all three. What it saves depends on when the suite is owed (Host suite timing), and its means on the one chosen for the pytest suite (Means of parallel pytest).</drawback>
-    </alternative>
-    <alternative id="Host suite and capture">
-      The mission makes both the host suite and `scripts/capture_demo.js` quicker, and leaves `npm run package` as it is. The host suite&apos;s tests, and the hosts a change owes, are run side by side. The capture script gets shorter waits in the stretches it does not record, or a way to take only the stills or only the GIF that a UI change touched, in place of all five files each time.
-      <advantage>It follows the goal&apos;s &quot;every check&quot; as far as there is time to win, leaving out only the 3 s package step. The capture is no rare step either: `demo.gif` was recorded again in ten commits between 2026-11-24 and 2026-12-28, and a change to one still has to replay the whole journey today.</advantage>
-      <drawback>It is the widest work of the set, on two unlike things. The capture&apos;s time is recorded nowhere, and part of it cannot shrink, since the GIF alone shows about 39 s of live session. No test runs that script, so a wait cut too short shows only at a later capture, and taking files apart gives up that the five are written together from one session. The host suite&apos;s risks of shared accounts and costly proving runs come with it.</drawback>
-    </alternative>
-    <alternative id="Time first, then decide">
-      The mission times all three as a task runs them, and makes quicker only those that prove to cost a task a wait worth removing and have a means that leaves what they check or produce unchanged. The others stay as they are, with their timings recorded as the reason. The bar for &quot;worth removing&quot; is set in the requirements before the tasks are derived.
-      <advantage>No check is taken up or dropped on a guess: the question itself says none of the three was timed, and the capture has no recorded time at all. It meets the goal&apos;s &quot;that can be made quicker&quot; literally, with a stated reason for each check left alone.</advantage>
-      <drawback>The mission&apos;s extent stays open until the timing is done, so tasks for these checks cannot be derived until then, or must be written conditionally. The timing costs real model sessions on three hosts and a live VS Code capture, and may only confirm what the log and CI already show for the host suite and `npm run package`.</drawback>
     </alternative>
   </open-question>
   <open-question id="Task check scope">
@@ -625,52 +648,6 @@
       <drawback>A release, the one step that cannot be undone, then runs no slow check of its own, and a wrong or stale record goes straight to the users. The tagged extension commit is published without a test run having to pass on it, both skills and the workflow change, and what the host record saves depends on when a mission runs the host suite, which is decided elsewhere.</drawback>
     </alternative>
   </open-question>
-  <open-question id="Guideline taken into the plugin">
-    <question>Three rules are meant for this repository: a task checks only what its change could break, the whole is checked at the end of the mission, and a check that passed is not run again to see whether it still passes. The plugin&apos;s skills take up only what holds for any kind of work, missions that are no engineering included. Which of the three go into the plugin&apos;s skills as a guideline for every project, and which stay with this repository alone?</question>
-    <applied-principle>Goal&apos;s wording is the bar</applied-principle>
-    <recommendation option="Narrow task check and closing check">These are the two rules the goal itself names for the plugin, and the two missions outside engineering cited in the idea already ended this way, while the rule against repeats is worded for tests and carries over least surely to work checked by reading, so it stays with this repository, where the completion procedure already follows what the project&apos;s documents direct.</recommendation>
-    <one-way-door>Where the scoping stands, which step runs the closing check, which missions end on one, and what follows a failure are each decided for these two rules, and once released their wording steers the missions of every project that has the plugin installed.</one-way-door>
-    <alternative id="Narrow task check and closing check">
-      The plugin&apos;s skills take up two rules: a task checks only what its change could break, and the mission ends on a check of the whole. The rule against repeating a passed check stays with this repository alone.
-      <advantage>These are the two the mission&apos;s goal names as examples of a guideline fit for any work, and the two missions outside engineering cited in the idea already ended this way, one checking a rearranged workspace once for lost paths and links, the other reviewing a whole comparison once. What is taken up is what has been seen to fit.</advantage>
-      <drawback>Other projects keep the repeated checks: `complete-procedure.md` goes on asking for verification after each file change and again before the task is removed, with nothing saying that a check still valid from the first need not be run for the second.</drawback>
-    </alternative>
-    <alternative id="All three rules">
-      The plugin&apos;s skills take up all three as guidelines for every project: a task checks only what its change could break, the mission ends on a check of the whole, and a check that passed is not repeated while nothing it covers has changed. This repository keeps only what is about its own tests and commands.
-      <advantage>Every project gets the full saving, and the three hold each other up: narrow task checks are safe because the whole is checked once at the end, and neither is paid for twice. It also reaches the repetition the plugin itself causes, since `complete-procedure.md` verifies after every file change in step 3 and again against the bar in step 4.</advantage>
-      <drawback>The third rule fits work outside engineering least well: a second reading of a text or a comparison can find what the first missed, so a passed review proves less than a green test, and the wording has to keep an agent from skipping a check that is still owed. It is also the largest change to the skills, and the one with the most wording to keep true for any kind of work.</drawback>
-    </alternative>
-    <alternative id="Closing check and no repeats">
-      The plugin&apos;s skills take up the check of the whole at the end of the mission and the rule that a passed check is not repeated while nothing it covers has changed. The rule on how wide a task&apos;s check is stays with this repository alone.
-      <advantage>It adds only what the plugin lacks entirely: `complete-procedure.md` already derives a bar of what the brief asks for &quot;and nothing wider&quot;, so a narrow bar is arguably there, while nothing speaks of a closing check or of repeats.</advantage>
-      <drawback>The existing &quot;nothing wider&quot; limits the scope of the bar, not how much is run to verify it, so a project whose context file names one broad check still has every task run it whole, and the closing check then comes on top of that cost instead of in its place.</drawback>
-    </alternative>
-    <alternative id="Narrow task check and no repeats">
-      The plugin&apos;s skills take up the two rules about a task&apos;s own checks: it checks only what its change could break, and it does not repeat a passed check while nothing it covers has changed. The check of the whole at the end stays with this repository alone.
-      <advantage>Both rules only take checking away, so every project&apos;s missions get faster and none gains a step, and whether a mission has a whole worth checking is left to each project&apos;s context file and requirements, where verification is defined today.</advantage>
-      <drawback>Tasks everywhere check less with nothing in the plugin to catch what a narrow check misses, such as two tasks that each pass and together break something. A project that states no closing check of its own would finish missions on weaker proof than today.</drawback>
-    </alternative>
-    <alternative id="Closing check only">
-      The plugin&apos;s skills take up only the check of the whole at the end of the mission. How wide a task&apos;s check is, and whether a passed one is repeated, stay with this repository alone.
-      <advantage>It fills the plain gap in the plugin, where `complete-all-tasks` ends on an empty list and `finish-mission` looks only for open questions and tasks, and it lowers no project&apos;s level of checking.</advantage>
-      <drawback>For other projects it only adds checking and saves nothing by itself: their tasks go on verifying as widely and as often as before, which is the opposite of the time the mission sets out to save.</drawback>
-    </alternative>
-    <alternative id="Narrow task check only">
-      The plugin&apos;s skills take up only the rule that a task checks what its change could break and no more. The closing check and the rule against repeats stay with this repository alone.
-      <advantage>It is a small addition in line with what the plugin already says of the bar, &quot;nothing wider&quot; than the brief asks, and it aims at the largest cost seen here, a whole suite run for a change that touches a part.</advantage>
-      <drawback>It takes away the breadth of each task&apos;s check without the closing check that makes this safe, so breakage across tasks goes unseen in any project that states no such check itself, and the repeats caused by steps 3 and 4 of `complete-procedure.md` remain.</drawback>
-    </alternative>
-    <alternative id="No repeats only">
-      The plugin&apos;s skills take up only the rule that a passed check is not repeated while nothing it covers has changed. How wide a task&apos;s check is and the check of the whole at the end stay with this repository alone.
-      <advantage>It corrects the one waste the plugin&apos;s own procedure causes, verifying after every file change and again before the task is removed, without changing what gets checked or adding a step, and it leaves the breadth of checks to each project&apos;s context file.</advantage>
-      <drawback>It takes up the rule that carries over least surely to work checked by reading and judgment, and leaves out the two the mission&apos;s goal names as its examples, so the larger cost, broad checks in every task, stays in every other project.</drawback>
-    </alternative>
-    <alternative id="None of the three">
-      All three rules stay with this repository, written into its own knowledge tree, and the plugin&apos;s skills are left as they are. Every other project goes on saying in its context file how its work is verified.
-      <advantage>It keeps the plugin&apos;s present line that how work is verified is the project&apos;s to say, and it costs no change to the skills, host trees, or user pages. The rules still work here, because the completion procedure already follows what this repository&apos;s documents direct.</advantage>
-      <drawback>It gives up the part of the mission&apos;s goal that has a fitting guideline go into the plugin&apos;s skills, so the goal would have to be changed, and every other project must find and write down the same rules for itself.</drawback>
-    </alternative>
-  </open-question>
   <open-question id="Where task scoping stands">
     <question>In the plugin a task is a brief that says in prose how it would be verified, written by `derive-tasks`, `submit-task`, and `discuss-new-task` over `core/shared/task-format.md`, and `core/shared/complete-procedure.md` derives the acceptance bar from the brief, nothing wider than it asks, and verifies against it. None of them says how wide a task&apos;s check should be. Where does the guideline that a task checks only what it could break stand: with the writing of the brief, so that each brief names a narrow check, with the completion procedure, where the bar is derived and verified, or in both?</question>
     <applied-principle>Home beside what it serves</applied-principle>
@@ -696,48 +673,6 @@
       The guideline stands in both places, each with its own half. `core/shared/task-format.md` has every brief name a narrow check, one that covers what the task could break, and `core/shared/complete-procedure.md` has the bar and the project&apos;s way of verifying in steps 3 and 4 kept to what the task could break, starting from the check the brief names and adding what the finished change turned out to touch beyond it.
       <advantage>No gap is left on either side: the intended check can be read in the task list before the run, the project&apos;s wide check is not run on top of it, and a brief that names no check or foresaw too little is made good by the completer.</advantage>
       <drawback>One rule is stated in two shared files that must be kept in step, and the extent of each check is worked out twice, first as a forecast and then on the real change. Where the two differ, a poorly foreseen clause still binds the bar, and the check named takes room in a brief of one to three sentences.</drawback>
-    </alternative>
-  </open-question>
-  <open-question id="Step of the closing check">
-    <question>In the plugin no step checks a mission&apos;s work as a whole today: `complete-all-tasks` ends once the task list is empty, with no check of its own, `finish-mission` checks only that no open question and no task stands, and where a mission did end on a check of the whole, that check was one of its tasks. Once the plugin has a mission end on a check of the whole, which step carries it out: a last task that `derive-tasks` writes into the list, `complete-all-tasks` once the list is empty, or `finish-mission` before it removes the mission?</question>
-    <applied-principle>Build on what stands</applied-principle>
-    <depends-on question="Guideline taken into the plugin" option="Narrow task check and closing check"/>
-    <recommendation option="Last task from derive-tasks">It uses what the plugin already has and what the missions that ended on a check of the whole already did: a fresh agent derives the bar, makes the check, and leaves the bar as verified in a `Task-completion:` commit, with no second kind of dispatch in `complete-all-tasks` and no way of correcting work to build into `finish-mission`, and `derive-tasks` is the skill the goal names.</recommendation>
-    <one-way-door>What follows a failed check and which missions end on one are each decided for a check that is a task of the list, and once released `derive-tasks` writes that brief into the task lists of every project&apos;s missions.</one-way-door>
-    <alternative id="Last task from derive-tasks">
-      `derive-tasks` writes the check of the whole as the last brief of the list, after every task whose work it covers. It is then completed like any other task, by an agent of `complete-all-tasks` or by hand through `complete-task`. `complete-all-tasks` and `finish-mission` stay as they are.
-      <advantage>It uses what the plugin already has: a fresh agent derives the bar and does the check, and the bar, as verified, stands in a `Task-completion:` commit even when the check finds nothing to change. The missions that did end on a check of the whole did it this way.</advantage>
-      <drawback>Its place at the end is not kept: `submit-task` appends a new task after it by default, and a task added once the list is done lands after the check, so later work goes unchecked unless `submit-task` is changed too. A mission whose tasks came only through `submit-task` gets no check at all.</drawback>
-    </alternative>
-    <alternative id="complete-all-tasks after the last task">
-      Once the list is empty, `complete-all-tasks` dispatches one more fresh agent that checks the mission&apos;s work as a whole, and prints `All tasks completed.` only after it. The check never stands in the task list.
-      <advantage>The check always follows every task the run completed, those submitted after the derivation included, and it comes within the unattended run, while a finding can still be dealt with before anyone turns to finishing the mission.</advantage>
-      <drawback>A mission whose last tasks are completed one by one with `complete-task` never reaches it, and today a run started on an empty list stops at once. A check that finds nothing changes no file, so no commit records that it was made. It also needs a second kind of dispatch, with a prompt and return of its own, in a skill that today only hands out tasks.</drawback>
-    </alternative>
-    <alternative id="Completion of the list&apos;s last task">
-      The shared completion procedure carries it out: whoever completes a task and finds no other task left in the list also checks the mission&apos;s work as a whole before removing that task. It holds for `complete-task` and for the agents of `complete-all-tasks` alike, with no task and no step of its own.
-      <advantage>It is reached whichever way the tasks were entered and completed, by hand or in an unattended run, and its result stands in the last task&apos;s commit, with one shared file changed.</advantage>
-      <drawback>It mixes two scopes in one task: the last task&apos;s bar, which the procedure keeps to &quot;nothing wider&quot; than its brief, takes in the whole mission, and a fault in earlier work holds up a task that is itself done. The check is repeated each time a task is added to an emptied list and completed.</drawback>
-    </alternative>
-    <alternative id="finish-mission before the removal">
-      `finish-mission` checks the mission&apos;s work as a whole after it has seen that no open question and no task stands, and before it composes the summary and removes the directory. The task list and the completion skills stay as they are.
-      <advantage>Every mission passes through it exactly at its end, so nothing done in the mission can come after the check, however its tasks were entered or completed, and no mission is recorded as finished without it.</advantage>
-      <drawback>It comes latest, when the user expects only to close the mission, and turns a short bookkeeping step into one that may run long or stop. The skill commits only the removal and its knowledge edits, so it has no way today to correct and record faulty work, and the documented chain runs it on a lighter model and effort than the tasks.</drawback>
-    </alternative>
-    <alternative id="Last task, backed by finish-mission">
-      `derive-tasks` writes the check as the last brief of the list, and `finish-mission` looks in the mission&apos;s completed tasks, which it already reads, for that check standing after all other work. Where it is missing or other tasks were completed after it, `finish-mission` does not finish the mission before the whole has been checked.
-      <advantage>The check is done as an ordinary task, with its own agent and its bar on record, and still no mission ends unchecked when tasks were submitted later or the list was never derived.</advantage>
-      <drawback>Two skills must agree on what counts as the check, and a brief is free prose with a free title, so `finish-mission` can only recognize it by judgment or by a fixed mark the task format does not have. A small task added late makes the whole check due again.</drawback>
-    </alternative>
-    <alternative id="Skill of its own">
-      A new skill, run between `complete-all-tasks` and `finish-mission`, checks the mission&apos;s work as a whole and does nothing else. The user runs it, or the documented chains hold a line for it, and the existing skills stay as they are.
-      <advantage>It can be run whenever wanted, again after a correction or a late task, on a model and effort chosen for it, and no existing skill takes on a second job.</advantage>
-      <drawback>Nothing makes sure it is run: a user who goes straight from the last task to `finish-mission` skips it. It adds one more skill to learn, to document, and to build for three hosts, and one more line to every chain that completes a mission.</drawback>
-    </alternative>
-    <alternative id="No step in the plugin">
-      No skill is given the check. As today, a mission ends on a check of the whole only where its own requirements call for one, and `derive-tasks` then writes it as an ordinary brief under its present rules, as in `mission_rename-cairn-to-gurita/`.
-      <advantage>Nothing in the plugin changes, and no mission pays for a closing check it did not ask for; a mission that needs one can already have it, placed and worded as its decisions say.</advantage>
-      <drawback>The check happens only when someone thinks of it while the mission&apos;s questions are decided, so most missions go on ending without one. It is viable only if a check of the whole at the end is not among the guidelines taken into the plugin, which the goal gives as an example of what goes there.</drawback>
     </alternative>
   </open-question>
   <open-question id="Closing check for every mission">
@@ -823,6 +758,71 @@
       Neither the plugin nor this repository says what follows a failed closing check, now or later. The closing check is asked for, and what is done about a finding is left to whoever runs it and to anything a mission&apos;s requirements or a project&apos;s context file say.
       <advantage>It adds no wording to the skills and lets each project or mission choose what suits its work. Where the check is itself a task, the completion procedure&apos;s present rule to diagnose, fix, and retry already covers it.</advantage>
       <drawback>The outcome differs from run to run. Where the check is not a task, no present wording applies, so an agent may correct at length, stop, or finish over a finding. How much is left open depends on which step runs the check.</drawback>
+    </alternative>
+  </open-question>
+  <open-question id="Further slow checks">
+    <question>Beside the pytest suite and `npm test`, a task in this repository can wait for three slow checks, none of which was timed: the host suite, which drives real model sessions, `npm run package`, and `scripts/capture_demo.js`, which records the listing&apos;s GIF and stills again when the UI they show changes. Does the mission look for ways to make these three quicker as well, or does it leave them as they are and deal with the pytest suite and `npm test` alone?</question>
+    <applied-principle>Hold whichever way it behaves</applied-principle>
+    <depends-on question="Host suite timing" option="Once at mission end"/>
+    <recommendation option="Leave all three">The idea counted the time lost in whole runs of pytest and of `npm test` and names none of these three: the package step took 3 s in CI, the capture has no recorded time and no test, and the host suite&apos;s one means, model sessions side by side on one account and one home directory, rests on host behaviour nobody has observed, for a run a mission owes once.</recommendation>
+    <alternative id="Leave all three">
+      The mission deals with the pytest suite and `npm test` alone. The host suite, `npm run package`, and `scripts/capture_demo.js` stay as they are, neither timed nor changed, and no follow-up is promised: a later mission takes them up only if someone asks for it.
+      <advantage>The work goes where the time was seen to be lost: the idea counted about 6 hours of whole pytest runs and 9 of `npm test` in 51 hours of task sessions, and names none of these three. `npm run package` has almost nothing to give, 3 s in a CI run of 2026-12-22, and the other two are owed only by a change to a trigger set or to the UI the listing shows.</advantage>
+      <drawback>The goal says every check a task waits for that can be made quicker is made quicker, and the host suite is a long wait left in place: its six tests of 2026-11-26 took 315 s on Claude Code, 446 s on Antigravity, and 280 s on Codex, about 17 minutes when the three are run one after another. The goal would then need this exception recorded under Out of Scope.</drawback>
+    </alternative>
+    <alternative id="Host suite only">
+      The mission also makes the host suite quicker, and leaves `npm run package` and `scripts/capture_demo.js` as they are. Its seven tests, each waiting on headless sessions in a repository it seeds for itself, are run side by side within one host, and a change that owes several hosts runs those hosts side by side, as `/release-plugin` already does. What the tests assert stays the same.
+      <advantage>It takes the one of the three with a long recorded time and an evident means: the time is nearly all waiting on model sessions, not on the processor, so running side by side could bring a host&apos;s run near the length of its longest test. A change to `core/agents/*.md`, `scripts/build_hosts.py`, or `host_tests/` owes that run on all three hosts.</advantage>
+      <drawback>The sessions share the real home directory and one account per host, so running them at once may meet rate limits or disturb each other&apos;s records, and a failure is harder to tell from a model&apos;s own variation. Proving it costs repeated real sessions on three hosts, each change to `host_tests/` itself owing a run on all three. What it saves depends on when the suite is owed (Host suite timing), and its means on the one chosen for the pytest suite (Means of parallel pytest).</drawback>
+    </alternative>
+    <alternative id="Host suite and capture">
+      The mission makes both the host suite and `scripts/capture_demo.js` quicker, and leaves `npm run package` as it is. The host suite&apos;s tests, and the hosts a change owes, are run side by side. The capture script gets shorter waits in the stretches it does not record, or a way to take only the stills or only the GIF that a UI change touched, in place of all five files each time.
+      <advantage>It follows the goal&apos;s &quot;every check&quot; as far as there is time to win, leaving out only the 3 s package step. The capture is no rare step either: `demo.gif` was recorded again in ten commits between 2026-11-24 and 2026-12-28, and a change to one still has to replay the whole journey today.</advantage>
+      <drawback>It is the widest work of the set, on two unlike things. The capture&apos;s time is recorded nowhere, and part of it cannot shrink, since the GIF alone shows about 39 s of live session. No test runs that script, so a wait cut too short shows only at a later capture, and taking files apart gives up that the five are written together from one session. The host suite&apos;s risks of shared accounts and costly proving runs come with it.</drawback>
+    </alternative>
+    <alternative id="Time first, then decide">
+      The mission times all three as a task runs them, and makes quicker only those that prove to cost a task a wait worth removing and have a means that leaves what they check or produce unchanged. The others stay as they are, with their timings recorded as the reason. The bar for &quot;worth removing&quot; is set in the requirements before the tasks are derived.
+      <advantage>No check is taken up or dropped on a guess: the question itself says none of the three was timed, and the capture has no recorded time at all. It meets the goal&apos;s &quot;that can be made quicker&quot; literally, with a stated reason for each check left alone.</advantage>
+      <drawback>The mission&apos;s extent stays open until the timing is done, so tasks for these checks cannot be derived until then, or must be written conditionally. The timing costs real model sessions on three hosts and a live VS Code capture, and may only confirm what the log and CI already show for the host suite and `npm run package`.</drawback>
+    </alternative>
+  </open-question>
+  <open-question id="Parallel by default">
+    <question>Once the pytest suite can run in parallel, is that how every pytest run in this repository goes, set once in `pyproject.toml` so that a bare `uv run pytest` and a run of one module are parallel too, or is it an option given on the command line of those runs that are to be parallel?</question>
+    <applied-principle>Hold it by construction</applied-principle>
+    <applied-principle>Build on what stands</applied-principle>
+    <depends-on question="Means of parallel pytest" option="pytest-xdist in the dev group"/>
+    <depends-on question="Floor run in parallel" option="Parallel floor run"/>
+    <depends-on question="Further slow checks" option="Leave all three"/>
+    <recommendation option="Default with stated exceptions">The run that costs the most time, and every narrow run of several modules a task makes, is parallel with nothing to remember and the pinned run&apos;s documented command unchanged, while the host suite keeps its model sessions one after another by a switch on its own commands, and neither a hook nor a script is kept for a gain of about a second on small modules.</recommendation>
+    <alternative id="Default with stated exceptions">
+      The parallel option is set once in `pyproject.toml`, so a bare `uv run pytest` is parallel, and the runs that gain nothing from it turn it off on their own command line (`-n 0` with `pytest-xdist`): the host suite&apos;s commands and the documented form for one module, `uv run pytest tests/test_&lt;name&gt;.py`.
+      <advantage>The run that costs the most time is parallel even when the caller types nothing extra, while the host suite and a quick check of one small module keep today&apos;s behavior.</advantage>
+      <drawback>The exception is what must now be remembered: the host suite&apos;s commands stand in `CONTRIBUTING.md`, `host_tests/README.md`, and the release skill, and one left without the switch starts model sessions side by side. The floor run reads the same setting and fails on the unknown option unless its command brings in the plugin or clears the setting.</drawback>
+    </alternative>
+    <alternative id="Default for every run">
+      The parallel option is set once, in the pytest section of `pyproject.toml` (`addopts`), and every pytest run that reads that file is parallel with no exception: the bare `uv run pytest`, a run of one folder, a run of one module, and the host suite, `uv run pytest host_tests --host &lt;host&gt;`.
+      <advantage>Nobody has to remember anything: every command written today in `CLAUDE.md`, `tests/README.md`, `CONTRIBUTING.md`, the release skill, and CI becomes parallel unchanged, and a large module gains too (`tests/test_embed.py`, tried with 8 workers, went from 17 s to 6 s).</advantage>
+      <drawback>The setting reaches runs it was not meant for. The host suite would start several real model sessions at once. The floor run reads the same file and, as tried, stops with `unrecognized arguments: -n` when its command does not also bring in `pytest-xdist`, so that command has to change whether or not the floor run is to be parallel. A small module gets about 1 s slower from starting the workers (`tests/test_build_rendering.py` from 0.4 s to 1.3 s).</drawback>
+    </alternative>
+    <alternative id="Default chosen by what is run">
+      Parallel is the default in the configuration, and a small piece of repository code, a hook in a `conftest.py`, decides for each run whether it applies: a run of the whole suite or of a whole folder is parallel, while a run of named modules or tests and the host suite go one test after another. No command carries an option.
+      <advantage>Every command stays as written today and each run gets the form that suits it, with neither a switch to remember nor workers started for a module that takes a second.</advantage>
+      <drawback>It is code to maintain for a gain of about 1 s on small modules, and it hides from the caller how a run goes, which makes a failure seen only in parallel harder to understand. It also rests on the chosen means of parallel running offering such a hook, and the floor run still meets the setting in `pyproject.toml`.</drawback>
+    </alternative>
+    <alternative id="Option on whole runs only">
+      `pyproject.toml` sets nothing. The parallel option is written on the command line of the whole-suite runs alone, wherever that command is documented or called; a bare `uv run pytest`, every run of one folder or module, and the host suite go one test after another.
+      <advantage>Nothing changes for a run that did not ask for it: the host suite and the floor run are untouched, each command shows how it runs, and a single test is debugged in the plain serial form.</advantage>
+      <drawback>The option is repeated in every place that gives the whole run (`CLAUDE.md`, `tests/README.md`, `CONTRIBUTING.md`, and whatever else calls it), and an agent or contributor who types the familiar `uv run pytest` silently waits more than three minutes instead of about one. Large modules run alone stay slow.</drawback>
+    </alternative>
+    <alternative id="Option on any run that gains">
+      `pyproject.toml` sets nothing. The parallel option is written on the command line of the whole-suite runs and also given to a narrower run that is long enough to gain from it, such as several modules together, `gurita-vscode/runner_tests`, or a large module; the documents state when to add it, and short runs and the host suite go without.
+      <advantage>It saves time on the narrow checks a task waits for as well as on the whole run (`tests/test_embed.py` 17 s to 6 s), with no setting that leaks into the host suite or the floor run.</advantage>
+      <drawback>Whoever runs a check has to judge each time whether the option pays, without knowing how long the modules take, so it will often be left out or added for nothing, and a forgotten option on the whole run costs minutes.</drawback>
+    </alternative>
+    <alternative id="Own command for the parallel run">
+      `pyproject.toml` sets nothing, and the parallel whole run gets a command of its own, a small script under `scripts/` that holds the option and calls pytest; documents and CI name that script, while `uv run pytest`, with or without a module, and the host suite go one test after another.
+      <advantage>The option stands in one place, as with a default, yet reaches no run that did not ask for it, neither the host suite nor the floor run.</advantage>
+      <drawback>It adds a file to maintain and a command peculiar to this repository around what is one pytest option, and whoever types the usual `uv run pytest` out of habit still gets the slow run.</drawback>
     </alternative>
   </open-question>
 </open-questions>
