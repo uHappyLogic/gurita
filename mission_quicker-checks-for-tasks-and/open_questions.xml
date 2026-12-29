@@ -1,6 +1,26 @@
 <open-questions>
   <open-question id="Means of parallel pytest">
     <question>The pytest suite, `tests/` and `gurita-vscode/runner_tests/`, about 2,890 tests, runs one test after another today, and `pytest` is the one package of the `dev` group in `pyproject.toml`. Tried with `pytest-xdist` given on the command line and 8 workers, the whole suite took 52 s under the pinned Python, where `tests/` alone took 190 s one test after another. By what means is the suite run in parallel: `pytest-xdist` taken into the `dev` group and `uv.lock`, or another means?</question>
+    <alternative id="pytest-xdist in the dev group">
+      `pytest-xdist` is added beside `pytest` in the `dev` group of `pyproject.toml` and pinned in `uv.lock`, together with `execnet`, the one further package it brings. `uv run` then installs it for everyone, and pytest itself hands the tests out to worker processes (`-n`).
+      <advantage>It is the means already tried on this suite: 52 s for the whole under the pinned Python, every test passing. Tests are handed out one by one, so no long module holds up the run, and the result is still one pytest run with one summary and one exit status, at the same locked version on the maintainer&apos;s machine, a contributor&apos;s, and in CI.</advantage>
+      <drawback>The development tooling gains two locked packages to keep current. The lock reaches the pinned run alone: the floor run takes nothing from it, so whether that run also names the package on its command line depends on &quot;Floor run in parallel&quot;, and a parallel setting in the shared `pyproject.toml` would make a floor run without the package stop on an unknown option. The newest release, 3.9.0, needs Python 3.10, so under 3.9 an older one would be used than the lock may hold.</drawback>
+    </alternative>
+    <alternative id="pytest-xdist on the command line only">
+      `pytest-xdist` is named in the command of a parallel run, `uv run --with pytest-xdist pytest -n …`, the way the floor run already takes its pytest. `pyproject.toml` and `uv.lock` stay as they are, and a run without the addition goes one test after another.
+      <advantage>It gives the same speed and the same single summary as tried, with no change to the project&apos;s dependencies, and the same form of words serves the pinned and the floor run, uv choosing for each a release its Python can use.</advantage>
+      <drawback>The version is not locked, so a new release can change or break the run with no commit here, unless every command names a version. Each place that gives the command carries the longer form, and whoever types the short one gets the slow run. It fits only if &quot;Parallel by default&quot; does not set the parallel run in `pyproject.toml`, since a bare `uv run pytest` would then stop on an unknown option.</drawback>
+    </alternative>
+    <alternative id="Runner script of the repository">
+      A script under `scripts/`, on the standard library alone, divides the test modules among several ordinary pytest processes that run side by side, gathers their output, and ends on one summary and one exit status. No package is added.
+      <advantage>No dependency is added, the same script can start the processes under either interpreter, and the project decides itself how modules are divided, a module that must run alone included.</advantage>
+      <drawback>It is code to write, test, and maintain for what an established plugin already does. It divides by module, so the run lasts at least as long as its longest module: in one trial with a process per module, 8 at a time, the longest one passing took 54 s, about what the whole suite took with `pytest-xdist`. It also cannot make a bare `uv run pytest` parallel, so its use depends on &quot;Parallel by default&quot;.</drawback>
+    </alternative>
+    <alternative id="Several pytest processes from a shell command">
+      A documented shell command starts several ordinary pytest processes side by side, for example by passing the test modules to `xargs -P`, each process taking one or a few modules. Neither a package nor a script is added.
+      <advantage>It is the smallest change: one line in the documents, with nothing to install, lock, or maintain, and `xargs` still ends on a failing status when any of the processes failed.</advantage>
+      <drawback>There is no common summary: the output of about a hundred modules comes mixed together, and a failure has to be searched for in it, which costs an agent or a person part of the time gained. It is bounded by the longest module as well (54 s for the longest one passing in a trial with 8 processes), the long command must be repeated exactly wherever it is given, and a bare `uv run pytest` stays serial, so its use depends on &quot;Parallel by default&quot;.</drawback>
+    </alternative>
   </open-question>
   <open-question id="Parallel by default">
     <question>Once the pytest suite can run in parallel, is that how every pytest run in this repository goes, set once in `pyproject.toml` so that a bare `uv run pytest` and a run of one module are parallel too, or is it an option given on the command line of those runs that are to be parallel?</question>
