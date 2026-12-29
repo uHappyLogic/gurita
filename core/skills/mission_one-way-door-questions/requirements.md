@@ -92,5 +92,9 @@ A standing mark is never judged again while its pick stands. The mark, or its ab
 
 A marked question is called a one-way door, and an unmarked one a two-way door, in every place a user meets the mark: what the skills print, the user pages, and the extension. The user pages say once what the term means; elsewhere it stands without an explanation.
 
+### Marked count beside the page
+
+In Gurita for VS Code the description of a mission's side-bar row carries the number of marked questions beside the count of open ones, in the same compact form and only while at least one is marked, and the hover text spells it out. Both Discord texts go on giving the one count.
+
 ## Out of Scope
 

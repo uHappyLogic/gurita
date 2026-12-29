@@ -65,41 +65,6 @@
       <drawback>It is the most to build and to write: a sentence on every question and a second kind of work for the pass and the tool. It is viable only if a judgment may be made apart from its pick, which the question on re-judging a standing mark bears on.</drawback>
     </alternative>
   </open-question>
-  <open-question id="Marked count beside the page">
-    <question>In Gurita for VS Code a mission&apos;s side-bar row shows the count of its open questions and counts the mission as waiting on the user once every open question carries a pick, and the Discord bridge posts the same count and that the recommendations stand to be approved. Do the row and the Discord message also tell how many of the open questions are marked one-way doors, or do they go on giving the one count?</question>
-    <applied-principle>In sight, detail beside</applied-principle>
-    <recommendation option="Count on the row only">The side bar is where the user picks which waiting mission to open, so the number stands there in the row&apos;s compact form with the hover text spelling it out, only while a question is marked, and the Discord texts stay the bare notice that something waits at the machine, where alone picks are settled.</recommendation>
-    <alternative id="Count on the row only">
-      The row&apos;s description carries the number of marked questions beside the count of open ones, in the same compact form and only while at least one is marked, and the hover text spells it out. Both Discord texts go on giving the one count.
-      <advantage>All missions can be compared at a glance in the side bar, where the user picks which one to open next, while the Discord messages stay the bare notice that something waits to be settled at the machine.</advantage>
-      <drawback>The description, kept short to fit a side bar of normal width and already growing by `· 2 queued` while actions wait, gets one more part to be cut off and one more letter or sign to learn, whose form depends on what the mark is called. The user notified away from the machine still cannot judge whether the wait is weighty.</drawback>
-    </alternative>
-    <alternative id="One count everywhere">
-      The row and the Discord bridge stay as they are: the row&apos;s description and hover text give the number of open questions alone, and so do the mission&apos;s Discord post and its message in the `needs-you` channel. How many of them are marked is learned by opening the mission&apos;s page.
-      <advantage>Nothing in `missionRows.ts`, `discordStatus.ts`, or `discordInbox.ts` changes, the row keeps its short form such as `Derive · 3 Q · 2 T`, and the detail stays where it can be acted on: the page is one click from the row, and picks are settled at the machine alone, never from Discord.</advantage>
-      <drawback>A user cannot tell a mission with 25 routine picks from one with a decision that is hard to reverse until they open its page, neither when choosing among waiting missions nor when Discord notifies them, which is the very distinction the mission sets out to make visible.</drawback>
-    </alternative>
-    <alternative id="Count in the hover text only">
-      The row&apos;s hover text says on its `Open questions:` line how many of them are marked, when any is. The row&apos;s description and both Discord texts go on giving the one count.
-      <advantage>The number can be had without opening the page at almost no cost: the hover text already spells every fact of the row out in full, so neither the narrow row nor the Discord texts and their documented wording change.</advantage>
-      <drawback>It is seen only by a user who hovers over each row in turn, so waiting missions still cannot be compared at a glance, and a user away from the machine learns nothing of it.</drawback>
-    </alternative>
-    <alternative id="Count in the hover text and Discord">
-      The row&apos;s description stays as it is and its hover text says how many open questions are marked. On Discord the mission&apos;s status text and the `needs-you` message say it in words beside the number of open questions, when any is marked.
-      <advantage>The number goes where there is room for words and where it helps most: the `needs-you` message is the one that notifies a user who cannot see the page, and it can then tell them whether the waiting picks need slow thought or can be approved quickly.</advantage>
-      <drawback>The side bar, the view a user at the machine looks at most, shows the difference between missions only on hovering, so the same fact is plainer on Discord than in the editor. The Discord texts, their tests, and their description in `USAGE.md` change too, for a bridge only some projects connect.</drawback>
-    </alternative>
-    <alternative id="Count on the row and on Discord">
-      The number of marked questions stands beside the count of open ones everywhere that count is given: compactly in the row&apos;s description, spelled out in its hover text, and in words in the mission&apos;s Discord status text and `needs-you` message, each only while at least one is marked.
-      <advantage>Every place that says questions wait also says how many of them matter most, so a user can choose which mission to attend to first from the side bar or from a phone, and no two places tell a different amount.</advantage>
-      <drawback>It takes the most width and the most wording for a bare number: the row&apos;s description grows by a part that may be cut off in a narrow side bar, and two Discord texts, the row, their tests, and `USAGE.md` all have to follow the mark&apos;s form and name, which are open elsewhere.</drawback>
-    </alternative>
-    <alternative id="Row count and named on Discord">
-      The row&apos;s description and hover text give the number of marked questions beside the count of open ones, and the `needs-you` message also names each marked question by its Short Title with the one sentence saying what cannot be undone, cut where Discord&apos;s 2,000 characters end. The mission&apos;s status text on Discord gives the number alone.
-      <advantage>A user away from the machine learns which decisions are hard to reverse and why, and can start thinking them over before sitting down to answer, which is where slow thought is worth having; a bare number gives them nothing to think about.</advantage>
-      <drawback>It gives up the bridge&apos;s present rule that the message holds only how many questions carry a pick, with no list, the questions being read on the mission page. The message grows long with several marked questions, still lacks the alternatives and the pick needed to decide, and puts the content of a mission&apos;s questions into a channel others on the server may read.</drawback>
-    </alternative>
-  </open-question>
   <open-question id="Queue and one-way doors">
     <question>The queue of Gurita for VS Code runs the recipes queued for a mission one after another, and when a round of Approve picks and review again ends leaving no open question it passes over the rounds waiting directly behind it; the live mission gurita-vscode/mission_visual-nodes-for-the-queue/ is rebuilding the queue&apos;s window as a canvas of nodes whose flows branch on one condition alone, whether an open question is left. Does this mission change what the queue does for a mission whose open questions include one-way doors, such as holding the actions behind them until the user has answered, or does the queue stay as it is?</question>
     <alternative id="Queue stays as it is">
